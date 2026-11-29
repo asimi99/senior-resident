@@ -179,12 +179,12 @@ function attPickHTML(){
 }
 function pageHTML(c, i){
   var st = c.st, th = (st.pages && st.pages[i]) || [], open = st.pageOpen && st.pageOpen[i];
-  if (!open) return '<button type="button" class="pagebtn" data-act="pageopen">'+IC.pager+'<span><b>Still stuck?</b> Page the attending</span></button>';
-  var h = '<div class="pagebox"><div class="pagehd">'+IC.pager+'<b>Attending</b><span>on call</span>' + attGear() + '<span class="spacer"></span><button type="button" class="lnk" data-act="pageopen">Hide</button></div>' + attPickHTML();
+  if (!open) return '<button type="button" class="pagebtn" data-act="pageopen">'+IC.pager+'<span><b>Still stuck?</b> '+(onVacation() ? 'The attending is on vacation' : 'Page the attending')+'</span></button>';
+  var h = '<div class="pagebox"><div class="pagehd">'+IC.pager+'<b>Attending</b>'+attTag() + attGear() + '<span class="spacer"></span><button type="button" class="lnk" data-act="pageopen">Hide</button></div>' + attPickHTML();
   th.forEach(function(m){ h += '<div class="pg '+(m.role==='user'?'me':'att')+'">'+(m.role==='user'?'':'<i>Attending</i>')+'<span>'+esc(m.content)+'</span></div>'; });
   h += '<div class="pg att" id="pageLive"'+(c.pageBusy?'':' hidden')+'><i>Attending</i><span>'+esc(c.pageLive||'')+'</span></div>';
   if (c.pageBusy && !c.pageLive) h += waitHTML('Paging');
-  h += '<div class="askrow"><textarea id="pageTxt" rows="1" placeholder="What is confusing you on this step?"></textarea><button type="button" class="btn sm" data-act="pagesend"'+(c.pageBusy?' disabled':'')+'>Page</button></div></div>';
+  h += (onVacation() && !c.pageBusy ? attVacHTML() : '<div class="askrow"><textarea id="pageTxt" rows="1" placeholder="What is confusing you on this step?"></textarea><button type="button" class="btn sm" data-act="pagesend"'+(c.pageBusy?' disabled':'')+'>Page</button></div>') + '</div>';
   return h;
 }
 function narbarHTML(c){
@@ -212,27 +212,47 @@ function revealHTML(c){
 }
 var CHIPS = ['Why is my first pick wrong?','Give me a way to remember this','Quiz me with a similar question'];
 function chatHTML(c){
-  var h = '<div class="chat"><div class="pagehd">'+IC.pager+'<b>Attending</b><span>on call</span>' + attGear() + '</div>' + attPickHTML();
+  var h = '<div class="chat"><div class="pagehd">'+IC.pager+'<b>Attending</b>'+attTag() + attGear() + '</div>' + attPickHTML();
   c.chat.forEach(function(m){ h += '<div class="bub '+(m.role==='user'?'me':'ai')+'">'+esc(m.content)+'</div>'; });
   h += '<div class="bub ai" id="chatLive"'+(c.chatBusy?'':' hidden')+'>'+esc(c.chatLive||'')+'</div>';
-  h += '<div class="askrow"><textarea id="chatTxt" rows="1" placeholder="Still have a question? Page the attending"></textarea><button type="button" class="btn" data-act="ask"'+(c.chatBusy?' disabled':'')+'>Page</button></div>'
+  h += (onVacation() && !c.chatBusy ? attVacHTML() : '<div class="askrow"><textarea id="chatTxt" rows="1" placeholder="Still have a question? Page the attending"></textarea><button type="button" class="btn" data-act="ask"'+(c.chatBusy?' disabled':'')+'>Page</button></div>')
     + '<p class="muted sm">For the full explanation, read the one in your question bank.</p></div>';
   return h;
 }
+/* Out of questions: the senior resident and the attending both go on vacation until the allowance comes back. */
+function onVacation(){ return guestOut() || (!!SR.user && !!plan.metered && plan.limit > 0 && plan.used >= plan.limit); }
+function vacWhen(){ return plan.period==='month' ? 'the first of the month' : 'midnight'; }
+function vacCTA(sm){
+  var b = 'btn' + (sm ? ' sm' : '');
+  if (!SR.user) return '<button type="button" class="'+b+'" data-acct="signup">Get paired with a resident</button>';
+  if (CFG.BETA && !billingLive()) return ((plan.bonus||0) < (CFG.BETA_MAX_BONUS||35)) ? '<button type="button" class="'+b+'" data-h="open-fb">Call them back early</button>' : '';
+  return '<button type="button" class="'+b+'" data-act="upgrade">Bring them back</button>';
+}
+var PALM = '<svg class="palm" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c0-5 .5-9 2-12"/><path d="M14 10c-1-3-4-4-7-3 2 0 4 1 5 3"/><path d="M14 10c1-3 4-4 7-3-2 0-4 1-5 3"/><path d="M14 10c-3-1-6 1-7 4 1-2 4-3 6-3"/><path d="M14 10c3-1 6 1 6 4-1-2-3-3-5-3"/><path d="M4 22h16"/></svg>';
 function paywallHTML(){
   var signed = !!SR.user;
-  if (!signed) return '<div class="paywall">'+IC.logo+'<h2>Make a free account to keep going</h2><p class="muted">That was your free try. A free account gets you '+(CFG.FREE_DAILY||3)+' coached questions a day and your study plan, saved to any device.</p>'
-    + '<div class="row c"><button type="button" class="btn" data-acct="signup">Create free account</button><button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></div>';
+  if (!signed) return '<div class="paywall vac">'+PALM+'<h2>Your senior resident just left for vacation</h2><p class="muted">That was your free try. Make a free account and we will pair you with a new resident: '+(CFG.FREE_DAILY||3)+' coached questions a day, plus your study plan on any device.</p>'
+    + '<div class="row c">'+vacCTA()+'<button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></div>';
+  var month = plan.period==='month';
+  var head = month ? '<h2>Your senior resident took the rest of the month off</h2>' : '<h2>Your senior resident is on vacation until midnight</h2>';
   if (CFG.BETA && !billingLive()){
     var room = (plan.bonus||0) < (CFG.BETA_MAX_BONUS||35);
-    return '<div class="paywall">'+IC.logo+(plan.period==='month'
-      ? '<h2>That is this month\'s beta questions</h2><p class="muted">They reset on the first of the month. Thanks for testing so much. Tell us what to fix or add.</p>'
-      : '<h2>That is today\'s '+plan.limit+' questions</h2><p class="muted">They reset at midnight.'+(room ? ' Each piece of feedback unlocks '+(CFG.BETA_PER_FEEDBACK||5)+' more questions a day for the rest of the beta. A couple of sentences on what worked, what did not, or what you want next.' : ' You have unlocked the most the beta allows. Thank you for all the feedback.')+'</p>')
-      + '<div class="row c"><button type="button" class="btn" data-h="open-fb">Send feedback</button></div></div>';
+    var body = month
+      ? 'You used this month\'s beta questions. They are back on the first. Thanks for testing so much, and tell us what to fix or add.'
+      : 'You used today\'s '+plan.limit+' questions, so they packed a bag. They are back at midnight.'+(room ? ' Want them back sooner? Send a feedback note and they cut the trip short: each note adds '+(CFG.BETA_PER_FEEDBACK||5)+' more questions a day for the rest of the beta. A couple of sentences on what worked, what did not, or what you want next.' : ' You have unlocked the most the beta allows. Thank you for all the feedback.');
+    return '<div class="paywall vac">'+PALM+head+'<p class="muted">'+body+'</p><div class="row c">'+vacCTA()+'</div></div>';
   }
-  return '<div class="paywall">'+IC.logo+(plan.period==='month' ? '<h2>That is this month\'s '+plan.limit+' questions</h2><p class="muted">They reset on the first of the month. Resident gives you '+(CFG.PRO_MONTHLY||400)+' a month and adds Hardest mode, extra help steps and Anki cards.</p>' : '<h2>That is today\'s '+plan.limit+' questions</h2><p class="muted">They reset at midnight. Resident gives you up to '+(CFG.PRO_DAILY||40)+' a day and adds Hardest mode, extra help steps and Anki cards.</p>')
-    + '<div class="row c"><button type="button" class="btn" data-act="upgrade">See Pro</button>'+(signed?'':'<button type="button" class="btn ghost" data-go="account">Sign in</button>')+'</div></div>';
+  var paid = billingLive() && (plan.name==='pro' || plan.name==='chief');
+  var body2 = paid
+    ? 'You used '+(month?'this month\'s':'today\'s')+' '+plan.limit+' questions. They are back at '+vacWhen()+'.'
+    : 'You used '+(month?'this month\'s':'today\'s')+' '+plan.limit+' questions. They are back at '+vacWhen()+', or upgrade to Resident and they cancel the trip: up to '+(CFG.PRO_DAILY||40)+' a day, Hardest mode, extra help steps and Anki cards.';
+  return '<div class="paywall vac">'+PALM+head+'<p class="muted">'+body2+'</p><div class="row c">'+(paid?'':vacCTA())+'</div></div>';
 }
+function attVacHTML(){
+  var who = SR.user ? 'until '+vacWhen() : 'until you sign up';
+  return '<div class="attvac"><p><b>Out of office.</b> The attending is on vacation '+who+'. Pages go to voicemail.</p>'+vacCTA(true)+'</div>';
+}
+function attTag(){ return onVacation() ? '<span class="off">on vacation</span>' : '<span>on call</span>'; }
 function optKey(o, k){ var m = String(o.t||'').match(/^\s*([A-J])[.)]\s+/); return m ? m[1] : String.fromCharCode(65 + k); }
 function optText(o){ return String(o.t||'').replace(/^\s*[A-J][.)]\s+/, ''); }
 function cardHTML(c){

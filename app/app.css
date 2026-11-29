@@ -667,3 +667,9 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .acmenu a.acm-link{display:block;padding:8px 12px;color:var(--fg);text-decoration:none;font-size:14px;border-radius:8px}.acmenu a.acm-link:hover{background:var(--raised)}
 
 .hold{margin:0;font-size:13.5px;color:var(--warn);font-weight:500}
+/* vacation: out of questions */
+.paywall.vac .palm{color:var(--brand);margin-bottom:4px}
+.pagehd>span.off,.chat .pagehd span.off{color:var(--muted);background:var(--line)}
+.attvac{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;padding:9px 11px;border:1px dashed var(--line);border-radius:10px;font-size:13px}
+.attvac p{margin:0;flex:1;min-width:180px;color:var(--muted)}
+.attvac p b{color:var(--fg)}
