@@ -202,7 +202,7 @@ async function sample(input, o){
   }
   var hu = res.headers.get('x-sr-used'), hl = res.headers.get('x-sr-limit'), hp = res.headers.get('x-sr-plan');
   if (hp){ plan.name = hp==='pro' ? 'pro' : 'free'; }
-  if (hu!=null && hl!=null && body.kind==='coach'){ plan.used = +hu; plan.limit = +hl; plan.period = res.headers.get('x-sr-period') || 'day'; plan.beta = res.headers.get('x-sr-beta')==='1'; plan.bonus = +(res.headers.get('x-sr-bonus')||0); lsSet('sr_used', { day:today(), n:plan.used }); if (window.onPlan) window.onPlan(); }
+  if (hu!=null && hl!=null && body.kind==='coach'){ plan.metered = true; plan.used = +hu; plan.limit = +hl; plan.period = res.headers.get('x-sr-period') || 'day'; plan.beta = res.headers.get('x-sr-beta')==='1'; plan.bonus = +(res.headers.get('x-sr-bonus')||0); lsSet('sr_used', { day:today(), n:plan.used }); if (window.onPlan) window.onPlan(); }
   if (!res.ok){
     var m = ''; try { m = await res.text(); } catch(e){}
     throw { code: res.status===429 ? 'rate_limited' : (res.status===402 ? 'pro_only' : (res.status===401||res.status===403 ? 'session_expired' : 'upstream_error')), message:m };
@@ -293,7 +293,7 @@ async function done(c){
 }
 function errCopy(e){
   var m = {
-    rate_limited:(CFG.BETA ? 'You have used today\'s beta questions. They reset at midnight, and feedback unlocks more.' : 'You have used today\'s free questions. They reset at midnight.'),
+    rate_limited:(CFG.BETA ? 'Your senior resident is on vacation until midnight. Feedback notes bring them back sooner.' : 'Your senior resident is on vacation until midnight.'),
     pro_only:'That is part of Pro.',
     session_expired:'Your sign-in expired. Sign in again and retry.',
     upstream_error:'My Senior Resident could not be reached. Try again in a moment.',
@@ -355,7 +355,7 @@ async function ask(c, q){
       c.chatLive = u.text; var el=document.getElementById('chatLive'); if (el && cases[cur]===c){ el.hidden=false; el.textContent=u.text; }
     }});
     c.chat.push({ role:'assistant', content:r.text.trim() });
-  } catch(e){ c.chat.push({ role:'assistant', content:(e&&e.text)||'Could not answer that right now. Try again in a moment.' }); }
+  } catch(e){ if (e && e.code==='rate_limited'){ plan.metered = true; plan.used = Math.max(plan.used, plan.limit); c.chat.pop(); } else c.chat.push({ role:'assistant', content:(e&&e.text)||'Could not answer that right now. Try again in a moment.' }); }
   c.chatBusy = false; c.chatLive = '';
   if (cases[cur]===c) renderStage();
   persist();
@@ -383,7 +383,7 @@ async function pageAttending(c, i, msg){
       c.pageLive = u.text; var el = document.getElementById('pageLive'); if (el && cases[cur]===c && c.st.i===i){ el.hidden = false; el.lastChild.textContent = u.text; }
     }});
     th.push({ role:'assistant', content:r.text.trim() });
-  } catch(e){ th.push({ role:'assistant', content:'The page did not go through. Try again in a moment.' }); }
+  } catch(e){ if (e && e.code==='rate_limited'){ plan.metered = true; plan.used = Math.max(plan.used, plan.limit); th.pop(); } else th.push({ role:'assistant', content:'The page did not go through. Try again in a moment.' }); }
   c.pageBusy = false; c.pageLive = '';
   if (cases[cur]===c) renderStage();
   persist();
