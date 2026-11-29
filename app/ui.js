@@ -392,7 +392,7 @@ function pearlsCSV(){
 }
 
 /* ---------- account and plan ---------- */
-var authMode = window.SR_AUTH0 || 'in', waitlisted = lsGet('sr_waitlist', false);
+var authMode = window.SR_AUTH0 || 'in', resetSent = false, waitlisted = lsGet('sr_waitlist', false);
 function planCardHTML(){
   var h = '<section class="panel plan"><h2>Plan</h2>';
   if (!billingLive() && plan.name==='free'){
@@ -413,13 +413,20 @@ function planCardHTML(){
 function accountHTML(){
   var u = SR.user, h = '';
   if (!SR.ready) h += '<section class="panel"><h2>Accounts are not switched on</h2><p class="muted">Everything still works without one.</p></section>';
+  else if (u && SR.recovery){
+    h += '<section class="panel auth"><h2>Set a new password</h2><p class="muted">Pick a new password for '+esc(u.email||'your account')+'.</p><form id="newpwform"><input class="inp" id="npw" type="password" placeholder="New password (6+ characters)" minlength="6" autocomplete="new-password" required><button type="submit" class="btn">Save password</button><p class="er" id="npwerr"></p></form></section>';
+  }
   else if (u){
     h += '<section class="panel"><h2>Account</h2><div class="acstat"><span>Status</span>'+tierBadge(true)+'</div>'+((u.user_metadata||{}).full_name?'<p><b>'+esc(u.user_metadata.full_name)+'</b></p>':'')+'<p>'+esc(u.email||'')+'</p><div class="row"><button type="button" class="btn ghost" data-act="signout">Sign out</button></div></section>';
   } else {
-    h += '<section class="panel auth"><h2>'+(authMode==='in'?'Sign in':'Create your account')+'</h2><p class="muted">'+(authMode==='in'?'Your plan and history follow you to any device.':'Takes a few seconds.')+'</p>'
+    if (authMode==='reset') h += '<section class="panel auth"><h2>Reset your password</h2><p class="muted">Enter your email and we will send you a link to set a new password.</p>'
+      + (resetSent ? '<p class="ok">Check your email for the reset link. It can take a minute, and check spam too.</p>' : '<form id="resetform"><input class="inp" id="rse" type="email" placeholder="Email" autocomplete="email" required><button type="submit" class="btn">Send reset link</button><p class="er" id="rserr"></p></form>')
+      + '<button type="button" class="lnk" data-act="authin">Back to sign in</button></section>';
+    else h += '<section class="panel auth"><h2>'+(authMode==='in'?'Sign in':'Create your account')+'</h2><p class="muted">'+(authMode==='in'?'Your plan and history follow you to any device.':'Takes a few seconds.')+'</p>'
       + '<div id="gis"></div><div class="or"><span>or</span></div>'
       + '<form id="authform">'+(authMode==='in'?'':'<input class="inp" id="aun" type="text" placeholder="Full name" autocomplete="name" required minlength="3" maxlength="80">')+'<input class="inp" id="aue" type="email" placeholder="Email" autocomplete="email" required><input class="inp" id="aup" type="password" placeholder="Password (6+ characters)" minlength="6" autocomplete="'+(authMode==='in'?'current-password':'new-password')+'" required>'+(authMode==='in'?'':'<label class="agree"><input type="checkbox" id="auok" required><span>I am 18 or older and agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. I will use My Senior Resident in line with my question bank\'s own terms.</span></label>')+'<p class="er" id="auerr"></p><button class="btn wide" type="submit">'+(authMode==='in'?'Sign in':'Create account')+'</button></form>'
       + '<p class="muted sm consent">By continuing with Google you agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>'
+      + (authMode==='in' ? '<button type="button" class="lnk" data-act="forgot">Forgot password?</button>' : '')
       + '<button type="button" class="lnk" data-act="authsw">'+(authMode==='in'?'New here? Create an account':'Already have an account? Sign in')+'</button></section>';
   }
   h += planCardHTML();
@@ -589,6 +596,25 @@ document.addEventListener('click', function(e){
   e.preventDefault(); go(g.dataset.go);
 });
 stage.addEventListener('submit', async function(e){
+  if (e.target.id==='resetform'){
+    e.preventDefault();
+    var re = document.getElementById('rse').value.trim(), rer = document.getElementById('rserr'), rb = e.target.querySelector('button');
+    rb.disabled = true; rer.textContent = '';
+    var rr = await SR.resetPw(re);
+    rb.disabled = false;
+    if (rr.error && !/rate|seconds/i.test(rr.error.message)){ rer.textContent = rr.error.message; return; }
+    if (rr.error){ rer.textContent = 'Please wait a minute before asking for another link.'; return; }
+    resetSent = true; renderStage(); return;
+  }
+  if (e.target.id==='newpwform'){
+    e.preventDefault();
+    var np = document.getElementById('npw').value, ner = document.getElementById('npwerr'), nb = e.target.querySelector('button');
+    nb.disabled = true; ner.textContent = '';
+    var nr = await SR.newPw(np);
+    nb.disabled = false;
+    if (nr.error){ ner.textContent = /different/i.test(nr.error.message) ? 'Pick a password different from your old one.' : nr.error.message; return; }
+    SR.recovery = false; history.replaceState(null, '', location.pathname + location.search); view = 'coach'; renderAll(); return;
+  }
   if (e.target.id!=='authform') return;
   e.preventDefault();
   var em = document.getElementById('aue').value.trim(), pw = document.getElementById('aup').value, er = document.getElementById('auerr'), btn = e.target.querySelector('button');
@@ -652,6 +678,8 @@ stage.addEventListener('click', async function(e){
   if (act==='portal'){ openPortal(el); return; }
   if (act==='buy'){ buy(el.dataset.p); return; }
   if (act==='authsw'){ authMode = authMode==='in' ? 'up' : 'in'; renderStage(); return; }
+  if (act==='forgot'){ authMode = 'reset'; resetSent = false; renderStage(); return; }
+  if (act==='authin'){ authMode = 'in'; renderStage(); return; }
   if (act==='goext'){
     var gr = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function(x){ return ('0'+x.toString(16)).slice(-2); }).join('');
     window.__gRaw = gr; el.disabled = true; var ge = document.getElementById('auerr'); if (ge) ge.textContent = '';
@@ -758,7 +786,7 @@ window.addEventListener('message', async function(e){
 if (EMBED) document.documentElement.classList.add('embed');
 restore();
 var wasUser = null;
-SR.onAuth(function(){ if (SR.user && !wasUser && view==='account') view = 'coach'; wasUser = SR.user; loadPlan(); renderAll(); });
+SR.onAuth(function(){ if (SR.recovery && SR.user) view = 'account'; else if (SR.user && !wasUser && view==='account') view = 'coach'; wasUser = SR.user; loadPlan(); renderAll(); });
 renderAll();
 if (EMBED && window.parent !== window) window.parent.postMessage({ type:'sr-ready' }, '*');
 if (/[?&]paid=1/.test(location.search)){
