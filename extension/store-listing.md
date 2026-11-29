@@ -25,7 +25,8 @@ What it does
 - Builds a day-by-day study plan for your exam.
 
 How it works
-- Press Alt+S to open the side panel, then Alt+C (or "Coach this question") to coach the question you are on. Nothing is read until you ask.
+- Stuck on a question? Click "Coach this question" in the side panel.
+- It only reads the question when you click. Never on its own.
 - Works alongside the question bank you already use, or with a pasted question or screenshot.
 
 Free beta
