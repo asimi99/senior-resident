@@ -729,3 +729,19 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .hm .hm-cmph{margin:44px 0 12px;font-size:18px;text-transform:none;letter-spacing:0;color:var(--fg)}
 
 .hm-plan .pr .was{font-size:24px;font-weight:600;color:var(--muted);text-decoration-thickness:2px;margin-right:6px;vertical-align:middle}
+
+/* footer v3 */
+.hm .hm-foot{display:block;padding:34px 0 40px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+.hf-top{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.hf-brand{display:inline-flex;align-items:center;gap:10px;font-weight:700;color:var(--fg)!important;text-decoration:none;font-size:15px}
+.hf-brand svg{width:26px;height:26px}
+.hf-nav{display:flex;gap:26px;flex-wrap:wrap}
+.hm-foot .hf-nav a{color:var(--fg);text-decoration:none;font-weight:500}
+.hm-foot .hf-nav a:hover{text-decoration:underline}
+.hf-bot{display:flex;align-items:baseline;gap:8px 22px;flex-wrap:wrap;margin-top:26px;padding-top:18px;border-top:1px solid var(--line);font-size:13px}
+.hm-foot .hf-bot a{color:var(--muted);text-decoration:none}.hm-foot .hf-bot a:hover{color:var(--fg)}
+.hf-bot .hf-legal{margin-left:auto}
+.hf-bot .hf-legal summary{cursor:pointer;color:var(--muted)}
+.hf-bot .hf-legal[open]{flex-basis:100%;margin-left:0}
+.hf-bot .hf-legal p{max-width:760px;margin:8px 0 0;line-height:1.6}
+@media (max-width:640px){.hf-top{flex-direction:column;align-items:flex-start}.hf-nav{gap:18px}.hf-bot .hf-legal{margin-left:0}}
