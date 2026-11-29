@@ -54,14 +54,6 @@ function homeHTML(){
     + '<div><h3>Image occlusion built in</h3><p>Drop in a flow chart, an ECG or a diagram. Say what to hide, or let it box the labels for you.</p></div>'
     + '<div><h3>Your own words</h3><p>Cards are written fresh from your reasoning, not copied from your question bank, so they stay yours.</p></div></div></section>';
 
-  var faq = [['Does it just tell me the answer?', 'No. You make each decision and rule choices out until one is left. Then check it against your question bank.'],
-    ['Which question banks does it work with?', 'Any of them. My Senior Resident is independent and is not affiliated with or endorsed by any question bank or exam body.'],
-    ['What happens to my questions?', 'The question you are on is sent to the AI model to build that session, then kept in your own browser. It is not sold, shared or used to build a question database.'],
-    ['Does it work with Anki?', 'Yes. Install Anki and its free card-import add-on, and cards go straight into your deck. The setup steps are in the app.'],
-    ['Is it allowed by my question bank?', 'My Senior Resident is read only. It never clicks, answers or changes anything, never copies screens, and never stores or shares questions. Each bank sets its own rules, so check yours. You are responsible for following them.'],
-    ['Can it be wrong?', 'Yes. It is an AI study aid and it can make mistakes. When it disagrees with your question bank, trust the bank. It is not medical advice.'],
-    ['Can I cancel?', 'Yes, anytime, from Manage subscription in your account. You keep your plan until the end of the period you paid for.']];
-  h += '<section class="hm-sec" id="faq"><h2>Common questions</h2>' + faq.map(function(f){ return '<details class="hm-faq"><summary>' + f[0] + '</summary><p>' + f[1] + '</p></details>'; }).join('') + '</section>';
   h += '<section class="hm-sec" id="install"><h2>Add it to Chrome</h2><p class="hm-sub">Free from the Chrome Web Store. Works in Chrome, Edge, Brave and Arc on a computer.</p><div class="hm-two">'
     + '<div class="hm-box"><a class="btn" href="https://chromewebstore.google.com/detail/ekfkdeefejkgipmbbgkgnlnmopiibbpp" target="_blank" rel="noopener">Add to Chrome</a><ol><li>Click <b>Add to Chrome</b>, then <b>Add extension</b>.</li><li>Click the puzzle piece in the toolbar and pin <b>My Senior Resident</b>.</li><li>Open a question in your question bank and click the <b>My Senior Resident</b> tab on the right edge.</li><li>Click <b>Coach this question</b>.</li></ol></div>'
     + '<div class="hm-box"><h3>Send cards to Anki</h3><p class="muted">Optional. Cards go straight into your own Anki on this computer, never through our servers.</p><ol><li>Install desktop Anki (free, from the official Anki site).</li><li>In Anki, go to <b>Tools</b>, <b>Add-ons</b>, <b>Get Add-ons</b>.</li><li>Paste the code <code>2055492159</code> (the free card-import add-on) and restart Anki.</li><li>Keep Anki open while you study. The first time you make a card, Anki asks to allow My Senior Resident. Click <b>Yes</b>.</li></ol><p class="muted sm">Needs the Chrome extension. Anki is a trademark of its owner. My Senior Resident is not affiliated with Anki.</p></div>'
@@ -137,7 +129,7 @@ document.addEventListener('click', function(e){
 /* the portal. The website (home, how it works, pricing) is the static pages one level up. */
 if (location.hash === '#help') setTimeout(function(){ if (typeof openHelp === 'function') openHelp('fb'); }, 600);
 var HASHV = { exam:'exam', stats:'review', plan:'schedule', coach:'coach', try:'coach', signin:'account', signup:'account', account:'account' };
-var SITE_HASH = { how:'how.html', pricing:'pricing.html', plans:'pricing.html', faq:'how.html#faq', questions:'how.html', home:'' };
+var SITE_HASH = { how:'how.html', pricing:'pricing.html', plans:'pricing.html', faq:'how.html', questions:'how.html', home:'' };
 if (!EMBED){
   var h0 = location.hash.slice(1);
   if (SITE_HASH[h0] !== undefined) location.replace('../' + SITE_HASH[h0]);
