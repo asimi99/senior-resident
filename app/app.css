@@ -745,3 +745,10 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .hf-bot .hf-legal[open]{flex-basis:100%;margin-left:0}
 .hf-bot .hf-legal p{max-width:760px;margin:8px 0 0;line-height:1.6}
 @media (max-width:640px){.hf-top{flex-direction:column;align-items:flex-start}.hf-nav{gap:18px}.hf-bot .hf-legal{margin-left:0}}
+
+.hf-top{align-items:flex-start}
+.hf-cols{display:flex;gap:48px;flex-wrap:wrap}
+.hf-cols div{display:flex;flex-direction:column;gap:6px}
+.hf-cols b{color:var(--fg);font-size:13.5px;margin-bottom:2px}
+.hm-foot .hf-cols a{color:var(--muted);text-decoration:none}.hm-foot .hf-cols a:hover{color:var(--fg)}
+@media (max-width:640px){.hf-cols{gap:32px}}
