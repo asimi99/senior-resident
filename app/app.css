@@ -752,3 +752,26 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .hf-cols b{color:var(--fg);font-size:13.5px;margin-bottom:2px}
 .hm-foot .hf-cols a{color:var(--muted);text-decoration:none}.hm-foot .hf-cols a:hover{color:var(--fg)}
 @media (max-width:640px){.hf-cols{gap:32px}}
+/* site and web app palette: cream and olive (the side panel keeps its own colour themes) */
+html:not(.embed){
+  --bg:#f7f3e9; --surface:#fffdf7; --raised:#f0ebdd; --fg:#262a1f; --muted:#6c6b5d; --line:#e3dbc8;
+  --brand:#4f5d2f; --brand-2:#64743d; --brand-ink:#3e4a24; --brand-soft:#ebe8d3; --brand-fg:#fffdf7;
+  --shadow:0 1px 2px rgba(60,58,40,.05),0 4px 16px rgba(60,58,40,.06);
+}
+html:not(.embed) .hm h1 em{color:var(--brand)}
+html:not(.embed) .hm-mock{box-shadow:0 30px 70px rgba(60,58,40,.16)}
+html:not(.embed) .hm-plan.pro{box-shadow:0 18px 44px rgba(60,58,40,.14)}
+
+
+/* footer v4 */
+.hf4{display:grid;grid-template-columns:2fr 1fr 1fr;gap:32px;align-items:start}
+.hf4-brand p{margin:10px 0 0;max-width:34ch;line-height:1.6}
+.hf4-col{display:flex;flex-direction:column;gap:7px}
+.hf4-col b{color:var(--fg);font-size:13.5px;margin-bottom:2px}
+.hm-foot .hf4-col a{color:var(--muted);text-decoration:none}.hm-foot .hf4-col a:hover{color:var(--fg)}
+.hf4-fine{display:flex;gap:8px 22px;flex-wrap:wrap;align-items:baseline;margin-top:30px;font-size:12.5px}
+.hf4-fine .hf-legal summary{cursor:pointer}
+.hf4-fine .hf-legal[open]{flex-basis:100%}
+.hf4-fine .hf-legal p{max-width:760px;margin:8px 0 0;line-height:1.6}
+@media (max-width:640px){.hf4{grid-template-columns:1fr 1fr}.hf4-brand{grid-column:1/-1}}
+html:not(.embed) .hm-plan li svg,html:not(.embed) .hm-cmpt .y svg{color:var(--brand)}

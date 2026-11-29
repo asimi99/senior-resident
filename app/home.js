@@ -122,10 +122,11 @@ function homeHTML(){
 
     if (!C.BETA) h += vidHTML('../assets/pricing.mp4?v=2', '../assets/pricing-poster.jpg?v=2', 'What each plan gets you', '');
   }
-  h += '<footer class="hm-foot"><div class="hf-top"><a class="hf-brand" href="../">' + IC.logo + '<span>My Senior Resident</span></a>'
-    + '<div class="hf-cols"><div><b>Legal</b><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div><div><b>Contact</b><a href="mailto:hello@myseniorresident.com">hello@myseniorresident.com</a></div></div></div>'
-    + '<div class="hf-bot"><span>© 2026 My Senior Resident</span>'
-    + '<details class="hf-legal"><summary>Disclaimers</summary><p>A study aid for students. Not medical advice. My Senior Resident is an independent product and is not affiliated with, endorsed by or sponsored by any question bank, publisher, flashcard app, medical school or exam body. All trademarks belong to their owners. You are responsible for following the terms of any service you use it with. My Senior Resident never copies, stores or shares question bank content.</p></details></div></footer>';
+  h += '<footer class="hm-foot"><div class="hf4">'
+    + '<div class="hf4-brand"><a class="hf-brand" href="../">' + IC.logo + '<span>My Senior Resident</span></a><p>A reasoning coach for board-style questions. Built in Winnipeg.</p></div>'
+    + '<div class="hf4-col"><b>Legal</b><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>'
+    + '<div class="hf4-col"><b>Contact</b><a href="../support.html">Support</a><a href="mailto:hello@myseniorresident.com">hello@myseniorresident.com</a></div></div>'
+    + '<div class="hf4-fine"><span>© 2026 My Senior Resident</span><details class="hf-legal"><summary>Disclaimers</summary><p>A study aid for students. Not medical advice. My Senior Resident is an independent product and is not affiliated with, endorsed by or sponsored by any question bank, publisher, flashcard app, medical school or exam body. All trademarks belong to their owners. You are responsible for following the terms of any service you use it with. My Senior Resident never copies, stores or shares question bank content.</p></details></div></footer>';
   return h + '</div>';
 }
 function homeGo(where){
