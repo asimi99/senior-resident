@@ -122,12 +122,10 @@ function homeHTML(){
 
     if (!C.BETA) h += vidHTML('../assets/pricing.mp4?v=2', '../assets/pricing-poster.jpg?v=2', 'What each plan gets you', '');
   }
-  h += '<footer class="hm-foot"><div class="hf-grid">'
-    + '<div><b>My Senior Resident</b><p>A reasoning coach for board-style questions, built in Winnipeg by a medical student.</p></div>'
-    + '<div><b>Help</b><p><a href="../support.html">Support</a><br><a href="../app/#help">Send us a message</a><br>hello@myseniorresident.com</p></div>'
-    + '<div><b>Product</b><p><a href="../how.html">How it works</a><br><a href="../pricing.html">' + (C.BETA ? 'Free beta' : 'Pricing') + '</a><br><a href="../app/#try">Try it free</a></p><b class="hf-b2">Legal</b><p><a href="../privacy.html" target="_blank" rel="noopener">Privacy</a><br><a href="../terms.html" target="_blank" rel="noopener">Terms</a></p></div>'
-    + '</div><details class="hf-legal"><summary>Disclaimers</summary><p>A study aid for students. Not medical advice. My Senior Resident is an independent product and is not affiliated with, endorsed by or sponsored by any question bank, publisher, flashcard app, medical school or exam body. All trademarks belong to their owners. You are responsible for following the terms of any service you use it with. My Senior Resident never copies, stores or shares question bank content.</p></details>'
-    + '<p class="hf-copy">© 2026 My Senior Resident</p></footer>';
+  h += '<footer class="hm-foot"><div class="hf-top"><a class="hf-brand" href="../">' + IC.logo + '<span>My Senior Resident</span></a>'
+    + '<nav class="hf-nav"><a href="../how.html">How it works</a><a href="../pricing.html">' + (C.BETA ? 'Free beta' : 'Pricing') + '</a><a href="../support.html">Support</a><a href="../app/#help">Contact</a></nav></div>'
+    + '<div class="hf-bot"><span>© 2026 My Senior Resident</span><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="mailto:hello@myseniorresident.com">hello@myseniorresident.com</a>'
+    + '<details class="hf-legal"><summary>Disclaimers</summary><p>A study aid for students. Not medical advice. My Senior Resident is an independent product and is not affiliated with, endorsed by or sponsored by any question bank, publisher, flashcard app, medical school or exam body. All trademarks belong to their owners. You are responsible for following the terms of any service you use it with. My Senior Resident never copies, stores or shares question bank content.</p></details></div></footer>';
   return h + '</div>';
 }
 function homeGo(where){
