@@ -76,13 +76,16 @@ var SR = { sb:null, user:null, ready:false, listeners:[] };
 (function(){
   if (!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && window.supabase)) return;
   SR.ready = true;
+  SR.recovery = /type=recovery/.test(location.hash);
   SR.sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth:{ persistSession:true, detectSessionInUrl:true } });
   function fire(){ SR.listeners.forEach(function(f){ try { f(SR.user); } catch(e){} }); }
   SR.sb.auth.getSession().then(function(r){ SR.user = r.data.session ? r.data.session.user : null; fire(); });
-  SR.sb.auth.onAuthStateChange(function(_e, s){ var was = SR.user && SR.user.id; SR.user = s ? s.user : null; if ((SR.user && SR.user.id) !== was) fire(); });
+  SR.sb.auth.onAuthStateChange(function(_e, s){ if (_e === 'PASSWORD_RECOVERY') SR.recovery = true; var was = SR.user && SR.user.id; SR.user = s ? s.user : null; if ((SR.user && SR.user.id) !== was) fire(); });
 })();
 SR.onAuth = function(f){ SR.listeners.push(f); };
 SR.token = async function(){ if (!SR.sb) return null; var r = await SR.sb.auth.getSession(); return r.data.session ? r.data.session.access_token : null; };
+SR.resetPw = function(email){ return SR.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/app/' }); };
+SR.newPw = function(pw){ return SR.sb.auth.updateUser({ password: pw }); };
 SR.signIn = function(email, pw){ return SR.sb.auth.signInWithPassword({ email:email, password:pw }); };
 SR.TERMS_VERSION = '2026-11-26';
 /* Known throwaway inbox services. They can still sign up, but the server gives them the signed-out allowance only. */
