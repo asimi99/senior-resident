@@ -1,7 +1,7 @@
 var panelPort = null, wantGrab = false, bgBusy = '', bgReady = '';
 
 /* Per-site switch, published at SITES_URL: auto, manual (only on a click) or off. Lets a site be turned off for everyone without an update. */
-var SITES_URL = 'https://asimi99.github.io/senior-resident/sites.json';
+var SITES_URL = 'https://myseniorresident.com/sites.json';
 async function sites(){
   var r = await chrome.storage.local.get({ sites: null, sitesAt: 0 });
   if (Date.now() - r.sitesAt > 3 * 3600 * 1000){

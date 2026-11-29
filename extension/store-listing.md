@@ -1,6 +1,6 @@
 # Chrome Web Store listing: My Senior Resident
 
-Paste these into the Chrome Web Store Developer Dashboard. Free beta version (no prices, no question bank names). Site: https://asimi99.github.io/senior-resident/
+Paste these into the Chrome Web Store Developer Dashboard. Free beta version (no prices, no question bank names). Site: https://myseniorresident.com/
 
 ## Store listing tab
 
@@ -39,9 +39,9 @@ Your data
 
 My Senior Resident is a study aid, not medical advice. It is an independent product and is not affiliated with, endorsed by or sponsored by any question bank, publisher, flashcard app, medical school or exam body. You are responsible for following the terms of any service you use it with.
 
-**Website:** https://asimi99.github.io/senior-resident/
-**Support:** https://asimi99.github.io/senior-resident/app/#help
-**Privacy policy:** https://asimi99.github.io/senior-resident/privacy.html
+**Website:** https://myseniorresident.com/
+**Support:** https://myseniorresident.com/app/#help
+**Privacy policy:** https://myseniorresident.com/privacy.html
 
 ## Graphics needed
 - Icon 128x128: extension/senior-resident/icon128.png (done)
@@ -88,5 +88,5 @@ Coach a medical student through the practice question they are viewing, one reas
 
 ## Before submitting
 1. Developer account: one-time US$5 fee at https://chrome.google.com/webstore/devconsole (sign in with the Google account that should own the listing).
-2. Upload extension/senior-resident.zip (version 1.0.25).
+2. Upload extension/senior-resident.zip (version 1.0.26).
 3. Review usually takes a few days. Broad host permissions can add time.
