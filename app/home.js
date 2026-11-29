@@ -5,7 +5,7 @@ var SR_CHECKED = false;
 SR.onAuth(function(){ SR_CHECKED = true; });
 if (!SR.ready) SR_CHECKED = true;
 
-var SITE_PAGES = ['home','how','pricing'];
+var SITE_PAGES = ['home','how','pricing','support'];
 function sitePage(){ return !EMBED && SITE_PAGES.indexOf(view) >= 0 ? view : ''; }
 function showHome(){ return !!sitePage(); }
 function homeTool(){ return !!SR.user || !!lsGet('sr_try', false); }
@@ -13,20 +13,29 @@ var CK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-widt
 function li(a){ return '<ul>' + a.map(function(x){ return '<li>' + CK + '<span>' + x + '</span></li>'; }).join('') + '</ul>'; }
 function vidHTML(src, poster, title, sub){
   return '<section class="hm-sec hm-vid"><div class="hm-vidhd"><h2>' + title + '</h2>' + (sub ? '<p class="hm-sub">' + sub + '</p>' : '') + '</div>'
-    + '<div class="hm-video"><video controls playsinline preload="none" poster="' + poster + '" src="' + src + '"></video></div></section>';
+    + '<div class="hm-video" data-vid><video playsinline muted preload="metadata" poster="' + poster + '" src="' + src + '"></video><button type="button" class="vplay" aria-label="Play video"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button><button type="button" class="vsound" aria-label="Turn sound on">Tap for sound</button></div></section>';
+}
+function setupCardsHTML(){
+  return '<div class="sp-grid">'
+    + '<div class="sp-card"><h3>Install the extension</h3><p class="sub">Chrome, Edge, Brave or Arc on a computer</p><ol class="sp-steps">'
+    + '<li>Open it on the Chrome Web Store</li><li>Click <b>Add to Chrome</b></li><li>Pin it from the puzzle piece in your toolbar</li><li>Open a question and click <b>Coach this question</b></li></ol>'
+    + '<a class="btn" href="https://chromewebstore.google.com/detail/ekfkdeefejkgipmbbgkgnlnmopiibbpp" target="_blank" rel="noopener">Add to Chrome</a></div>'
+    + '<div class="sp-card"><h3>Connect Anki</h3><p class="sub">Optional. Cards go straight to your own Anki</p><ol class="sp-steps">'
+    + '<li>Install desktop Anki</li><li>In Anki, open <b>Tools</b>, <b>Add-ons</b>, <b>Get Add-ons</b></li><li>Paste <code>2055492159</code> and restart Anki</li><li>Keep Anki open and click <b>Yes</b> the first time</li></ol>'
+    + '<p class="fine">Anki is a trademark of its owner. Not affiliated with Anki.</p></div></div>';
 }
 function homeHTML(){
   if (!SR_CHECKED) return '';
   var C = CFG, pg = sitePage(), h = '<div class="hm">';
   if (pg === 'home'){
-    h += '<section class="hm-hero"><div><p class="hm-eye">' + (C.BETA ? '<span class="hm-beta">Free beta</span> ' : '') + 'Reasoning coach for board-style questions</p>'
-      + '<h1>Stop guessing answers. <em>Learn to read the stem.</em></h1>'
-      + '<p class="hm-lede">My Senior Resident sits beside your question bank and walks you to the answer one decision at a time, the way a good senior does on the wards.</p>'
-      + '<div class="hm-cta"><button type="button" class="btn" data-go="new">' + (SR.user ? 'Coach a question' : 'Try a question free') + '</button><button type="button" class="btn ghost" data-go="schedule">Build a study plan</button>' + (SR.user ? '' : '<button type="button" class="btn ghost" data-hm="signin">Sign in</button>') + '</div>'
-      + '<p class="hm-fine">' + (C.BETA ? 'Free during beta.' : 'Free to start.') + ' A Chrome side panel and this web app. Works with any question bank, PDF, screenshot or pasted question.</p></div>'
-      + '<div class="hm-mock" aria-hidden="true"><div class="q"><span class="bar2">Question 14 of 20</span>'
+    h += '<section class="hm-hero"><div>' + (C.BETA ? '<p class="hm-eye"><span class="hm-beta">Free beta</span></p>' : '')
+      + '<h1>Get it right. <em>Know why.</em></h1>'
+      + '<p class="hm-lede">A senior resident beside your question bank. One decision at a time, until the answer is yours.</p>'
+      + '<p class="hm-fine">Works with any question bank, PDF or screenshot.</p></div>'
+      + '<div class="hm-mock anim" aria-hidden="true"><div class="q"><span class="bar2">Question 14 of 20</span>'
     + '<p>A 19-year-old man has 18 hours of abdominal pain that <mark>began near the umbilicus and moved to the right lower quadrant</mark>. Temperature is 38.6&deg;C. There is <mark>guarding and rebound</mark> at McBurney point.</p>'
-    + '<p>Which of the following is the most likely diagnosis?</p><ol><li>Mesenteric adenitis</li><li>Acute appendicitis</li><li class="out">Gastroenteritis</li><li class="out">Kidney stone</li></ol></div>'
+    + '<p>Which of the following is the most likely diagnosis?</p><ol><li>Mesenteric adenitis</li><li>Acute appendicitis</li><li class="out">Gastroenteritis</li><li class="out">Kidney stone</li></ol>'
+    + '<span class="edge">' + IC.logo + '</span><span class="cur"></span></div>'
     + '<div class="p"><div class="ph">' + IC.logo + 'My Senior Resident<span>Step 1 of 4</span></div><div class="pb"><div class="prog"><i class="n"></i><i></i><i></i><i></i></div>'
     + '<div class="cd"><div class="st">Step 1 <b>Key finding</b></div><h4>The pain began at the umbilicus, then moved to the right lower quadrant. What does the move mean?</h4>'
     + '<div class="o"><kbd>A</kbd>It is spreading across the abdomen</div><div class="o g"><kbd>B</kbd>The lining over one spot is now irritated</div><div class="o"><kbd>C</kbd>It is referred from the ureter</div>'
@@ -36,8 +45,7 @@ function homeHTML(){
       + '<div><h3>How it works</h3><p>It reads your question, you make each decision, and you keep the rule.</p><button type="button" class="lnk" data-go="how">See how it works</button></div>'
       + '<div><h3>Anki cards in one tap</h3><p>Every rule you learn becomes a card in your own deck, image occlusion included. No copying, no formatting.</p><button type="button" class="lnk" data-go="how">See Anki cards</button></div>'
       + '<div><h3>Study plan</h3><p>Your exam, your question bank, your date. A day-by-day plan ordered by yield, with daily check-ins.</p><button type="button" class="lnk" data-go="schedule">Build yours</button></div>'
-      + (C.BETA ? '<div><h3>Free beta</h3><p>Every feature is free while we test it. Send feedback to unlock more questions and lock in founding-member pricing.</p><button type="button" class="lnk" data-go="pricing">How the beta works</button></div>'
-        : '<div><h3>Pricing</h3><p>Free to start. Resident is $' + C.PRICE_MONTH + ' a month with a 7-day free trial.</p><button type="button" class="lnk" data-go="pricing">Compare plans</button></div>') + '</div></section>';
+      + '</div></section>';
   } else if (pg === 'how'){
   h += '<section class="hm-sec hm-first" id="how"><h2>You answer the question. It makes sure you know why.</h2><p class="hm-sub">Sometimes a miss is a knowledge gap. Sometimes it is a clue you read past. My Senior Resident trains both.</p>'
     + '<div class="hm-steps"><div><h3>It reads your question</h3><p>Open a question in your bank and it picks up the stem, the choices and the images. Or drop in a screenshot.</p></div>'
@@ -54,19 +62,26 @@ function homeHTML(){
     + '<div><h3>Image occlusion built in</h3><p>Drop in a flow chart, an ECG or a diagram. Say what to hide, or let it box the labels for you.</p></div>'
     + '<div><h3>Your own words</h3><p>Cards are written fresh from your reasoning, not copied from your question bank, so they stay yours.</p></div></div></section>';
 
-  h += '<section class="hm-sec" id="install"><h2>Add it to Chrome</h2><p class="hm-sub">Free from the Chrome Web Store. Works in Chrome, Edge, Brave and Arc on a computer.</p><div class="hm-two">'
-    + '<div class="hm-box"><a class="btn" href="https://chromewebstore.google.com/detail/ekfkdeefejkgipmbbgkgnlnmopiibbpp" target="_blank" rel="noopener">Add to Chrome</a><ol><li>Click <b>Add to Chrome</b>, then <b>Add extension</b>.</li><li>Click the puzzle piece in the toolbar and pin <b>My Senior Resident</b>.</li><li>Open a question in your question bank and click the <b>My Senior Resident</b> tab on the right edge.</li><li>Click <b>Coach this question</b>.</li></ol></div>'
-    + '<div class="hm-box"><h3>Send cards to Anki</h3><p class="muted">Optional. Cards go straight into your own Anki on this computer, never through our servers.</p><ol><li>Install desktop Anki (free, from the official Anki site).</li><li>In Anki, go to <b>Tools</b>, <b>Add-ons</b>, <b>Get Add-ons</b>.</li><li>Paste the code <code>2055492159</code> (the free card-import add-on) and restart Anki.</li><li>Keep Anki open while you study. The first time you make a card, Anki asks to allow My Senior Resident. Click <b>Yes</b>.</li></ol><p class="muted sm">Needs the Chrome extension. Anki is a trademark of its owner. My Senior Resident is not affiliated with Anki.</p></div>'
-    + '<div class="hm-box"><h3>No extension? No problem</h3><p class="muted">On a phone, tablet or locked-down computer, use it right here. Paste a question or drop in a screenshot.</p><button type="button" class="btn ghost" data-hm="try">Try a question here</button></div></div></section>';
+  h += '<section class="hm-sec" id="install"><h2>Get set up</h2><p class="hm-sub">Two minutes. No extension? <a href="../app/#try">Use it on the web</a>.</p>' + setupCardsHTML() + '</section>';
 
 
+  } else if (pg === 'support'){
+  h += '<section class="hm-sec hm-first" id="setup"><h2>Support</h2><p class="hm-sub">Get set up, fix a problem, or reach us.</p>' + setupCardsHTML() + '</section>'
+    + '<section class="hm-sec" id="fix"><h2>Quick fixes</h2><div class="sp-fix">'
+    + '<div><b>No tab on the page</b>Refresh the question page once after installing.</div>'
+    + '<div><b>Coach does nothing</b>Open the question itself, then click again.</div>'
+    + '<div><b>Cards not in Anki</b>Open desktop Anki and click Yes when it asks.</div>'
+    + '<div><b>Can not sign in</b>Use Forgot password on the sign-in screen.</div></div></section>'
+    + '<section class="hm-sec" id="contact"><div class="sp-contact"><span>Still stuck?</span><a class="btn" href="../app/#help">Send us a message</a><span>or email hello@myseniorresident.com</span></div></section>';
   } else if (pg === 'pricing' && C.BETA){
-  h += '<section class="hm-sec hm-first" id="plans"><h2>Free beta</h2><p class="hm-sub">My Senior Resident is in free beta testing. Nothing to pay and no card needed. Tell us what works and what does not, and help shape what it becomes.</p>'
+  var later = function(p){ return '<div class="pr">Free <small>in beta</small></div><p class="later">$' + p + ' a month after the beta</p>'; };
+  h += '<section class="hm-sec hm-first" id="plans"><h2>Free during beta</h2><p class="hm-sub">Every tester gets Chief, our top plan, free while we test. No card needed. Prices in ' + esc(C.CURRENCY) + ' start after the beta.</p>'
     + '<div class="hm-plans">'
-    + '<div class="hm-plan pro"><span class="tag">Open to every tester</span><h3>Every feature</h3><p class="pk">Nothing locked behind a plan</p>' + li(['The coach at every level, Guided to Hardest', 'Narrowing from your cross-outs', 'Page the attending', 'One tap Anki cards and image occlusion', 'Exam mode: any PDF becomes a timed exam', 'Study plan with daily check-ins', 'Reasoning profile: where you lose points']) + '<button type="button" class="btn wide" data-hm="try">Try a question</button></div>'
-    + '<div class="hm-plan"><h3>Questions grow with feedback</h3><p class="pk">A daily allowance that rises as you help</p>' + li(['Every tester starts with ' + (C.BETA_DAILY||5) + ' coached questions a day', 'Each feedback note of a couple of sentences unlocks ' + (C.BETA_PER_FEEDBACK||5) + ' more a day, up to ' + ((C.BETA_DAILY||5)+(C.BETA_MAX_BONUS||35)) + ' a day', 'Tell us what worked, report a bug or ask for a feature', 'Follow-up questions to the attending do not count']) + '<button type="button" class="btn ghost wide" data-hm="help">Send feedback</button></div>'
-    + '<div class="hm-plan"><h3>Founding members</h3><p class="pk">For the people who test it first</p>' + li(['Paid plans come after the beta', 'Early testers who give feedback get founding-member pricing', 'You will hear from us well before anything changes', 'No charge without you choosing a plan']) + '<button type="button" class="btn ghost wide" data-hm="signup">Join the beta</button></div></div>'
-    + '<p class="hm-legal">The beta is free. Features, limits and the way questions are unlocked may change while we test. Paid plans and prices will be announced before they start, and nobody is moved onto a paid plan automatically.</p></section>';
+    + '<div class="hm-plan"><h3>Free</h3><p class="pk">Try the coach</p><div class="pr">$0</div><p class="later">Always free</p>' + li([C.FREE_DAILY + ' questions a day', 'Guided and Harder levels', 'Study plan with daily check-ins', 'Works with any question bank']) + '<button type="button" class="btn ghost wide" data-hm="try">Try a question</button></div>'
+    + '<div class="hm-plan"><h3>Resident</h3><p class="pk">Your coach for every block</p>' + later(C.PRICE_MONTH) + li(['Up to ' + C.PRO_DAILY + ' questions a day', 'Hardest level and narrowing from your cross-outs', 'Page the attending', 'One tap Anki cards and image occlusion']) + '<button type="button" class="btn ghost wide" data-hm="signup">Join the beta</button></div>'
+    + '<div class="hm-plan pro"><span class="tag">Your beta plan</span><h3>Chief</h3><p class="pk">Everything, plus exams from your PDFs</p>' + later(C.PRICE_FELLOW || 30) + li(['Everything in Resident', 'Exam mode: any PDF becomes a timed exam', 'Second chance review', 'Image occlusion boxed for you by AI', 'Question ID on your Anki cards']) + '<button type="button" class="btn wide" data-hm="signup">Join the beta</button></div></div>'
+    + '<div class="hm-note"><b>How beta questions work.</b> Start with ' + (C.BETA_DAILY||5) + ' coached questions a day. Each feedback note adds ' + (C.BETA_PER_FEEDBACK||5) + ' more a day, up to ' + ((C.BETA_DAILY||5)+(C.BETA_MAX_BONUS||35)) + '. Testers who give feedback get founding-member pricing when paid plans start.</div>'
+    + '<p class="hm-legal">Features, limits and prices may change before launch. Nobody is moved onto a paid plan automatically.</p></section>';
   } else if (pg === 'pricing'){
   h += '<section class="hm-sec hm-first" id="plans"><h2>Pricing</h2><p class="hm-sub">Start free. Move up when it is part of your routine. Prices in ' + esc(C.CURRENCY) + '.</p>'
     + '<div class="hm-plans">'
@@ -103,10 +118,9 @@ function homeHTML(){
     if (!C.BETA) h += vidHTML('../assets/pricing.mp4?v=2', '../assets/pricing-poster.jpg?v=2', 'What each plan gets you', '');
   }
   h += '<footer class="hm-foot"><div class="hf-grid">'
-    + '<div><b>My Senior Resident</b><p>A reasoning coach for board-style questions, built in Winnipeg by a medical student who wanted a senior resident beside him on every question.</p></div>'
-    + '<div><b>Contact</b><p><a href="../support.html">Support</a><br><a href="../app/#help">Send us a message</a><br>hello@myseniorresident.com<br>We reply within 24 hours.</p></div>'
-    + '<div><b>Product</b><p><a href="../how.html">How it works</a><br><a href="../pricing.html">' + (C.BETA ? 'Free beta' : 'Pricing') + '</a><br><a href="../app/#try">Try it free</a></p></div>'
-    + '<div><b>Legal</b><p><a href="../privacy.html" target="_blank" rel="noopener">Privacy</a><br><a href="../terms.html" target="_blank" rel="noopener">Terms</a></p></div>'
+    + '<div><b>My Senior Resident</b><p>A reasoning coach for board-style questions, built in Winnipeg by a medical student.</p></div>'
+    + '<div><b>Help</b><p><a href="../support.html">Support</a><br><a href="../app/#help">Send us a message</a><br>hello@myseniorresident.com</p></div>'
+    + '<div><b>Product</b><p><a href="../how.html">How it works</a><br><a href="../pricing.html">' + (C.BETA ? 'Free beta' : 'Pricing') + '</a><br><a href="../app/#try">Try it free</a></p><b class="hf-b2">Legal</b><p><a href="../privacy.html" target="_blank" rel="noopener">Privacy</a><br><a href="../terms.html" target="_blank" rel="noopener">Terms</a></p></div>'
     + '</div><details class="hf-legal"><summary>Disclaimers</summary><p>A study aid for students. Not medical advice. My Senior Resident is an independent product and is not affiliated with, endorsed by or sponsored by any question bank, publisher, flashcard app, medical school or exam body. All trademarks belong to their owners. You are responsible for following the terms of any service you use it with. My Senior Resident never copies, stores or shares question bank content.</p></details>'
     + '<p class="hf-copy">© 2026 My Senior Resident</p></footer>';
   return h + '</div>';

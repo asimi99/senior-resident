@@ -419,11 +419,11 @@ body.home .wrap{max-width:1120px}
 .hm-faq p{margin:8px 0 0;color:var(--muted);max-width:70ch}
 .hm-foot{display:flex;flex-wrap:wrap;gap:8px 20px;padding:30px 0 40px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
 .hm-foot{display:block}.hm-foot a{color:var(--muted)}.hm-foot a:hover{color:var(--fg)}
-.hf-grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:20px}.hf-grid b{color:var(--fg);font-size:13.5px}.hf-grid p{margin:6px 0 0;line-height:1.6}
+.hf-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:28px}.hf-b2{display:block;margin-top:18px}.hf-grid b{color:var(--fg);font-size:13.5px}.hf-grid p{margin:6px 0 0;line-height:1.6}
 @media (max-width:700px){.hf-grid{grid-template-columns:1fr 1fr}.hf-grid>div:first-child{grid-column:1/-1}}
 .hf-legal{margin-top:22px;font-size:12px}.hf-legal summary{cursor:pointer;color:var(--muted)}.hf-legal p{max-width:90ch;line-height:1.5;margin:8px 0 0}
 .hf-copy{font-size:12px;margin:14px 0 0}
-.hm-mock{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--surface);box-shadow:0 30px 70px rgba(20,23,28,.12);font-size:12.5px;line-height:1.45;color:#0f1f33}
+.hm-mock{overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--surface);box-shadow:0 30px 70px rgba(20,23,28,.12);font-size:12.5px;line-height:1.45;color:#0f1f33}
 .hm-mock .q{padding:16px 14px;border-right:1px solid #e5e7eb;background:#fafafa;display:flex;flex-direction:column;gap:9px;min-width:0}
 .hm-mock .bar2{font-size:10.5px;color:#5f6670;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
 .hm-mock .q p{margin:0;color:#3a4048}.hm-mock mark{background:#fff0b3;border-radius:2px;padding:0 1px;color:inherit}
@@ -674,3 +674,54 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .attvac p{margin:0;flex:1;min-width:180px;color:var(--muted)}
 .attvac p b{color:var(--fg)}
 .auth .ok{margin:0;color:var(--good);background:var(--good-soft);border-radius:10px;padding:10px 12px;font-size:14px}
+
+/* beta pricing */
+.hm-plan .later{margin:6px 0 0;color:var(--muted);font-size:13.5px}
+.hm-note{margin:22px auto 0;max-width:760px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 18px;font-size:14.5px;color:var(--muted);text-align:center}.hm-note b{color:var(--fg)}
+/* support page */
+.sp-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
+.sp-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:14px}
+.sp-card h3{margin:0;font-size:18px;text-transform:none;letter-spacing:0;color:var(--fg)}
+.sp-card .sub{margin:-8px 0 0;color:var(--muted);font-size:14px}
+.sp-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;counter-reset:sp}
+.sp-steps li{counter-increment:sp;position:relative;padding:2px 0 0 40px;min-height:28px;font-size:15px;line-height:1.5}
+.sp-steps li::before{content:counter(sp);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--brand-soft);color:var(--brand);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+.sp-steps code{background:var(--brand-soft);border-radius:6px;padding:1px 6px;font-size:.92em}
+.sp-card .btn{align-self:flex-start;margin-top:auto}
+.sp-card .fine{margin:0;color:var(--muted);font-size:12.5px}
+.sp-fix{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sp-fix div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;font-size:14.5px;color:var(--muted)}
+.sp-fix b{display:block;color:var(--fg);margin-bottom:4px;font-size:15px}
+.sp-contact{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:15px}
+@media (max-width:760px){.sp-grid,.sp-fix{grid-template-columns:1fr}}
+
+/* home video player */
+.hm-video{cursor:pointer}
+.hm-video .vplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:76px;height:76px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#14171c;display:grid;place-items:center;box-shadow:0 10px 30px rgba(0,0,0,.25);cursor:pointer;transition:transform .15s,opacity .2s}
+.hm-video .vplay svg{margin-left:4px}
+.hm-video:hover .vplay{transform:translate(-50%,-50%) scale(1.06)}
+.hm-video.playing .vplay{opacity:0;pointer-events:none}
+.hm-video .vsound{position:absolute;right:14px;top:14px;border:0;border-radius:99px;background:rgba(20,23,28,.78);color:#fff;font:600 13px var(--font);padding:7px 13px;cursor:pointer;display:none}
+.hm-video.playing.muted .vsound{display:block}
+/* hero: minimal */
+.hm-hero h1{font-size:clamp(40px,5.4vw,64px)}
+.hm-hero .hm-lede{margin-bottom:14px}
+/* hero mock: the extension opening */
+.hm-mock.anim{position:relative}
+.hm-mock.anim .q{border-right:0}
+.hm-mock.anim .p{animation:mkpanel 9s infinite ease-in-out;border-left:1px solid #e5e7eb}
+.hm-mock.anim .edge{position:absolute;right:-1px;z-index:2;top:44%;width:26px;height:44px;border-radius:9px 0 0 9px;background:#14171c;display:grid;place-items:center;animation:mkedge 9s infinite}
+.hm-mock.anim .edge svg{width:16px;height:16px}
+.hm-mock.anim .cur{position:absolute;width:14px;height:14px;border-radius:50%;background:rgba(20,23,28,.25);border:2px solid #14171c;right:40%;top:85%;animation:mkcur 9s infinite ease-in-out;pointer-events:none}
+.hm-mock.anim .o.g{animation:mkpick 9s infinite}
+.hm-mock.anim .fbk{animation:mkfb 9s infinite}
+@keyframes mkpanel{0%,20%{transform:translateX(102%)}30%,92%{transform:translateX(0)}100%{transform:translateX(102%)}}
+@keyframes mkedge{0%,20%{opacity:1}24%,96%{opacity:0}100%{opacity:1}}
+@keyframes mkcur{0%{right:40%;top:85%;opacity:0}6%{opacity:1}16%{right:6px;top:47%;transform:scale(1)}19%{transform:scale(.7)}22%{transform:scale(1);opacity:1}26%,100%{opacity:0;right:6px;top:47%}}
+@keyframes mkpick{0%,52%{border-color:#e5e7eb;background:#f7f7f8}56%,100%{border-color:#1b7f4d;background:#e2f4ea}}
+@keyframes mkfb{0%,58%{opacity:0}64%,100%{opacity:1}}
+.hm-mock.anim .o.g kbd{animation:mkkbd 9s infinite}
+@keyframes mkkbd{0%,52%{background:#fff;color:#5f6670;border-color:#e5e7eb}56%,100%{background:#1b7f4d;color:#fff;border-color:transparent}}
+@media (prefers-reduced-motion:reduce){.hm-mock.anim,.hm-mock.anim *{animation:none!important}.hm-mock.anim{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}.hm-mock.anim .p{opacity:1}.hm-mock.anim .edge,.hm-mock.anim .cur{display:none}}
+@media (max-width:560px){.hm-mock.anim{grid-template-columns:1fr;animation:none}.hm-mock.anim .p{opacity:1;animation:none}.hm-mock.anim .edge,.hm-mock.anim .cur{display:none}}
+

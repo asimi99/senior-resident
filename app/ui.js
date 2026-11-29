@@ -550,7 +550,7 @@ function morph(root, html){
     while (ac.length > bc.length) a.removeChild(a.lastChild);
   }
 }
-var SITE_URL = { home:'../', how:'../how.html', pricing:'../pricing.html' };
+var SITE_URL = { home:'../', how:'../how.html', pricing:'../pricing.html', support:'../support.html' };
 function renderAll(){ renderTop(); renderStage(); }
 function go(v){
   if (!EMBED && SITE_URL[v] !== undefined){ location.href = SITE_URL[v]; return; }
