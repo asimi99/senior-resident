@@ -17,7 +17,7 @@ function vidHTML(src, poster, title, sub){
 }
 function setupCardsHTML(){
   return '<div class="sp-grid">'
-    + '<div class="sp-card"><h3>Install the extension</h3><p class="sub">Chrome, Edge, Brave or Arc on a computer</p><ol class="sp-steps">'
+    + '<div class="sp-card"><h3>Install the Chrome extension</h3><p class="sub">Google Chrome on a computer</p><ol class="sp-steps">'
     + '<li>Open it on the Chrome Web Store</li><li>Click <b>Add to Chrome</b></li><li>Pin it from the puzzle piece in your toolbar</li><li>Open a question and click <b>Coach this question</b></li></ol>'
     + '<a class="btn" href="https://chromewebstore.google.com/detail/ekfkdeefejkgipmbbgkgnlnmopiibbpp" target="_blank" rel="noopener">Add to Chrome</a></div>'
     + '<div class="sp-card"><h3>Connect Anki</h3><p class="sub">Optional. Cards go straight to your own Anki</p><ol class="sp-steps">'
