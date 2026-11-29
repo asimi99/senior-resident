@@ -1,57 +1,65 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Support | My Senior Resident</title><link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Support | My Senior Resident</title>
+<meta name="description" content="Install My Senior Resident, connect Anki, fix common problems or contact us.">
+<meta property="og:title" content="My Senior Resident">
+<meta property="og:description" content="A reasoning coach for board-style questions. It walks you to the answer one decision at a time, turns what you learn into Anki cards, and builds your study plan.">
+<meta property="og:image" content="assets/promo-poster.jpg">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,600;1,8..60,600&display=swap">
+<link rel="stylesheet" href="app/app.css?v=83">
+<script>if(location.hash==='#how')location.replace('how.html');else if(/^#(pricing|plans)$/.test(location.hash))location.replace('pricing.html');else if(/^#(coach|plan|exam|stats|try|signin|signup)$/.test(location.hash))location.replace('app/'+location.hash);</script>
+</head>
+<body class="site home landing">
+<header class="top"><a class="brand" href="./"><svg viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b2f36"/><stop offset="1" stop-color="#0b0d10"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#lg)"/><path d="M25 11h14a3 3 0 0 1 3 3v8h8a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3h-8v8a3 3 0 0 1-3 3H25a3 3 0 0 1-3-3v-8h-8a3 3 0 0 1-3-3V25a3 3 0 0 1 3-3h8v-8a3 3 0 0 1 3-3z" fill="#fff"/><path d="M24 31l8-7 8 7M24 40l8-7 8 7" fill="none" stroke="#14171c" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>My Senior Resident</span></a>
+<nav class="sitetabs" aria-label="Site"><a href="./">Home</a><a href="how.html">How it works</a><a href="pricing.html">Free beta</a></nav><span class="spacer"></span>
+<nav class="lnav"><a class="btn ghost sm" href="app/#signin">Sign in</a><a class="btn sm" href="app/#try">Try it free</a></nav></header>
+<div class="wrap"><div id="stage"><div class="hm"><section class="hm-sec hm-first" id="setup"><h2>Support</h2><p class="hm-sub">Get set up, fix a problem, or reach us.</p><div class="sp-grid"><div class="sp-card"><h3>Install the extension</h3><p class="sub">Chrome, Edge, Brave or Arc on a computer</p><ol class="sp-steps"><li>Open it on the Chrome Web Store</li><li>Click <b>Add to Chrome</b></li><li>Pin it from the puzzle piece in your toolbar</li><li>Open a question and click <b>Coach this question</b></li></ol><a class="btn" href="https://chromewebstore.google.com/detail/ekfkdeefejkgipmbbgkgnlnmopiibbpp" target="_blank" rel="noopener">Add to Chrome</a></div><div class="sp-card"><h3>Connect Anki</h3><p class="sub">Optional. Cards go straight to your own Anki</p><ol class="sp-steps"><li>Install desktop Anki</li><li>In Anki, open <b>Tools</b>, <b>Add-ons</b>, <b>Get Add-ons</b></li><li>Paste <code>2055492159</code> and restart Anki</li><li>Keep Anki open and click <b>Yes</b> the first time</li></ol><p class="fine">Anki is a trademark of its owner. Not affiliated with Anki.</p></div></div></section><section class="hm-sec" id="fix"><h2>Quick fixes</h2><div class="sp-fix"><div><b>No tab on the page</b>Refresh the question page once after installing.</div><div><b>Coach does nothing</b>Open the question itself, then click again.</div><div><b>Cards not in Anki</b>Open desktop Anki and click Yes when it asks.</div><div><b>Can not sign in</b>Use Forgot password on the sign-in screen.</div></div></section><section class="hm-sec" id="contact"><div class="sp-contact"><span>Still stuck?</span><a class="btn" href="app/#help">Send us a message</a><span>or email hello@myseniorresident.com</span></div></section><footer class="hm-foot"><div class="hf-grid"><div><b>My Senior Resident</b><p>A reasoning coach for board-style questions, built in Winnipeg by a medical student.</p></div><div><b>Help</b><p><a href="support.html">Support</a><br><a href="app/#help">Send us a message</a><br>hello@myseniorresident.com</p></div><div><b>Product</b><p><a href="how.html">How it works</a><br><a href="pricing.html">Free beta</a><br><a href="app/#try">Try it free</a></p><b class="hf-b2">Legal</b><p><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><br><a href="terms.html" target="_blank" rel="noopener">Terms</a></p></div></div><details class="hf-legal"><summary>Disclaimers</summary><p>A study aid for students. Not medical advice. My Senior Resident is an independent product and is not affiliated with, endorsed by or sponsored by any question bank, publisher, flashcard app, medical school or exam body. All trademarks belong to their owners. You are responsible for following the terms of any service you use it with. My Senior Resident never copies, stores or shares question bank content.</p></details><p class="hf-copy">© 2026 My Senior Resident</p></footer></div></div></div>
+
+<div class="cm-back" id="cm" hidden><form class="cm" id="cmf" novalidate aria-labelledby="cmh">
+<button type="button" class="cm-x" data-cm-close aria-label="Close">&times;</button>
+<h2 id="cmh">Send us a message</h2><p class="cm-sub">We reply within 24 hours.</p>
+<label>What is it about?<select id="cmt"><option value="question">A question</option><option value="problem">Something is not working</option><option value="idea">An idea or feedback</option><option value="billing">Billing or my plan</option><option value="other">Other</option></select></label>
+<label>Your name<input id="cmn" autocomplete="name" maxlength="120"></label>
+<label>Your email<input id="cme" type="email" autocomplete="email" required maxlength="200" placeholder="So we can reply"></label>
+<label>Message<textarea id="cmm" rows="5" required maxlength="6000" placeholder="Tell us in your own words"></textarea></label>
+<p class="cm-err" id="cmerr" role="alert"></p>
+<div class="cm-row"><button type="button" class="btn ghost" data-cm-close>Cancel</button><button type="submit" class="btn" id="cms">Send</button></div>
+</form><div class="cm cm-done" id="cmdone" hidden><h2>Message sent</h2><p class="cm-sub">Thanks. We will reply to your email within 24 hours.</p><div class="cm-row"><button type="button" class="btn" data-cm-close>Done</button></div></div></div>
 <style>
-:root{--bg:#f6f8fc;--fg:#0f1f33;--muted:#56687e;--line:#dbe3ef;--brand:#1a5fb4}
-body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
-main{max-width:720px;margin:0 auto;padding:28px max(20px,env(safe-area-inset-right,0px)) 72px max(20px,env(safe-area-inset-left,0px))}
-.brand{display:inline-flex;align-items:center;gap:10px;font-weight:700;color:var(--fg);text-decoration:none;margin-bottom:28px}
-.brand img{width:28px;height:28px}
-h1{font-size:32px;letter-spacing:-.02em;line-height:1.15;margin:0 0 6px} h2{font-size:19px;margin:30px 0 6px}
-p,li{color:#2b3d53} .d{color:var(--muted);font-size:14.5px} a{color:var(--brand)} ul{padding-left:22px}
-</style><style>
-.toc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:18px 0 8px;font-size:15px}.toc ol{margin:6px 0 0;padding-left:20px;columns:2;column-gap:28px}h3{font-size:16px;margin:18px 0 4px}@media(max-width:600px){.toc ol{columns:1}}
-.box{background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:10px;padding:12px 16px;margin:14px 0}
-h2{scroll-margin-top:16px} table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0}td,th{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:#eef3fa}
-.tw{overflow-x:auto}
-</style></head><body><main>
-<a class="brand" href="./"><img src="assets/logo.svg" alt="">My Senior Resident</a>
-<h1>Support</h1>
-<p class="d">Get set up, fix a problem, or reach us.</p>
-<div class="toc"><b>Contents</b><ol>
-<li><a href="#install">Install the Chrome extension</a></li><li><a href="#anki">Send cards to Anki</a></li><li><a href="#web">No extension? Use the website</a></li><li><a href="#fix">Fix a problem</a></li><li><a href="#contact">Contact us</a></li></ol></div>
-
-<h2 id="install">Install the Chrome extension</h2>
-<p>Free from the Chrome Web Store. Works in Chrome, Edge, Brave and Arc on a computer.</p>
-<ol><li>Open <a href="https://chromewebstore.google.com/detail/ekfkdeefejkgipmbbgkgnlnmopiibbpp" target="_blank" rel="noopener">My Senior Resident on the Chrome Web Store</a>, click <b>Add to Chrome</b>, then <b>Add extension</b>.</li>
-<li>Click the puzzle piece in the toolbar and pin <b>My Senior Resident</b>.</li>
-<li>Open a question in your question bank and click the <b>My Senior Resident</b> tab on the right edge.</li>
-<li>Click <b>Coach this question</b>. It only reads the question when you click.</li></ol>
-
-<h2 id="anki">Send cards to Anki</h2>
-<p>Optional. Cards go straight into your own Anki on your computer, never through our servers. Needs the Chrome extension.</p>
-<ol><li>Install desktop Anki (free, from the official Anki site).</li>
-<li>In Anki, go to <b>Tools</b>, <b>Add-ons</b>, <b>Get Add-ons</b>.</li>
-<li>Paste the code <b>2055492159</b> (the free card-import add-on) and restart Anki.</li>
-<li>Keep Anki open while you study. The first time you make a card, Anki asks to allow My Senior Resident. Click <b>Yes</b>.</li></ol>
-<p class="d">Anki is a trademark of its owner. My Senior Resident is not affiliated with Anki.</p>
-
-<h2 id="web">No extension? Use the website</h2>
-<p>On a phone, tablet, Safari or a locked-down computer, open <a href="app/#try">the web app</a> and paste a question or drop in a screenshot.</p>
-
-<h2 id="fix">Fix a problem</h2>
-<h3>I do not see the My Senior Resident tab</h3>
-<ul><li>Refresh the question page once after installing.</li><li>Check the extension is pinned and turned on in the puzzle piece menu.</li><li>Use Chrome, Edge, Brave or Arc on a computer. Phones and Safari are not supported yet.</li></ul>
-<h3>Coach this question does nothing</h3>
-<ul><li>Open the question itself, not the results or review list.</li><li>Refresh the page and click again.</li></ul>
-<h3>Cards are not reaching Anki</h3>
-<ul><li>Make sure desktop Anki is open, not just AnkiWeb.</li><li>Check the add-on code above is installed, then restart Anki.</li><li>If Anki asks to allow My Senior Resident, click Yes. Until then, cards are saved in the app for export.</li></ul>
-<h3>It says my senior resident went home</h3>
-<p>You used today's questions. They come back at midnight. During the free beta, each feedback note adds more questions a day.</p>
-<h3>I cannot sign in</h3>
-<ul><li>If Google sign-in fails, use your email and password instead.</li><li>Forgot your password? Send us a note through Help and feedback and we will reset it.</li><li>Temporary or throwaway email addresses get the signed-out allowance only.</li></ul>
-
-<h2 id="contact">Contact us</h2>
-<p>Use <a href="app/#help">Help and feedback</a> in the app, or email <a href="mailto:hello@myseniorresident.com">hello@myseniorresident.com</a>. We reply within 24 hours.</p>
-</main></body></html>
+.cm-back{position:fixed;inset:0;z-index:60;background:rgba(10,16,26,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.cm-back[hidden]{display:none}
+.cm{position:relative;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:22px;width:100%;max-width:460px;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.cm h2{margin:0;font-size:20px}.cm-sub{margin:-6px 0 4px;color:var(--muted);font-size:14px}
+.cm label{display:flex;flex-direction:column;gap:5px;font-size:13.5px;font-weight:600}
+.cm input,.cm select,.cm textarea{font:inherit;font-weight:400;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
+.cm textarea{resize:vertical}.cm-row{display:flex;justify-content:flex-end;gap:8px}
+.cm-err{color:#c5221f;font-size:13px;margin:0;min-height:0}
+.cm-x{position:absolute;top:10px;right:12px;border:0;background:none;font-size:24px;line-height:1;color:var(--muted);cursor:pointer}
+</style>
+<script src="config.js"></script>
+<script>(function(){
+var back=document.getElementById('cm'),f=document.getElementById('cmf'),done=document.getElementById('cmdone'),err=document.getElementById('cmerr'),btn=document.getElementById('cms');
+function open(e){if(e)e.preventDefault();f.hidden=false;done.hidden=true;err.textContent='';back.hidden=false;setTimeout(function(){document.getElementById('cmt').focus();},30);}
+function close(){back.hidden=true;}
+document.addEventListener('click',function(e){var a=e.target.closest('a[href$="#help"],[data-contact]');if(a){open(e);return;}if(e.target.closest('[data-cm-close]')||e.target===back)close();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!back.hidden)close();});
+f.addEventListener('submit',async function(e){e.preventDefault();
+var t=document.getElementById('cmt').value,n=document.getElementById('cmn').value.trim(),m=document.getElementById('cme').value.trim(),b=document.getElementById('cmm').value.trim();
+if(!/^\S+@\S+\.\S+$/.test(m)){err.textContent='Please add an email so we can reply.';return;}
+if(b.length<3){err.textContent='Please write a message.';return;}
+var kind=t==='problem'?'problem':t==='idea'?'idea':'other';
+btn.disabled=true;err.textContent='';
+try{var C=window.SR_CONFIG||window.CFG||{};var url=(C.SUPABASE_URL)+'/rest/v1/sr_feedback',k=C.SUPABASE_ANON_KEY;
+var r=await fetch(url,{method:'POST',headers:{apikey:k,Authorization:'Bearer '+k,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({kind:kind,body:b,email:m,meta:{where:'website',type:t,name:n,page:location.pathname}})});
+if(!r.ok)throw new Error(r.status);f.reset();f.hidden=true;done.hidden=false;}
+catch(x){err.textContent='That did not send. Please try again in a moment.';}
+btn.disabled=false;});
+})();</script>
+<script src="assets/vid.js?v=1"></script>
+</body>
+</html>
