@@ -293,7 +293,7 @@ async function done(c){
 }
 function errCopy(e){
   var m = {
-    rate_limited:(CFG.BETA ? 'Your senior resident is on vacation until midnight. Feedback notes bring them back sooner.' : 'Your senior resident is on vacation until midnight.'),
+    rate_limited:'Your senior resident went home for the night. Back at midnight.',
     pro_only:'That is part of Pro.',
     session_expired:'Your sign-in expired. Sign in again and retry.',
     upstream_error:'My Senior Resident could not be reached. Try again in a moment.',
