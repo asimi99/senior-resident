@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
   const r = await fetch("https://api.stripe.com/v1/billing_portal/sessions", {
     method: "POST",
     headers: { authorization: "Bearer " + (Deno.env.get("STRIPE_SECRET_KEY") ?? ""), "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ customer: prof.stripe_customer, return_url: Deno.env.get("PORTAL_RETURN_URL") ?? "https://asimi99.github.io/senior-resident/app/" }),
+    body: new URLSearchParams({ customer: prof.stripe_customer, return_url: Deno.env.get("PORTAL_RETURN_URL") ?? "https://myseniorresident.com/app/" }),
   });
   const s = await r.json();
   if (!r.ok || !s.url) return json({ error: "stripe" }, 502);
