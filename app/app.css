@@ -725,3 +725,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 @media (prefers-reduced-motion:reduce){.hm-mock.anim,.hm-mock.anim *{animation:none!important}.hm-mock.anim{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}.hm-mock.anim .p{opacity:1}.hm-mock.anim .edge,.hm-mock.anim .cur{display:none}}
 @media (max-width:560px){.hm-mock.anim{grid-template-columns:1fr;animation:none}.hm-mock.anim .p{opacity:1;animation:none}.hm-mock.anim .edge,.hm-mock.anim .cur{display:none}}
 
+
+.hm .hm-cmph{margin:44px 0 12px;font-size:18px;text-transform:none;letter-spacing:0;color:var(--fg)}
+
+.hm-plan .pr .was{font-size:24px;font-weight:600;color:var(--muted);text-decoration-thickness:2px;margin-right:6px;vertical-align:middle}
