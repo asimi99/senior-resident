@@ -104,7 +104,7 @@ function homeHTML(){
   }
   h += '<footer class="hm-foot"><div class="hf-grid">'
     + '<div><b>My Senior Resident</b><p>A reasoning coach for board-style questions, built in Winnipeg by a medical student who wanted a senior resident beside him on every question.</p></div>'
-    + '<div><b>Contact</b><p><a href="../app/#help">Send us a message</a><br>hello@myseniorresident.com<br>We reply within 24 hours.</p></div>'
+    + '<div><b>Contact</b><p><a href="../support.html">Support</a><br><a href="../app/#help">Send us a message</a><br>hello@myseniorresident.com<br>We reply within 24 hours.</p></div>'
     + '<div><b>Product</b><p><a href="../how.html">How it works</a><br><a href="../pricing.html">' + (C.BETA ? 'Free beta' : 'Pricing') + '</a><br><a href="../app/#try">Try it free</a></p></div>'
     + '<div><b>Legal</b><p><a href="../privacy.html" target="_blank" rel="noopener">Privacy</a><br><a href="../terms.html" target="_blank" rel="noopener">Terms</a></p></div>'
     + '</div><details class="hf-legal"><summary>Disclaimers</summary><p>A study aid for students. Not medical advice. My Senior Resident is an independent product and is not affiliated with, endorsed by or sponsored by any question bank, publisher, flashcard app, medical school or exam body. All trademarks belong to their owners. You are responsible for following the terms of any service you use it with. My Senior Resident never copies, stores or shares question bank content.</p></details>'

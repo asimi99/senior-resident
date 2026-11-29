@@ -41,7 +41,7 @@ Your data
 My Senior Resident is a study aid, not medical advice. It is an independent product and is not affiliated with, endorsed by or sponsored by any question bank, publisher, flashcard app, medical school or exam body. You are responsible for following the terms of any service you use it with.
 
 **Website:** https://myseniorresident.com/
-**Support:** https://myseniorresident.com/app/#help
+**Support:** https://myseniorresident.com/support.html
 **Privacy policy:** https://myseniorresident.com/privacy.html
 
 ## Graphics needed
