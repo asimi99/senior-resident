@@ -775,3 +775,5 @@ html:not(.embed) .hm-plan.pro{box-shadow:0 18px 44px rgba(60,58,40,.14)}
 .hf4-fine .hf-legal p{max-width:760px;margin:8px 0 0;line-height:1.6}
 @media (max-width:640px){.hf4{grid-template-columns:1fr 1fr}.hf4-brand{grid-column:1/-1}}
 html:not(.embed) .hm-plan li svg,html:not(.embed) .hm-cmpt .y svg{color:var(--brand)}
+
+.hm-plan .later{font-size:12.5px;white-space:nowrap}
