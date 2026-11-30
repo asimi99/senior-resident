@@ -21,7 +21,7 @@ function setupCardsHTML(){
     + '<li>Open it on the Chrome Web Store</li><li>Click <b>Add to Chrome</b></li><li>Pin it from the puzzle piece in your toolbar</li><li>Open a question and click <b>Coach this question</b></li></ol>'
     + '<a class="btn" href="https://chromewebstore.google.com/detail/ekfkdeefejkgipmbbgkgnlnmopiibbpp" target="_blank" rel="noopener">Add to Chrome</a></div>'
     + '<div class="sp-card"><h3>Connect Anki</h3><p class="sub">Optional. Cards go straight to your own Anki</p><ol class="sp-steps">'
-    + '<li>Install desktop Anki</li><li>In Anki, open <b>Tools</b>, <b>Add-ons</b>, <b>Get Add-ons</b></li><li>Paste <code>2055492159</code> and restart Anki</li><li>Keep Anki open and click <b>Yes</b> the first time</li></ol>'
+    + '<li>Install desktop Anki</li><li>In Anki, open <b>Tools</b>, <b>Add-ons</b>, <b>Get Add-ons</b></li><li>Paste <code>2055492159</code> and restart Anki</li><li>With Anki open, make your first card. When Anki asks to allow My Senior Resident, click <b>Yes</b></li></ol>'
     + '<p class="fine">Anki is a trademark of its owner. Not affiliated with Anki.</p></div></div>';
 }
 function cmpTableHTML(C){
@@ -39,10 +39,9 @@ function cmpTableHTML(C){
     + '<tr><td>One tap Anki cards</td>' + '<td class="n"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td>Image occlusion Anki cards</td>' + '<td class="n"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td>Image occlusion boxed for you by AI</td>' + '<td class="n"></td>' + '<td class="n"></td>' + '<td class="y"></td>' + '</tr>'
-    + '<tr><td>Exam mode from any PDF</td>' + '<td class="n"></td>' + '<td class="n"></td>' + '<td class="y"></td>' + '</tr>'
+    + '<tr><td><b>Exam Builder:</b> any PDF becomes a timed practice exam</td>' + '<td class="n"></td>' + '<td class="n"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td>Second chance review</td>' + '<td class="n"></td>' + '<td class="n"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td>Answer keys and explanations for PDFs without them</td>' + '<td class="n"></td>' + '<td class="n"></td>' + '<td class="y"></td>' + '</tr>'
-    + '<tr><td>Question ID on Anki cards</td>' + '<td class="n"></td>' + '<td class="n"></td>' + '<td class="y"></td>' + '</tr>'
     + '</tbody></table></div>';
 }
 function homeHTML(){
@@ -94,8 +93,8 @@ function homeHTML(){
   h += '<section class="hm-sec hm-first" id="plans"><h2>Free during beta</h2><p class="hm-sub">Every tester gets Chief, our top plan, free while we test. No card needed. Prices in ' + esc(C.CURRENCY) + ' start after the beta.</p>'
     + '<div class="hm-plans">'
     + '<div class="hm-plan"><h3>Free</h3><p class="pk">Try the coach</p><div class="pr">$0</div><p class="later">Always free</p>' + li([C.FREE_DAILY + ' questions a day', 'Guided and Harder levels', 'Study plan with daily check-ins', 'Works with any question bank']) + '<button type="button" class="btn ghost wide" data-hm="try">Try a question</button></div>'
-    + '<div class="hm-plan"><h3>Resident</h3><p class="pk">Your coach for every block</p>' + later(C.PRICE_MONTH) + li(['Up to ' + C.PRO_DAILY + ' questions a day', 'Hardest level and narrowing from your cross-outs', 'Page the attending', 'One tap Anki cards and image occlusion']) + '<button type="button" class="btn ghost wide" data-hm="signup">Join the beta</button></div>'
-    + '<div class="hm-plan pro"><span class="tag">Your beta plan</span><h3>Chief</h3><p class="pk">Everything, plus exams from your PDFs</p>' + later(C.PRICE_FELLOW || 30) + li(['Everything in Resident', 'Exam mode: any PDF becomes a timed exam', 'Second chance review', 'Image occlusion boxed for you by AI', 'Question ID on your Anki cards']) + '<button type="button" class="btn wide" data-hm="signup">Join the beta</button></div></div>'
+    + '<div class="hm-plan"><h3>Resident</h3><p class="pk">Your coach for every block</p>' + later(C.PRICE_MONTH) + li(['Up to ' + C.PRO_DAILY + ' questions a day', 'Hardest level and narrowing from your cross-outs', 'Page the attending', 'One tap Anki cards with question IDs, plus image occlusion']) + '<button type="button" class="btn ghost wide" data-hm="signup">Join the beta</button></div>'
+    + '<div class="hm-plan pro"><span class="tag">Your beta plan</span><h3>Chief</h3><p class="pk">Everything, plus Exam Builder</p>' + later(C.PRICE_FELLOW || 30) + '<div class="hm-feat"><b>Exam Builder</b><span>Turn any PDF into a timed practice exam, with second-chance review.</span></div>' + li(['Everything in Resident', 'Image occlusion boxed for you by AI']) + '<button type="button" class="btn wide" data-hm="signup">Join the beta</button></div></div>'
     + '<h3 class="hm-cmph">Compare plans</h3>' + cmpTableHTML(C)
     + '<div class="hm-note"><b>How beta questions work.</b> Start with ' + (C.BETA_DAILY||5) + ' coached questions a day. Each feedback note adds ' + (C.BETA_PER_FEEDBACK||5) + ' more a day, up to ' + ((C.BETA_DAILY||5)+(C.BETA_MAX_BONUS||35)) + '. Testers who give feedback get founding-member pricing when paid plans start.</div>'
     + '<p class="hm-legal">Features, limits and prices may change before launch. Nobody is moved onto a paid plan automatically.</p></section>';
@@ -107,7 +106,7 @@ function homeHTML(){
     + li([C.PRO_MONTHLY + ' questions a month, up to ' + C.PRO_DAILY + ' a day', 'Hardest level and narrowing from your cross-outs', 'Page the attending', 'Reasoning profile: where you lose points', 'One tap Anki cards and image occlusion'])
     + '<button type="button" class="btn wide" data-act="buy" data-p="month">Start the 7-day free trial</button></div>'
     + '<div class="hm-plan"><h3>Chief</h3><p class="pk">Everything, plus exams from your PDFs</p><div class="pr">$' + (C.PRICE_FELLOW || 30) + ' <small>a month</small></div>'
-    + li([C.CHIEF_MONTHLY + ' questions a month, up to ' + C.CHIEF_DAILY + ' a day', 'Image occlusion boxed for you by AI', 'Exam mode: any PDF becomes a timed exam', 'Second chance review', 'Answer keys for PDFs without them', 'Question ID on your Anki cards'])
+    + li([C.CHIEF_MONTHLY + ' questions a month, up to ' + C.CHIEF_DAILY + ' a day', 'Image occlusion boxed for you by AI', 'Exam Builder: any PDF becomes a timed practice exam', 'Second chance review', 'Answer keys for PDFs without them', 'Question ID on your Anki cards'])
     + '<button type="button" class="btn ghost wide" data-act="buy" data-p="chief">Get Chief</button></div></div>'
     + cmpTableHTML(C)
     + '<p class="hm-legal"><b>Free trial:</b> ' + esc(TRIAL_NOTE) + '</p>'

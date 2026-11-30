@@ -777,3 +777,7 @@ html:not(.embed) .hm-plan.pro{box-shadow:0 18px 44px rgba(60,58,40,.14)}
 html:not(.embed) .hm-plan li svg,html:not(.embed) .hm-cmpt .y svg{color:var(--brand)}
 
 .hm-plan .later{font-size:12.5px;white-space:nowrap}
+
+.hm-feat{margin:14px 0 4px;padding:12px 14px;border-radius:12px;background:var(--brand-soft);border:1px solid color-mix(in srgb,var(--brand) 25%,transparent)}
+.hm-feat b{display:block;color:var(--brand-ink);font-size:15.5px}
+.hm-feat span{display:block;font-size:13.5px;color:var(--fg);margin-top:2px;line-height:1.45}

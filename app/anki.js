@@ -163,7 +163,7 @@ async function ankiMake(c){
     card = JSON.parse(m ? m[0] : out.text);
     if (type === 'cloze' ? !(card.rows && card.rows.length && /\{\{c\d+::/.test(JSON.stringify(card.rows))) : !(card.front && card.verdict)) throw 0;
   } catch(e){ c.ankiBusy = false; c.ankiMsg = 'Could not write the card. Try again.'; renderStage(); return; }
-  var useQid = c.qid && !/^h/.test(c.qid) && ANKI.qid && isChief();
+  var useQid = c.qid && !/^h/.test(c.qid) && ANKI.qid && isPro();
   var tags = ['SeniorResident'];
   if (card.topic) tags.push('SR::' + String(card.topic).replace(/[^\w-]+/g, '_'));
   if (useQid) tags.push('QID::' + String(c.qid).replace(/\W+/g, ''));
@@ -238,7 +238,7 @@ async function ioAdd(c){
   var s = await ankiCall('storeMediaFile', { filename: fn, data: io.src.split(',')[1] });
   if (s.error) return done('Anki could not save the image: ' + s.error);
   function f(v){ return Math.max(0, Math.min(1, v)).toFixed(4); }
-  var useQid = c && c.qid && !/^h/.test(c.qid) && ANKI.qid && isChief();
+  var useQid = c && c.qid && !/^h/.test(c.qid) && ANKI.qid && isPro();
   var tags = ['SeniorResident', 'SR::ImageOcclusion']; if (useQid) tags.push('QID::' + String(c.qid).replace(/\W+/g, ''));
   await ankiCall('createDeck', { deck: ANKI_DECK });
   var a = await ankiCall('addNote', { note: { deckName: ANKI_DECK, modelName: SR_MODELS.io.modelName, tags: tags, options: { allowDuplicate: true },

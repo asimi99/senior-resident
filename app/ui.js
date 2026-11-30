@@ -68,7 +68,7 @@ function renderTop(){
       + '<button type="button" class="ib'+(view==='account'?' on':'')+(u?' av t-'+tierKey():'')+'" data-go="account" title="Account" aria-label="Account">'+(u?ini:IC.user)+'</button></nav>';
     return;
   }
-  var tools = [['new','Coach',IC.plus,onCoach],['exam','Exam mode',EXAM_IC,view==='exam'],['schedule','Study plan',PLAN_IC,view==='schedule'],['review','Statistics',IC.chart,view==='review']];
+  var tools = [['new','Coach',IC.plus,onCoach],['exam','Exam Builder',EXAM_IC,view==='exam'],['schedule','Study plan',PLAN_IC,view==='schedule'],['review','Statistics',IC.chart,view==='review']];
   /* Visitors who came from the website can always get back to it. Members land in the portal. */
   topEl.innerHTML = '<a class="brand" href="../" title="My Senior Resident home">'+IC.logo+'<span>My Senior Resident</span></a>'
     + (u ? '' : '<nav class="sitelinks" aria-label="Website"><a href="../">Home</a><a href="../how.html">How it works</a><a href="../pricing.html">'+(CFG.BETA?'Free beta':'Pricing')+'</a></nav>')
