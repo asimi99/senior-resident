@@ -45,8 +45,8 @@ function acctMenuHTML(){
   return '<div class="acmenu" role="menu"><div class="achd"><span class="acav t-'+tierKey()+'">'+userInitials(u)+'</span><div>'+(nm?'<b>'+esc(nm)+'</b>':'')+'<span>'+esc(u.email||'')+'</span>'+tierBadge()+'</div></div>'
     + '<div class="acplan"><span>Plan</span><b>'+esc(pl)+'</b></div>'
     + (plan.name==='pro'||plan.name==='chief' ? '<button type="button" data-acct="manage">Manage subscription</button>' : '<button type="button" data-acct="pricing">Upgrade</button>')
-    + '<hr><button type="button" data-acct="account">Account and preferences</button><button type="button" data-acct="schedule">My study plan</button><button type="button" data-acct="review">Statistics</button>'
-    + '<button type="button" data-acct="help">Help and feedback</button><a class="acm-link" href="../">My Senior Resident website</a><hr><button type="button" data-acct="signout">Sign out</button></div>';
+    + '<hr><button type="button" data-acct="account">Account and preferences</button>'
+    + '<hr><button type="button" data-acct="signout">Sign out</button></div>';
 }
 var THEMES = [['navy','Navy','#1c4872','#e3e6f0'],['rose','Rose','#7e3453','#b6567d'],['forest','Forest','#2d5443','#438a69'],['mono','Black and white','#2f3338','#f6f6f7'],['plum','Plum','#493b66','#7d66a9'],['teal','Teal','#1f545e','#2c8997']];
 function curTheme(){ return document.documentElement.dataset.sr || 'navy'; }
