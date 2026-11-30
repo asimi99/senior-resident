@@ -27,8 +27,7 @@ function setupCardsHTML(){
 function cmpTableHTML(C){
   return ''
     + '<div class="hm-tblw"><table class="hm-cmpt"><thead><tr><th></th><th>Free</th><th>Resident</th><th>Chief</th></tr></thead><tbody>'
-    + '<tr><td>Coached questions a month</td>' + '<td>' + C.FREE_MONTHLY + '</td>' + '<td>' + C.PRO_MONTHLY + '</td>' + '<td>' + C.CHIEF_MONTHLY + '</td>' + '</tr>'
-    + '<tr><td>Most in one day</td>' + '<td>' + C.FREE_DAILY + '</td>' + '<td>' + C.PRO_DAILY + '</td>' + '<td>' + C.CHIEF_DAILY + '</td>' + '</tr>'
+    + '<tr><td>Coached questions a day</td>' + '<td>' + C.FREE_DAILY + '</td>' + '<td>' + C.PRO_DAILY + '</td>' + '<td>' + C.CHIEF_DAILY + '</td>' + '</tr>'
     + '<tr><td>Chrome side panel and web app</td>' + '<td class="y"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td>Guided and Harder levels</td>' + '<td class="y"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td>Study plan with daily check-ins</td>' + '<td class="y"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
@@ -88,13 +87,8 @@ function homeHTML(){
 
 
   } else if (pg === 'support'){
-  h += '<section class="hm-sec hm-first" id="setup"><h2>Support</h2><p class="hm-sub">Get set up, fix a problem, or reach us.</p>' + setupCardsHTML() + '</section>'
-    + '<section class="hm-sec" id="fix"><h2>Quick fixes</h2><div class="sp-fix">'
-    + '<div><b>No tab on the page</b>Refresh the question page once after installing.</div>'
-    + '<div><b>Coach does nothing</b>Open the question itself, then click again.</div>'
-    + '<div><b>Cards not in Anki</b>Open desktop Anki and click Yes when it asks.</div>'
-    + '<div><b>Can not sign in</b>Use Forgot password on the sign-in screen.</div></div></section>'
-    + '<section class="hm-sec" id="contact"><div class="sp-contact"><span>Still stuck?</span><a class="btn" href="../app/#help">Send us a message</a><span>or email hello@myseniorresident.com</span></div></section>';
+  h += '<section class="hm-sec hm-first" id="setup"><h2>Get started</h2><p class="hm-sub">Two steps, about two minutes.</p>' + setupCardsHTML() + '</section>'
+    + '<section class="hm-sec" id="contact"><div class="sp-contact"><span>Questions?</span><a class="btn ghost" href="../app/#help">Send us a message</a></div></section>';
   } else if (pg === 'pricing' && C.BETA){
   var later = function(p){ return '<div class="pr"><s class="was">$' + p + '</s> Free</div><p class="later">Free during beta. $' + p + ' a month once paid plans start.</p>'; };
   h += '<section class="hm-sec hm-first" id="plans"><h2>Free during beta</h2><p class="hm-sub">Every tester gets Chief, our top plan, free while we test. No card needed. Prices in ' + esc(C.CURRENCY) + ' start after the beta.</p>'
@@ -124,9 +118,9 @@ function homeHTML(){
   }
   h += '<footer class="hm-foot"><div class="hf4">'
     + '<div class="hf4-brand"><a class="hf-brand" href="../">' + IC.logo + '<span>My Senior Resident</span></a><p>A reasoning coach for board-style questions. Built in Winnipeg.</p></div>'
-    + '<div class="hf4-col"><b>Legal</b><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a></div>'
-    + '<div class="hf4-col"><b>Contact</b><a href="../support.html">Support</a><a href="mailto:hello@myseniorresident.com">hello@myseniorresident.com</a></div></div>'
-    + '<div class="hf4-fine"><span>© 2026 My Senior Resident</span><details class="hf-legal"><summary>Disclaimers</summary><p>A study aid for students. Not medical advice. My Senior Resident is an independent product and is not affiliated with, endorsed by or sponsored by any question bank, publisher, flashcard app, medical school or exam body. All trademarks belong to their owners. You are responsible for following the terms of any service you use it with. My Senior Resident never copies, stores or shares question bank content.</p></details></div></footer>';
+    + '<div class="hf4-col"><b>Legal</b><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="../disclaimers.html">Disclaimers</a></div>'
+    + '<div class="hf4-col"><b>Contact</b><a href="../app/#help">Send us a message</a><a href="mailto:hello@myseniorresident.com">hello@myseniorresident.com</a></div></div>'
+    + '<div class="hf4-fine"><span>© 2026 My Senior Resident</span></div></footer>';
   return h + '</div>';
 }
 function homeGo(where){
