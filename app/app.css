@@ -434,7 +434,7 @@ body.home .wrap{max-width:1120px}
 .hm-mock ol li.out{text-decoration:line-through;color:#a3a8b0}
 .hm-mock .p{display:flex;flex-direction:column;min-width:0;background:#f7f7f8}
 .hm-mock .ph{display:flex;align-items:center;gap:7px;padding:9px 12px;background:#fff;border-bottom:1px solid #e5e7eb;font-weight:700}
-.hm-mock .ph svg{width:18px;height:18px}.hm-mock .ph span{margin-left:auto;background:#f2f3f5;color:#14171c;font-size:10px;border-radius:99px;padding:2px 8px}
+.hm-mock .ph svg{width:22px;height:22px}.hm-mock .ph span{margin-left:auto;background:#f2f3f5;color:#14171c;font-size:10px;border-radius:99px;padding:2px 8px}
 .hm-mock .pb{padding:12px;display:flex;flex-direction:column;gap:9px}
 .hm-mock .prog{display:flex;gap:4px}.hm-mock .prog i{flex:1;height:4px;border-radius:2px;background:#e5e7eb}.hm-mock .prog i.n{background:#14171c}
 .hm-mock .cd{background:#fff;border:1px solid #e5e7eb;border-radius:11px;padding:12px;display:flex;flex-direction:column;gap:8px}
@@ -602,7 +602,7 @@ html.embed[data-sr="teal"]{--top-bg:#1f545e;--bg:#f3f8f9;--raised:#e9f2f3;--line
 
 html.embed .top{background:var(--top-bg);border-bottom-color:var(--top-bg);color:var(--top-fg);backdrop-filter:none}
 html.embed .top .brand{color:var(--top-fg)}
-html.embed .top .brand svg{border-radius:7px;box-shadow:0 0 0 1.5px rgba(255,255,255,.35)}
+html.embed .top .brand svg{border-radius:0;box-shadow:none}html.embed .top .brand svg>g[fill="none"]{stroke:currentColor}
 html.embed .top .sitetabs a{color:var(--top-muted)}
 html.embed .top .sitetabs a:hover,html.embed .top .sitetabs a.on{color:var(--top-fg)} html.embed .top .sitetabs a.on{border-bottom-color:var(--top-fg)}
 html.embed .top .ib{color:var(--top-muted)} html.embed .top .ib:hover{background:rgba(255,255,255,.1);color:var(--top-fg)} html.embed .top .ib.on{background:rgba(255,255,255,.16);color:var(--top-fg)}
@@ -733,7 +733,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .hm .hm-foot{display:block;padding:34px 0 40px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
 .hf-top{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .hf-brand{display:inline-flex;align-items:center;gap:10px;font-weight:700;color:var(--fg)!important;text-decoration:none;font-size:15px}
-.hf-brand svg{width:26px;height:26px}
+.hf-brand svg{width:32px;height:32px}
 .hf-nav{display:flex;gap:26px;flex-wrap:wrap}
 .hm-foot .hf-nav a{color:var(--fg);text-decoration:none;font-weight:500}
 .hm-foot .hf-nav a:hover{text-decoration:underline}
@@ -827,7 +827,7 @@ html:not(.embed) .hm-plan li svg,html:not(.embed) .hm-cmpt .y svg{color:var(--br
 @keyframes svok{0%,4%{opacity:0;transform:scale(.4)}10%,70%{opacity:1;transform:none}80%,100%{opacity:0}}
 /* anki: panel makes cards, then the deck reviews them. 16s loop */
 .ak{position:relative;height:460px;margin-top:22px;border-radius:16px;border:1px solid var(--line);background:var(--raised);overflow:hidden;box-shadow:0 24px 60px rgba(20,32,46,.12);font-size:13px;line-height:1.45;color:#14202e}
-.ak .ph{display:flex;align-items:center;gap:7px;padding:10px 14px;background:#fff;border-bottom:1px solid #e5e7eb;font-weight:700}.ak .ph svg{width:18px;height:18px}.ak .ph span{margin-left:auto;background:#f2f3f5;font-size:10.5px;border-radius:99px;padding:2px 9px}
+.ak .ph{display:flex;align-items:center;gap:7px;padding:10px 14px;background:#fff;border-bottom:1px solid #e5e7eb;font-weight:700}.ak .ph svg{width:22px;height:22px}.ak .ph span{margin-left:auto;background:#f2f3f5;font-size:10.5px;border-radius:99px;padding:2px 9px}
 .ak-p{position:absolute;inset:0 auto 0 50%;transform:translateX(-50%);width:min(380px,92%);background:#f7f7f8;border-left:1px solid #e5e7eb;border-right:1px solid #e5e7eb}
 .ak-pb{padding:12px;display:flex;flex-direction:column;gap:9px}
 .ak-pearl,.ak-c{background:#fff;border:1px solid #e1e5eb;border-radius:10px;padding:10px 12px}
