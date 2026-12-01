@@ -44,6 +44,34 @@ function cmpTableHTML(C){
     + '<tr><td>Answer keys and explanations for PDFs without them</td>' + '<td class="n"></td>' + '<td class="n"></td>' + '<td class="y"></td>' + '</tr>'
     + '</tbody></table></div>';
 }
+/* How it works visuals: looping CSS animations, no reading needed */
+var HEART = '<svg class="ht" viewBox="0 0 200 170" aria-hidden="true"><path d="M100 160C55 128 18 98 18 58 18 30 40 12 64 12c16 0 28 8 36 20 8-12 20-20 36-20 24 0 46 18 46 46 0 40-37 70-82 102z" fill="#f6d5d1" stroke="#b5544a" stroke-width="3"/><path d="M100 34v118M26 78h148" stroke="#b5544a" stroke-width="2.5" fill="none"/><g fill="#7a2f28" font-size="9.5" font-weight="700" font-family="Inter,system-ui,sans-serif" text-anchor="middle"><text x="58" y="56">Right atrium</text><text x="142" y="56">Left atrium</text><text x="58" y="108">Right ventricle</text><text x="142" y="108">Left ventricle</text></g></svg>';
+function stepVizHTML(){
+  var ck = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18 8"/></svg>';
+  var days = ['M','T','W','T','F','S','S'], hs = [70,48,82,60,40,74,30];
+  return '<div class="sv-grid">'
+    + '<figure class="sv"><div class="sv-art s1" aria-hidden="true"><div class="ln"></div><div class="ln m1"></div><div class="ln short"></div><div class="ln m2"></div><div class="ln"></div><div class="ln short"></div><i class="scan"></i></div><figcaption>It reads your question</figcaption></figure>'
+    + '<figure class="sv"><div class="sv-art s2" aria-hidden="true"><p>Where is the problem?</p><div class="op o1">Ureter</div><div class="op o2">Whole abdomen</div><div class="op o3">Right lower quadrant</div></div><figcaption>You make each call</figcaption></figure>'
+    + '<figure class="sv"><div class="sv-art s3" aria-hidden="true"><div class="pr"><b>Pearl</b>Pain that moves to one spot means the lining there is inflamed</div><div class="tr"><b>Trap</b>Rebound is not adenitis</div><span class="go">Add to Anki</span></div><figcaption>You keep the rule</figcaption></figure>'
+    + '<figure class="sv"><div class="sv-art s4" aria-hidden="true"><div class="wk">' + days.map(function(d,i){ return '<div class="dy"><span class="bar" style="--h:' + hs[i] + '%;--d:' + (i*0.25) + 's"></span>' + (i < 4 ? '<span class="ok" style="--d:' + (1.8+i*0.3) + 's">' + ck + '</span>' : '<span class="ok off"></span>') + '<em>' + d + '</em></div>'; }).join('') + '</div><span class="ex">Exam in 42 days</span></div><figcaption>You stay on schedule</figcaption></figure>'
+    + '</div>';
+}
+function ankiVizHTML(){
+  return '<div class="ak" aria-hidden="true">'
+    + '<div class="ak-p"><div class="ph">' + IC.logo + 'My Senior Resident<span>Cards</span></div><div class="ak-pb">'
+    +   '<div class="ak-pearl"><b>Pearl</b>Appendicitis pain starts periumbilical, then moves to the right lower quadrant.<span class="ak-btn">Make cards</span></div>'
+    +   '<div class="ak-c ak-c1"><span class="tg">Cloze</span>Appendicitis pain starts <span class="cz">periumbilical</span>, then moves to the right lower quadrant.</div>'
+    +   '<div class="ak-c ak-c2"><span class="tg">Image occlusion</span><div class="io">' + HEART + '<i class="bx b1"></i><i class="bx b2"></i><i class="bx b3"></i><i class="bx b4"></i></div></div>'
+    +   '<div class="ak-toast">2 cards added to your deck</div>'
+    + '</div><span class="ak-cur c1"></span></div>'
+    + '<div class="ak-d"><div class="dh"><span class="dots"><i></i><i></i><i></i></span>Clerkship deck<span class="due"><span class="sw"><b class="n2">2</b><b class="n1">1</b><b class="n0">0</b></span> due</span></div>'
+    +   '<div class="dc d1"><p class="fr">Appendicitis pain starts <span class="sw"><span class="cl">[...]</span><span class="an">periumbilical</span></span>, then moves to the right lower quadrant.</p></div>'
+    +   '<div class="dc d2"><div class="io">' + HEART + '<i class="bx b1"></i><i class="bx b2"></i><i class="bx b3"></i><i class="bx q b4"></i></div></div>'
+    +   '<div class="dd">Nice. Both cards scheduled.</div>'
+    +   '<div class="db"><span class="sa">Show answer</span><span class="rt"><i>Again</i><i>Hard</i><i class="gd">Good</i><i>Easy</i></span></div>'
+    +   '<span class="ak-cur c2"></span></div>'
+    + '</div>';
+}
 function homeHTML(){
   if (!SR_CHECKED) return '';
   var C = CFG, pg = sitePage(), h = '<div class="hm">';
@@ -63,15 +91,9 @@ function homeHTML(){
     h += vidHTML('../assets/promo.mp4?v=2', '../assets/promo-poster.jpg', 'Watch it work', 'One question, start to finish: four decisions, one page to the attending, and the answer you reached yourself.');
   } else if (pg === 'how'){
   h += '<section class="hm-sec hm-first" id="how"><h2>You answer the question. It makes sure you know why.</h2><p class="hm-sub">Sometimes a miss is a knowledge gap. Sometimes it is a clue you read past. My Senior Resident trains both.</p>'
-    + '<div class="hm-steps"><div><h3>It reads your question</h3><p>Open a question in your bank and it picks up the stem, the choices and the images. Or drop in a screenshot.</p></div>'
-    + '<div><h3>You make each decision</h3><p>How sick, where the problem is, which finding separates the look-alikes. Then you rule the choices out one by one.</p></div>'
-    + '<div><h3>You keep the rule</h3><p>Every question ends with one pearl and the trap that goes with it, ready to send to Anki.</p></div>'
-    + '<div><h3>You stay on schedule</h3><p>Tell it your exam, your question bank and your date. It builds the plan, orders topics by yield, and you check in each day.</p></div></div></section>';
+    + stepVizHTML() + '</section>';
 
-  h += '<section class="hm-sec" id="anki"><h2>Anki cards from whatever you are studying.</h2><p class="hm-sub">Finish a question and the rule you just learned becomes a card in one tap. No copying, no formatting, no deck you never open.</p>'
-    + '<div class="hm-anki"><div><h3>One tap to your deck</h3><p>The pearl and the trap from each question go straight into Anki on your computer, tagged by topic.</p></div>'
-    + '<div><h3>Image occlusion built in</h3><p>Drop in a flow chart, an ECG or a diagram. Say what to hide, or let it box the labels for you.</p></div>'
-    + '<div><h3>Your own words</h3><p>Cards are written fresh from your reasoning, not copied from your question bank, so they stay yours.</p></div></div></section>';
+  h += '<section class="hm-sec" id="anki"><h2>Anki cards from whatever you are studying.</h2><p class="hm-sub">One tap from the rule you just learned. Cloze or image occlusion.</p>' + ankiVizHTML() + '</section>';
 
 
 
