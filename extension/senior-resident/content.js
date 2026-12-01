@@ -121,7 +121,23 @@
       return true;
     }
   });
+  // One short pager chirp when the coaching is ready. "Pager sound" in the panel footer turns it off.
+  var BEEP = true, actx = null;
+  try { chrome.storage.local.get({ beep: true }, function(r){ BEEP = !(r && r.beep === false); }); chrome.storage.onChanged.addListener(function(ch, area){ if (area === 'local' && ch.beep) BEEP = ch.beep.newValue !== false; }); } catch(e){}
+  function page(){
+    if (!BEEP) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+      var t = actx.currentTime + 0.02;
+      [0, 0.11].forEach(function(d){
+        var o = actx.createOscillator(), g = actx.createGain(); o.type = 'square'; o.frequency.value = 2900;
+        g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(0.05, t + d + 0.005); g.gain.setValueAtTime(0.05, t + d + 0.07); g.gain.linearRampToValueAtTime(0, t + d + 0.08);
+        o.connect(g); g.connect(actx.destination); o.start(t + d); o.stop(t + d + 0.09);
+      });
+    } catch(e){}
+  }
   function setBg(state){
+    if (state === 'ready' && bgState !== 'ready') page();
     bgState = state; tab.classList.toggle('reading', state === 'reading'); tab.classList.toggle('ready', state === 'ready');
     tab.querySelector('.sr-label').textContent = state === 'reading' ? 'Reading…' : (state === 'ready' ? "Let's review" : 'My Senior Resident');
   }

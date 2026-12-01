@@ -267,11 +267,13 @@ html.embed .card h2{font-size:17px}
 
 /* help */
 .helpfab{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:30;display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:9px 14px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;box-shadow:0 6px 20px rgba(15,31,51,.16)}
-.helpfab{width:56px;height:56px;padding:0;justify-content:center;border:0;background:var(--brand);color:#fff;box-shadow:0 8px 22px rgba(20,32,46,.28);transition:transform .15s}.helpfab .pgr{color:#fff}.helpfab:hover{transform:translateY(-2px)}.helpfab:hover .pgr{animation:pgbuzz .5s ease}
-@keyframes pgbuzz{0%,100%{transform:none}20%{transform:translateX(-2px) rotate(-6deg)}40%{transform:translateX(2px) rotate(6deg)}60%{transform:translateX(-1px) rotate(-3deg)}}
+.helpfab{width:58px;height:58px;padding:0;justify-content:center;border:1px solid #c9d8ea;background:#e3edf8;box-shadow:0 8px 22px rgba(20,32,46,.22);transition:transform .15s}.helpfab:hover{transform:translateY(-2px)}.helpfab .bd{transform-origin:32px 32px;animation:pgbuzz 7s infinite}.helpfab .arc{animation:pgring 7s infinite}.helpfab:hover .bd{animation:pgbuzz2 .5s ease 2}
+@keyframes pgbuzz{0%,82%,100%{transform:none}84%,88%,92%{transform:translateX(-1.5px) rotate(-5deg)}86%,90%,94%{transform:translateX(1.5px) rotate(5deg)}}
+@keyframes pgbuzz2{0%,100%{transform:none}25%,75%{transform:translateX(-1.5px) rotate(-5deg)}50%{transform:translateX(1.5px) rotate(5deg)}}
+@keyframes pgring{0%,80%{opacity:0}84%,95%{opacity:1}100%{opacity:0}}
 .pal{color:var(--brand)}
 @keyframes palwig{0%,100%{transform:rotate(0)}25%{transform:rotate(-10deg)}60%{transform:rotate(8deg)}}
-@media (prefers-reduced-motion:reduce){.helpfab:hover .pgr{animation:none}}
+@media (prefers-reduced-motion:reduce){.helpfab .bd,.helpfab .arc{animation:none}}
 html.embed .helpfab{padding:8px}html.embed .helpfab span{display:none}
 .sheet.help{max-width:460px;gap:12px}
 .hlog{display:flex;flex-direction:column;gap:8px;max-height:44vh;min-height:90px;overflow:auto;padding:2px}
@@ -780,8 +782,8 @@ html:not(.embed) .hm-plan li svg,html:not(.embed) .hm-cmpt .y svg{color:var(--br
 .hm-feat span{display:block;font-size:13.5px;color:var(--fg);margin-top:2px;line-height:1.45}
 
 /* hero mock: replica of the real side tab (idle, reading, ready) */
-.hm-mock.anim .edge{position:absolute;right:0;top:50%;z-index:2;display:flex;align-items:center;gap:8px;writing-mode:vertical-rl;transform:translateY(-50%) rotate(180deg);padding:16px 10px;border-radius:0 14px 14px 0;color:#fff;background:linear-gradient(180deg,#2f7ee0,#1a5fb4);box-shadow:-3px 3px 14px rgba(15,31,51,.28);font:700 14px/1 Inter,system-ui,-apple-system,sans-serif;letter-spacing:.03em;-webkit-font-smoothing:antialiased;animation:mkedge 9s infinite}
-.hm-mock.anim .edge svg{width:14px;height:14px;transform:rotate(180deg);flex:none}
+.hm-mock.anim .edge{position:absolute;right:0;top:50%;z-index:2;display:flex;align-items:center;gap:6px;writing-mode:vertical-rl;transform:translateY(-50%) rotate(180deg);padding:16px 4px;border-radius:0 9px 9px 0;color:#fff;background:linear-gradient(180deg,#2f7ee0,#1a5fb4);box-shadow:-2px 2px 12px rgba(15,31,51,.25);font:600 12px/1 Inter,system-ui,-apple-system,sans-serif;letter-spacing:.03em;-webkit-font-smoothing:antialiased;animation:mkedge 9s infinite}
+.hm-mock.anim .edge svg{width:12px;height:12px;transform:rotate(180deg);flex:none}
 .hm-mock.anim .edge .l{display:block}
 .hm-mock.anim .edge .l i{display:block;font-style:normal;white-space:nowrap;overflow:hidden;max-height:0;opacity:0}
 .hm-mock.anim .edge .l1{animation:mkl1 9s infinite}.hm-mock.anim .edge .l2{animation:mkl2 9s infinite}.hm-mock.anim .edge .l3{animation:mkl3 9s infinite}
