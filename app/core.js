@@ -40,7 +40,7 @@ var ATT = 'busy'; try{ var av=localStorage.getItem('sr_att'); if(av && ATTS.some
 function attStyle(again){
   if (ATT==='teach') return 'STYLE: an attending who loves to teach. Warm and encouraging. 3 to 5 sentences, 90 words at most. Answer the question, explain the why behind it in plain words, and point to the stem finding that matters.';
   if (ATT==='old') return 'STYLE: an old-school attending with no time. Blunt and dry, never insulting and never demeaning. ONE sentence, 20 words at most' + (again ? ', or two short sentences if the student has paged before' : '') + '. Give the smallest pointer that answers the question, or answer with one pointed question that sends the student back to the right line of the stem. No reassurance, no explanation.';
-  return 'STYLE: a busy attending on rounds. Direct and neutral. 1 to 3 short sentences, 45 words at most' + (again ? ', up to 60 if the student has paged before' : '') + '. One idea only. Never explain more than was asked.';
+  return 'STYLE: a busy attending on rounds. Direct and neutral. 2 to 4 short sentences, 70 words at most' + (again ? ', up to 90 if the student has paged before' : '') + '. One idea only. Never explain more than was asked.';
 }
 var LEVEL = 'guided'; try{ var lv=localStorage.getItem('sr_level'); if(lv && LEVELS.some(function(x){return x[0]===lv})) LEVEL=lv; }catch(e){}
 var LEVEL_RULES = {
@@ -342,14 +342,27 @@ async function checkOther(c, i, txt){
   if (cases[cur]===c && c.st.i===i) renderStage();
 }
 /* The first two attendings (teach, busy) hand over the answer when the student asks for it outright. Old school never does. */
+/* What the coach has already told the student, so the attending stays on the same page. */
+function coachSaid(c, upto){
+  var st = c.st || {}, out = [];
+  (c.steps||[]).forEach(function(s, i){
+    if (upto !== undefined && i > upto) return;
+    if (!s || !s.opts) return;
+    var lines = s.opts.map(function(o){ return '  - ' + o.t + ' [' + (o.v==='good' ? (s.kind2==='elim' ? 'eliminate' : 'right') : (s.kind2==='elim' ? 'keep in play' : 'not right')) + ']' + (o.fb ? ': ' + o.fb : ''); });
+    var picked = st.sel && st.sel[i] !== undefined ? s.opts[st.sel[i]] : null;
+    out.push('Step ' + (i+1) + ': ' + (s.q||'') + (picked ? '\n  Student picked: ' + picked.t : '') + '\n' + lines.join('\n'));
+  });
+  return out.length ? '\nWhat the senior resident (the coach) has already shown the student, option by option, with its feedback:\n' + out.join('\n') : '';
+}
+var TEAM = ' You and the senior resident are one team. The coach feedback above is what the student has already read. Agree with it and build on it: give the deeper mechanism, the extra detail, or a related fact the feedback left out. Never contradict it casually. If the student asks about a point the feedback made, explain why that point is true. Only if the feedback contains a clear factual error, say so openly, for example "The resident\'s note is a little too simple here", and give the corrected fact, so the student is never left with two answers.';
 function attGivesAnswer(){ return ATT !== 'old'; }
 async function ask(c, q){
   c.chat.push({ role:'user', content:q }); c.chatBusy = true; c.chatLive = '';
   renderStage();
   var rules = 'You are the attending on call for a medical student who just worked through a coached question and now has a follow-up. Answer the exact question as a page back: no greeting, no lists. ' + attStyle(c.chat.length>2) + (attGivesAnswer()
       ? ' Teach the reasoning and point to the stem clue. Do not volunteer which answer choice is correct. If the student asks you directly and explicitly for the answer (for example "what is the answer" or "which choice is right"), tell them plainly in one sentence, using the private key, with the one stem clue that decides it. '
-      : ' NEVER state which answer choice is correct, never give its letter, and never say "the answer is". Teach the reasoning and point to the stem clue, and let the student draw the conclusion. If they ask directly for the answer, tell them it is the one choice they did not rule out and to check it in their question bank. ') + SPELL[REGION] + ' No em dashes or semicolons. No markdown. If they ask for a similar question, write one short vignette with 5 choices and wait for their answer.\n'
-    + ctxText(c) + '\nPrivate key, never reveal it: ' + (c.key ? 'the question bank answer above' : ((c.reveal&&c.reveal.headline)||''))
+      : ' NEVER state which answer choice is correct, never give its letter, and never say "the answer is". Teach the reasoning and point to the stem clue, and let the student draw the conclusion. If they ask directly for the answer, tell them it is the one choice they did not rule out and to check it in their question bank. ') + SPELL[REGION] + ' No em dashes or semicolons. No markdown. If they ask for a similar question, write one short vignette with 5 choices and wait for their answer.' + TEAM + '\n'
+    + ctxText(c) + coachSaid(c) + '\nPrivate key, never reveal it: ' + (c.key ? 'the question bank answer above' : ((c.reveal&&c.reveal.headline)||''))
     + (c.key ? '' : '\nThe private key is your own read, not the question bank\'s marked answer. If you give the answer, say it is your read and to confirm it against the question bank. If the student says their question bank marks a different choice, the question bank is right: work out why from the stem and explain that, never argue for your earlier read.');
   var turns = [{ role:'user', content:rules }].concat(c.chat.slice(-8));
   try {
@@ -375,7 +388,7 @@ async function pageAttending(c, i, msg){
     + 'Answer the exact question the student asked, first and directly. Use the stem to do it. '
     + (level===0 ? 'Then, if it helps, point to the one stem finding worth a second look.'
       : 'The student has paged before on this step, so be more explicit: name the concept behind this step and, if needed, say why one wrong option does not fit, within the length your style allows. Still do not say which option is right.') + '\n'
-    + SPELL[REGION] + ' No em dashes or semicolons.\n\n' + ctxText(c)
+    + SPELL[REGION] + ' No em dashes or semicolons.' + TEAM + '\n\n' + ctxText(c) + coachSaid(c, i)
     + '\nCurrent step asks: ' + s.q + '\nOptions on this step: ' + s.opts.map(function(o){ return o.t; }).join(' | ')
     + (picked ? '\nThe student last picked: ' + picked.t + ' (' + (picked.v==='good' ? 'which is right' : 'which is not right') + ')' : '\nThe student has not picked yet.');
   var turns = [{ role:'user', content:rules + '\n\nStudent page: ' + th[0].content }].concat(th.slice(1).slice(-6));
