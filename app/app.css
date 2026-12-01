@@ -928,3 +928,23 @@ html:not(.embed) .hm-plan li svg,html:not(.embed) .hm-cmpt .y svg{color:var(--br
   .sv-art{zoom:.6}
   .sv-grid .sv figcaption{padding:10px 12px 12px;font-size:13.5px;line-height:1.3}
 }
+/* exam builder: highlights, figures, explanations, time-up, second chance bar */
+.exstem mark{background:#fff27a;color:inherit;border-radius:3px;padding:1px 0;cursor:pointer}
+.exstem[data-hl]{cursor:text;user-select:text;-webkit-user-select:text}
+.exfig{display:block;max-width:100%;max-height:440px;margin:14px 0 4px;border:1px solid var(--line);border-radius:10px;cursor:zoom-in;background:#fff}
+.opts.many{display:grid;grid-template-columns:1fr 1fr;gap:8px}.opts.many .opt{margin:0}
+@media (max-width:640px){.opts.many{grid-template-columns:1fr}}
+.opt .t{white-space:pre-wrap}
+.exwhy{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--surface);font-size:14.5px;line-height:1.55}
+.exwhy>b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-2);margin-bottom:4px}
+.exwhy p{margin:0 0 12px}.exwhy ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.exwhy li{display:flex;gap:10px;align-items:flex-start}.exwhy li kbd{flex:none;min-width:24px;height:24px;border-radius:6px;display:grid;place-items:center;background:var(--raised);font:600 12px/1 var(--font);color:var(--muted)}
+.exwhy li em{display:block;font-style:normal;font-weight:600;color:var(--fg)}.exwhy li span{color:var(--muted)}
+.exwhy li.mine kbd{background:#fbe5e5;color:#b3141c}
+.extime.low{color:#b3141c;border-color:#e7b1b1;background:#fdf1f1}
+.extime-up{max-width:420px}.extime-up h2{margin:0 0 6px}.exmore{display:flex;align-items:center;gap:12px;margin:14px 0 18px;font-weight:600}
+.exmore input{width:90px;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg)}
+.drop.sm{padding:14px 16px;margin:10px 0}
+.exback{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--brand-soft);border:1px solid color-mix(in srgb,var(--brand-2) 30%,transparent);font-size:14px}
+.exback b{color:var(--brand-ink);margin-right:6px}
+.exrow.inc{background:var(--brand-soft);border-radius:10px}
