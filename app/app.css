@@ -883,3 +883,12 @@ html:not(.embed) .hm-plan li svg,html:not(.embed) .hm-cmpt .y svg{color:var(--br
 .hm-feat{display:flex;flex-direction:column;justify-content:center}
 .ak-p .io{max-width:230px}
 .hm-feats{grid-template-columns:1fr;gap:6px}.hm-feat{flex-direction:row;align-items:baseline;justify-content:flex-start;gap:8px;padding:6px 11px;border:0;border-radius:8px}.hm-feat b{font-size:13.5px;font-weight:600}.hm-feat span{margin-top:0;font-size:12.5px}
+.hm-player{border-radius:16px;overflow:hidden;background:#0b0d10;box-shadow:0 24px 60px rgba(20,32,46,.14)}
+.hm-player .hm-video{border-radius:0;box-shadow:none}
+.vbar{display:flex;align-items:center;gap:12px;height:48px;padding:0 14px;background:#101a2a;color:#e6edf5}
+.vb{border:0;background:none;color:inherit;width:32px;height:32px;display:grid;place-items:center;border-radius:8px;cursor:pointer;padding:0}.vb:hover{background:rgba(255,255,255,.1)}.vb svg{width:20px;height:20px}
+.vpp .i-pause,.hm-player.playing .vpp .i-play{display:none}.hm-player.playing .vpp .i-pause{display:block}
+.vmute .i-on,.hm-player.muted .vmute .i-off{display:block}.vmute .i-off,.hm-player.muted .vmute .i-on{display:none}
+.vtrack{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.18);cursor:pointer;position:relative;touch-action:none}.vtrack:hover{height:8px}
+.vfill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:3px;background:#7fb2e5}
+.vtime{font:600 12.5px/1 var(--font);font-variant-numeric:tabular-nums;min-width:38px;text-align:right;color:#b7cbe8}
