@@ -16,29 +16,33 @@ A reasoning coach beside your question bank. Walks you to the answer one decisio
 **Description:**
 My Senior Resident sits beside your question bank like a senior resident on rounds. When you are stuck, it reads the question you are on and walks you to the answer one decision at a time, instead of just telling you.
 
-What it does
-- Coaches the question on screen step by step: how sick, where the problem is, the finding that decides it, then ruling out the wrong choices.
-- Uses your own cross-outs to narrow the coaching to the choices you still have open.
-- Page the attending when a step does not click.
-- Turns what you learned into Anki cards in one tap, sent straight to your own Anki on your computer.
-- Image occlusion cards from any image you choose.
-- Builds a day-by-day study plan for your exam.
+FEATURES
 
-How it works
-- Stuck on a question? Click "Coach this question" in the side panel.
-- It only reads the question when you click. Never on its own.
-- Works alongside the question bank you already use, or with a pasted question or screenshot.
+1. QBANK COACHING
+Coaches the question on screen step by step: how sick, where the problem is, the finding that decides it, then ruling out the wrong choices. Uses your own cross-outs to narrow the coaching to the choices you still have open. Page the attending when a step does not click.
 
-Free beta
-- My Senior Resident is in free beta testing. Every feature is open, Anki cards included.
-- Testers start with a few coached questions a day, and each feedback note unlocks more.
-- Early testers who send feedback get founding-member pricing when paid plans launch.
+2. ANKI CARD CREATOR
+Turns what you learned into Anki cards in one tap, sent straight to Anki on your computer. Cloze cards with question IDs, plus image occlusion from any image you choose.
 
-Your data
-- Question text is sent to our server only to coach that question and is never stored or used for training.
-- Anki cards go straight to your own Anki on your computer.
+3. PDF TO PORTAL EXAM BUILDER
+Turns any PDF into a timed practice exam, with second-chance review on the ones you missed.
 
-My Senior Resident is a study aid, not medical advice. It is an independent product and is not affiliated with, endorsed by or sponsored by any question bank, publisher, flashcard app, medical school or exam body. You are responsible for following the terms of any service you use it with.
+4. QBANK STUDY PLAN
+Tell it your exam, your question bank and your date. It builds a day-by-day plan, orders topics by yield, and you check in each day.
+
+HOW IT WORKS
+Stuck on a question? Click "Coach this question" in the side panel.
+It only reads the question when you click. Never on its own.
+Works alongside the question bank you already use, or with a pasted question or screenshot.
+
+FREE BETA
+My Senior Resident is in free beta testing. Every tester gets every feature, Exam Builder and Anki cards included.
+
+YOUR DATA
+Question text is sent to our server only to coach that question and is never stored or used for training.
+Anki cards go straight to Anki on your own computer.
+
+My Senior Resident is a study aid, not medical advice. It is an independent product and is not affiliated with, endorsed by or sponsored by any question bank, publisher, flashcard app, medical school or exam body. You are responsible for following the terms of any service you use it with. Anki is a trademark of its owner.
 
 **Website:** https://myseniorresident.com/
 **Support:** https://myseniorresident.com/support.html
