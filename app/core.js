@@ -54,7 +54,7 @@ function buildPrompt(c){
   p += '\n\nINPUT: ' + (c.files.length ? c.files.length + ' image(s) are attached.' : 'No images.');
   if (c.text) p += '\nTyped question text from the student:\n' + c.text;
   if (c.key) p += '\n\nANSWER KEY. The question bank already marks the correct answer as: ' + c.key + '. Build every step, the elimination, the final rule-out and the reveal headline around exactly this answer, even if you would have chosen differently. Never show this to the student before the reveal.';
-  if (c.struck && c.struck.length) p += '\n\nNARROWING MODE. The student has ALREADY crossed out these answer choices on their own: ' + c.struck.join(' | ') + '\nTreat those as ruled out and never ask about them. The student is stuck between the choices that are still open. Build the 3 reasoning steps ONLY around separating the open choices: each step tests one specific thing that one open choice predicts and another does not (the classic finding, the timing, a lab value, the mechanism or the first-line management), then points back to what the stem actually says. Do NOT output the elimination step (type "elim") at all. The final step lists only the open choices. If the correct answer is one the student crossed out, do not reveal that in the steps, include that choice among the options of the final step as the one to keep in play, and say in the reveal headline that they had crossed it out.';
+  if (c.struck && c.struck.length) p += '\n\nNARROWING MODE. The student has ALREADY crossed out these answer choices on their own: ' + c.struck.join(' | ') + '\nTreat those as ruled out and never ask about them. The student is stuck between the choices that are still open. Build the 3 reasoning steps ONLY around separating the open choices: each step tests one specific thing that one open choice predicts and another does not (the classic finding, the timing, a lab value, the mechanism or the first-line management), then points back to what the stem actually says. Do NOT output the elimination step (type "elim") at all. The final step lists EVERY open choice, however many there are (every answer choice the student has not crossed out, including one they have selected): each one the stem rules out with "v":"good" and the exact clue that excludes it, and the correct answer with "v":"warn". This overrides the EXACTLY 2 rule. Its "q" says how many choices are left. If the correct answer is one the student crossed out, do not reveal that in the steps, include that choice among the options of the final step as the one to keep in play, and say in the reveal headline that they had crossed it out.';
   return p;
 }
 
@@ -234,7 +234,7 @@ function proc(c, line){
     o.opts.forEach(function(x){ if (x.v!=='good' && x.v!=='warn' && x.v!=='bad') x.v = 'bad'; if (!x.fb) x.fb = ''; });
     if (o.opts.length < 2 || (o.type==='final' && !o.opts.some(function(x){ return x.v==='good'; }))) { progress(c); return; }
     var nSingle = c.steps.filter(function(x){ return x.kind2==='single'; }).length, nElim = c.steps.filter(function(x){ return x.kind2==='elim'; }).length;
-    if (o.type==='final'){ if (c.steps.some(function(x){ return x.type==='final'; })) { progress(c); return; } o.opts = o.opts.slice(0, 3); o.opts.forEach(function(x){ x.lab = x.v==='good' ? 'Ruled out' : 'Keep in play'; x.v = x.v==='good' ? 'good' : 'warn'; }); o.kind2 = 'final'; o.skill = 'final'; }
+    if (o.type==='final'){ if (c.steps.some(function(x){ return x.type==='final'; })) { progress(c); return; } o.opts = o.opts.slice(0, 8); o.opts.forEach(function(x){ x.lab = x.v==='good' ? 'Ruled out' : 'Keep in play'; x.v = x.v==='good' ? 'good' : 'warn'; }); o.kind2 = 'final'; o.skill = 'final'; }
     else if (o.type==='elim'){ if (nElim>=1) { progress(c); return; } o.kind2 = 'elim'; o.skill = 'eliminate'; }
     else { if (nSingle>=3) { progress(c); return; } o.kind2 = 'single'; if (!SKILLS[o.skill]) o.skill = 'discriminate'; shuffleOpts(o.opts); }
     if (o.type==='elim'){
@@ -411,11 +411,28 @@ function markRuled(c, i, k, toggle){
 }
 /* The last step works on whatever the student has not ruled out, however many that is. */
 function optId(t){ t = String(t||'').trim(); var m = t.match(/^([A-J])[.)]\s/); return m ? m[1] : t.toLowerCase(); }
+/* Narrowing mode has no elimination step: make sure every choice the student still has open is on the last step. */
+function addOpenChoices(c, F){
+  var st = c.st; if (st.solved || F.locked) return;
+  var norm = function(t){ return String(t||'').replace(/^\s*[A-J][.)]\s*/, '').replace(/\s*\(\d+%\)\s*$/, '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+  var same = function(a, b){ return a === b || (a.length > 12 && b.length > 12 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)); };
+  var all = ((c.meta && c.meta.options) || []).filter(Boolean); if (!all.length) return;
+  var cross = (c.live || c.struck || []).map(norm).filter(Boolean);
+  var open = all.filter(function(t){ var n = norm(t); return n && !cross.some(function(x){ return same(x, n); }); });
+  var have = F.opts.map(function(o){ return norm(o.t); });
+  open.forEach(function(t){
+    var n = norm(t); if (have.some(function(h){ return same(h, n); })) return;
+    F.opts.push({ t:t, v:'good', lab:'Ruled out', fb:'Yes, rule it out. Check it against the stem: it does not explain everything this patient has.' }); have.push(n);
+  });
+  var n = F.opts.length, words = ['', '', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
+  F.q = n === 2 ? 'Two choices are left. Which one does the stem rule out?' : (words[n] || n) + ' choices are left. Rule them out one at a time.';
+}
 function syncFinal(c){
   var st = c.st, f = c.steps.findIndex(function(x){ return x.type==='final'; }), e = c.steps.find(function(x){ return x.kind2==='elim'; });
   if (f < 0) return; var F = c.steps[f];
   if (!F.base) F.base = F.opts.slice();                       // what the model wrote: the look-alike and the keeper
-  if (!e || st.solved || st.sel[f] !== undefined || F.locked) return;
+  if (!e){ addOpenChoices(c, F); return; }
+  if (st.solved || st.sel[f] !== undefined || F.locked) return;
   var ruled = st.ruled || {}, byId = {}; F.base.forEach(function(o){ byId[optId(o.t)] = o; });
   /* choices the student has crossed out in their question bank, read live from the page */
   var norm = function(t){ return String(t||'').replace(/^\s*[A-J][.)]\s*/, '').replace(/\s*\(\d+%\)\s*$/, '').replace(/\s+/g, ' ').trim().toLowerCase(); };
