@@ -19,6 +19,9 @@
   var pop = document.getElementById('pop');
   chrome.storage.local.get({ pop: false }, function(r){ pop.checked = r.pop === true; });
   pop.addEventListener('change', function(){ chrome.storage.local.set({ pop: pop.checked }); });
+  var beep = document.getElementById('beep');
+  chrome.storage.local.get({ beep: true }, function(r){ beep.checked = r.beep !== false; });
+  beep.addEventListener('change', function(){ chrome.storage.local.set({ beep: beep.checked }); });
   function say(t){ msg.textContent = t || ''; msg.title = t || ''; toCoach({ type: 'sr-status', text: t || '' }); }
   function toCoach(d){ if (ready) coach.contentWindow.postMessage(d, ORIGIN); else queue.push(d); }
   function blob(u){ var p = u.split(','), mime = (p[0].match(/:(.*?);/) || [])[1] || 'image/png', b = atob(p[1]), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], { type: mime }); }
