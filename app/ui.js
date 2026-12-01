@@ -43,9 +43,8 @@ function acctMenuHTML(){
   if (!u) return '<div class="acmenu" role="menu"><p class="acnm">Not signed in</p><button type="button" data-acct="signin">Sign in</button><button type="button" data-acct="signup">Create account</button><hr><button type="button" data-acct="pricing">Plans and pricing</button></div>';
   var nm = (u.user_metadata||{}).full_name || '';
   return '<div class="acmenu" role="menu"><div class="achd"><span class="acav t-'+tierKey()+'">'+userInitials(u)+'</span><div>'+(nm?'<b>'+esc(nm)+'</b>':'')+'<span>'+esc(u.email||'')+'</span>'+tierBadge()+'</div></div>'
-    + '<div class="acplan"><span>Plan</span><b>'+esc(pl)+'</b></div>'
-    + (plan.name==='pro'||plan.name==='chief' ? '<button type="button" data-acct="manage">Manage subscription</button>' : '<button type="button" data-acct="pricing">Upgrade</button>')
-    + '<hr><button type="button" data-acct="account">Account and preferences</button>'
+    + '<hr>' + (billingLive() ? (plan.name==='pro'||plan.name==='chief' ? '<button type="button" data-acct="manage">Manage subscription</button>' : '<button type="button" data-acct="pricing">Upgrade</button>') : '')
+    + '<button type="button" data-acct="account">Account and preferences</button>'
     + '<hr><button type="button" data-acct="signout">Sign out</button></div>';
 }
 var THEMES = [['navy','Navy','#1c4872','#e3e6f0'],['rose','Rose','#7e3453','#b6567d'],['forest','Forest','#2d5443','#438a69'],['mono','Black and white','#2f3338','#f6f6f7'],['plum','Plum','#493b66','#7d66a9'],['teal','Teal','#1f545e','#2c8997']];
@@ -206,7 +205,7 @@ function recapHTML(c){
 }
 function revealHTML(c){
   var r = c.reveal, h = '<div class="reveal"><p class="stood">One choice is left standing. You ruled out the rest yourself.</p>';
-  if (r.pearl) h += '<div class="pearl"><b>Pearl</b>'+esc(r.pearl)+'</div>';
+  if (r.pearl) h += '<div class="pearl"><b>Takeaway</b>'+esc(r.pearl)+'</div>';
   h += recapHTML(c);
   return h + '</div>';
 }
@@ -316,7 +315,7 @@ function caseHTML(c){
 var pearlQ = '';
 function reviewHTML(){
   var rate = stats.done ? Math.round(100*stats.first/stats.done) : 0;
-  var h = '<section class="tiles"><div><b>'+streak()+'</b><span>day streak</span></div><div><b>'+stats.done+'</b><span>questions coached</span></div><div><b>'+(stats.done?rate+'%':'—')+'</b><span>clean first pass</span></div></section>';
+  var h = '';
   var keys = Object.keys(SKILLS).filter(function(k){ return stats.skills[k] && stats.skills[k].n; });
   h += '<section class="panel"><h2>Reasoning profile</h2>';
   if (!isPro()) h += '<p class="muted">See which kind of decision costs you the most marks, weakest first. Part of the Resident and Chief plans.</p><button type="button" class="btn" data-act="upgrade">See plans</button>';
@@ -327,17 +326,6 @@ function reviewHTML(){
       return '<div><span>'+esc(SKILLS[k])+'</span><i><u class="'+(p<50?'lo':(p<75?'mid':'hi'))+'" style="width:'+Math.max(4,p)+'%"></u></i><em>'+p+'%</em><small>'+b.n+'</small></div>'; }).join('')+'</div>';
   }
   h += '</section>' + progressHTML();
-  h += '<section class="panel"><div class="row"><h2>Pearls</h2><span class="spacer"></span>'
-    + (pearls.length?'<button type="button" class="btn ghost sm" data-act="copypearls">Copy all</button><button type="button" class="btn ghost sm" data-act="exportpearls">Anki export'+(isPro()?'':' '+IC.bolt)+'</button>':'')+'</div>';
-  if (!pearls.length) h += '<p class="muted">Every finished question leaves one rule here.</p>';
-  else {
-    h += '<input type="search" class="inp" id="pearlQ" placeholder="Search pearls" value="'+esc(pearlQ)+'"><div class="pearls" id="pearlList">'+pearlListHTML()+'</div>';
-  }
-  h += '</section>';
-  if (hist.length){
-    h += '<section class="panel"><h2>Recent questions</h2><div class="hist">'+hist.slice(0,12).map(function(x){
-      return '<div><span class="mk '+(x.clean?'ok':'slip')+'">'+(x.clean?IC.check:IC.x)+'</span><b>'+esc(x.title)+'</b><span>'+esc(new Date(x.ts).toLocaleDateString(undefined,{month:'short',day:'numeric'}))+'</span></div>'; }).join('')+'</div></section>';
-  }
   return h;
 }
 /* Accuracy over time: first-try accuracy on reasoning steps, by day (or by week once there are more than 21 study days). */
