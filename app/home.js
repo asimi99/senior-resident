@@ -68,10 +68,6 @@ function homeHTML(){
     + '<div><h3>You keep the rule</h3><p>Every question ends with one pearl and the trap that goes with it, ready to send to Anki.</p></div>'
     + '<div><h3>You stay on schedule</h3><p>Tell it your exam, your question bank and your date. It builds the plan, orders topics by yield, and you check in each day.</p></div></div></section>';
 
-  h += '<section class="hm-band"><h2>It never hands you the answer.</h2><p class="hm-sub">An explanation tells you what was right. A senior asks what you saw. Only one of those changes how you read the next stem.</p>'
-    + '<div class="hm-cmp"><div><h3>Reading the explanation</h3>' + li(['You see the answer first, then nod along', 'The same trap gets you again next week', 'No idea which kind of decision costs you marks']) + '</div>'
-    + '<div class="y"><h3>Working it with a senior</h3>' + li(['You commit to each step before any feedback', 'Feedback points at the exact line of the stem', 'A reasoning profile shows where you slip']) + '</div></div></section>';
-
   h += '<section class="hm-sec" id="anki"><h2>Anki cards from whatever you are studying.</h2><p class="hm-sub">Finish a question and the rule you just learned becomes a card in one tap. No copying, no formatting, no deck you never open.</p>'
     + '<div class="hm-anki"><div><h3>One tap to your deck</h3><p>The pearl and the trap from each question go straight into Anki on your computer, tagged by topic.</p></div>'
     + '<div><h3>Image occlusion built in</h3><p>Drop in a flow chart, an ECG or a diagram. Say what to hide, or let it box the labels for you.</p></div>'
