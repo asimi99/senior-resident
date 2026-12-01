@@ -792,3 +792,5 @@ html:not(.embed) .hm-plan li svg,html:not(.embed) .hm-cmpt .y svg{color:var(--br
 .hm-mock.anim .edge .l i{text-orientation:sideways}
 .sitetabs a.gs{color:var(--brand);font-weight:600}
 .sitetabs a.gs::after{content:"";display:inline-block;width:6px;height:6px;margin-left:6px;border-radius:50%;background:var(--brand);opacity:.55;vertical-align:middle}
+/* gown blue accent on cream (site and web app) */
+html:not(.embed){ --brand:#3d6f99; --brand-2:#5b8fbd; --brand-ink:#2c5677; --brand-soft:#e1ebf3; --line:#e1dccf }
