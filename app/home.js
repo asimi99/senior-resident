@@ -82,7 +82,7 @@ function homeHTML(){
     + '<div class="cd"><div class="st">Step 1 <b>Key finding</b></div><h4>The pain began at the umbilicus, then moved to the right lower quadrant. What does the move mean?</h4>'
     + '<div class="o"><kbd>A</kbd>It is spreading across the abdomen</div><div class="o g"><kbd>B</kbd>The lining over one spot is now irritated</div><div class="o"><kbd>C</kbd>It is referred from the ureter</div>'
     + '<div class="fbk"><b>Correct</b>Vague midline pain is visceral. Sharp pain in one spot means the lining there is inflamed.</div></div></div></div></div>' + '</section>';
-    h += vidHTML('../assets/promo.mp4?v=5', '../assets/promo-poster.jpg?v=3', 'Watch it work', 'One question, start to finish: four decisions, one page to the attending, and the answer you reached yourself.');
+    h += vidHTML('../assets/promo.mp4?v=6', '../assets/promo-poster.jpg?v=3', 'Watch it work', 'One question, start to finish: four decisions, one page to the attending, and the answer you reached yourself.');
   } else if (pg === 'how'){
   h += '<section class="hm-sec hm-first" id="how"><h2>You answer the question. It makes sure you know why.</h2><p class="hm-sub">Sometimes a miss is a knowledge gap. Sometimes it is a clue you read past. My Senior Resident trains both.</p>'
     + stepVizHTML() + '</section>';
