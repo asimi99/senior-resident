@@ -96,7 +96,7 @@ function ankiStatusHTML(){
 function ankiCfgHTML(c){
   var h = '<div class="ak-cfg"><b class="ak-lab">Card style</b>';
   TYPES.forEach(function(t){ h += '<label class="ak-opt"><input type="radio" name="aktype" data-anki="type" value="' + t[0] + '"' + (ANKI.type === t[0] ? ' checked' : '') + '><span><b>' + t[1] + '</b><small>' + t[2] + '</small></span></label>'; });
-  var can = isChief();
+  var can = isPro();
   h += '<label class="ak-chk' + (can ? '' : ' dis') + '"><input type="checkbox" data-anki="qid"' + (ANKI.qid && can ? ' checked' : '') + (can ? '' : ' disabled') + '> Add the question ID to each card' + (can ? '' : ' <span class="muted sm">Chief plan</span>') + '</label>';
   return h + '<p class="muted sm">Cards use the My Senior Resident note types. Restyle them any time in Anki under Tools, Manage Note Types.</p></div>';
 }
@@ -123,7 +123,7 @@ function ankiHTML(c){
   if (ANKI.cfg) h += ankiCfgHTML(c);
   if (c.ankiOpen){
     h += '<div class="ak-box"><div class="ak-seg" role="tablist"><button type="button" data-anki="mode" data-m="q" class="' + (ANKI.mode === 'q' ? 'on' : '') + '">From this question</button><button type="button" data-anki="mode" data-m="img" class="' + (ANKI.mode === 'img' ? 'on' : '') + '">From an image</button></div>';
-    if (ANKI.mode === 'img') h += ankiIOHTML();
+    if (ANKI.mode === 'img') h += isChief() ? ankiIOHTML() : '<p class="ak-msg">Image occlusion cards are on the Chief plan. Box the labels yourself or let AI do it.</p><button type="button" class="btn sm" data-act="upgrade">See Chief</button>';
     else {
       h += '<label class="ak-lab" for="ankiTxt">What should this card cover?</label>'
         + '<textarea id="ankiTxt" rows="2" placeholder="Leave blank for the pearl, or say what you want: the trap you fell for, a cutoff, how to tell two diagnoses apart">' + esc(c.ankiTxt || '') + '</textarea>';
