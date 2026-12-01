@@ -47,8 +47,8 @@ function stepVizHTML(){
   var days = ['M','T','W','T','F','S','S'], hs = [70,48,82,60,40,74,30];
   return '<div class="sv-grid">'
     + '<figure class="sv"><div class="sv-art s1" aria-hidden="true"><div class="ln"></div><div class="ln m1"></div><div class="ln short"></div><div class="ln m2"></div><div class="ln"></div><div class="ln short"></div><i class="scan"></i></div><figcaption>It reads your question</figcaption></figure>'
-    + '<figure class="sv"><div class="sv-art s2" aria-hidden="true"><p>Where is the problem?</p><div class="op o1">Ureter</div><div class="op o2">Whole abdomen</div><div class="op o3">Right lower quadrant</div></div><figcaption>You make each call</figcaption></figure>'
-    + '<figure class="sv"><div class="sv-art s3" aria-hidden="true"><div class="pr"><b>Pearl</b>Pain that moves to one spot means the lining there is inflamed</div><div class="tr"><b>Trap</b>Rebound is not adenitis</div><span class="go">Add to Anki</span></div><figcaption>You keep the rule</figcaption></figure>'
+    + '<figure class="sv"><div class="sv-art s2" aria-hidden="true"><p>Where is the problem?</p><div class="op o1">Ureter</div><div class="op o2">Whole abdomen</div><div class="op o3">Right lower quadrant</div></div><figcaption>You narrow it down</figcaption></figure>'
+    + '<figure class="sv"><div class="sv-art s3" aria-hidden="true"><div class="pr"><b>Pearl</b>Pain that moves to one spot means the lining there is inflamed</div><div class="tr"><b>Trap</b>Rebound is not adenitis</div><span class="go">Add to Anki</span></div><figcaption>Lessons go straight to Anki</figcaption></figure>'
     + '<figure class="sv"><div class="sv-art s4" aria-hidden="true"><div class="wk">' + days.map(function(d,i){ return '<div class="dy"><span class="bar" style="--h:' + hs[i] + '%;--d:' + (i*0.25) + 's"></span>' + (i < 4 ? '<span class="ok" style="--d:' + (1.8+i*0.3) + 's">' + ck + '</span>' : '<span class="ok off"></span>') + '<em>' + d + '</em></div>'; }).join('') + '</div><span class="ex">Exam in 42 days</span></div><figcaption>You stay on schedule</figcaption></figure>'
     + '</div>';
 }
@@ -77,7 +77,7 @@ function homeHTML(){
       + '<p class="hm-fine">Works with any question bank, PDF or screenshot.</p></div>'
       + '<div class="hm-mock anim" aria-hidden="true"><div class="q"><span class="bar2">Question 14 of 20</span>'
     + '<p>A 19-year-old man has 18 hours of abdominal pain that <mark>began near the umbilicus and moved to the right lower quadrant</mark>. Temperature is 38.6&deg;C. There is <mark>guarding and rebound</mark> at McBurney point.</p>'
-    + '<p>Which of the following is the most likely diagnosis?</p><ol><li>Mesenteric adenitis</li><li>Acute appendicitis</li><li class="out">Gastroenteritis</li><li class="out">Kidney stone</li></ol>'
+    + '<p>Which of the following is the most likely diagnosis?</p><ol><li>Mesenteric adenitis</li><li class="ok">Acute appendicitis</li><li class="out">Gastroenteritis</li><li class="out">Kidney stone</li></ol><div class="qok">Correct. You worked it out.</div>'
     + '<span class="edge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l7-6 7 6"/><path d="M5 19l7-6 7 6" opacity=".6"/></svg><span class="l"><i class="l1">My Senior Resident</i><i class="l2">Reading&hellip;</i><i class="l3">Let&rsquo;s review</i></span></span><span class="cur"></span></div>'
     + '<div class="p"><div class="ph">' + IC.logo + 'My Senior Resident<span>Step 1 of 4</span></div><div class="pb"><div class="prog"><i class="n"></i><i></i><i></i><i></i></div>'
     + '<div class="cd"><div class="st">Step 1 <b>Key finding</b></div><h4>The pain began at the umbilicus, then moved to the right lower quadrant. What does the move mean?</h4>'
