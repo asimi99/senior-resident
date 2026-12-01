@@ -30,7 +30,6 @@ function cmpTableHTML(C){
     + '<tr><td>Coached questions a day</td>' + '<td>' + C.FREE_DAILY + '</td>' + '<td>' + C.PRO_DAILY + '</td>' + '<td>' + C.CHIEF_DAILY + '</td>' + '</tr>'
     + '<tr><td>Chrome side panel and web app</td>' + '<td class="y"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td>Study plan with daily check-ins</td>' + '<td class="y"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
-    + '<tr><td>Pearls after each question</td>' + '<td class="y"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td>Narrowing from your cross-outs</td>' + '<td class="n"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td>Page the attending</td>' + '<td class="n"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td>Reasoning profile (where you lose points)</td>' + '<td class="n"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
@@ -48,14 +47,14 @@ function stepVizHTML(){
   return '<div class="sv-grid">'
     + '<figure class="sv"><div class="sv-art s1" aria-hidden="true"><div class="ln"></div><div class="ln m1"></div><div class="ln short"></div><div class="ln m2"></div><div class="ln"></div><div class="ln short"></div><i class="scan"></i></div><figcaption>It reads your question</figcaption></figure>'
     + '<figure class="sv"><div class="sv-art s2" aria-hidden="true"><p>Where is the problem?</p><div class="op o1">Ureter</div><div class="op o2">Whole abdomen</div><div class="op o3">Right lower quadrant</div></div><figcaption>You narrow it down</figcaption></figure>'
-    + '<figure class="sv"><div class="sv-art s3" aria-hidden="true"><div class="pr"><b>Pearl</b>Pain that moves to one spot means the lining there is inflamed</div><div class="tr"><b>Trap</b>Rebound is not adenitis</div><span class="go">Add to Anki</span></div><figcaption>Lessons go straight to Anki</figcaption></figure>'
+    + '<figure class="sv"><div class="sv-art s3" aria-hidden="true"><div class="pr"><b>Takeaway</b>Pain that moves to one spot means the lining there is inflamed</div><div class="tr"><b>Trap</b>Rebound is not adenitis</div><span class="go">Add to Anki</span></div><figcaption>Lessons go straight to Anki</figcaption></figure>'
     + '<figure class="sv"><div class="sv-art s4" aria-hidden="true"><div class="wk">' + days.map(function(d,i){ return '<div class="dy"><span class="bar" style="--h:' + hs[i] + '%;--d:' + (i*0.25) + 's"></span>' + (i < 4 ? '<span class="ok" style="--d:' + (1.8+i*0.3) + 's">' + ck + '</span>' : '<span class="ok off"></span>') + '<em>' + d + '</em></div>'; }).join('') + '</div><span class="ex">Exam in 42 days</span></div><figcaption>You stay on schedule</figcaption></figure>'
     + '</div>';
 }
 function ankiVizHTML(){
   return '<div class="ak" aria-hidden="true">'
     + '<div class="ak-p"><div class="ph">' + IC.logo + 'My Senior Resident<span>Cards</span></div><div class="ak-pb">'
-    +   '<div class="ak-pearl"><b>Pearl</b>Periumbilical pain that moves to McBurney point is appendicitis until proven otherwise.<span class="ak-btn">Make cards</span></div>'
+    +   '<div class="ak-pearl"><b>Takeaway</b>Periumbilical pain that moves to McBurney point is appendicitis until proven otherwise.<span class="ak-btn">Make cards</span></div>'
     +   '<div class="ak-c ak-c1"><span class="tg">Cloze</span>Periumbilical pain that moves to <span class="cz">McBurney point</span> is appendicitis until proven otherwise.</div>'
     +   '<div class="ak-c ak-c2"><span class="tg">Image occlusion</span><div class="io">' + HEART + '<i class="bx b1" style="left:4.7%;top:66.9%;width:12.3%;height:7.8%"></i><i class="bx b2" style="left:1.5%;top:31.5%;width:19.6%;height:14.9%"></i><i class="bx b3" style="left:69.7%;top:1.8%;width:21.9%;height:14.9%"></i><i class="bx b4" style="left:7.3%;top:85.3%;width:17.1%;height:7.1%"></i></div></div>'
     +   '<div class="ak-toast">2 cards added to your deck</div>'
