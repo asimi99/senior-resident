@@ -22,7 +22,7 @@ FEATURES
 Coaches the question on screen step by step: how sick, where the problem is, the finding that decides it, then ruling out the wrong choices. Uses your own cross-outs to narrow the coaching to the choices you still have open. Page the attending when a step does not click.
 
 2. ANKI CARD CREATOR
-Turns what you learned into Anki cards in one tap, sent straight to Anki on your computer. Cloze cards with question IDs. On Chief, image occlusion cards from any image, boxed by you or by AI.
+Turns what you learned into Anki cards in one tap, sent straight to Anki on your computer. Cloze or basic cards, your pick, with question IDs. On Chief, image occlusion cards from any image, boxed by you or automatically.
 
 3. PDF TO PORTAL EXAM BUILDER
 Turns any PDF into a timed practice exam, with second-chance review on the ones you missed.

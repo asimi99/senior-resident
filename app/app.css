@@ -840,9 +840,9 @@ html:not(.embed) .hm-plan li svg,html:not(.embed) .hm-cmpt .y svg{color:var(--br
 @keyframes akc2{0%,16%{opacity:0;transform:translateY(8px)}19%,96%{opacity:1;transform:none}100%{opacity:0}}
 .ak .cz{border-radius:4px;padding:0 3px;animation:akcz 16s infinite}
 @keyframes akcz{0%,14%{background:transparent;color:inherit}16%,96%{background:#dde8f4;color:#1f3a5f;font-weight:700}100%{background:transparent}}
-.ak .io{position:relative;width:150px;margin:0 auto}.ak .ht{display:block;width:100%;height:auto}
-.ak .bx{position:absolute;border-radius:3px;background:#f0a640;border:1.5px solid #c97d17}
-.ak .bx{width:31%;height:9.5%}.ak .b1{left:13.5%;top:26.5%}.ak .b2{left:55.5%;top:26.5%}.ak .b3{left:11.5%;top:57%;width:35%}.ak .b4{left:53.5%;top:57%;width:35%}
+.ak .io{position:relative;width:100%;max-width:300px;margin:0 auto}.ak .ht{display:block;width:100%;height:auto}
+.ak .bx{position:absolute;border-radius:4px;background:#f0a640;border:1.5px solid #c97d17}
+
 .ak-p .bx{opacity:0;transform:scale(.5);animation:akbx 16s infinite}.ak-p .b2{animation-delay:.25s}.ak-p .b3{animation-delay:.5s}.ak-p .b4{animation-delay:.75s}
 @keyframes akbx{0%,20%{opacity:0;transform:scale(.5)}22%,96%{opacity:1;transform:none}100%{opacity:0}}
 .ak-toast{align-self:center;background:#14202e;color:#fff;border-radius:99px;padding:6px 14px;font-weight:600;font-size:12px;opacity:0;animation:aktoast 16s infinite}
@@ -864,11 +864,9 @@ html:not(.embed) .hm-plan li svg,html:not(.embed) .hm-cmpt .y svg{color:var(--br
 .ak-d .fr{font-size:17px;line-height:1.5;margin:0;max-width:440px}
 .ak .sw{display:inline-grid;justify-items:center}.ak .sw>*{grid-area:1/1}.ak-d .cl,.ak-d .an{color:var(--brand-2);font-weight:700}.ak-d .cl{animation:akcl 16s infinite}.ak-d .an{opacity:0;animation:akan 16s infinite}
 @keyframes akcl{0%,42%{opacity:1}43%,100%{opacity:0}}@keyframes akan{0%,42%{opacity:0}43%,100%{opacity:1}}
-.ak-d .d2 .io{width:220px}.ak-d .bx{background:#f6c98d;border-color:#d9a25a}
-.ak-d .d2 .io .b4{background:#e8572b;border-color:#b23b16;animation:akq 16s infinite}
+.ak-d .d2 .io{width:min(440px,90%);max-width:none}.ak-d .bx{background:#f6c98d;border-color:#d9a25a}
+.ak-d .d2 .io .q{background:#e8572b;border-color:#b23b16;animation:akq 16s infinite}
 @keyframes akq{0%,63%{opacity:1}64%,100%{opacity:0}}
-.ak-d .dd{position:absolute;inset:44px 0 58px;display:grid;place-items:center;font-size:17px;font-weight:600;color:#2f9a57;opacity:0;animation:akdd 16s infinite}
-@keyframes akdd{0%,77%{opacity:0}79%,93%{opacity:1}95%,100%{opacity:0}}
 .ak-d .db{position:absolute;left:0;right:0;bottom:0;height:58px;border-top:1px solid #eceff3;display:grid;place-items:center}
 .ak-d .sa,.ak-d .rt{grid-area:1/1}
 .ak-d .sa{background:#f2f4f7;border:1px solid #d9dee6;border-radius:8px;padding:7px 18px;font-weight:600;animation:aksa 16s infinite}
@@ -883,3 +881,4 @@ html:not(.embed) .hm-plan li svg,html:not(.embed) .hm-cmpt .y svg{color:var(--br
 @media (prefers-reduced-motion:reduce){.sv-art *,.ak *{animation:none!important}.ak-d{display:none}.ak-c,.s3 .pr,.s3 .tr,.ak-p .bx{opacity:1;transform:none}}
 .hf4-brand .flags{display:inline-flex;gap:5px;vertical-align:-1px;margin-left:3px}.flags .flag{border-radius:2px;box-shadow:0 0 0 .5px rgba(20,32,46,.25)}
 .hm-feat{display:flex;flex-direction:column;justify-content:center}
+.ak-p .io{max-width:230px}
