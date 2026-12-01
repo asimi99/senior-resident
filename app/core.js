@@ -28,8 +28,7 @@ var RULES = [
 
 var LEVELS = [
  ['guided','Guided','Hints on every step, clear right and wrong options.'],
- ['harder','Harder','No hints, every wrong option is a real look-alike, fewer basic steps.'],
- ['hardest','Hardest','Exam pace. Three or four steps that start at the hard decision, four close options each, and feedback that never gives the answer away.']
+ ['harder','Harder','No hints, every wrong option is a real look-alike, fewer basic steps.']
 ];
 /* Which attending answers the page. The style sets the tone and how much they give away. */
 var ATTS = [
