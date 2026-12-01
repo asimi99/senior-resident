@@ -307,6 +307,7 @@ function cardHTML(c){
 function caseHTML(c){
   var head = EMBED ? '' : '<div class="qhead"><span class="spacer"></span><button type="button" class="ibs" data-act="closecase" title="Close this question" aria-label="Close this question"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
   return head
+    + (typeof examBarHTML === 'function' ? examBarHTML(c) : '')
     + narbarHTML(c)
     + stemHTML(c) + '<div class="bar" id="bar" aria-hidden="true">'+barHTML(c)+'</div><main class="card" id="card">'+cardHTML(c)+'</main>' + (c.steps.length && typeof ankiHTML === 'function' ? ankiHTML(c) : '');
 }
