@@ -77,7 +77,7 @@ function homeHTML(){
     + '<div><h3>Image occlusion built in</h3><p>Drop in a flow chart, an ECG or a diagram. Say what to hide, or let it box the labels for you.</p></div>'
     + '<div><h3>Your own words</h3><p>Cards are written fresh from your reasoning, not copied from your question bank, so they stay yours.</p></div></div></section>';
 
-  h += '<section class="hm-sec" id="install"><h2>Get set up</h2><p class="hm-sub">Two minutes. No extension? <a href="../app/#try">Use it on the web</a>.</p>' + setupCardsHTML() + '</section>';
+
 
 
   } else if (pg === 'support'){
