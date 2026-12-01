@@ -677,7 +677,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 
 /* beta pricing */
 .hm-plan .later{margin:6px 0 0;color:var(--muted);font-size:13.5px}
-.hm-note{margin:22px auto 0;max-width:760px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 18px;font-size:14.5px;color:var(--muted);text-align:center}.hm-note b{color:var(--fg)}
+.hm-note{margin:22px 0 0;max-width:none;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 18px;font-size:14.5px;color:var(--muted);text-align:center}.hm-note b{color:var(--fg)}
 /* support page */
 .sp-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch}
 .sp-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:14px}
