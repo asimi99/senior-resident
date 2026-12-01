@@ -710,18 +710,15 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .hm-mock.anim{position:relative}
 .hm-mock.anim .q{border-right:0}
 .hm-mock.anim .p{animation:mkpanel 9s infinite ease-in-out;border-left:1px solid #e5e7eb}
-.hm-mock.anim .edge{position:absolute;right:-1px;z-index:2;top:44%;width:26px;height:44px;border-radius:9px 0 0 9px;background:#14171c;display:grid;place-items:center;animation:mkedge 9s infinite}
-.hm-mock.anim .edge svg{width:16px;height:16px}
 .hm-mock.anim .cur{position:absolute;width:14px;height:14px;border-radius:50%;background:rgba(20,23,28,.25);border:2px solid #14171c;right:40%;top:85%;animation:mkcur 9s infinite ease-in-out;pointer-events:none}
 .hm-mock.anim .o.g{animation:mkpick 9s infinite}
 .hm-mock.anim .fbk{animation:mkfb 9s infinite}
-@keyframes mkpanel{0%,20%{transform:translateX(102%)}30%,92%{transform:translateX(0)}100%{transform:translateX(102%)}}
-@keyframes mkedge{0%,20%{opacity:1}24%,96%{opacity:0}100%{opacity:1}}
-@keyframes mkcur{0%{right:40%;top:85%;opacity:0}6%{opacity:1}16%{right:6px;top:47%;transform:scale(1)}19%{transform:scale(.7)}22%{transform:scale(1);opacity:1}26%,100%{opacity:0;right:6px;top:47%}}
-@keyframes mkpick{0%,52%{border-color:#e5e7eb;background:#f7f7f8}56%,100%{border-color:#1b7f4d;background:#e2f4ea}}
-@keyframes mkfb{0%,58%{opacity:0}64%,100%{opacity:1}}
+@keyframes mkpanel{0%,30%{transform:translateX(102%)}38%,92%{transform:translateX(0)}100%{transform:translateX(102%)}}
+@keyframes mkcur{0%,12%{right:40%;top:85%;opacity:0}16%{opacity:1}26%{right:8px;top:50%;transform:scale(1)}29%{transform:scale(.7)}31%{transform:scale(1);opacity:1}34%,100%{opacity:0;right:8px;top:50%}}
+@keyframes mkpick{0%,58%{border-color:#e5e7eb;background:#f7f7f8}62%,100%{border-color:#1b7f4d;background:#e2f4ea}}
+@keyframes mkfb{0%,64%{opacity:0}70%,100%{opacity:1}}
 .hm-mock.anim .o.g kbd{animation:mkkbd 9s infinite}
-@keyframes mkkbd{0%,52%{background:#fff;color:#5f6670;border-color:#e5e7eb}56%,100%{background:#1b7f4d;color:#fff;border-color:transparent}}
+@keyframes mkkbd{0%,58%{background:#fff;color:#5f6670;border-color:#e5e7eb}62%,100%{background:#1b7f4d;color:#fff;border-color:transparent}}
 @media (prefers-reduced-motion:reduce){.hm-mock.anim,.hm-mock.anim *{animation:none!important}.hm-mock.anim{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}.hm-mock.anim .p{opacity:1}.hm-mock.anim .edge,.hm-mock.anim .cur{display:none}}
 @media (max-width:560px){.hm-mock.anim{grid-template-columns:1fr;animation:none}.hm-mock.anim .p{opacity:1;animation:none}.hm-mock.anim .edge,.hm-mock.anim .cur{display:none}}
 
@@ -781,3 +778,15 @@ html:not(.embed) .hm-plan li svg,html:not(.embed) .hm-cmpt .y svg{color:var(--br
 .hm-feat{margin:14px 0 4px;padding:12px 14px;border-radius:12px;background:var(--brand-soft);border:1px solid color-mix(in srgb,var(--brand) 25%,transparent)}
 .hm-feat b{display:block;color:var(--brand-ink);font-size:15.5px}
 .hm-feat span{display:block;font-size:13.5px;color:var(--fg);margin-top:2px;line-height:1.45}
+
+/* hero mock: replica of the real side tab (idle, reading, ready) */
+.hm-mock.anim .edge{position:absolute;right:0;top:50%;z-index:2;display:flex;align-items:center;gap:6px;writing-mode:vertical-rl;transform:translateY(-50%) rotate(180deg);padding:12px 4px;border-radius:0 9px 9px 0;color:#fff;background:linear-gradient(180deg,#2f7ee0,#1a5fb4);box-shadow:-2px 2px 12px rgba(15,31,51,.25);font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;animation:mkedge 9s infinite}
+.hm-mock.anim .edge svg{width:11px;height:11px;transform:rotate(180deg);flex:none}
+.hm-mock.anim .edge .l{display:grid}
+.hm-mock.anim .edge .l i{grid-area:1/1;font-style:normal;white-space:nowrap;opacity:0}
+.hm-mock.anim .edge .l1{animation:mkl1 9s infinite}.hm-mock.anim .edge .l2{animation:mkl2 9s infinite}.hm-mock.anim .edge .l3{animation:mkl3 9s infinite}
+@keyframes mkl1{0%,9%{opacity:1}11%,100%{opacity:0}}
+@keyframes mkl2{0%,10%{opacity:0}11%,19%{opacity:1}21%,100%{opacity:0}}
+@keyframes mkl3{0%,20%{opacity:0}21%,31%{opacity:1}33%,100%{opacity:0}}
+@keyframes mkedge{0%,10%{background:linear-gradient(180deg,#2f7ee0,#1a5fb4);box-shadow:-2px 2px 12px rgba(15,31,51,.25);opacity:1}11%,20%{background:#6f9fd6;opacity:1}21%{background:linear-gradient(180deg,#2f7ee0,#1a5fb4);box-shadow:0 0 0 0 rgba(47,126,224,.6)}25%{box-shadow:0 0 0 8px rgba(47,126,224,0)}26%{box-shadow:0 0 0 0 rgba(47,126,224,.6)}30%{box-shadow:0 0 0 8px rgba(47,126,224,0);opacity:1}33%,96%{opacity:0}100%{opacity:1}}
+.hm-mock.anim .edge .l i{text-orientation:sideways}
