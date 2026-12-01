@@ -13,7 +13,7 @@ var CK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-widt
 function li(a){ return '<ul>' + a.map(function(x){ return '<li>' + CK + '<span>' + x + '</span></li>'; }).join('') + '</ul>'; }
 function vidHTML(src, poster, title, sub){
   return '<section class="hm-sec hm-vid"><div class="hm-vidhd"><h2>' + title + '</h2>' + (sub ? '<p class="hm-sub">' + sub + '</p>' : '') + '</div>'
-    + '<div class="hm-video" data-vid><video playsinline muted preload="metadata" poster="' + poster + '" src="' + src + '"></video><button type="button" class="vplay" aria-label="Play video"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button><button type="button" class="vsound" aria-label="Turn sound on">Tap for sound</button></div></section>';
+    + '<div class="hm-player" data-vid><div class="hm-video"><video playsinline muted preload="metadata" poster="' + poster + '" src="' + src + '"></video></div><div class="vbar"><button type="button" class="vb vpp" aria-label="Play"><svg class="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg></button><div class="vtrack"><i class="vfill"></i></div><span class="vtime">0:00</span><button type="button" class="vb vmute" aria-label="Sound"><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button><button type="button" class="vb vfs" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div></section>';
 }
 function setupCardsHTML(){
   return '<div class="sp-grid">'
@@ -83,7 +83,7 @@ function homeHTML(){
     + '<div class="cd"><div class="st">Step 1 <b>Key finding</b></div><h4>The pain began at the umbilicus, then moved to the right lower quadrant. What does the move mean?</h4>'
     + '<div class="o"><kbd>A</kbd>It is spreading across the abdomen</div><div class="o g"><kbd>B</kbd>The lining over one spot is now irritated</div><div class="o"><kbd>C</kbd>It is referred from the ureter</div>'
     + '<div class="fbk"><b>Correct</b>Vague midline pain is visceral. Sharp pain in one spot means the lining there is inflamed.</div></div></div></div></div>' + '</section>';
-    h += vidHTML('../assets/promo.mp4?v=4', '../assets/promo-poster.jpg?v=3', 'Watch it work', 'One question, start to finish: four decisions, one page to the attending, and the answer you reached yourself.');
+    h += vidHTML('../assets/promo.mp4?v=5', '../assets/promo-poster.jpg?v=3', 'Watch it work', 'One question, start to finish: four decisions, one page to the attending, and the answer you reached yourself.');
   } else if (pg === 'how'){
   h += '<section class="hm-sec hm-first" id="how"><h2>You answer the question. It makes sure you know why.</h2><p class="hm-sub">Sometimes a miss is a knowledge gap. Sometimes it is a clue you read past. My Senior Resident trains both.</p>'
     + stepVizHTML() + '</section>';
