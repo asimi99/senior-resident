@@ -881,3 +881,4 @@ html:not(.embed) .hm-plan li svg,html:not(.embed) .hm-cmpt .y svg{color:var(--br
 .ak-cur.c2{opacity:0;animation:akcur2 16s infinite}
 @keyframes akcur2{0%,37%{opacity:0;left:70%;top:60%}40%,42%{opacity:1;left:50%;top:calc(100% - 30px)}45%,48%{left:57%;top:calc(100% - 30px)}55%,62%{left:50%;top:calc(100% - 30px)}67%,72%{left:57%;top:calc(100% - 30px)}76%,100%{opacity:0;left:70%;top:60%}}
 @media (prefers-reduced-motion:reduce){.sv-art *,.ak *{animation:none!important}.ak-d{display:none}.ak-c,.s3 .pr,.s3 .tr,.ak-p .bx{opacity:1;transform:none}}
+.hf4-brand .flags{display:inline-flex;gap:5px;vertical-align:-1px;margin-left:3px}.flags .flag{border-radius:2px;box-shadow:0 0 0 .5px rgba(20,32,46,.25)}
