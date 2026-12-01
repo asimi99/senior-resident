@@ -37,7 +37,7 @@ var SR_MODELS = {
   io: { modelName:'My Senior Resident Occlusion', inOrderFields:['Occlusion','Image','Header','Back Extra','Source'], isCloze:true, css:SR_CSS,
     cardTemplates:[{ Name:'Cloze', Front: IO_FACE + '</div>' + IO_JS, Back: IO_FACE + '<i id="ioback"></i>{{#Back Extra}}<hr class="ans"><div class="extra">{{Back Extra}}</div>{{/Back Extra}}{{#Source}}<div class="src">{{Source}}</div>{{/Source}}</div>' + IO_JS }] }
 };
-var TYPES = [['cloze','Fact table','A bold topic, then a table with one blank per row. Red marks the highest yield.'], ['basic','Question and answer','One line on the front. The answer and what to watch for on the back.']];
+var TYPES = [['cloze','Fact table','A bold topic, then a table with one blank per row. Red marks the highest yield.'], ['basic','Basic','One line on the front. The answer and what to watch for on the back.']];
 
 /* AnkiConnect only answers on this computer (127.0.0.1:8765). Only the Chrome extension can reach it, so the web app asks the side panel to call it. */
 function ankiCall(action, params){
@@ -123,7 +123,7 @@ function ankiHTML(c){
   if (ANKI.cfg) h += ankiCfgHTML(c);
   if (c.ankiOpen){
     h += '<div class="ak-box"><div class="ak-seg" role="tablist"><button type="button" data-anki="mode" data-m="q" class="' + (ANKI.mode === 'q' ? 'on' : '') + '">From this question</button><button type="button" data-anki="mode" data-m="img" class="' + (ANKI.mode === 'img' ? 'on' : '') + '">From an image</button></div>';
-    if (ANKI.mode === 'img') h += isChief() ? ankiIOHTML() : '<p class="ak-msg">Image occlusion cards are on the Chief plan. Box the labels yourself or let AI do it.</p><button type="button" class="btn sm" data-act="upgrade">See Chief</button>';
+    if (ANKI.mode === 'img') h += isChief() ? ankiIOHTML() : '<p class="ak-msg">Image occlusion cards are on the Chief plan. Box the labels yourself or have them boxed automatically.</p><button type="button" class="btn sm" data-act="upgrade">See Chief</button>';
     else {
       h += '<label class="ak-lab" for="ankiTxt">What should this card cover?</label>'
         + '<textarea id="ankiTxt" rows="2" placeholder="Leave blank for the pearl, or say what you want: the trap you fell for, a cutoff, how to tell two diagnoses apart">' + esc(c.ankiTxt || '') + '</textarea>';
