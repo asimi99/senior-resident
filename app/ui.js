@@ -113,7 +113,7 @@ function renderTabs(){
 /* ---------- new question ---------- */
 function levelHTML(){
   return '<div class="seg" role="radiogroup" aria-label="Difficulty">'+LEVELS.map(function(l){
-    var lock = l[0]==='hardest' && !isPro();
+    var lock = false;
     return '<button type="button" role="radio" aria-checked="'+(l[0]===LEVEL)+'" data-act="lvl" data-l="'+l[0]+'">'+l[1]+(lock?' '+IC.bolt:'')+'</button>'; }).join('')+'</div>'
     + '<p class="muted sm">'+esc(LEVELS.filter(function(l){return l[0]===LEVEL})[0][2])+'</p>';
 }
@@ -463,7 +463,7 @@ function pricingHTML(){
   if (CFG.BETA && !billingLive()) return '<div class="sheet" role="dialog" aria-label="Free beta"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
     + '<div class="ph2">'+IC.logo+'<h2>My Senior Resident is in free beta</h2></div><ul class="perks">'+['Every feature is open, Anki cards and exam mode included','Your daily questions grow each time you send feedback','Early testers get founding-member pricing when paid plans launch','No card, nothing to pay'].map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
     + '<button type="button" class="btn wide" data-act="closemodal">Keep studying</button></div>';
-  var perks = [(CFG.PRO_MONTHLY||400)+' questions a month, up to '+(CFG.PRO_DAILY||40)+' a day','Hardest mode at exam pace','Narrowing from your cross-outs','Page the attending','Reasoning profile: where you lose points','One tap Anki cards, cloze or basic, with question IDs'];
+  var perks = [(CFG.PRO_MONTHLY||400)+' questions a month, up to '+(CFG.PRO_DAILY||40)+' a day','Narrowing from your cross-outs','Page the attending','Reasoning profile: where you lose points','One tap Anki cards, cloze or basic, with question IDs'];
   var live = !!CFG.STRIPE_LINK;
   return '<div class="sheet" role="dialog" aria-label="My Senior Resident Pro"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
     + '<div class="ph2">'+IC.logo+'<h2>My Senior Resident: Resident plan</h2></div><ul class="perks">'+perks.map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
@@ -668,7 +668,7 @@ stage.addEventListener('click', async function(e){
   if (z){ document.getElementById('zoomImg').src = z.dataset.zoomurl; zoomEl.hidden = false; return; }
   var el = e.target.closest('[data-act]'); if(!el) return;
   var act = el.dataset.act;
-  if (act==='lvl'){ if (el.dataset.l==='hardest' && !proGate()) return; LEVEL=el.dataset.l; try{ localStorage.setItem('sr_level', LEVEL); }catch(x){} renderStage(); return; }
+  if (act==='lvl'){ LEVEL=el.dataset.l; try{ localStorage.setItem('sr_level', LEVEL); }catch(x){} renderStage(); return; }
   if (act==='region'){ REGION = el.dataset.r; try{ localStorage.setItem('sr_region', REGION); }catch(x){} renderStage(); return; }
   if (act==='rm'){ var f=up.files.splice(+el.dataset.k,1)[0]; if(f) URL.revokeObjectURL(f.url); renderStage(); return; }
   if (act==='grab'){ statusMsg = 'Reading the question'; renderStage(); if (window.parent!==window) window.parent.postMessage({ type:'sr-grab' }, '*'); return; }
