@@ -661,7 +661,7 @@ function exStartHTML(e){
 }
 /* ---------- the exam screen: laid out like the real thing ---------- */
 /* lab values and other "name | value" lines are set out in columns, the way the exam shows them */
-function stemHTML(text){
+function exStemHTML(text){
   var lines = String(text || '').split('\n'), out = [], i = 0;
   var isRow = function(l){ return l.indexOf(' | ') > 0; }, isHead = function(l){ return l && l.length < 34 && !/[.?]$/.test(l.trim()) && !isRow(l); };
   while (i < lines.length){
@@ -717,7 +717,7 @@ function nbHTML(e, rv){
   body += '<div class="nb-qnum">Question ' + (i + 1) + (q.src ? ' <span class="muted">from ' + esc(q.src.title) + ', question ' + q.src.n + '</span>' : '') + '</div>';
   if (!rv){
     var picked = r.answers[q.n], reveal = (r.mode === 'tutor' || inc) && r.shown[q.n], dead = inc ? (r.dead[q.n] || []) : [];
-    body += '<div class="exstem nb-stem"' + (reveal ? '' : ' data-hl="' + q.n + '"') + '>' + (r.hl[q.n] || stemHTML(q.stem)) + '</div>' + figHTML(e, q);
+    body += '<div class="exstem nb-stem"' + (reveal ? '' : ' data-hl="' + q.n + '"') + '>' + (r.hl[q.n] || exStemHTML(q.stem)) + '</div>' + figHTML(e, q);
     body += nbOpts(e, q, { picked:picked, reveal:reveal, cross:r.cross[q.n], dead:dead, live:!reveal });
     if (inc && !reveal && dead.length) body += '<p class="nb-note bad">' + esc(dead[dead.length - 1]) + ' is not it. Go back to the stem and pick again.</p>';
     if (inc && q.firstPick && !reveal) body += '<p class="nb-note">The first time, you picked ' + esc(q.firstPick) + '.</p>';
@@ -730,7 +730,7 @@ function nbHTML(e, rv){
   } else {
     a.second = a.second || {};
     var p0 = a.answers[q.n], miss = q.ans && p0 !== q.ans, sec = a.second[q.n], hold = a.sc && miss && !sec;
-    body += '<div class="exstem nb-stem">' + ((a.hl || {})[q.n] || stemHTML(q.stem)) + '</div>' + figHTML(e, q);
+    body += '<div class="exstem nb-stem">' + ((a.hl || {})[q.n] || exStemHTML(q.stem)) + '</div>' + figHTML(e, q);
     if (hold){
       body += nbOpts(e, q, { picked:EX.pick2, reveal:false, cross:(a.cross || {})[q.n], dead:p0 ? [p0] : [], first:p0, live:true });
       body += '<div class="nb-scbox"><b>Second chance.</b> ' + (p0 ? esc(p0) + ' was not it.' : 'You left this one blank.') + ' The answer stays hidden. Read the stem again and commit to one.'
