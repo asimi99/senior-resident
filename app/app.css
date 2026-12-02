@@ -1064,3 +1064,4 @@ html.nbon .helpfab{display:none}
 @media (max-width:760px){.nb-labs{position:absolute;left:0;right:0;bottom:0;top:auto;width:auto;height:46%;border-left:0;border-top:1px solid #d6dbe4;box-shadow:0 -8px 24px rgba(11,42,91,.15)}.nb-body{position:relative}}
 .nb-labs .nb-lab{width:100%;table-layout:fixed}.nb-labs .nb-lab td,.nb-labs .nb-lab th{overflow-wrap:anywhere;padding:3px 5px}.nb-labs .nb-lab td:first-child{width:52%}
 .nb-labs .nb-lab{min-width:0!important;width:100%!important}
+.excount{display:inline-block;min-width:26px;padding:1px 9px;margin-left:8px;border-radius:999px;background:var(--soft,#dde8f4);color:var(--brand,#1f3a5f);font-size:14px;font-weight:700;vertical-align:3px;text-align:center}
