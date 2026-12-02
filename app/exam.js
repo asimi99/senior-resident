@@ -442,7 +442,7 @@ function exHomeHTML(){
   h += '<section class="panel hero"><h2>Turn a PDF of practice questions into an exam</h2><p class="muted">Sit it timed or in tutor mode. Then review every miss with your senior. Your exams and scores are saved to your account.</p>';
   if (EX.queue) h += exQueueHTML();
   else if (EX.busy === 'read') h += waitHTML(EX.msg || 'Reading the PDF').replace('<span>', '<span id="exMsg">');
-  else h += (EX.done ? exQueueHTML() : '') + '<label class="drop" id="exDrop"><strong>Drop your PDFs here, or choose files</strong><span class="muted sm">Drop the questions PDF, and its answers PDF if they came as two files. Drop them together, or several exams at once. Files are paired by name, for example Surgery Form 4 - Questions and Surgery Form 4 - Answers, then read one after another while you wait. Scanned pages take about a minute for every 20.</span><input type="file" id="exFile" accept="application/pdf" multiple></label>'
+  else h += (EX.done ? exQueueHTML() : '') + '<label class="drop" id="exDrop"><strong>Drop your PDFs here, or choose files</strong><span class="muted sm">Questions and answers together is fine. So is several exams at once.</span><input type="file" id="exFile" accept="application/pdf" multiple></label>'
     + (EX.msg ? '<p class="er">' + esc(EX.msg) + ' <button type="button" class="lnk" data-h="report" data-code="exam_pdf" data-where="exam" data-msg="' + esc(EX.msg) + '">Report this</button></p>' : '');
   h += '</section>';
   if (exams.length){
