@@ -183,8 +183,8 @@ var READ_Q = 'This image is one page from a scan of a multiple-choice exam. Type
   + '{"p":1,"n":12,"stem":"...","opts":["A. ...","B. ..."],"fig":null,"cont":false}\n'
   + 'RULES\n- "p" is always 1.\n- "n" is the number printed in front of the question text itself, as in "36. A 62-year-old man...": use 36. The header ("Item 35 of 50") can lag one item behind while the screen says Please Wait, so the number beside the question wins whenever the two differ. Use the header number only when no number is printed beside the question. 0 if neither is shown.\n- "of" is the total from that header (50 in "Item 12 of 50"), or 0 if not shown.\n- Every question on the page must be in the output. A page can hold two or more questions: output each one.\n- "stem" is the full question word for word, including the final question sentence. Keep every number and unit exactly. Put each lab value, vital sign list item or table row on its own line with \\n, and separate table columns with " | ". Write subscripts and superscripts in plain text (PCO2, HCO3-, mm3).\n- "opts" has EVERY answer choice with its letter, however many there are. Some questions have 10 to 20 choices lettered A to T, sometimes in two columns: read down each column. Never drop, merge or reorder choices. If the choices are a table, write each row as one choice with columns separated by " | ", and add the column headings as the last line of the stem.\n- "fig": if the question has a photo, x-ray, ECG, graph or drawing, give its box as fractions of the page [left, top, right, bottom], for example [0.1,0.35,0.9,0.7]. Otherwise null.\n- "cont": true only when a page continues the question from the page before (the rest of its stem or its choices). Then give only the continued part.\n- The scan may be a screenshot of someone sitting the exam. Ignore the exam header bar, timer, dates, page labels, a filled-in answer bubble, crossed-out choices, highlighting and handwritten notes. Type crossed-out choices as normal text. Never say which choice was selected.\n- Do not answer, explain or correct anything. If the page has no question, output nothing.';
 var READ_A = 'This image is one page from the answer key or answer explanations of a multiple-choice exam. For each question on the page, output JSON Lines only, one object per question, no other text:\n'
-  + '{"n":12,"of":50,"ans":"C","start":"first eight words of the question if it is shown","ex":"...","opts":{"A":"...","B":"..."}}\n'
-  + 'RULES\n- "n" is the item number printed beside the question on this page, as in "24. A 27-year-old woman...": use 24. The header ("Item 23 of 50") can lag one item behind, so the number beside the question wins whenever the two differ. Use the header only when nothing is printed beside the question. 0 if neither is shown.\n- "of" is the total from that header, or 0.\n- "ans" is the letter stated as correct, for example in "Correct Answer: C", or the choice highlighted as correct. A red X or a filled bubble marks the test-taker\'s own pick: ignore it. Empty if the page does not say.\n- "ex": in 2 to 4 plain sentences, why the correct answer is right, based only on the explanation printed on the page. Empty if this page gives none.\n- "opts": for each other choice this page explains, one short sentence on why it is wrong. Leave out choices it does not explain.\n- A page may only continue the explanation of an item from the page before. Still output its object with the item number and whatever this page adds.\n- Canadian spelling. No em dashes or semicolons. Do not add medical facts that are not on the page.';
+  + '{"n":12,"of":50,"ans":"C","anst":"","start":"first eight words of the question if it is shown","ex":"...","opts":{"A":"...","B":"..."}}\n'
+  + 'RULES\n- "n" is the item number printed beside the question on this page, as in "24. A 27-year-old woman...": use 24. The header ("Item 23 of 50") can lag one item behind, so the number beside the question wins whenever the two differ. Use the header only when nothing is printed beside the question. 0 if neither is shown.\n- "of" is the total from that header, or 0.\n- "ans" is the letter stated as correct, for example in "Correct Answer: C", or the choice highlighted as correct. A red X or a filled bubble marks the test-taker\'s own pick: ignore it. Empty if the page does not say.\n- "anst": when the page gives the correct answer in words and no letter, as in "29) Pyloric stenosis", copy those words here and leave "ans" empty. Otherwise empty.\n- "ex": in 2 to 4 plain sentences, why the correct answer is right, based only on the explanation printed on the page. Empty if this page gives none.\n- "opts": for each other choice this page explains, one short sentence on why it is wrong. Leave out choices it does not explain.\n- A page may only continue the explanation of an item from the page before. Still output its object with the item number and whatever this page adds.\n- Canadian spelling. No em dashes or semicolons. Do not add medical facts that are not on the page.';
 var EX_TIER = 'quick';
 function exLimit(ms, p){ return Promise.race([p, new Promise(function(r){ setTimeout(r, ms); })]); }
 async function visionRead(buf, prompt, label, only){
@@ -337,17 +337,31 @@ async function visionParse(buf){
   return { qs:qs, pages:d.pages, expect:total, missing:vqMissing(qs, total) };
 }
 /* the answers usually come as a second PDF */
+/* an answer key may give the answer as a letter ("C"), a lettered line ("C) Impetigo") or only as words ("Pyloric stenosis") */
+function exOptByText(q, text){
+  var nm = function(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }, t = nm(text); if (t.length < 3) return '';
+  var eq = q.opts.filter(function(o){ return nm(o.t) === t; }); if (eq.length === 1) return eq[0].k;
+  var inc = q.opts.filter(function(o){ var x = nm(o.t); return x.length >= 4 && (t.indexOf(x) >= 0 || (t.length >= 6 && x.indexOf(t) >= 0)); }); if (inc.length === 1) return inc[0].k;
+  var tw = t.split(' ').filter(function(w){ return w.length > 2; }), best = '', b1 = 0, b2 = 0;
+  q.opts.forEach(function(o){ var ow = nm(o.t).split(' ').filter(function(w){ return w.length > 2; }); if (!ow.length) return; var sc = ow.filter(function(w){ return tw.indexOf(w) >= 0; }).length / ow.length; if (sc > b1){ b2 = b1; b1 = sc; best = o.k; } else if (sc > b2) b2 = sc; });
+  return b1 >= 0.75 && b1 - b2 >= 0.25 ? best : '';
+}
+function exAnsLetter(q, ans, anst){
+  var raw = String(ans || '').trim(), m = raw.match(/^\(?([A-Ta-t])\)?[.):]?$/) || raw.match(/^\(?([A-T])[.):]\s/), k = m ? m[1].toUpperCase() : '';
+  if (k && q.opts.some(function(x){ return x.k === k; })) return k;
+  return exOptByText(q, anst) || (raw.length > 2 ? exOptByText(q, raw.replace(/^\(?[A-T][.):]\s+/, '')) : '');
+}
 function applyAnswers(e, items){
   var norm = function(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }, hit = 0, seq = 0, lastN = 0, gotA = {}, gotW = {}, gotT = {};   // a fresh read of the answers replaces what an older read left behind
   items.forEach(function(o){
-    var a = String(o.ans || '').toUpperCase().trim().charAt(0), q = null, st = norm(o.start).split(' ').slice(0, 6).join(' '), n = Math.round(+o.n) || 0;
+    var a = '', q = null, st = norm(o.start).split(' ').slice(0, 6).join(' '), n = Math.round(+o.n) || 0;
     seq++;
     if (n) q = e.qs.filter(function(x){ return x.n === n; })[0] || null;
     if (q && st.length > 14 && norm(q.stem).indexOf(st) < 0){ var alts = e.qs.filter(function(x){ return norm(x.stem).indexOf(st) === 0; }); if (alts.length === 1) q = alts[0]; }   // the numbered question wins when its stem holds these words anywhere (item sets open with a shared instruction line)
     if (!q && !n && st.length > 14){ var c2 = e.qs.filter(function(x){ return norm(x.stem).indexOf(st) >= 0; }); q = c2.filter(function(x){ return !x.ans; })[0] || c2[0] || null; }
     if (!q && !n && lastN) q = e.qs.filter(function(x){ return x.n === lastN; })[0] || null;   // a page that carries on the item before it
     if (!q) return;
-    lastN = q.n;
+    lastN = q.n; a = exAnsLetter(q, o.ans, o.anst);
     if (!gotT[q.n] && (o.ex || o.opts)){ q.whyo = {}; gotT[q.n] = 1; }
     if (/^[A-T]$/.test(a) && q.opts.some(function(x){ return x.k === a; }) && (!q.ans || q.ai || !gotA[q.n])){ if (!gotA[q.n]) hit++; q.ans = a; q.ai = false; gotA[q.n] = 1; }
     if (o.ex && (!q.why || q.whyAi || !gotW[q.n] || String(o.ex).length > q.why.length + 40)){ q.why = String(o.ex).slice(0, 1200); q.whyAi = false; gotW[q.n] = 1; }
@@ -355,12 +369,33 @@ function applyAnswers(e, items){
   });
   return hit;
 }
+/* answers the PDF did not give: the student is told, cannot close the note without reporting it, and the report is sent either way */
+var exGaps = [];
+function exGapNote(e, qs){
+  var filled = qs.filter(function(q){ return q.ans && q.ai; }).map(function(q){ return q.n; }), open = qs.filter(function(q){ return !q.ans; }).map(function(q){ return q.n; });
+  if (!filled.length && !open.length) return;
+  var row = { title:e.title, filled:filled, open:open }; exGaps.push(row);
+  try { if (typeof sendTicket === 'function') sendTicket('bug', 'Exam answers not found in the answers PDF. Exam: ' + e.title + '. Worked out by the coach: ' + (filled.join(', ') || 'none') + '. Still blank: ' + (open.join(', ') || 'none') + '.', '', { code:'exam_key_gap', exam:e.title, filled:filled, open:open, auto:true }); } catch(z){}
+  exGapShow();
+}
+function exGapShow(){
+  var el = document.getElementById('exGap'); if (!exGaps.length){ if (el) el.remove(); return; }
+  if (!el){ el = document.createElement('div'); el.id = 'exGap'; el.className = 'modal exgap'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el); }
+  var n = 0; exGaps.forEach(function(g){ n += g.filled.length + g.open.length; });
+  el.innerHTML = '<div class="sheet"><h2>Check ' + (n === 1 ? 'this answer' : 'these answers') + ' against your PDF</h2><p>' + (n === 1 ? 'One answer was' : n + ' answers were') + ' not found in the answers PDF. Your senior resident worked ' + (n === 1 ? 'it' : 'them') + ' out and marked ' + (n === 1 ? 'it' : 'them') + ' in review. The PDF may be missing a page, or the page may have been misread.</p><ul>'
+    + exGaps.map(function(g){ return '<li><b>' + esc(g.title) + '</b>' + (g.filled.length ? ': question' + (g.filled.length === 1 ? ' ' : 's ') + g.filled.join(', ') : '') + (g.open.length ? (g.filled.length ? '. ' : ': ') + 'Still blank: ' + g.open.join(', ') : '') + '</li>'; }).join('')
+    + '</ul><div class="row"><button type="button" class="btn" id="exGapOk">Report and close</button></div></div>';
+  document.getElementById('exGapOk').onclick = function(){ var rows = exGaps.slice(); exGaps = []; exGapShow(); try { if (typeof sendTicket === 'function') sendTicket('bug', 'Student closed the missing-answers note. ' + rows.map(function(g){ return g.title + ' (' + g.filled.concat(g.open).join(', ') + ')'; }).join('. '), '', { code:'exam_key_gap_ack' }); } catch(z){} };
+}
 async function answersFromPdf(e, file, quiet){
   if (!file || EX.busy) return;
   EX.busy = 'ans'; EX.msg = 'Opening the answers'; renderStage();
   try {
     var buf = await file.arrayBuffer(), d = await pdfLines(buf.slice(0)), pics = await pdfIsPictures(buf.slice(0)), k = pics ? { key:{} } : parseKey(d.lines, e.qs.length), hit = 0;
-    if (Object.keys(k.key).length){ e.qs.forEach(function(q){ var a = k.key[q.n]; if (a && q.opts.some(function(x){ return x.k === a; })){ q.ans = a; hit++; } }); }
+    if (Object.keys(k.key).length){ e.qs.forEach(function(q){ var a = k.key[q.n]; if (a && q.opts.some(function(x){ return x.k === a; })){ q.ans = a; hit++; } }); 
+      /* lines the lettered pass could not use: "5.b", or the answer in words with no letter */
+      e.qs.filter(function(q){ return !q.ans; }).forEach(function(q){ for (var li = (k.start > 0 ? k.start : 0); li < d.lines.length; li++){ var mm = String(d.lines[li].t || '').match(/^\s*(\d{1,3})\s*[.):\-]\s*(.+)$/); if (!mm || +mm[1] !== q.n) continue; var kk = exAnsLetter(q, mm[2].trim().split(/\s+/).length === 1 ? mm[2] : '', '') || exAnsLetter(q, mm[2], mm[2]); if (kk){ q.ans = kk; q.ai = false; hit++; break; } } });
+    }
     else {
       var keepA = buf.slice(0), v = await visionRead(buf, READ_A, 'Reading the answers'); hit = applyAnswers(e, v.items);
       /* double check: re-read the answer pages around any question still without an answer */
@@ -372,7 +407,11 @@ async function answersFromPdf(e, file, quiet){
         hit += applyAnswers(e, r2.items.filter(function(o){ return gaps.indexOf(Math.round(+o.n)) >= 0; })); v.items = v.items.concat(r2.items);
       }
     }
-    if (hit){ e.key = 'pdf'; e.attempts.forEach(function(a){ a.score = exScore(e, a); }); saveExams(); EX.msg = ''; }
+    if (hit){
+      var blank = e.qs.filter(function(q){ return !q.ans; });
+      if (blank.length && blank.length <= 12){ EX.msg = 'Working out ' + blank.length + ' answer' + (blank.length === 1 ? '' : 's') + ' the PDF does not give'; var em = document.getElementById('exMsg'); if (em) em.textContent = EX.msg; try { await aiKey(e, blank, true); } catch(z){} exGapNote(e, blank); }
+      e.key = 'pdf'; e.attempts.forEach(function(a){ a.score = exScore(e, a); }); saveExams(); EX.msg = '';
+    }
     else EX.msg = 'No answers could be read from that PDF.';
   } catch(err){ EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Add the answers again tomorrow.' : 'That file could not be read as a PDF.'; }
   EX.busy = ''; renderStage();
@@ -747,6 +786,7 @@ function nbHTML(e, rv){
         : sec ? (sec.skip ? nbVerdict('bad', 'Answer shown.', 'It is ' + esc(q.ans) + '.') : sec.coach ? nbVerdict('ok', 'Worked out with your senior resident.', 'The answer is ' + esc(q.ans) + '.') : sec.ok ? nbVerdict('two', 'Got it on the second try.', 'Now say which clue you read past the first time.') : nbVerdict('bad', 'Missed twice.', 'The answer is ' + esc(q.ans) + '. This one needs your senior.'))
         : nbVerdict('bad', p0 ? 'Incorrect.' : 'Left blank.', 'The answer is ' + esc(q.ans) + '.');
       pane = nbExplain(e, q, p0, v2);
+      if (q.ai) pane += '<p class="nb-ainote">This answer was not found in your answers PDF. Your senior resident worked it out. Check it against the PDF.</p>';
       if (q.ans && !miss && !e.inc) pane += '<button type="button" class="nb-toinc' + ((e.toInc || {})[q.n] ? ' on' : '') + '" data-ex="toinc" aria-pressed="' + !!(e.toInc || {})[q.n] + '">' + ((e.toInc || {})[q.n] ? '&#10003; In All incorrects' : 'Add to All incorrects') + '</button>';
     }
   }
