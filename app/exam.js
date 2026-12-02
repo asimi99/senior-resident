@@ -375,8 +375,8 @@ async function answersFromPdf(e, file, quiet){
 }
 /* several PDFs at once: questions and answers are paired by name and read one after another */
 function exClean(name){
-  var t = String(name || '').replace(/\.pdf$/i, '').replace(/\(.*?\)/g, ' ').replace(/[_]+/g, ' ');
-  for (var i = 0; i < 3; i++) t = t.replace(/[\s-]*\b(v|ver|version)\s*\d+\s*$/i, '').replace(/[\s-]*\b(copy|final|new)\s*$/i, '').replace(/[\s-]*\b(questions?|question booklet|answers?|answer key|key|explanations?|solutions?)\s*$/i, '');
+  var t = String(name || '').replace(/\.pdf$/i, '').replace(/\(.*?\)|\[.*?\]|\{.*?\}/g, ' ').replace(/[_]+/g, ' ').replace(/[\u2013\u2014]/g, '-').replace(/\s*&\s*/g, ' and ');
+  for (var i = 0; i < 3; i++) t = t.replace(/[\s-]*\b(v|ver|version)\s*\d+\s*$/i, '').replace(/[\s-]*\b(copy|final|new|wide|scan|alt scan)\s*$/i, '').replace(/[\s-]*\b(questions?|question booklet|answers?(\s+and\s+explanations?)?|answer key|key|explanations?|solutions?)\s*$/i, '');
   return t.replace(/\s+/g, ' ').replace(/[\s-]+$/, '').trim();
 }
 function exStem(name){ return exClean(name).toLowerCase().split(' ').map(function(w){ return w.length > 3 ? w.replace(/s$/, '') : w; }).join(' '); }
@@ -614,7 +614,8 @@ function incBuild(){
   var qs = [];
   exams.slice().reverse().forEach(function(x){
     if (x.inc || !x.attempts.length) return; var a = x.attempts[x.attempts.length - 1];
-    exMissed(x, a).forEach(function(q){ qs.push({ n:qs.length + 1, stem:q.stem, opts:q.opts, ans:q.ans, why:q.why, whyo:q.whyo, ai:q.ai, page:q.page, fig:q.fig, figp:q.figp, src:{ id:x.id, n:q.n, title:x.title }, firstPick:a.answers[q.n] || '' }); });
+    var want = x.toInc || {};
+    x.qs.filter(function(q){ return (q.ans && a.answers[q.n] !== q.ans) || want[q.n]; }).forEach(function(q){ qs.push({ n:qs.length + 1, stem:q.stem, opts:q.opts, ans:q.ans, why:q.why, whyo:q.whyo, ai:q.ai, page:q.page, fig:q.fig, figp:q.figp, src:{ id:x.id, n:q.n, title:x.title }, firstPick:a.answers[q.n] || '' }); });
   });
   var cur = exams.filter(function(x){ return x.inc; })[0];
   if (!qs.length){ if (cur){ exams = exams.filter(function(x){ return !x.inc; }); saveExams(); } return null; }
@@ -742,6 +743,7 @@ function nbHTML(e, rv){
         : sec ? (sec.skip ? nbVerdict('bad', 'Answer shown.', 'It is ' + esc(q.ans) + '.') : sec.coach ? nbVerdict('ok', 'Worked out with your senior resident.', 'The answer is ' + esc(q.ans) + '.') : sec.ok ? nbVerdict('two', 'Got it on the second try.', 'Now say which clue you read past the first time.') : nbVerdict('bad', 'Missed twice.', 'The answer is ' + esc(q.ans) + '. This one needs your senior.'))
         : nbVerdict('bad', p0 ? 'Incorrect.' : 'Left blank.', 'The answer is ' + esc(q.ans) + '.');
       pane = nbExplain(e, q, p0, v2);
+      if (q.ans && !miss && !e.inc) pane += '<button type="button" class="nb-toinc' + ((e.toInc || {})[q.n] ? ' on' : '') + '" data-ex="toinc" aria-pressed="' + !!(e.toInc || {})[q.n] + '">' + ((e.toInc || {})[q.n] ? '&#10003; In All incorrects' : 'Add to All incorrects') + '</button>';
     }
   }
   var timer = rv ? 'Time used ' + exClock(a.secs || 0) : (r.limit ? exClock(r.limit - (Date.now() - r.start) / 1000) : exClock((Date.now() - r.start) / 1000));
@@ -828,6 +830,7 @@ stage.addEventListener('click', function(ev){
   else if (act === 'sc'){ var at = e && e.attempts[0]; EX.sc = at ? !at.sc : !EX.sc; if (at){ at.sc = EX.sc; saveExams(); } try { localStorage.setItem('sr_second', EX.sc ? '1' : '0'); } catch(x){} }
   else if (act === 'resume'){ exStart(true); return; }
   else if (act === 'qclear'){ EX.done = null; }
+  else if (act === 'toinc' && e && e.qs[EX.rev]){ var tq = e.qs[EX.rev]; e.toInc = e.toInc || {}; if (e.toInc[tq.n]) delete e.toInc[tq.n]; else e.toInc[tq.n] = 1; saveExams(); }
   else if (act === 'refill'){ exRefill(e); return; }
   else if (act === 'labs'){ var lw = document.querySelector('.nb-labs .nb-labwrap'); EX.labScroll = lw ? lw.scrollTop : (EX.labScroll || 0); EX.labs = !EX.labs; }
   else if (act === 'gear'){ EX.gear = !EX.gear; }

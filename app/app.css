@@ -1065,3 +1065,5 @@ html.nbon .helpfab{display:none}
 .nb-labs .nb-lab{width:100%;table-layout:fixed}.nb-labs .nb-lab td,.nb-labs .nb-lab th{overflow-wrap:anywhere;padding:3px 5px}.nb-labs .nb-lab td:first-child{width:52%}
 .nb-labs .nb-lab{min-width:0!important;width:100%!important}
 .excount{display:inline-block;min-width:26px;padding:1px 9px;margin-left:8px;border-radius:999px;background:var(--soft,#dde8f4);color:var(--brand,#1f3a5f);font-size:14px;font-weight:700;vertical-align:3px;text-align:center}
+.nb-toinc{margin-top:14px;display:inline-flex;align-items:center;gap:6px;border:1px solid #c9d1de;background:#fff;color:#1b1f28;border-radius:7px;padding:7px 12px;font:13px Arial,Helvetica,sans-serif;cursor:pointer}
+.nb-toinc:hover{background:#f1f4fa}.nb-toinc.on{background:#fdf3d6;border-color:#e6c766;color:#6b4e00}
