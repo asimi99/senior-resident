@@ -1031,3 +1031,9 @@ html.nbon .helpfab{display:none}
 .nb-nav button{border-radius:0!important;box-shadow:none!important;margin:0!important;height:auto!important;min-height:0!important}
 .nb-box h3{font-size:18px;text-transform:none;letter-spacing:0;color:var(--fg);margin:0 0 6px}
 .revgrid button{width:auto;height:auto;min-height:30px;padding:5px 0}
+.exq{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
+.exqi{display:flex;justify-content:space-between;gap:12px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--raised);font-size:14px}
+.exqi span{color:var(--muted);text-align:right}
+.exqi.live{border-color:var(--brand-2)}.exqi.live span{color:var(--brand-2)}
+.exqi.ok span{color:#1d7a3c}
+.exqi.bad span{color:#b3141c}
