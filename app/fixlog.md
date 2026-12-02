@@ -1,0 +1,24 @@
+# Fix log
+
+Bugs found in real use, what caused them, and the fix. Every fix is in the shipped code, so it applies to all accounts. Add a line here whenever a bug is fixed. Tests for the exam reader are in `tests/exam-reader.test.js`.
+
+## Exam Builder
+
+| Date | What went wrong | Cause | Fix |
+|---|---|---|---|
+| 2026-12-01 | Upload failed on scanned PDFs | Scans with a hidden text layer were sent to the text parser | `pdfIsPictures`: picture-based PDFs always go to the page reader |
+| 2026-12-01 | Fewer questions than the exam has (42 or 48 of 50) | A misread item number made two questions merge and one overwrite the other | Questions merge only when stem and choices match (`vqTwin`, `vqSameQ`). Numbering follows page order (`vqNumber`) |
+| 2026-12-01 | A re-read question was dropped | Order within a page used read order, not the printed number | Within a page, sort by the printed number |
+| 2026-12-02 | Two questions sharing one vignette became one | Same stem was treated as the same question | Same stem with different choices stays separate (`amb` rule in `vqFrom`) |
+| 2026-12-02 | Questions missing or duplicated near loading screens | The header item number lags one behind on a loading screenshot | The number printed beside the question wins. The header is used only when nothing is printed (`READ_Q`, `READ_A`) |
+| 2026-12-02 | Answers file never paired with its questions | Name tags such as "v1", "[wide]", "(sp)", "Answers & Explanations" broke name matching | `exClean` strips those tags before matching |
+| 2026-12-02 | Re-reading a questions file lost its answers | Old answers were matched by item number only, and numbers had shifted | Also match by stem and choices (`vqSameQ`) |
+| 2026-12-02 | Deleted exams came back from another browser | Other browsers re-uploaded their local copy | Exams already synced and missing on the server are dropped on pull (`sv` flag) |
+| 2026-12-02 | Last question missing when the questions PDF ends one page short | The page is not in the file | Known limit. The exam shows "Missing question N". Take it from the answers PDF |
+| 2026-12-02 | An item set's two answers were skipped | The shared instruction line sits above the stem, so the answer's opening words did not match | Open. Tracked: match on any 6 consecutive stem words, not only the first 6 |
+
+## Coach
+
+| Date | What went wrong | Cause | Fix |
+|---|---|---|---|
+| 2026-12-02 | "[object Object]" shown above the steps | Exam Builder added a function named `stemHTML`, which replaced the coach's function of the same name | Renamed to `exStemHTML`. Rule: every function in `exam.js` starts with `ex`, `vq` or `nb` |
