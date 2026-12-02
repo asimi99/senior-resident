@@ -340,8 +340,8 @@ function applyAnswers(e, items){
     var a = String(o.ans || '').toUpperCase().trim().charAt(0), q = null, st = norm(o.start).split(' ').slice(0, 6).join(' '), n = Math.round(+o.n) || 0;
     seq++;
     if (n) q = e.qs.filter(function(x){ return x.n === n; })[0] || null;
-    if (q && st.length > 14 && norm(q.stem).indexOf(st) !== 0){ var alt = e.qs.filter(function(x){ return norm(x.stem).indexOf(st) === 0; })[0]; if (alt) q = alt; }
-    if (!q && !n && st.length > 14) q = e.qs.filter(function(x){ return norm(x.stem).indexOf(st) === 0; })[0] || null;
+    if (q && st.length > 14 && norm(q.stem).indexOf(st) < 0){ var alts = e.qs.filter(function(x){ return norm(x.stem).indexOf(st) === 0; }); if (alts.length === 1) q = alts[0]; }   // the numbered question wins when its stem holds these words anywhere (item sets open with a shared instruction line)
+    if (!q && !n && st.length > 14){ var c2 = e.qs.filter(function(x){ return norm(x.stem).indexOf(st) >= 0; }); q = c2.filter(function(x){ return !x.ans; })[0] || c2[0] || null; }
     if (!q && !n && lastN) q = e.qs.filter(function(x){ return x.n === lastN; })[0] || null;   // a page that carries on the item before it
     if (!q) return;
     lastN = q.n;

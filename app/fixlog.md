@@ -15,7 +15,7 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-02 | Re-reading a questions file lost its answers | Old answers were matched by item number only, and numbers had shifted | Also match by stem and choices (`vqSameQ`) |
 | 2026-12-02 | Deleted exams came back from another browser | Other browsers re-uploaded their local copy | Exams already synced and missing on the server are dropped on pull (`sv` flag) |
 | 2026-12-02 | Last question missing when the questions PDF ends one page short | The page is not in the file | Known limit. The exam shows "Missing question N". Take it from the answers PDF |
-| 2026-12-02 | An item set's two answers were skipped | The shared instruction line sits above the stem, so the answer's opening words did not match | Open. Tracked: match on any 6 consecutive stem words, not only the first 6 |
+| 2026-12-02 | The second question of an item set got no answer | Its stem opens with the shared instruction line, so the answer's opening words did not match and the answer was sent to another question that opens with the same words | The numbered question wins when its stem holds those words anywhere. Another question is used only when exactly one matches (`applyAnswers`) |
 
 ## Coach
 
