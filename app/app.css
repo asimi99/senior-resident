@@ -1037,3 +1037,8 @@ html.nbon .helpfab{display:none}
 .exqi.live{border-color:var(--brand-2)}.exqi.live span{color:var(--brand-2)}
 .exqi.ok span{color:#1d7a3c}
 .exqi.bad span{color:#b3141c}
+.nb-stem .lt{display:table;margin:10px 0 10px 12%;border-collapse:collapse}
+.nb-stem .lr{display:table-row}
+.nb-stem .lr>span{display:table-cell;padding:1px 36px 1px 0;white-space:normal}
+.nb-stem .lr.ls>span:first-child{padding-left:16px}
+.nb-opts .osep{display:inline-block;width:34px}
