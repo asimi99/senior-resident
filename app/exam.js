@@ -127,20 +127,29 @@ var READ_A = 'These images are consecutive pages, in order, from the answer key 
   + '{"n":12,"ans":"C","start":"first eight words of the question if it is shown","ex":"...","opts":{"A":"...","B":"..."}}\n'
   + 'RULES\n- "n" is the printed item number, or 0 if none.\n- "ans" is the letter marked or stated as correct. Empty if you cannot tell.\n- "ex": in 2 to 4 plain sentences, why the correct answer is right, based only on the explanation printed on the page. Empty if the page gives none.\n- "opts": for each other choice the page explains, one short sentence on why it is wrong. Leave out choices it does not explain.\n- Canadian spelling. No em dashes or semicolons. Do not add medical facts that are not on the page.';
 async function visionRead(buf, prompt, label){
-  var lib = await pdfjs(), doc = await lib.getDocument({ data:buf }).promise, n = Math.min(doc.numPages, 240), out = [], fails = 0;
-  for (var p = 1; p <= n; p += 4){
-    EX.msg = label + ', page ' + p + ' of ' + n; var el = document.getElementById('exMsg'); if (el) el.textContent = EX.msg;
-    var pgs = []; for (var k = p; k < p + 4 && k <= n; k++){ var pb = await pageBlob(doc, k); if (pb){ pb.p = k; pgs.push(pb); } }
-    if (!pgs.length) continue;
+  var lib = await pdfjs(), doc = await lib.getDocument({ data:buf }).promise, n = Math.min(doc.numPages, 240), starts = [], res = [], fails = 0, done = 0, next = 0, stop = null;
+  for (var p = 1; p <= n; p += 4) starts.push(p);
+  var show = function(){ EX.msg = label + ', ' + Math.min(n, done * 4) + ' of ' + n + ' pages'; var el = document.getElementById('exMsg'); if (el) el.textContent = EX.msg; };
+  show();
+  async function one(i){
+    var p = starts[i], pgs = [];
+    for (var k = p; k < p + 4 && k <= n; k++){ var pb = await pageBlob(doc, k); if (pb){ pb.p = k; pgs.push(pb); } }
+    if (!pgs.length) return [];
     var blobs = pgs.map(function(x){ return x.blob; }), got = null;
-    for (var t = 0; t < 2 && !got; t++){
-      try { var r = await sample(prompt, { modelTier:'quick', images:blobs, feat:prompt === READ_A ? 'exam_answers' : 'exam_read' }); got = jsonLines(r.text); }
-      catch(e){ if (e && e.code === 'rate_limited') throw e; }
+    for (var t = 0; t < 3 && !got && !stop; t++){
+      try { var r = await sample(prompt, { modelTier:'quick', images:blobs, feat:prompt === READ_A ? 'exam_answers' : 'exam_read' }); var a = jsonLines(r.text); if (a.length) got = a; }
+      catch(e){ if (e && e.code === 'rate_limited'){ stop = e; break; } }
     }
-    if (!got){ if (++fails > 3) break; continue; }
-    got.forEach(function(o){ var pg = pgs[Math.max(1, Math.min(pgs.length, +o.p || 1)) - 1]; o.page = pg.p; if (Array.isArray(o.fig) && o.fig.length === 4){ var b = pg.box, f = o.fig.map(Number); o.fig = [b[0] + f[0] * (b[2] - b[0]), b[1] + f[1] * (b[3] - b[1]), b[0] + f[2] * (b[2] - b[0]), b[1] + f[3] * (b[3] - b[1])].map(function(v){ return Math.round(v * 1000) / 1000; }); } out.push(o); });
+    if (!got){ fails++; return []; }
+    got.forEach(function(o){ var pg = pgs[Math.max(1, Math.min(pgs.length, +o.p || 1)) - 1]; o.page = pg.p; if (Array.isArray(o.fig) && o.fig.length === 4){ var b = pg.box, f = o.fig.map(Number); o.fig = [b[0] + f[0] * (b[2] - b[0]), b[1] + f[1] * (b[3] - b[1]), b[0] + f[2] * (b[2] - b[0]), b[1] + f[3] * (b[3] - b[1])].map(function(v){ return Math.round(v * 1000) / 1000; }); } });
+    return got;
   }
-  return { items:out, pages:doc.numPages };
+  /* three batches at a time, results kept in page order */
+  async function worker(){ while (next < starts.length && !stop){ var i = next++; res[i] = await one(i); done++; show(); } }
+  await Promise.all([worker(), worker(), worker()]);
+  if (stop && !res.some(function(r){ return r && r.length; })) throw stop;
+  var out = []; res.forEach(function(r){ (r || []).forEach(function(o){ out.push(o); }); });
+  return { items:out, pages:doc.numPages, failed:fails, limited:!!stop };
 }
 async function visionParse(buf){
   var d = await visionRead(buf, READ_Q, 'Reading the questions'), qs = [];
@@ -223,7 +232,7 @@ async function examFromPdf(file){
       if (exUsed() >= EX_CAP){ EX.busy = ''; EX.msg = 'This account has converted its ' + EX_CAP + ' scanned exams for the beta. Text PDFs still work.'; renderStage(); return; }
       var v = await visionParse(keep.slice(0)); if (v.qs.length > qs.length){ qs = v.qs; viaScan = true; }
     }
-    if (qs.length < 1){ EX.busy = ''; EX.msg = 'No multiple-choice questions were found in this PDF.'; renderStage(); return; }
+    if (qs.length < 1){ EX.busy = ''; EX.msg = scan ? 'The scanned pages could not be read just now. Try this PDF again in a minute.' : 'No multiple-choice questions were found in this PDF.'; renderStage(); return; }
     if (viaScan) exBump();
     var locked = 0, cap = (window.CFG && CFG.TRIAL_EXAM_QS) || 10;
     if (plan.trial && qs.length > cap){ locked = qs.length - cap; qs = qs.slice(0, cap); }   // a trial shows how it works without converting the whole PDF

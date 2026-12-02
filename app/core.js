@@ -42,7 +42,7 @@ function attStyle(again){
   if (ATT==='old') return 'STYLE: an old-school attending with no time. Blunt and dry, never insulting and never demeaning. ONE sentence, 20 words at most' + (again ? ', or two short sentences if the student has paged before' : '') + '. Give the smallest pointer that answers the question, or answer with one pointed question that sends the student back to the right line of the stem. No reassurance, no explanation.';
   return 'STYLE: a busy attending on rounds. Direct and neutral. 2 to 4 short sentences, 70 words at most' + (again ? ', up to 90 if the student has paged before' : '') + '. One idea only. Never explain more than was asked.';
 }
-var LEVEL = 'guided'; try{ var lv=localStorage.getItem('sr_level'); if(lv && LEVELS.some(function(x){return x[0]===lv})) LEVEL=lv; }catch(e){}
+var LEVEL = 'guided';   /* one difficulty for everyone */
 var LEVEL_RULES = {
  guided: '',
  harder: 'DIFFICULTY: HARDER. These rules override STEP RULES 1 and 3. Use 5 steps in total counting elimination and final (3 reasoning steps): skip the how sick step unless urgency is the point of the question. Leave "sub" as an empty string on every step. In single steps all 3 options must be plausible to a strong student, with both wrong options being the classic look-alike or trap for this exact stem (v warn, not bad). Wrong-option feedback says which stem clue it misses but does not name the right option. Ask about the discriminating detail, not the obvious one.',
@@ -50,7 +50,7 @@ var LEVEL_RULES = {
 };
 function buildPrompt(c){
   var p = RULES.replace('{{REGION}}', REGION==='CA' ? 'If Canadian practice differs from the exam answer, add one bullet to "do" saying so. ' : '').replace('{{SPELL}}', SPELL[REGION]);
-  if (LEVEL_RULES[c.level||LEVEL]) p += '\n' + LEVEL_RULES[c.level||LEVEL];
+  if (LEVEL_RULES[LEVEL]) p += '\n' + LEVEL_RULES[LEVEL];
   p += '\n\nINPUT: ' + (c.files.length ? c.files.length + ' image(s) are attached.' : 'No images.');
   if (c.text) p += '\nTyped question text from the student:\n' + c.text;
   if (c.key) p += '\n\nANSWER KEY. The question bank already marks the correct answer as: ' + c.key + '. Build every step, the elimination, the final rule-out and the reveal headline around exactly this answer, even if you would have chosen differently. Never show this to the student before the reveal.';
@@ -548,3 +548,18 @@ function restore(){
   var ix = cases.findIndex(function(c){ return c.id === d.cur; });
   cur = ix >= 0 ? ix : (EMBED ? cases.length - 1 : -1);
 }
+
+/* an open tab picks up a new build when the student comes back to it, never mid-exam or mid-question */
+(function(){
+  var mine = ((document.querySelector('script[src*="core.js?v="]') || {}).src || '').match(/v=(\d+)/), last = 0;
+  if (!mine || EMBED) return;
+  function check(){
+    if (document.hidden || Date.now() - last < 60000) return; last = Date.now();
+    fetch('index.html?b=' + Date.now(), { cache:'no-store' }).then(function(r){ return r.text(); }).then(function(t){
+      var m = t.match(/core\.js\?v=(\d+)/); if (!m || +m[1] <= +mine[1]) return;
+      var busy = (window.EX && (EX.run || EX.busy)) || (typeof cases !== 'undefined' && cases.some(function(c){ return c.generating; }));
+      if (!busy) location.reload();
+    }).catch(function(){});
+  }
+  document.addEventListener('visibilitychange', check); window.addEventListener('focus', check);
+})();
