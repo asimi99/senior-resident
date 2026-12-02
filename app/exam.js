@@ -139,7 +139,7 @@ function exBump(){ var n = exUsed() + 1; lsSet('sr_exn', n); try { if (SR.sb && 
 async function pageBlob(doc, p, w){
   var page = await doc.getPage(p), v1 = page.getViewport({ scale:1 }), vp = page.getViewport({ scale:Math.min(3.2, (w || 1900) / v1.width) });
   var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-  var g = c.getContext('2d'); await page.render({ canvasContext:g, viewport:vp }).promise;
+  var g = c.getContext('2d'); await page.render({ canvasContext:g, viewport:vp, intent:'print' }).promise;
   /* scans are often a small clipping on a mostly blank page: cut the blank away so the text is read at full size */
   var W = c.width, H = c.height, x0 = W, y0 = H, x1 = 0, y1 = 0;
   try {
@@ -383,8 +383,16 @@ async function cropFigs(buf, qs){
   for (var i = 0; i < need.length; i++){
     var q = need[i], pn = q.figp || q.page;
     try {
-      if (!pages[pn]){ var page = await doc.getPage(pn), vp = page.getViewport({ scale:2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; await page.render({ canvasContext:c.getContext('2d'), viewport:vp }).promise; pages[pn] = c; }
-      var cv = pages[pn], b = q.fig, pad = 0.015, x0 = Math.max(0, b[0] - pad), y0 = Math.max(0, b[1] - pad), x1 = Math.min(1, b[2] + pad), y1 = Math.min(1, b[3] + pad);
+      if (!pages[pn]){ var page = await doc.getPage(pn), vp = page.getViewport({ scale:2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; await page.render({ canvasContext:c.getContext('2d'), viewport:vp, intent:'print' }).promise; pages[pn] = c; }
+      var cv = pages[pn], b = q.fig, x0 = Math.max(0, b[0]), y0 = Math.max(0, b[1]), x1 = Math.min(1, b[2]), y1 = Math.min(1, b[3]);
+      try {   // pull each edge in to where the picture starts, so no blank margin is kept
+        var px0 = Math.round(x0 * cv.width), py0 = Math.round(y0 * cv.height), pw = Math.round((x1 - x0) * cv.width), ph = Math.round((y1 - y0) * cv.height), dd = cv.getContext('2d').getImageData(px0, py0, pw, ph).data;
+        var rowInk = function(y){ for (var x = 0; x < pw; x += 2){ var i = (y * pw + x) * 4; if (dd[i] < 225 || dd[i+1] < 225 || dd[i+2] < 225) return true; } return false; };
+        var colInk = function(x){ for (var y = 0; y < ph; y += 2){ var i = (y * pw + x) * 4; if (dd[i] < 225 || dd[i+1] < 225 || dd[i+2] < 225) return true; } return false; };
+        var t = 0, bt = ph - 1, l = 0, r = pw - 1;
+        while (t < bt && !rowInk(t)) t++; while (bt > t && !rowInk(bt)) bt--; while (l < r && !colInk(l)) l++; while (r > l && !colInk(r)) r--;
+        if (bt - t > ph * 0.4 && r - l > pw * 0.4){ x0 = (px0 + l) / cv.width; x1 = (px0 + r + 1) / cv.width; y0 = (py0 + t) / cv.height; y1 = (py0 + bt + 1) / cv.height; }
+      } catch(e2){}
       if (!(x1 - x0 > 0.05 && y1 - y0 > 0.04)) continue;
       var w = Math.round((x1 - x0) * cv.width), h = Math.round((y1 - y0) * cv.height), k = Math.min(1, 1000 / w), o = document.createElement('canvas'); o.width = Math.round(w * k); o.height = Math.round(h * k);
       o.getContext('2d').drawImage(cv, x0 * cv.width, y0 * cv.height, w, h, 0, 0, o.width, o.height);
@@ -564,6 +572,24 @@ function exStartHTML(e){
   return h;
 }
 /* ---------- the exam screen: laid out like the real thing ---------- */
+/* lab values and other "name | value" lines are set out in columns, the way the exam shows them */
+function stemHTML(text){
+  var lines = String(text || '').split('\n'), out = [], i = 0;
+  var isRow = function(l){ return l.indexOf(' | ') > 0; }, isHead = function(l){ return l && l.length < 34 && !/[.?]$/.test(l.trim()) && !isRow(l); };
+  while (i < lines.length){
+    if (isRow(lines[i]) || (isHead(lines[i]) && i + 1 < lines.length && isRow(lines[i + 1]) && i > 0)){
+      var rows = '', sub = false;
+      while (i < lines.length && (isRow(lines[i]) || (isHead(lines[i]) && i + 1 < lines.length && isRow(lines[i + 1])))){
+        var cells = lines[i].split(' | '); if (cells.length === 1) sub = true;
+        rows += '<span class="lr' + (cells.length === 1 ? ' lh' : sub ? ' ls' : '') + '">' + cells.map(function(c){ return '<span>' + esc(c.trim()) + '</span>'; }).join('') + '</span>';
+        i++;
+      }
+      out.push({ t:'<span class="lt">' + rows + '</span>', tab:true });
+    } else { out.push({ t:esc(lines[i]) }); i++; }
+  }
+  var h = ''; out.forEach(function(o, k){ h += o.t; if (k < out.length - 1 && !o.tab && !out[k + 1].tab) h += '\n'; });
+  return h;
+}
 function nbOpts(e, q, o){
   /* o: picked, reveal, cross, dead[], first, sec, live */
   var h = '<ul class="nb-opts">';
@@ -577,7 +603,7 @@ function nbOpts(e, q, o){
       if (isDead && k !== q.ans && k !== o.picked && k !== o.first) cls.push('wrong');
     } else if (o.first === k) tag += '<span class="tag prev">First answer</span>';
     if (o.live && k === o.picked) cls.push('sel');
-    h += '<li class="' + cls.join(' ') + '"' + (o.live && !isDead && k !== o.first ? ' data-ex="pick" data-k="' + k + '"' : '') + '><input type="radio" tabindex="-1" name="nbopt"' + (k === o.picked ? ' checked' : '') + (o.live ? '' : ' disabled') + '><span class="L">' + k + ')</span><span class="T">' + esc(x.t) + '</span>' + tag + (o.live && !isDead && k !== o.first ? '<button type="button" class="x" title="Cross out (or right-click)" data-ex="strike" data-k="' + k + '">&#10005;</button>' : '') + '</li>';
+    h += '<li class="' + cls.join(' ') + '"' + (o.live && !isDead && k !== o.first ? ' data-ex="pick" data-k="' + k + '"' : '') + '><input type="radio" tabindex="-1" name="nbopt"' + (k === o.picked ? ' checked' : '') + (o.live ? '' : ' disabled') + '><span class="L">' + k + ')</span><span class="T">' + esc(x.t).replace(/ \| /g, '<i class="osep"></i>') + '</span>' + tag + (o.live && !isDead && k !== o.first ? '<button type="button" class="x" title="Cross out (or right-click)" data-ex="strike" data-k="' + k + '">&#10005;</button>' : '') + '</li>';
   });
   return h + '</ul>';
 }
@@ -603,7 +629,7 @@ function nbHTML(e, rv){
   body += '<div class="nb-qnum">Question ' + (i + 1) + (q.src ? ' <span class="muted">from ' + esc(q.src.title) + ', question ' + q.src.n + '</span>' : '') + '</div>';
   if (!rv){
     var picked = r.answers[q.n], reveal = (r.mode === 'tutor' || inc) && r.shown[q.n], dead = inc ? (r.dead[q.n] || []) : [];
-    body += '<div class="exstem nb-stem"' + (reveal ? '' : ' data-hl="' + q.n + '"') + '>' + (r.hl[q.n] || esc(q.stem)) + '</div>' + figHTML(e, q);
+    body += '<div class="exstem nb-stem"' + (reveal ? '' : ' data-hl="' + q.n + '"') + '>' + (r.hl[q.n] || stemHTML(q.stem)) + '</div>' + figHTML(e, q);
     body += nbOpts(e, q, { picked:picked, reveal:reveal, cross:r.cross[q.n], dead:dead, live:!reveal });
     if (inc && !reveal && dead.length) body += '<p class="nb-note bad">' + esc(dead[dead.length - 1]) + ' is not it. Go back to the stem and pick again.</p>';
     if (inc && q.firstPick && !reveal) body += '<p class="nb-note">The first time, you picked ' + esc(q.firstPick) + '.</p>';
@@ -616,7 +642,7 @@ function nbHTML(e, rv){
   } else {
     a.second = a.second || {};
     var p0 = a.answers[q.n], miss = q.ans && p0 !== q.ans, sec = a.second[q.n], hold = a.sc && miss && !sec;
-    body += '<div class="exstem nb-stem">' + ((a.hl || {})[q.n] || esc(q.stem)) + '</div>' + figHTML(e, q);
+    body += '<div class="exstem nb-stem">' + ((a.hl || {})[q.n] || stemHTML(q.stem)) + '</div>' + figHTML(e, q);
     if (hold){
       body += nbOpts(e, q, { picked:EX.pick2, reveal:false, cross:(a.cross || {})[q.n], dead:p0 ? [p0] : [], first:p0, live:true });
       body += '<div class="nb-scbox"><b>Second chance.</b> ' + (p0 ? esc(p0) + ' was not it.' : 'You left this one blank.') + ' The answer stays hidden. Read the stem again and commit to one.'
