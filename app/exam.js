@@ -82,7 +82,7 @@ async function aiParse(lines){
   for (var c = 0; c < chunks.length; c++){
     EX.msg = 'Reading the questions, part ' + (c + 1) + ' of ' + chunks.length; renderStage();
     try {
-      var r = await sample('Below is text taken from a PDF of multiple-choice exam questions. Extract every complete question you can see. Output JSON Lines only, one object per question, no other text: {"n":question number,"stem":"the full question text exactly as written","opts":["A. option text","B. option text"],"ans":"the correct letter if the text states it, otherwise empty"}. Do not invent or rewrite anything. Skip a question that is cut off at the start or end of the text.\n\n' + chunks[c], { modelTier:'quick' });
+      var r = await sample('Below is text taken from a PDF of multiple-choice exam questions. Extract every complete question you can see. Output JSON Lines only, one object per question, no other text: {"n":question number,"stem":"the full question text exactly as written","opts":["A. option text","B. option text"],"ans":"the correct letter if the text states it, otherwise empty"}. Do not invent or rewrite anything. Skip a question that is cut off at the start or end of the text.\n\n' + chunks[c], { modelTier:'quick', feat:'exam_parse' });
       r.text.split('\n').forEach(function(l){
         l = l.trim(); if (l.charAt(0) !== '{') return;
         try { var o = JSON.parse(l); } catch(e){ return; }
@@ -134,7 +134,7 @@ async function visionRead(buf, prompt, label){
     if (!pgs.length) continue;
     var blobs = pgs.map(function(x){ return x.blob; }), got = null;
     for (var t = 0; t < 2 && !got; t++){
-      try { var r = await sample(prompt, { modelTier:'quick', images:blobs }); got = jsonLines(r.text); }
+      try { var r = await sample(prompt, { modelTier:'quick', images:blobs, feat:prompt === READ_A ? 'exam_answers' : 'exam_read' }); got = jsonLines(r.text); }
       catch(e){ if (e && e.code === 'rate_limited') throw e; }
     }
     if (!got){ if (++fails > 3) break; continue; }
@@ -243,7 +243,7 @@ async function aiKey(e, only, quiet){
     try {
       var r = await sample('For each multiple-choice question below, write a short teaching explanation. Output only one JSON object mapping the question number to {"a":"B","why":"...","opts":{"A":"...","C":"..."}}. No other text.\n'
         + '- "a" is the single best answer letter. If the question says "Keyed answer", use that letter and explain it, never argue with it.\n- "why": 2 or 3 plain sentences. Name the diagnosis or concept, then the clue in the stem that decides it.\n- "opts": for EVERY other choice, one short sentence on why it is wrong for this patient (what finding it would need that is missing, or what in the stem rules it out).\n- Plain words a clerk can read fast. Canadian spelling. No em dashes or semicolons.\n\n'
-        + part.map(function(q){ return q.n + '. ' + q.stem + '\n' + q.opts.map(function(o){ return o.k + '. ' + o.t; }).join('\n') + (q.ans ? '\nKeyed answer: ' + q.ans : ''); }).join('\n\n'), { modelTier:'default' });
+        + part.map(function(q){ return q.n + '. ' + q.stem + '\n' + q.opts.map(function(o){ return o.k + '. ' + o.t; }).join('\n') + (q.ans ? '\nKeyed answer: ' + q.ans : ''); }).join('\n\n'), { modelTier:'default', feat:'exam_explain' });
       var m = r.text.match(/\{[\s\S]*\}/), o = m ? JSON.parse(m[0]) : {};
       part.forEach(function(q){
         var v = o[q.n] || {}, a = String((typeof v === 'string' ? v : v.a) || '').toUpperCase();

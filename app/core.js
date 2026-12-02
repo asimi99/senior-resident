@@ -185,7 +185,7 @@ async function readStream(res, onDelta){
 }
 async function sample(input, o){
   o = o || {};
-  var body = { input:input, tier:o.modelTier || 'default', kind:o.kind || 'aux', app:'sr', dev:DEVICE };
+  var body = { input:input, tier:o.modelTier || 'default', kind:o.kind || 'aux', feat:o.feat || (o.kind==='coach' || o.kind==='retry' ? 'coach' : 'other'), where:EMBED ? 'ext' : 'web', app:'sr', dev:DEVICE };
   if (o.images && o.images.length){
     try { body.images = await Promise.all(o.images.map(toB64)); } catch(e){ throw { code:'image_rejected', message:'image' }; }
   }
@@ -321,7 +321,7 @@ function groupFiles(u){
 async function splitText(t){
   if (t.length < 400) return [t];
   try {
-    var r = await sample('Split the text below into separate exam questions. Each question is its stem plus its own answer choices. Output only a JSON array of strings, one string per question, keeping the original wording. If it is a single question, output an array with one string.\n\n' + t, { modelTier:'quick' });
+    var r = await sample('Split the text below into separate exam questions. Each question is its stem plus its own answer choices. Output only a JSON array of strings, one string per question, keeping the original wording. If it is a single question, output an array with one string.\n\n' + t, { feat:'split', modelTier:'quick' });
     var m = r.text.match(/\[[\s\S]*\]/); var a = m ? JSON.parse(m[0]) : null;
     if (Array.isArray(a) && a.length) return a.filter(function(x){ return typeof x==='string' && x.trim(); }).slice(0,20);
   } catch(e){}
@@ -336,7 +336,7 @@ async function checkOther(c, i, txt){
   var prompt = 'You are a clinical reasoning coach. A student is partway through a question and wrote their own reasoning for one step.\n'
     + ctxText(c) + '\nThe step asks: ' + s.q + '\nStudent reasoning: ' + txt
     + '\n\nReply in 2 or 3 short sentences. Say which parts of their reasoning the stem supports and what they have not used yet. Do NOT name the correct answer, the diagnosis or which choice is right, even if their reasoning is wrong. ' + SPELL[REGION] + ' No em dashes or semicolons.';
-  try { var r = await sample(prompt, { modelTier:'quick' }); st.otherFb[i] = r.text.trim(); }
+  try { var r = await sample(prompt, { modelTier:'quick', feat:'checkother' }); st.otherFb[i] = r.text.trim(); }
   catch(e){ st.otherFb[i] = 'Could not check this one right now. Pick an option to see whether you are on track.'; }
   st.otherBusy[i] = false;
   if (cases[cur]===c && c.st.i===i) renderStage();
@@ -366,7 +366,7 @@ async function ask(c, q){
     + (c.key ? '' : '\nThe private key is your own read, not the question bank\'s marked answer. If you give the answer, say it is your read and to confirm it against the question bank. If the student says their question bank marks a different choice, the question bank is right: work out why from the stem and explain that, never argue for your earlier read.');
   var turns = [{ role:'user', content:rules }].concat(c.chat.slice(-8));
   try {
-    var r = await sample(turns, { modelTier:'default', onText:function(u){
+    var r = await sample(turns, { modelTier:'default', feat:'followup', onText:function(u){
       c.chatLive = u.text; var el=document.getElementById('chatLive'); if (el && cases[cur]===c){ el.hidden=false; el.textContent=u.text; }
     }});
     c.chat.push({ role:'assistant', content:r.text.trim() });
@@ -394,7 +394,7 @@ async function pageAttending(c, i, msg){
   var turns = [{ role:'user', content:rules + '\n\nStudent page: ' + th[0].content }].concat(th.slice(1).slice(-6));
   if (turns.length > 1 && turns[turns.length-1].role !== 'user') turns.push({ role:'user', content:msg });
   try {
-    var r = await sample(turns, { modelTier:'default', onText:function(u){
+    var r = await sample(turns, { modelTier:'default', feat:'attending', onText:function(u){
       c.pageLive = u.text; var el = document.getElementById('pageLive'); if (el && cases[cur]===c && c.st.i===i){ el.hidden = false; el.lastChild.textContent = u.text; }
     }});
     th.push({ role:'assistant', content:r.text.trim() });
@@ -463,7 +463,7 @@ async function moreHelp(c){
     + '\nExactly 3 options per step, one good. No giveaways: the question and hint must not contain any word, synonym or idea that fits only one option (for example asking about urine when only one option is the kidney). All 3 options must fit the question wording equally, so only reasoning from the stem picks the right one. Keep every step as short as the earlier steps: the question is ONE plain sentence of 18 words or fewer, "sub" is 12 words or fewer, each option is one idea of 12 words or fewer with no "so" or "because" clause, and all 3 options are about the same length so the good one is never the longest. Feedback is ONE sentence of 25 words or fewer pointing to a specific stem clue. ' + SPELL[REGION] + ' No em dashes or semicolons.';
   var add = [];
   try {
-    var r = await sample(prompt, { modelTier:'default' });
+    var r = await sample(prompt, { modelTier:'default', feat:'morehelp' });
     r.text.split('\n').forEach(function(l){
       l = l.trim(); if (l.charAt(0)!=='{') return;
       var o; try { o = JSON.parse(l); } catch(e){ return; }

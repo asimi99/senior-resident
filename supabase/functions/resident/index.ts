@@ -27,6 +27,12 @@ const BETA_PER_FEEDBACK = Number(Deno.env.get("BETA_PER_FEEDBACK") ?? 5);
 const BETA_MAX_BONUS = Number(Deno.env.get("BETA_MAX_BONUS") ?? 35);
 const BETA_MONTHLY = Number(Deno.env.get("BETA_MONTHLY") ?? 300);
 const BETA_MIN_CHARS = Number(Deno.env.get("BETA_MIN_CHARS") ?? 40);
+// Estimated price in US dollars per million tokens, used only for the usage log. Check against the Anthropic console and adjust with secrets.
+const PRICE: Record<string, [number, number]> = {
+  quick: [Number(Deno.env.get("PRICE_QUICK_IN") ?? 0.8), Number(Deno.env.get("PRICE_QUICK_OUT") ?? 4)],
+  default: [Number(Deno.env.get("PRICE_DEFAULT_IN") ?? 3), Number(Deno.env.get("PRICE_DEFAULT_OUT") ?? 15)],
+};
+const FEATURES = new Set(["coach", "attending", "followup", "checkother", "morehelp", "split", "exam_read", "exam_answers", "exam_explain", "exam_parse", "anki", "occlusion", "help", "plan", "other"]);
 const MODELS: Record<string, string> = {
   quick: Deno.env.get("MODEL_QUICK") ?? "claude-haiku-5-5",
   default: Deno.env.get("MODEL_DEFAULT") ?? "claude-sonnet-5-5",
@@ -63,11 +69,13 @@ Deno.serve(async (req) => {
 
   // who is calling, and on which plan
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  let userId: string | null = null, email = "";
+  let userId: string | null = null, email = "", name = "";
   if (token && token !== Deno.env.get("SUPABASE_ANON_KEY")) {
     const { data } = await admin.auth.getUser(token);
     userId = data?.user?.id ?? null;
     email = data?.user?.email ?? "";
+    const md: any = data?.user?.user_metadata ?? {};
+    name = String(md.full_name ?? md.name ?? "").slice(0, 120);
   }
   const throwaway = !!userId && disposable(email);
   let plan = "free";
@@ -124,6 +132,16 @@ Deno.serve(async (req) => {
     ];
   }
 
+  // usage log: who, which feature, tokens and estimated cost. Never the question or the reply.
+  const tier = MODELS[body.tier as string] ? String(body.tier) : "default";
+  const feature = FEATURES.has(String(body.feat)) ? String(body.feat) : (body.kind === "coach" ? "coach" : "other");
+  const logRow = (extra: Record<string, unknown>) => {
+    const p = admin.from("sr_events").insert({ user_id: userId, email: email || null, name: name || null, who, feature,
+      surface: body.where === "ext" ? "ext" : "web", model: MODELS[tier], images: images.length, ...extra }).then(() => {}, () => {});
+    try { (globalThis as any).EdgeRuntime?.waitUntil?.(p); } catch { /* not on edge runtime */ }
+    return p;
+  };
+
   // allowance: a new question counts once. Follow-ups, checks and retries share a generous side bucket.
   const isQuestion = body.kind === "coach";
   const beta = !LIVE && BETA && !!userId && !throwaway;
@@ -138,12 +156,13 @@ Deno.serve(async (req) => {
   const { data: n, error } = await admin.rpc("bump_usage", { k: (isQuestion ? "srq:" : "sra:") + who });
   if (error) return fail(500, "usage");
   const meter: Record<string, string> = { "x-sr-used": String(n), "x-sr-limit": String(limit), "x-sr-plan": LIVE ? plan : "pro", "x-sr-period": "day", ...(beta ? { "x-sr-beta": "1", "x-sr-bonus": String(bonus) } : {}) };
-  if ((n as number) > limit) return fail(429, "limit", meter);
+  const planName = beta ? "beta" : (!userId ? "guest" : plan);
+  if ((n as number) > limit){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", meter); }
   // one free allowance per browser or extension install, however many free accounts sign in on it
   const dev = typeof body.dev === "string" ? body.dev.slice(0, 64) : "";
   if (isQuestion && dev && (!userId || throwaway || (LIVE && plan === "free"))) {
     const { data: dn, error: de } = await admin.rpc("bump_usage", { k: "srq:d:" + await sha(dev) });
-    if (!de && (dn as number) > qLimit) return fail(429, "limit", { ...meter, "x-sr-used": String(dn) });
+    if (!de && (dn as number) > qLimit){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", { ...meter, "x-sr-used": String(dn) }); }
   }
   if (isQuestion && (LIVE || beta) && userId && !throwaway) {
     // monthly allowance, so no account can cost more than it pays
@@ -151,7 +170,7 @@ Deno.serve(async (req) => {
     const { data: rows } = await admin.from("usage").select("n").eq("key", "srq:" + who).gte("day", first.toISOString().slice(0, 10));
     const month = (rows ?? []).reduce((a: number, r: any) => a + (r.n ?? 0), 0);
     const cap = beta ? BETA_MONTHLY : plan === "chief" ? CHIEF_MONTHLY : plan === "pro" ? PRO_MONTHLY : FREE_MONTHLY;
-    if (month > cap) return fail(429, "limit", { ...meter, "x-sr-used": String(month), "x-sr-limit": String(cap), "x-sr-period": "month" });
+    if (month > cap){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", { ...meter, "x-sr-used": String(month), "x-sr-limit": String(cap), "x-sr-period": "month" }); }
   }
 
   const up = await fetch("https://api.anthropic.com/v1/messages", {
@@ -161,10 +180,36 @@ Deno.serve(async (req) => {
       "x-api-key": Deno.env.get("ANTHROPIC_API_KEY") ?? "",
       "anthropic-version": "2023-06-01",
     },
-    body: JSON.stringify({ model: MODELS[body.tier as string] ?? MODELS.default, max_tokens: 16000, stream: true, messages: turns }),
+    body: JSON.stringify({ model: MODELS[tier], max_tokens: 16000, stream: true, messages: turns }),
   });
-  if (!up.ok || !up.body) return fail(502, "upstream " + up.status, meter);
+  if (!up.ok || !up.body){ logRow({ ok: false, status: up.status, plan: planName }); return fail(502, "upstream " + up.status, meter); }
 
-  // pass the raw stream through untouched
-  return new Response(up.body, { headers: { ...CORS, ...meter, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" } });
+  // pass the raw stream through untouched, and read a copy for the token counts
+  const [toClient, toLog] = up.body.tee();
+  const counting = (async () => {
+    let tin = 0, tout = 0, buf = "";
+    const rd = toLog.getReader(), dec = new TextDecoder();
+    try {
+      for (;;) {
+        const { value, done } = await rd.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i; while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (!line.startsWith("data:")) continue;
+          try {
+            const ev = JSON.parse(line.slice(5));
+            const u = ev.type === "message_start" ? ev.message?.usage : ev.type === "message_delta" ? ev.usage : null;
+            if (u) {
+              if (u.input_tokens) tin = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+              if (u.output_tokens) tout = u.output_tokens;
+            }
+          } catch { /* not json */ }
+        }
+      }
+    } catch { /* stream cut */ }
+    const [pi, po] = PRICE[tier];
+    await logRow({ ok: true, status: 200, plan: planName, tin, tout, cost: Math.round((tin * pi + tout * po) / 10) / 100000 });
+  })();
+  try { (globalThis as any).EdgeRuntime?.waitUntil?.(counting); } catch { /* not on edge runtime */ }
+  return new Response(toClient, { headers: { ...CORS, ...meter, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" } });
 });

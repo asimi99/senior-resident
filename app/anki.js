@@ -159,7 +159,7 @@ async function ankiMake(c){
     + '\n\nRules: your own words only, never copy the question or its explanation. Never a full patient vignette. Plain text apart from the bold marks and cloze marks. No em dashes or semicolons. ' + SPELL[REGION] + '\n' + shape;
   var card;
   try {
-    var out = await sample(prompt, { modelTier:'quick' }), m = out.text.match(/\{[\s\S]*\}/);
+    var out = await sample(prompt, { modelTier:'quick', feat:'anki' }), m = out.text.match(/\{[\s\S]*\}/);
     card = JSON.parse(m ? m[0] : out.text);
     if (type === 'cloze' ? !(card.rows && card.rows.length && /\{\{c\d+::/.test(JSON.stringify(card.rows))) : !(card.front && card.verdict)) throw 0;
   } catch(e){ c.ankiBusy = false; c.ankiMsg = 'Could not write the card. Try again.'; renderStage(); return; }
@@ -217,7 +217,7 @@ async function ioAuto(){
     var r = await sample('You place image occlusion boxes for an Anki card. Look at the image and find every region that matches this request: "' + want.replace(/"/g, "'") + '".\n'
       + 'Return ONLY a JSON array, no other text. One object per region: {"x":left,"y":top,"w":width,"h":height}, each a fraction of the full image width or height between 0 and 1. '
       + 'Each box covers one item (one label, one word group, one structure) tightly with a small margin, in reading order top to bottom, left to right. At most 40 boxes. If nothing matches, return [].',
-      { images:[blob], modelTier:'default' });
+      { images:[blob], modelTier:'default', feat:'occlusion' });
     var m = r.text.match(/\[[\s\S]*\]/), arr = m ? JSON.parse(m[0]) : [];
     var cl = function(v){ v = +v; return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; };
     var add = (Array.isArray(arr) ? arr : []).map(function(b){ var x = cl(b.x), y = cl(b.y); return { x:x, y:y, w:Math.min(cl(b.w), 1 - x), h:Math.min(cl(b.h), 1 - y) }; })
