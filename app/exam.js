@@ -288,7 +288,7 @@ async function examFromPdf(file){
     if (viaScan){ exBump(); EX.msg = 'Saving the figures'; try { await cropFigs(keep, qs); } catch(e){} }
     var locked = 0, cap = (window.CFG && CFG.TRIAL_EXAM_QS) || 10;
     if (plan.trial && qs.length > cap){ locked = qs.length - cap; qs = qs.slice(0, cap); }   // a trial shows how it works without converting the whole PDF
-    var e = { id:'x' + Date.now().toString(36), locked:locked, title:file.name.replace(/\.pdf$/i, '').slice(0, 70), ts:Date.now(), pages:d.pages, qs:qs, key:qs.some(function(q){ return q.ans; }) ? 'pdf' : '', attempts:[] };
+    var e = { id:'x' + Date.now().toString(36), locked:locked, title:file.name.replace(/\.pdf$/i, '').replace(/[\s_-]*(questions?|question booklet)\s*$/i, '').trim().slice(0, 70), ts:Date.now(), pages:d.pages, qs:qs, key:qs.some(function(q){ return q.ans; }) ? 'pdf' : '', attempts:[] };
     exams.unshift(e); exams = exams.slice(0, 21); saveExams();
     idbPut(e.id, keep);
     EX.id = e.id; EX.screen = 'start'; EX.busy = ''; EX.msg = '';
