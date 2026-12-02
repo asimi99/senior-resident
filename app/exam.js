@@ -335,7 +335,7 @@ async function visionParse(buf){
 }
 /* the answers usually come as a second PDF */
 function applyAnswers(e, items){
-  var norm = function(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }, hit = 0, seq = 0, lastN = 0;
+  var norm = function(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }, hit = 0, seq = 0, lastN = 0, gotA = {}, gotW = {};   // a fresh read of the answers replaces what an older read left behind
   items.forEach(function(o){
     var a = String(o.ans || '').toUpperCase().trim().charAt(0), q = null, st = norm(o.start).split(' ').slice(0, 6).join(' '), n = Math.round(+o.n) || 0;
     seq++;
@@ -345,8 +345,8 @@ function applyAnswers(e, items){
     if (!q && !n && lastN) q = e.qs.filter(function(x){ return x.n === lastN; })[0] || null;   // a page that carries on the item before it
     if (!q) return;
     lastN = q.n;
-    if (/^[A-T]$/.test(a) && q.opts.some(function(x){ return x.k === a; }) && (!q.ans || q.ai)){ q.ans = a; q.ai = false; hit++; }
-    if (o.ex && (!q.why || q.whyAi || String(o.ex).length > q.why.length + 40)){ q.why = String(o.ex).slice(0, 1200); q.whyAi = false; }
+    if (/^[A-T]$/.test(a) && q.opts.some(function(x){ return x.k === a; }) && (!q.ans || q.ai || !gotA[q.n])){ if (!gotA[q.n]) hit++; q.ans = a; q.ai = false; gotA[q.n] = 1; }
+    if (o.ex && (!q.why || q.whyAi || !gotW[q.n] || String(o.ex).length > q.why.length + 40)){ q.why = String(o.ex).slice(0, 1200); q.whyAi = false; if (!gotW[q.n]) q.whyo = {}; gotW[q.n] = 1; }
     if (o.opts && typeof o.opts === 'object'){ q.whyo = q.whyo || {}; Object.keys(o.opts).forEach(function(k){ var K = k.toUpperCase().charAt(0), t = String(o.opts[k] || '').slice(0, 400); if (t && q.opts.some(function(x){ return x.k === K; }) && (!q.whyo[K] || t.length > q.whyo[K].length)) q.whyo[K] = t; }); }
   });
   return hit;
