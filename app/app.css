@@ -1067,3 +1067,6 @@ html.nbon .helpfab{display:none}
 .excount{display:inline-block;min-width:26px;padding:1px 9px;margin-left:8px;border-radius:999px;background:var(--soft,#dde8f4);color:var(--brand,#1f3a5f);font-size:14px;font-weight:700;vertical-align:3px;text-align:center}
 .nb-toinc{margin-top:14px;display:inline-flex;align-items:center;gap:6px;border:1px solid #c9d1de;background:#fff;color:#1b1f28;border-radius:7px;padding:7px 12px;font:13px Arial,Helvetica,sans-serif;cursor:pointer}
 .nb-toinc:hover{background:#f1f4fa}.nb-toinc.on{background:#fdf3d6;border-color:#e6c766;color:#6b4e00}
+
+.exgap{z-index:90}.exgap .sheet{background:#fff;color:#1b1f28;border-radius:14px;padding:22px 24px;max-width:460px;width:100%;box-shadow:0 18px 50px rgba(8,16,28,.35)}.exgap h2{margin:0 0 8px;font-size:18px}.exgap p{margin:0 0 10px;font-size:14px;line-height:1.45}.exgap ul{margin:0 0 16px;padding-left:18px;font-size:14px;line-height:1.5;max-height:40vh;overflow:auto}
+.nb-ainote{margin:12px 0 0;padding:8px 11px;border-left:3px solid #e6c766;background:#fdf8e6;color:#5c4400;font:13px Arial,Helvetica,sans-serif;border-radius:0 6px 6px 0}
