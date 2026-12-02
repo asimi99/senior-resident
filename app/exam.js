@@ -18,7 +18,7 @@ async function exPush(){
   exams.forEach(function(e){ if (e.inc) return; ids[e.id] = 1; var s = JSON.stringify(e); if (exSynced[e.id] !== s){ e.mod = Date.now(); s = JSON.stringify(e); rows.push({ user_id:uid, id:e.id, data:e, updated_at:new Date().toISOString() }); exSynced[e.id] = s; } });
   var gone = Object.keys(exSynced).filter(function(id){ return !ids[id]; });
   try {
-    for (var i = 0; i < rows.length; i++){ var r = await SR.sb.from('sr_exams').upsert(rows[i]); if (r.error){ delete exSynced[rows[i].id]; } }
+    for (var i = 0; i < rows.length; i++){ var r = await SR.sb.from('sr_exams').upsert(rows[i]); if (r.error){ delete exSynced[rows[i].id]; } else { var ok1 = exams.filter(function(x){ return x.id === rows[i].id; })[0]; if (ok1) ok1.sv = 1; } }
     if (gone.length){ await SR.sb.from('sr_exams').delete().eq('user_id', uid).in('id', gone); gone.forEach(function(id){ delete exSynced[id]; }); }
   } catch(e){}
 }
@@ -27,9 +27,11 @@ async function exPull(){
   try {
     var r = await SR.sb.from('sr_exams').select('id,data').eq('user_id', SR.user.id);
     if (r.error){ return; }
-    var mine = {}; exams.forEach(function(e){ mine[e.id] = e; });
+    var mine = {}, there = {}; exams.forEach(function(e){ mine[e.id] = e; }); (r.data || []).forEach(function(row){ there[row.id] = 1; });
+    /* an exam this device already sent to the account but the account no longer has was removed elsewhere: drop it here too */
+    exams = exams.filter(function(e){ return e.inc || !e.sv || there[e.id]; });
     (r.data || []).forEach(function(row){
-      var d = row.data, l = mine[row.id]; exSynced[row.id] = JSON.stringify(d);
+      var d = row.data, l = mine[row.id]; d.sv = 1; exSynced[row.id] = JSON.stringify(d);
       if (!l){ exams.push(d); return; }
       var la = (l.attempts || []).length, ra = (d.attempts || []).length;
       if (ra > la || (ra === la && (d.mod || 0) > (l.mod || 0))) exams[exams.indexOf(l)] = d;
@@ -213,11 +215,40 @@ async function visionRead(buf, prompt, label, only){
   return { items:out, pages:doc.numPages, failed:failed.map(function(i){ return starts[i]; }), limited:!!stop };
 }
 /* the printed item number is the key: the same number seen twice is one question, so its parts are merged */
+function vqWords(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(function(w){ return w.length > 2; }); }
+/* two readings belong to the same question when one text is mostly inside the other */
+function vqSame(a, b){
+  var A = vqWords(a), B = vqWords(b); if (!A.length || !B.length) return true;
+  var s = A.length <= B.length ? A : B, l = s === A ? B : A, set = {}; l.forEach(function(w){ set[w] = 1; });
+  return s.filter(function(w){ return set[w]; }).length >= s.length * 0.7;
+}
+function vqSameQ(q, stem, opts){
+  if (!vqSame(q.stem, stem)) return false;
+  if (!opts || !opts.length || !q.opts.length) return true;
+  var a = q.opts.map(function(x){ return x.t; }).join(' '), b = opts.map(function(x){ return x.t; }).join(' ');
+  return vqSame(a, b);
+}
+/* NBME item sets share one vignette across two or three questions, so similar text alone never makes two questions one.
+   Two complete questions (stem and choices) merge only when they carry the same printed number on the same or next page,
+   or when stem and choices are word for word the same (a page read twice). */
+function vqNorm(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function vqFull(x){ return !!(x.stem && x.opts && x.opts.length >= 2); }
+function vqTwin(q, stem, opts){ return vqNorm(q.stem) === vqNorm(stem) && vqNorm(q.opts.map(function(x){ return x.t; }).join('')) === vqNorm(opts.map(function(x){ return x.t; }).join('')); }
 function vqFrom(items, qs){
-  var byN = {}; qs.forEach(function(q){ byN[q.n] = q; });
   items.forEach(function(o){
     var last = qs[qs.length - 1], opts = optList(o.opts), n = Math.round(+o.n) || 0, stem = String(o.stem || '').replace(/\\n/g, '\n').trim();
-    var into = n > 0 ? byN[n] : (o.cont ? last : null);
+    var amb = null, inc = { stem:stem, opts:opts }, near = function(q){ return Math.abs((q.page || 0) - (o.page || 0)) <= 1; }, into = null;
+    if (o.cont && !stem) into = n > 0 ? (qs.filter(function(q){ return q.n === n; })[0] || last) : last;
+    else {
+      var hit = n > 0 ? qs.filter(function(q){ return q.n === n; })[0] : null;
+      if (hit && near(hit)){
+        if (vqFull(hit) && vqFull(inc)){ if (vqTwin(hit, stem, opts)) into = hit; else if (vqSameQ(hit, stem, opts)) amb = hit; }
+        else if (!stem || vqSame(hit.stem, stem)) into = hit;
+      }
+      if (!into && vqFull(inc)) into = qs.filter(function(q){ return near(q) && vqTwin(q, stem, opts); })[0] || null;
+      if (!into && !vqFull(inc) && stem) into = qs.filter(function(q){ return near(q) && !vqFull(q) && vqSame(q.stem, stem); })[0] || null;
+      if (!into && o.cont && last && near(last)) into = last;
+    }
     if (into){
       if (stem && stem.length > into.stem.length && (!into.opts.length || !opts.length || opts.length >= into.opts.length)) into.stem = stem;
       else if (stem && o.cont && !into.opts.length && into.stem.indexOf(stem) < 0) into.stem += '\n' + stem;
@@ -227,13 +258,43 @@ function vqFrom(items, qs){
       return;
     }
     if (!stem) return;
-    if (!(n > 0)) n = (last ? last.n : 0) + 1;
-    while (byN[n]) n++;
-    var q = { n:n, stem:stem, opts:opts, ans:'', page:o.page };
+    var q = { n:n > 0 ? n : 0, stem:stem, opts:opts, ans:'', page:o.page, seq:qs.length };
+    if (amb) q.amb = amb;   // same number and nearly the same text: a second item on a shared vignette, or the same item seen twice
     if (Array.isArray(o.fig) && o.fig.length === 4){ q.fig = o.fig.map(Number); q.figp = o.page; }
-    qs.push(q); byN[n] = q;
+    qs.push(q);
   });
-  qs.sort(function(x, y){ return x.n - y.n; });
+  return vqNumber(qs);
+}
+/* numbers follow page order: printed numbers that rise with the pages are kept, the rest take the gap they sit in */
+function vqNumber(qs){
+  var list = qs.slice().sort(function(x, y){ return ((x.page || 0) - (y.page || 0)) || ((x.n > 0 && y.n > 0) ? x.n - y.n : (x.seq || 0) - (y.seq || 0)); });
+  var L = list.length, len = [], prev = [], best = -1;
+  for (var i = 0; i < L; i++){
+    len[i] = list[i].n > 0 ? 1 : 0; prev[i] = -1;
+    if (!(list[i].n > 0)) continue;
+    for (var j = 0; j < i; j++) if (list[j].n > 0 && list[j].n < list[i].n && len[j] + 1 > len[i]){ len[i] = len[j] + 1; prev[i] = j; }
+    if (best < 0 || len[i] > len[best]) best = i;
+  }
+  var keep = {}; for (var k = best; k >= 0; k = prev[k]) keep[k] = 1;
+  var used = {}; list.forEach(function(q, i){ if (keep[i]) used[q.n] = 1; });
+  for (var i2 = 0; i2 < L; i2++){
+    if (keep[i2]) continue;
+    var lo = 0, hi = Infinity;
+    for (var a = i2 - 1; a >= 0; a--) if (keep[a] || list[a].fixed){ lo = list[a].n; break; }
+    for (var b = i2 + 1; b < L; b++) if (keep[b]){ hi = list[b].n; break; }
+    var pick = 0, am = list[i2].amb;
+    if (am){ [am.n + 1, am.n - 1].forEach(function(c){ if (!pick && c > lo && c < hi && c > 0 && !used[c]) pick = c; }); }
+    else for (var c = lo + 1; c < hi; c++) if (!used[c]){ pick = c; break; }
+    if (pick){ list[i2].n = pick; list[i2].fixed = true; used[pick] = 1; }
+    else {
+      list[i2].drop = true;
+      if (am){ list[i2].opts.forEach(function(x){ if (!am.opts.some(function(y){ return y.k === x.k; })) am.opts.push(x); }); if (list[i2].stem.length > am.stem.length) am.stem = list[i2].stem; }
+    }
+  }
+  var out = list.filter(function(q){ return !q.drop; });
+  out.forEach(function(q){ delete q.fixed; delete q.amb; });
+  out.sort(function(x, y){ return x.n - y.n; });
+  qs.length = 0; out.forEach(function(q){ qs.push(q); });
   return qs;
 }
 /* which numbers should exist: the "Item x of N" total when the pages show it, else the highest number found */
@@ -279,6 +340,7 @@ function applyAnswers(e, items){
     var a = String(o.ans || '').toUpperCase().trim().charAt(0), q = null, st = norm(o.start).split(' ').slice(0, 6).join(' '), n = Math.round(+o.n) || 0;
     seq++;
     if (n) q = e.qs.filter(function(x){ return x.n === n; })[0] || null;
+    if (q && st.length > 14 && norm(q.stem).indexOf(st) !== 0){ var alt = e.qs.filter(function(x){ return norm(x.stem).indexOf(st) === 0; })[0]; if (alt) q = alt; }
     if (!q && !n && st.length > 14) q = e.qs.filter(function(x){ return norm(x.stem).indexOf(st) === 0; })[0] || null;
     if (!q && !n && lastN) q = e.qs.filter(function(x){ return x.n === lastN; })[0] || null;   // a page that carries on the item before it
     if (!q) return;
@@ -312,15 +374,20 @@ async function answersFromPdf(e, file, quiet){
   EX.busy = ''; renderStage();
 }
 /* several PDFs at once: questions and answers are paired by name and read one after another */
-function exStem(name){ return name.replace(/\.pdf$/i, '').replace(/\(.*?\)/g, '').replace(/[\s_-]*(questions?|question booklet|answers?|answer key|key|explanations?|solutions?)\s*$/i, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+function exClean(name){
+  var t = String(name || '').replace(/\.pdf$/i, '').replace(/\(.*?\)/g, ' ').replace(/[_]+/g, ' ');
+  for (var i = 0; i < 3; i++) t = t.replace(/[\s-]*\b(v|ver|version)\s*\d+\s*$/i, '').replace(/[\s-]*\b(copy|final|new)\s*$/i, '').replace(/[\s-]*\b(questions?|question booklet|answers?|answer key|key|explanations?|solutions?)\s*$/i, '');
+  return t.replace(/\s+/g, ' ').replace(/[\s-]+$/, '').trim();
+}
+function exStem(name){ return exClean(name).toLowerCase().split(' ').map(function(w){ return w.length > 3 ? w.replace(/s$/, '') : w; }).join(' '); }
 function exIsAns(name){ return /(answer|explanation|solution|\bkey\b)/i.test(name.replace(/\.pdf$/i, '')); }
 EX.queue = null;
 async function exQueue(files){
   files = Array.prototype.filter.call(files || [], function(f){ return /\.pdf$/i.test(f.name) || f.type === 'application/pdf'; });
   if (!files.length || (EX.busy && !EX.queue)) return;
   var by = {}, order = [];
-  files.forEach(function(f){ var k = exStem(f.name); if (!by[k]){ by[k] = { stem:k, name:'', q:null, a:null, st:'Waiting' }; order.push(k); } if (exIsAns(f.name)) by[k].a = f; else { by[k].q = f; by[k].name = f.name.replace(/\.pdf$/i, '').replace(/[\s_-]*(questions?|question booklet)\s*$/i, '').trim(); } });
-  var items = order.map(function(k){ var it = by[k]; if (!it.name) it.name = (it.a ? it.a.name : k).replace(/\.pdf$/i, '').replace(/[\s_-]*(answers?|answer key|key|explanations?|solutions?)\s*$/i, '').trim(); return it; });
+  files.forEach(function(f){ var k = exStem(f.name); if (!by[k]){ by[k] = { stem:k, name:'', q:null, a:null, st:'Waiting' }; order.push(k); } if (exIsAns(f.name)) by[k].a = f; else { by[k].q = f; by[k].name = exClean(f.name); } });
+  var items = order.map(function(k){ var it = by[k]; if (!it.name) it.name = exClean(it.a ? it.a.name : k); return it; });
   items.sort(function(x, y){ return x.name.localeCompare(y.name, undefined, { numeric:true }); });
   /* more files dropped while a batch is being read join the end of the same list */
   if (EX.queue){
@@ -335,7 +402,16 @@ async function exQueue(files){
   EX.queue = items; EX.screen = 'home'; EX.msg = ''; renderStage();
   for (var i = first; i < items.length; i++){
     var it = items[i], e = null; EX.qi = i;
-    if (it.q){ it.st = 'Reading the questions'; renderStage(); e = await examFromPdf(it.q, true); if (!e){ it.st = EX.msg || 'Could not be read'; EX.msg = ''; continue; } }
+    if (it.q){
+      var old = exams.filter(function(x){ return !x.inc && exStem(x.title) === it.stem; })[0] || null;
+      it.st = 'Reading the questions'; renderStage(); e = await examFromPdf(it.q, true); if (!e){ it.st = EX.msg || 'Could not be read'; EX.msg = ''; continue; }
+      if (old && old !== e){
+        e.title = old.title; e.attempts = old.attempts || []; e.key = e.key || old.key;
+        e.qs.forEach(function(q){ var o2 = old.qs.filter(function(x){ return x.n === q.n && vqSame(x.stem, q.stem); })[0]; if (o2){ if (!q.ans && o2.ans){ q.ans = o2.ans; q.ai = o2.ai; } if (!q.why && o2.why){ q.why = o2.why; q.whyAi = o2.whyAi; } if (!q.whyo && o2.whyo) q.whyo = o2.whyo; } });
+        exams = exams.filter(function(x){ return x !== old; }); try { idbDel && idbDel(old.id); } catch(z){}
+        saveExams();
+      }
+    }
     else { e = exams.find(function(x){ return exStem(x.title) === it.stem; }) || null; if (!e){ it.st = 'No questions PDF with this name'; continue; } }
     it.n = e.qs.length; it.exp = e.expect || 0; if ((e.missing || []).length) it.err = 'Missing question' + (e.missing.length === 1 ? ' ' : 's ') + e.missing.join(', ');
     if (it.a){ it.st = 'Reading the answers'; renderStage(); EX.msg = ''; await answersFromPdf(e, it.a, true); it.keyed = e.qs.filter(function(q){ return q.ans; }).length; if (EX.msg){ it.err = (it.err ? it.err + '. ' : '') + EX.msg; EX.msg = ''; } else if (it.keyed < it.n) it.err = (it.err ? it.err + '. ' : '') + (it.n - it.keyed) + ' without an answer'; }
@@ -429,7 +505,7 @@ async function examFromPdf(file, quiet){
     if (viaScan){ exBump(); EX.msg = 'Saving the figures'; try { await cropFigs(keep, qs); } catch(e){} }
     var locked = 0, cap = (window.CFG && CFG.TRIAL_EXAM_QS) || 10;
     if (plan.trial && qs.length > cap){ locked = qs.length - cap; qs = qs.slice(0, cap); }   // a trial shows how it works without converting the whole PDF
-    var e = { id:'x' + Date.now().toString(36), locked:locked, title:file.name.replace(/\.pdf$/i, '').replace(/[\s_-]*(questions?|question booklet)\s*$/i, '').trim().slice(0, 70), ts:Date.now(), pages:d.pages, qs:qs, expect:(typeof vExp !== 'undefined' && vExp) || 0, missing:(typeof vMiss !== 'undefined' && vMiss) || [], key:qs.some(function(q){ return q.ans; }) ? 'pdf' : '', attempts:[] };
+    var e = { id:'x' + Date.now().toString(36), locked:locked, title:exClean(file.name).slice(0, 70), ts:Date.now(), pages:d.pages, qs:qs, expect:(typeof vExp !== 'undefined' && vExp) || 0, missing:(typeof vMiss !== 'undefined' && vMiss) || [], key:qs.some(function(q){ return q.ans; }) ? 'pdf' : '', attempts:[] };
     exams.unshift(e); exams = exams.slice(0, 60); saveExams();
     idbPut(e.id, keep); made = e;
     if (!quiet){ EX.id = e.id; EX.screen = 'start'; } EX.busy = ''; EX.msg = '';
@@ -557,7 +633,8 @@ function exHomeHTML(){
     + (EX.msg ? '<p class="er">' + esc(EX.msg) + ' <button type="button" class="lnk" data-h="report" data-code="exam_pdf" data-where="exam" data-msg="' + esc(EX.msg) + '">Report this</button></p>' : '');
   h += '</section>';
   if (exams.length){
-    h += '<section class="panel"><h2>Your exams</h2><div class="exlist">' + (incE ? '<div class="exrow inc"><button type="button" class="exopen" data-ex="open" data-id="inc">' + XI.doc + '<span><b>All incorrects</b><em>' + incE.qs.length + ' questions you missed, one at a time, until you get each one right</em></span></button><span class="exsc new">Tutor</span></div>' : '') + exams.filter(function(e){ return !e.inc; }).map(function(e){
+    var own = exams.filter(function(e){ return !e.inc; }).sort(function(x, y){ return x.title.localeCompare(y.title, undefined, { numeric:true, sensitivity:'base' }); });
+    h += '<section class="panel"><h2>Your exams <span class="excount">' + own.length + '</span></h2><div class="exlist">' + (incE ? '<div class="exrow inc"><button type="button" class="exopen" data-ex="open" data-id="inc">' + XI.doc + '<span><b>All incorrects</b><em>' + incE.qs.length + ' questions you missed, one at a time, until you get each one right</em></span></button><span class="exsc new">Tutor</span></div>' : '') + own.map(function(e){
       var a = e.attempts[0], sc = a && a.score && a.score.pct !== null ? a.score.pct + '%' : (a ? 'Done' : 'New');
       return '<div class="exrow"><button type="button" class="exopen" data-ex="open" data-id="' + e.id + '">' + XI.doc + '<span><b>' + esc(e.title) + '</b><em>' + e.qs.length + ' questions' + (e.key ? '' : ' · no answer key') + '</em></span></button><span class="exsc' + (a ? '' : ' new') + '">' + sc + '</span><button type="button" class="lnk" data-ex="del" data-id="' + e.id + '">Remove</button></div>';
     }).join('') + '</div></section>';
