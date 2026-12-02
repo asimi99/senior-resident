@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Usage | My Senior Resident</title>
+<link rel="icon" href="../assets/logo.svg?v=2" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#f3f6fa;--card:#fff;--fg:#14202e;--muted:#56637a;--line:#d3dce8;--brand:#1f3a5f;--b2:#2f6aa3;--soft:#dde8f4;--ok:#2f9a57;--bad:#b3141c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:14px 24px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font-size:17px;margin:0}header .sp{flex:1}
+select,button,input{font:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:#fff;color:var(--fg)}button{cursor:pointer}
+main{max-width:1240px;margin:0 auto;padding:20px 24px 60px;display:grid;gap:18px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}@media(max-width:700px){.kpis{grid-template-columns:1fr 1fr}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.kpi b{display:block;font-size:24px;font-weight:700}.kpi span{color:var(--muted);font-size:12.5px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;overflow:auto}
+section h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:10px}section h2 small{font-weight:400;color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:900px){.two{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #edf1f6;white-space:nowrap}th{color:var(--muted);font-weight:600;cursor:pointer;user-select:none}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.flag td{background:#fff7e6}.tag{display:inline-block;font-size:11px;font-weight:600;border-radius:99px;padding:1px 8px;background:var(--soft);color:var(--brand)}.tag.r{background:#fbe5e5;color:var(--bad)}
+.bars{display:flex;align-items:flex-end;gap:3px;height:140px;padding-top:6px}.bars i{flex:1;background:var(--b2);border-radius:3px 3px 0 0;min-height:1px;position:relative}.bars i:hover::after{content:attr(data-t);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--fg);color:#fff;font:600 11px Inter;padding:3px 6px;border-radius:5px;white-space:nowrap}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:4px}
+.heat{display:grid;grid-template-columns:40px repeat(24,1fr);gap:2px;font-size:10.5px;color:var(--muted)}.heat div{height:20px;border-radius:3px;display:grid;place-items:center}.heat .c{background:var(--b2)}
+.hbar{display:grid;grid-template-columns:130px 1fr 90px;gap:10px;align-items:center;margin:6px 0}.hbar i{display:block;height:12px;border-radius:6px;background:var(--b2)}.hbar em{font-style:normal;color:var(--muted);text-align:right;font-size:12.5px}
+.msg{max-width:520px;margin:80px auto;text-align:center;color:var(--muted)}.msg a{color:var(--b2)}
+.fb{border-bottom:1px solid #edf1f6;padding:8px 0}.fb b{font-weight:600}.fb p{margin:2px 0 0;white-space:pre-wrap}
+.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<header><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><g fill="none" stroke="#14263d" stroke-width="2.8" stroke-linecap="round"><path d="M10.5 24.5q-3.6 8.5 0.4 17"/><path d="M53.5 21q3.6 8.5-0.4 17"/></g><g transform="rotate(-14 32 32)"><rect x="16" y="23.5" width="35" height="24" rx="7" fill="#1f3a5f"/><rect x="13.5" y="20.5" width="35" height="24" rx="7" fill="#4a8bd0"/><rect x="17.5" y="24.5" width="17" height="10" rx="2.2" fill="#14263d"/><circle cx="41.5" cy="28.5" r="2.5" fill="#14263d"/></g></svg><h1>Usage</h1><span class="sp"></span>
+<select id="range"><option value="1">Today</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
+<button id="reload">Refresh</button><a href="./" style="color:var(--b2)">Back to the app</a></header>
+<main id="main"><p class="msg">Loading</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="../config.js?v=26"></script>
+<script src="admin.js?v=1"></script>
+</body>
+</html>

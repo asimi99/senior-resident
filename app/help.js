@@ -25,7 +25,7 @@ async function helpAsk(q){
   var rules = window.SR_HELP_RULES((EMBED ? 'Chrome side panel' : 'web app') + ', signed ' + (SR.user ? 'in' : 'out'));
   var turns = [{ role:'user', content:rules }].concat(HELP.chat.slice(-10));
   try {
-    var r = await sample(turns, { modelTier:'default', onText:function(u){ var el = document.getElementById('hlive'); if (el){ el.hidden = false; el.textContent = u.text.replace(/\[\[ESC[A-Z\]]*$/, ''); el.scrollIntoView({ block:'end' }); } } });
+    var r = await sample(turns, { modelTier:'default', feat:'help', onText:function(u){ var el = document.getElementById('hlive'); if (el){ el.hidden = false; el.textContent = u.text.replace(/\[\[ESC[A-Z\]]*$/, ''); el.scrollIntoView({ block:'end' }); } } });
     var t = String(r.text || '').trim(); if (/\[\[ESCALATE\]\]/.test(t)){ HELP.esc = true; t = t.replace(/\s*\[\[ESCALATE\]\]\s*/g, '').trim(); }
     HELP.chat.push({ role:'assistant', content:t || 'I am passing this to the team.' }); if (!t) HELP.esc = true;
   } catch(e){ HELP.chat.push({ role:'assistant', content:'I could not answer just now. You can send this straight to the team instead.' }); HELP.esc = true; }

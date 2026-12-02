@@ -20,3 +20,13 @@ Until then everyone has full access and Upgrade collects a waitlist.
 ## Website and portal
 - The website (index.html, how.html, pricing.html at the root) is static HTML built from app/home.js. After changing home.js, serve the repo root on port 8811 and run `python3 build/landing.py`.
 - The portal is /app/. Signed out, it allows one coached question per browser, then asks for a free account. #try, #signin, #signup, #plan, #exam and #stats open that part of the portal.
+
+
+## Usage dashboard
+1. Supabase SQL editor: run `supabase/usage-tracking.sql`.
+2. In the same editor, add yourself as admin with one line (your sign-in email, not committed here):
+   `insert into public.sr_admins (email) values ('YOUR SIGN-IN EMAIL');`
+3. Redeploy the `resident` Edge Function from `supabase/functions/resident/index.ts` (JWT verification stays off).
+4. Open https://myseniorresident.com/app/admin.html while signed in to the app with that email.
+A phone alert with yesterday's numbers goes to the ntfy topic at 7 am Winnipeg time.
+Costs are estimates. Adjust with the secrets PRICE_DEFAULT_IN, PRICE_DEFAULT_OUT, PRICE_QUICK_IN, PRICE_QUICK_OUT (US dollars per million tokens).
