@@ -29,7 +29,7 @@ async function exPull(){
     if (r.error){ return; }
     var mine = {}, there = {}; exams.forEach(function(e){ mine[e.id] = e; }); (r.data || []).forEach(function(row){ there[row.id] = 1; });
     /* an exam this device already sent to the account but the account no longer has was removed elsewhere: drop it here too */
-    exams = exams.filter(function(e){ return e.inc || !e.sv || there[e.id]; });
+    exams = exams.filter(function(e){ return e.inc || !(e.sv || e.mod) || there[e.id]; });
     (r.data || []).forEach(function(row){
       var d = row.data, l = mine[row.id]; d.sv = 1; exSynced[row.id] = JSON.stringify(d);
       if (!l){ exams.push(d); return; }
