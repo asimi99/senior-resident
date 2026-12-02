@@ -407,7 +407,7 @@ async function exQueue(files){
       it.st = 'Reading the questions'; renderStage(); e = await examFromPdf(it.q, true); if (!e){ it.st = EX.msg || 'Could not be read'; EX.msg = ''; continue; }
       if (old && old !== e){
         e.title = old.title; e.attempts = old.attempts || []; e.key = e.key || old.key;
-        e.qs.forEach(function(q){ var o2 = old.qs.filter(function(x){ return x.n === q.n && vqSame(x.stem, q.stem); })[0]; if (o2){ if (!q.ans && o2.ans){ q.ans = o2.ans; q.ai = o2.ai; } if (!q.why && o2.why){ q.why = o2.why; q.whyAi = o2.whyAi; } if (!q.whyo && o2.whyo) q.whyo = o2.whyo; } });
+        e.qs.forEach(function(q){ var o2 = old.qs.filter(function(x){ return x.n === q.n && vqSame(x.stem, q.stem); })[0] || old.qs.filter(function(x){ return vqSameQ(x, q.stem, q.opts); })[0]; if (o2){ if (!q.ans && o2.ans){ q.ans = o2.ans; q.ai = o2.ai; } if (!q.why && o2.why){ q.why = o2.why; q.whyAi = o2.whyAi; } if (!q.whyo && o2.whyo) q.whyo = o2.whyo; } });
         exams = exams.filter(function(x){ return x !== old; }); try { idbDel && idbDel(old.id); } catch(z){}
         saveExams();
       }
