@@ -317,14 +317,23 @@ function exIsAns(name){ return /(answer|explanation|solution|\bkey\b)/i.test(nam
 EX.queue = null;
 async function exQueue(files){
   files = Array.prototype.filter.call(files || [], function(f){ return /\.pdf$/i.test(f.name) || f.type === 'application/pdf'; });
-  if (!files.length || EX.busy || EX.queue) return;
-  if (files.length === 1 && !exIsAns(files[0].name)){ examFromPdf(files[0]); return; }
+  if (!files.length || (EX.busy && !EX.queue)) return;
   var by = {}, order = [];
   files.forEach(function(f){ var k = exStem(f.name); if (!by[k]){ by[k] = { stem:k, name:'', q:null, a:null, st:'Waiting' }; order.push(k); } if (exIsAns(f.name)) by[k].a = f; else { by[k].q = f; by[k].name = f.name.replace(/\.pdf$/i, '').replace(/[\s_-]*(questions?|question booklet)\s*$/i, '').trim(); } });
   var items = order.map(function(k){ var it = by[k]; if (!it.name) it.name = (it.a ? it.a.name : k).replace(/\.pdf$/i, '').replace(/[\s_-]*(answers?|answer key|key|explanations?|solutions?)\s*$/i, '').trim(); return it; });
   items.sort(function(x, y){ return x.name.localeCompare(y.name, undefined, { numeric:true }); });
+  /* more files dropped while a batch is being read join the end of the same list */
+  if (EX.queue){
+    items.forEach(function(it){
+      var have = EX.queue.filter(function(x, k){ return x.stem === it.stem && k > EX.qi; })[0];
+      if (have){ if (it.q && !have.q){ have.q = it.q; have.name = it.name; } if (it.a && !have.a) have.a = it.a; }
+      else EX.queue.push(it);
+    });
+    renderStage(); return;
+  }
+  items = (EX.done || []).concat(items); var first = (EX.done || []).length; EX.done = null;
   EX.queue = items; EX.screen = 'home'; EX.msg = ''; renderStage();
-  for (var i = 0; i < items.length; i++){
+  for (var i = first; i < items.length; i++){
     var it = items[i], e = null; EX.qi = i;
     if (it.q){ it.st = 'Reading the questions'; renderStage(); e = await examFromPdf(it.q, true); if (!e){ it.st = EX.msg || 'Could not be read'; EX.msg = ''; continue; } }
     else { e = exams.find(function(x){ return exStem(x.title) === it.stem; }) || null; if (!e){ it.st = 'No questions PDF with this name'; continue; } }
@@ -541,9 +550,10 @@ function exHomeHTML(){
   var h = '', incE = SR.user ? incBuild() : null;
   if (!SR.user) return '<section class="panel hero"><h2>Turn a PDF of practice questions into an exam</h2><p class="muted">Drop in a PDF, sit it timed or in tutor mode, then review every miss with your senior. Sign in to use exam mode.</p><div class="row"><button type="button" class="btn" data-go="account">Sign in</button></div></section>';
   h += '<section class="panel hero"><h2>Turn a PDF of practice questions into an exam</h2><p class="muted">Sit it timed or in tutor mode. Then review every miss with your senior. Your exams and scores are saved to your account.</p>';
-  if (EX.queue) h += exQueueHTML();
+  var dropH = '<label class="drop" id="exDrop"><strong>Drop your PDFs here, or choose files</strong><span class="muted sm">Questions and answers together is fine. So is several exams at once.</span><input type="file" id="exFile" accept="application/pdf" multiple></label>';
+  if (EX.queue) h += exQueueHTML() + dropH.replace('Drop your PDFs here, or choose files', 'Add more PDFs');
   else if (EX.busy === 'read') h += waitHTML(EX.msg || 'Reading the PDF').replace('<span>', '<span id="exMsg">');
-  else h += (EX.done ? exQueueHTML() : '') + '<label class="drop" id="exDrop"><strong>Drop your PDFs here, or choose files</strong><span class="muted sm">Questions and answers together is fine. So is several exams at once.</span><input type="file" id="exFile" accept="application/pdf" multiple></label>'
+  else h += (EX.done ? exQueueHTML() : '') + dropH
     + (EX.msg ? '<p class="er">' + esc(EX.msg) + ' <button type="button" class="lnk" data-h="report" data-code="exam_pdf" data-where="exam" data-msg="' + esc(EX.msg) + '">Report this</button></p>' : '');
   h += '</section>';
   if (exams.length){
@@ -634,7 +644,7 @@ function nbHTML(e, rv){
     if (inc && !reveal && dead.length) body += '<p class="nb-note bad">' + esc(dead[dead.length - 1]) + ' is not it. Go back to the stem and pick again.</p>';
     if (inc && q.firstPick && !reveal) body += '<p class="nb-note">The first time, you picked ' + esc(q.firstPick) + '.</p>';
     if ((r.mode === 'tutor' || inc) && !reveal) body += '<div class="nb-subrow"><button type="button" class="nb-sub" data-ex="check"' + (picked ? '' : ' disabled') + '>Submit answer</button></div>';
-    if (!reveal) body += '<p class="nb-hint">Select text to highlight it. Click a highlight to remove it. Right-click a choice, or tap the &#10005;, to cross it out.' + (r.hl[q.n] ? ' <button type="button" class="lnk" data-ex="hlclear">Clear highlights</button>' : '') + '</p>';
+    if (!reveal && r.hl[q.n]) body += '<p class="nb-hint"><button type="button" class="lnk" data-ex="hlclear">Clear highlights</button></p>';
     if (reveal){
       var v = !q.ans ? nbVerdict('note', 'No key.', 'This PDF has no answer for this question.') : inc ? nbVerdict('ok', 'The answer is ' + esc(q.ans) + '.', dead.length ? 'You got there in ' + (dead.length + 1) + ' tries.' : 'First try this time.') : picked === q.ans ? nbVerdict('ok', 'Correct.', 'The answer is ' + esc(q.ans) + '.') : nbVerdict('bad', 'Incorrect.', 'The answer is ' + esc(q.ans) + '.');
       pane = nbExplain(e, q, inc ? dead[0] : picked, v);
