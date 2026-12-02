@@ -100,10 +100,20 @@ var EX_CAP = (window.CFG && CFG.BETA_EXAMS) || 10;   // scanned exams one accoun
 function exUsed(){ var u = SR.user, m = (u && u.user_metadata) || {}; return Math.max(+m.sr_exams || 0, +lsGet('sr_exn', 0) || 0); }
 function exBump(){ var n = exUsed() + 1; lsSet('sr_exn', n); try { if (SR.sb && SR.user) SR.sb.auth.updateUser({ data:{ sr_exams:n } }); } catch(e){} }
 async function pageBlob(doc, p, w){
-  var page = await doc.getPage(p), v1 = page.getViewport({ scale:1 }), vp = page.getViewport({ scale:Math.min(2.2, (w || 1300) / v1.width) });
+  var page = await doc.getPage(p), v1 = page.getViewport({ scale:1 }), vp = page.getViewport({ scale:Math.min(3.2, (w || 1900) / v1.width) });
   var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-  await page.render({ canvasContext:c.getContext('2d'), viewport:vp }).promise;
-  return new Promise(function(res){ c.toBlob(function(b){ res(b); }, 'image/jpeg', 0.82); });
+  var g = c.getContext('2d'); await page.render({ canvasContext:g, viewport:vp }).promise;
+  /* scans are often a small clipping on a mostly blank page: cut the blank away so the text is read at full size */
+  var W = c.width, H = c.height, x0 = W, y0 = H, x1 = 0, y1 = 0;
+  try {
+    var d = g.getImageData(0, 0, W, H).data;
+    for (var y = 0; y < H; y += 3) for (var x = 0; x < W; x += 3){ var i = (y * W + x) * 4; if (d[i] < 225 || d[i+1] < 225 || d[i+2] < 225){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+  } catch(e){ x0 = 0; y0 = 0; x1 = W; y1 = H; }
+  if (x1 - x0 < 40 || y1 - y0 < 40) return null;                       // a blank page
+  x0 = Math.max(0, x0 - 12); y0 = Math.max(0, y0 - 12); x1 = Math.min(W, x1 + 12); y1 = Math.min(H, y1 + 12);
+  var o = document.createElement('canvas'); o.width = x1 - x0; o.height = y1 - y0; o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  var blob = await new Promise(function(res){ o.toBlob(function(b){ res(b); }, 'image/jpeg', 0.85); });
+  return { blob:blob, box:[x0 / W, y0 / H, x1 / W, y1 / H] };
 }
 function jsonLines(text){ var out = []; String(text || '').split('\n').forEach(function(l){ l = l.trim().replace(/,$/, ''); if (l.charAt(0) !== '{') return; try { out.push(JSON.parse(l)); } catch(e){} }); return out; }
 function optList(arr){
@@ -112,7 +122,7 @@ function optList(arr){
 }
 var READ_Q = 'These images are consecutive pages, in order, from a scan of a multiple-choice exam. Type out every question exactly as printed. Output JSON Lines only, one object per question, no other text:\n'
   + '{"p":1,"n":12,"stem":"...","opts":["A. ...","B. ..."],"fig":null,"cont":false}\n'
-  + 'RULES\n- "p" is which image the question starts on (1 for the first image).\n- "n" is the printed item number, or 0 if none is printed.\n- "stem" is the full question word for word, including the final question sentence. Keep every number and unit exactly. Put each lab value, vital sign list item or table row on its own line with \\n, and separate table columns with " | ". Write subscripts and superscripts in plain text (PCO2, HCO3-, mm3).\n- "opts" has EVERY answer choice with its letter, however many there are. Some questions have 10 to 20 choices lettered A to T, sometimes in two columns: read down each column. Never drop, merge or reorder choices. If the choices are a table, write each row as one choice with columns separated by " | ", and add the column headings as the last line of the stem.\n- "fig": if the question has a photo, x-ray, ECG, graph or drawing, give its box as fractions of the page [left, top, right, bottom], for example [0.1,0.35,0.9,0.7]. Otherwise null.\n- "cont": true only when a page continues the question from the page before (the rest of its stem or its choices). Then give only the continued part.\n- Do not answer, explain or correct anything. Skip pages with no question.';
+  + 'RULES\n- "p" is which image the question starts on (1 for the first image).\n- "n" is the printed item number, or 0 if none is printed.\n- "stem" is the full question word for word, including the final question sentence. Keep every number and unit exactly. Put each lab value, vital sign list item or table row on its own line with \\n, and separate table columns with " | ". Write subscripts and superscripts in plain text (PCO2, HCO3-, mm3).\n- "opts" has EVERY answer choice with its letter, however many there are. Some questions have 10 to 20 choices lettered A to T, sometimes in two columns: read down each column. Never drop, merge or reorder choices. If the choices are a table, write each row as one choice with columns separated by " | ", and add the column headings as the last line of the stem.\n- "fig": if the question has a photo, x-ray, ECG, graph or drawing, give its box as fractions of the page [left, top, right, bottom], for example [0.1,0.35,0.9,0.7]. Otherwise null.\n- "cont": true only when a page continues the question from the page before (the rest of its stem or its choices). Then give only the continued part.\n- The scan may be a screenshot of someone sitting the exam. Ignore the exam header bar, timer, dates, page labels, a filled-in answer bubble, crossed-out choices, highlighting and handwritten notes. Type crossed-out choices as normal text. Never say which choice was selected.\n- Do not answer, explain or correct anything. Skip pages with no question.';
 var READ_A = 'These images are consecutive pages, in order, from the answer key or answer explanations of a multiple-choice exam. For every question shown, output JSON Lines only, one object per question, no other text:\n'
   + '{"n":12,"ans":"C","start":"first eight words of the question if it is shown","ex":"...","opts":{"A":"...","B":"..."}}\n'
   + 'RULES\n- "n" is the printed item number, or 0 if none.\n- "ans" is the letter marked or stated as correct. Empty if you cannot tell.\n- "ex": in 2 to 4 plain sentences, why the correct answer is right, based only on the explanation printed on the page. Empty if the page gives none.\n- "opts": for each other choice the page explains, one short sentence on why it is wrong. Leave out choices it does not explain.\n- Canadian spelling. No em dashes or semicolons. Do not add medical facts that are not on the page.';
@@ -120,14 +130,15 @@ async function visionRead(buf, prompt, label){
   var lib = await pdfjs(), doc = await lib.getDocument({ data:buf }).promise, n = Math.min(doc.numPages, 240), out = [], fails = 0;
   for (var p = 1; p <= n; p += 4){
     EX.msg = label + ', page ' + p + ' of ' + n; var el = document.getElementById('exMsg'); if (el) el.textContent = EX.msg;
-    var blobs = []; for (var k = p; k < p + 4 && k <= n; k++) blobs.push(await pageBlob(doc, k));
-    var got = null;
+    var pgs = []; for (var k = p; k < p + 4 && k <= n; k++){ var pb = await pageBlob(doc, k); if (pb){ pb.p = k; pgs.push(pb); } }
+    if (!pgs.length) continue;
+    var blobs = pgs.map(function(x){ return x.blob; }), got = null;
     for (var t = 0; t < 2 && !got; t++){
       try { var r = await sample(prompt, { modelTier:'quick', images:blobs }); got = jsonLines(r.text); }
       catch(e){ if (e && e.code === 'rate_limited') throw e; }
     }
     if (!got){ if (++fails > 3) break; continue; }
-    got.forEach(function(o){ o.page = p + Math.max(1, Math.min(blobs.length, +o.p || 1)) - 1; out.push(o); });
+    got.forEach(function(o){ var pg = pgs[Math.max(1, Math.min(pgs.length, +o.p || 1)) - 1]; o.page = pg.p; if (Array.isArray(o.fig) && o.fig.length === 4){ var b = pg.box, f = o.fig.map(Number); o.fig = [b[0] + f[0] * (b[2] - b[0]), b[1] + f[1] * (b[3] - b[1]), b[0] + f[2] * (b[2] - b[0]), b[1] + f[3] * (b[3] - b[1])].map(function(v){ return Math.round(v * 1000) / 1000; }); } out.push(o); });
   }
   return { items:out, pages:doc.numPages };
 }
