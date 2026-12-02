@@ -3,9 +3,46 @@
 var exams = lsGet('sr_exams_v1', []);
 var EX = { id:null, screen:'home', mode:'tutor', run:null, rev:-1, busy:'', msg:'', sc:true, pick2:'' };
 try { if (localStorage.getItem('sr_second') === '0') EX.sc = false; } catch(e){}
+/* exams live in three places: memory, this device (light copy in localStorage, full copy in IndexedDB), and the account */
+function exLight(){ return exams.map(function(e){ return Object.assign({}, e, { qs:e.qs.map(function(q){ if (!q.img) return q; var c = Object.assign({}, q); delete c.img; return c; }) }); }); }
 function saveExams(){
-  while (!lsSet('sr_exams_v1', exams) && exams.length > 1) exams.pop();
+  if (!lsSet('sr_exams_v1', exams)) lsSet('sr_exams_v1', exLight());
+  try { idbPut('__exams', JSON.parse(JSON.stringify(exams))); } catch(e){}
+  exSyncSoon();
 }
+var exSynced = {}, exSyncT = 0, exPulled = false;
+function exSyncSoon(){ clearTimeout(exSyncT); exSyncT = setTimeout(exPush, 1500); }
+async function exPush(){
+  if (!(SR.sb && SR.user) || !exPulled) return;
+  var uid = SR.user.id, rows = [], ids = {};
+  exams.forEach(function(e){ if (e.inc) return; ids[e.id] = 1; var s = JSON.stringify(e); if (exSynced[e.id] !== s){ e.mod = Date.now(); s = JSON.stringify(e); rows.push({ user_id:uid, id:e.id, data:e, updated_at:new Date().toISOString() }); exSynced[e.id] = s; } });
+  var gone = Object.keys(exSynced).filter(function(id){ return !ids[id]; });
+  try {
+    for (var i = 0; i < rows.length; i++){ var r = await SR.sb.from('sr_exams').upsert(rows[i]); if (r.error){ delete exSynced[rows[i].id]; } }
+    if (gone.length){ await SR.sb.from('sr_exams').delete().eq('user_id', uid).in('id', gone); gone.forEach(function(id){ delete exSynced[id]; }); }
+  } catch(e){}
+}
+async function exPull(){
+  if (!(SR.sb && SR.user)) return;
+  try {
+    var r = await SR.sb.from('sr_exams').select('id,data').eq('user_id', SR.user.id);
+    if (r.error){ return; }
+    var mine = {}; exams.forEach(function(e){ mine[e.id] = e; });
+    (r.data || []).forEach(function(row){
+      var d = row.data, l = mine[row.id]; exSynced[row.id] = JSON.stringify(d);
+      if (!l){ exams.push(d); return; }
+      var la = (l.attempts || []).length, ra = (d.attempts || []).length;
+      if (ra > la || (ra === la && (d.mod || 0) > (l.mod || 0))) exams[exams.indexOf(l)] = d;
+    });
+    exams.sort(function(a, b){ return (b.ts || 0) - (a.ts || 0); });
+  } catch(e){}
+  exPulled = true; saveExams();
+  if (typeof view !== 'undefined' && view === 'exam' && !EX.run && !EX.busy) renderStage();
+}
+idbGet('__exams').then(function(v){ if (Array.isArray(v) && v.length){ var have = {}; exams.forEach(function(e){ have[e.id] = e; }); v.forEach(function(e){ if (!have[e.id] || JSON.stringify(have[e.id]).length < JSON.stringify(e).length) { if (have[e.id]) exams[exams.indexOf(have[e.id])] = e; else exams.push(e); } }); } }, function(){});
+var exOwner = false;
+function exWho(u){ exPulled = false; exSynced = {}; exOwner = false; if (!u) return; exPull(); try { SR.sb.rpc('sr_is_admin').then(function(r){ exOwner = !!(r && r.data === true); }, function(){}); } catch(e){} }
+SR.onAuth(exWho); if (SR.user) exWho(SR.user);
 function exGet(){ return exams.filter(function(e){ return e.id===EX.id; })[0] || null; }
 
 /* ---------- reading the PDF ---------- */
@@ -219,7 +256,22 @@ async function paintFigs(){
     el.src = figCache[key]; el.dataset.done = '1'; el.hidden = false;
   }
 }
-function figHTML(e, q){ if (!q.fig) return ''; var id = q.src ? q.src.id : e.id; return '<img class="exfig" hidden alt="Figure for this question" data-ex="page" data-fig="' + id + '|' + (q.figp || q.page) + '|' + q.fig.join(',') + '">'; }
+async function cropFigs(buf, qs){
+  var need = qs.filter(function(q){ return q.fig && !q.img; }); if (!need.length) return;
+  var lib = await pdfjs(), doc = await lib.getDocument({ data:buf.slice(0) }).promise, pages = {};
+  for (var i = 0; i < need.length; i++){
+    var q = need[i], pn = q.figp || q.page;
+    try {
+      if (!pages[pn]){ var page = await doc.getPage(pn), vp = page.getViewport({ scale:2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; await page.render({ canvasContext:c.getContext('2d'), viewport:vp }).promise; pages[pn] = c; }
+      var cv = pages[pn], b = q.fig, pad = 0.015, x0 = Math.max(0, b[0] - pad), y0 = Math.max(0, b[1] - pad), x1 = Math.min(1, b[2] + pad), y1 = Math.min(1, b[3] + pad);
+      if (!(x1 - x0 > 0.05 && y1 - y0 > 0.04)) continue;
+      var w = Math.round((x1 - x0) * cv.width), h = Math.round((y1 - y0) * cv.height), k = Math.min(1, 1000 / w), o = document.createElement('canvas'); o.width = Math.round(w * k); o.height = Math.round(h * k);
+      o.getContext('2d').drawImage(cv, x0 * cv.width, y0 * cv.height, w, h, 0, 0, o.width, o.height);
+      q.img = o.toDataURL('image/jpeg', 0.82);
+    } catch(e){}
+  }
+}
+function figHTML(e, q){ if (q.img) return '<img class="exfig" alt="Figure for this question" src="' + q.img + '">'; if (!q.fig) return ''; var id = q.src ? q.src.id : e.id; return '<img class="exfig" hidden alt="Figure for this question" data-ex="page" data-fig="' + id + '|' + (q.figp || q.page) + '|' + q.fig.join(',') + '">'; }
 async function examFromPdf(file){
   if (!file || EX.busy) return;
   EX.busy = 'read'; EX.msg = 'Opening the PDF'; renderStage();
@@ -229,11 +281,11 @@ async function examFromPdf(file){
     var qs = parseQuestions(d.lines), chars = d.lines.reduce(function(a, l){ return a + l.t.length; }, 0), scan = chars < d.pages * 250, viaScan = false;
     if (qs.length < 3 && !scan) qs = await aiParse(d.lines);
     if (qs.length < 3){
-      if (exUsed() >= EX_CAP){ EX.busy = ''; EX.msg = 'This account has converted its ' + EX_CAP + ' scanned exams for the beta. Text PDFs still work.'; renderStage(); return; }
+      if (exUsed() >= EX_CAP && !exOwner){ EX.busy = ''; EX.msg = 'This account has converted its ' + EX_CAP + ' scanned exams for the beta. Text PDFs still work.'; renderStage(); return; }
       var v = await visionParse(keep.slice(0)); if (v.qs.length > qs.length){ qs = v.qs; viaScan = true; }
     }
     if (qs.length < 1){ EX.busy = ''; EX.msg = scan ? 'The scanned pages could not be read just now. Try this PDF again in a minute.' : 'No multiple-choice questions were found in this PDF.'; renderStage(); return; }
-    if (viaScan) exBump();
+    if (viaScan){ exBump(); EX.msg = 'Saving the figures'; try { await cropFigs(keep, qs); } catch(e){} }
     var locked = 0, cap = (window.CFG && CFG.TRIAL_EXAM_QS) || 10;
     if (plan.trial && qs.length > cap){ locked = qs.length - cap; qs = qs.slice(0, cap); }   // a trial shows how it works without converting the whole PDF
     var e = { id:'x' + Date.now().toString(36), locked:locked, title:file.name.replace(/\.pdf$/i, '').slice(0, 70), ts:Date.now(), pages:d.pages, qs:qs, key:qs.some(function(q){ return q.ans; }) ? 'pdf' : '', attempts:[] };
@@ -294,21 +346,26 @@ function exScore(e, a){ var keyed = e.qs.filter(function(q){ return q.ans; }), o
 function exMissed(e, a){ return e.qs.filter(function(q){ return q.ans && a.answers[q.n] !== q.ans; }); }
 function exNextRetry(e, a, from){ var m = exMissed(e, a).filter(function(q){ return !a.second[q.n]; }); if (!m.length) return -1; var later = m.filter(function(q){ return e.qs.indexOf(q) > from; })[0] || m[0]; return e.qs.indexOf(later); }
 function exClock(s){ s = Math.max(0, Math.round(s)); var m = Math.floor(s / 60), h = Math.floor(m / 60); return (h ? h + ':' + ('0' + (m % 60)).slice(-2) : m) + ':' + ('0' + (s % 60)).slice(-2); }
-function exStart(){
+function exStart(resume){
   var e = exGet(); if (!e) return;
   var md = e.inc ? 'inc' : EX.mode;
-  EX.run = { i:0, answers:{}, flags:{}, cross:{}, shown:{}, first:{}, second:{}, hl:{}, dead:{}, tries:{}, sc:e.inc ? false : EX.sc, start:Date.now(), limit:md === 'timed' ? e.qs.length * 90 : 0, mode:md };
-  EX.screen = 'run'; renderStage(); window.scrollTo({ top:0 });
+  if (resume && e.paused){ EX.run = e.paused; EX.run.start = Date.now() - (EX.run.used || 0) * 1000; EX.mode = EX.run.mode; }
+  else EX.run = { i:0, answers:{}, flags:{}, cross:{}, shown:{}, first:{}, second:{}, hl:{}, dead:{}, tries:{}, sc:false, start:Date.now(), limit:md === 'timed' ? e.qs.length * 90 : 0, mode:md };
+  delete e.paused; saveExams();
+  EX.screen = 'run'; renderStage();
 }
+/* the sitting is saved as it goes, so a closed tab or another device can pick it up */
+function exSnap(){ var e = exGet(), r = EX.run; if (!e || !r || r.mode === 'inc') return; var s = JSON.parse(JSON.stringify(r)); s.used = Math.round((Date.now() - r.start) / 1000); e.paused = s; saveExams(); }
+function exPause(){ exSnap(); EX.run = null; EX.screen = 'start'; renderStage(); }
 function exFinish(){
   var e = exGet(), r = EX.run; if (!e || !r) return;
   var ans = {}, k; for (k in r.answers) ans[k] = r.answers[k]; for (k in r.first) ans[k] = r.first[k];
   if (r.mode === 'inc') e.qs.forEach(function(q){ var d = (r.dead[q.n] || [])[0]; if (d) ans[q.n] = d; else if (r.shown[q.n]) ans[q.n] = q.ans; });
-  var a = { ts:Date.now(), secs:Math.round((Date.now() - r.start) / 1000), answers:ans, flags:r.flags, mode:r.mode, sc:!!r.sc, second:r.second || {}, hl:r.hl || {}, extra:r.extra || 0, tries:r.tries || {} };
-  a.score = exScore(e, a); e.attempts.unshift(a); e.attempts = e.attempts.slice(0, 5); saveExams();
+  var a = { ts:Date.now(), secs:Math.round((Date.now() - r.start) / 1000), answers:ans, flags:r.flags, cross:r.cross || {}, mode:r.mode, sc:r.mode === 'inc' ? false : EX.sc, second:{}, hl:r.hl || {}, extra:r.extra || 0, tries:r.tries || {} };
+  a.score = exScore(e, a); e.attempts.unshift(a); e.attempts = e.attempts.slice(0, 5); delete e.paused; saveExams();
   EX.run = null; EX.screen = 'results'; EX.rev = -1; renderStage(); window.scrollTo({ top:0 });
   var need = exMissed(e, a).filter(function(q){ return !q.why || !q.whyo; });
-  if (need.length && !e.inc){ EX.writing = true; aiKey(e, need, true); }   // explanations for the misses are written while the student starts reviewing
+  if (need.length && !e.inc){ EX.writing = true; aiKey(e, need, true); }
 }
 document.addEventListener('click', function(ev){
   var b = ev.target.closest('[data-exm]'); if (!b || !EX.run) return;
@@ -318,6 +375,7 @@ document.addEventListener('click', function(ev){
 setInterval(function(){
   if (view !== 'exam' || EX.screen !== 'run' || !EX.run) return;
   var r = EX.run, el = document.getElementById('exTimer'), used = (Date.now() - r.start) / 1000;
+  if (Math.round(used) % 60 === 0 && used > 5) exSnap();
   if (r.limit && used >= r.limit){
     if (el) el.textContent = '0:00';
     if (!r.asked || modalEl.hidden){ r.asked = true; openModal('<div class="sheet extime-up" role="dialog" aria-label="Time is up"><h2>Time is up</h2><p class="muted">You have reached the time limit for this exam. Submit it now, or ask for more time.</p><label class="exmore"><span>Extra minutes</span><input type="number" id="exMoreMin" min="1" max="60" value="5" inputmode="numeric"></label><div class="row"><button type="button" class="btn" data-exm="more">Add time</button><span class="spacer"></span><button type="button" class="btn ghost" data-exm="submit">Submit exam</button></div></div>'); }
@@ -364,53 +422,100 @@ function exHomeHTML(){
   return h;
 }
 function exStartHTML(e){
-  var a = e.attempts[0], keyed = e.qs.filter(function(q){ return q.ans; }).length;
+  var a = e.attempts[0], keyed = e.qs.filter(function(q){ return q.ans; }).length, p = e.paused;
   var h = '<div class="qhead"><button type="button" class="lnk" data-ex="home">All exams</button></div><section class="panel"><h2>' + esc(e.title) + '</h2>'
     + (e.locked ? '<div class="fb warn"><b>Free trial</b>This exam has the first ' + e.qs.length + ' of ' + (e.qs.length + e.locked) + ' questions. The other ' + e.locked + ' unlock on the PGY3 tier after your trial. Add the PDF again then.</div>' : '')
     + '<p class="muted">' + e.qs.length + ' questions' + (e.pages ? ' from ' + e.pages + ' pages' : '') + '. ' + (keyed === e.qs.length ? 'Answer key found.' : keyed ? 'Answer key found for ' + keyed + ' of them.' : 'No answer key in this PDF.') + (e.key === 'ai' ? ' Some answers were keyed by My Senior Resident, not the publisher.' : '') + '</p>';
   if (e.inc) return h + '<p class="muted">One question at a time. A wrong pick gets crossed out and you try again, so you cannot move on until you reach the answer. Your first answer from the original exam is shown beside each one.</p><div class="row"><button type="button" class="btn" data-ex="start">Start</button>' + (a ? '<button type="button" class="btn ghost" data-ex="results">Last result</button>' : '') + '</div></section>';
+  if (p) h += '<div class="fb note"><b>Paused</b>Item ' + (p.i + 1) + ' of ' + e.qs.length + ', ' + Object.keys(p.answers || {}).length + ' answered' + (p.limit ? ', ' + exClock(p.limit - p.used) + ' left' : '') + '.</div><div class="row"><button type="button" class="btn" data-ex="resume">Resume</button><button type="button" class="btn ghost" data-ex="start">Start over</button></div></section>';
+  if (p) return h;
   if (keyed < e.qs.length) h += (EX.busy === 'ans' ? waitHTML(EX.msg || 'Reading the answers').replace('<span>', '<span id="exMsg">') : '<label class="drop sm" id="exAnsDrop"><strong>Add the answers PDF</strong><span class="muted sm">If the answers came as a separate file, add it here. The key and explanations are matched to each question.</span><input type="file" id="exAnsFile" accept="application/pdf"></label>') + (EX.msg && EX.busy !== 'ans' ? '<p class="er">' + esc(EX.msg) + '</p>' : '');
   var noWhy = e.qs.some(function(q){ return !q.why; });
   if (keyed < e.qs.length || noWhy) h += '<div class="row"><button type="button" class="btn ghost sm" data-ex="key"' + (EX.busy ? ' disabled' : '') + '>' + (EX.busy === 'key' ? 'Writing' : (keyed < e.qs.length ? 'Key the rest and write explanations' : 'Write explanations with My Senior Resident')) + '</button><span class="muted sm">' + (keyed < e.qs.length ? 'Its best answers and explanations, clearly marked. Not an official key.' : 'A short explanation for every question, shown after you answer.') + '</span></div>';
-  h += '<div class="seg" role="radiogroup" aria-label="Mode"><button type="button" role="radio" aria-checked="' + (EX.mode === 'tutor') + '" data-ex="mode" data-m="tutor">Tutor</button><button type="button" role="radio" aria-checked="' + (EX.mode === 'timed') + '" data-ex="mode" data-m="timed">Timed</button></div>'
-    + '<p class="muted sm">' + (EX.mode === 'tutor' ? 'See whether you were right after each question, with coaching one tap away.' : '90 seconds a question, ' + Math.round(e.qs.length * 1.5) + ' minutes in total. When time runs out you choose: submit, or ask for more minutes. Scored when you submit.') + '</p>'
-    + '<button type="button" class="sctog' + (EX.sc ? ' on' : '') + '" role="switch" aria-checked="' + EX.sc + '" data-ex="sc"><i></i><span><b>Second chance</b><em>Miss a question and the answer stays hidden. You get one more try first, in tutor mode straight away and in timed mode during review. Your score still counts your first answer only.</em></span></button>'
+  h += '<div class="seg" role="radiogroup" aria-label="Mode"><button type="button" role="radio" aria-checked="' + (EX.mode === 'timed') + '" data-ex="mode" data-m="timed">Timed</button><button type="button" role="radio" aria-checked="' + (EX.mode === 'tutor') + '" data-ex="mode" data-m="tutor">Tutor</button></div>'
+    + '<p class="muted sm">' + (EX.mode === 'tutor' ? 'Submit each answer to see right away whether it was right, with the explanation beside it.' : '90 seconds a question, ' + Math.round(e.qs.length * 1.5) + ' minutes in total. When time runs out you choose: submit, or add minutes. Scored when you end the exam.') + '</p>'
     + '<div class="row"><button type="button" class="btn" data-ex="start">Start</button>' + (a ? '<button type="button" class="btn ghost" data-ex="results">Last result</button>' : '') + '</div></section>';
   return h;
 }
-function exQHTML(e, q, picked, reveal, cross, dead, hl, canHl){
-  var deadL = Array.isArray(dead) ? dead : (dead ? [dead] : []);
-  var h = '<h2 class="exstem"' + (canHl ? ' data-hl="' + q.n + '"' : '') + '>' + (hl || esc(q.stem)) + '</h2>' + figHTML(e, q) + '<div class="opts' + (q.opts.length > 8 ? ' many' : '') + '">';
-  q.opts.forEach(function(o){
-    var cls = '', isDead = deadL.indexOf(o.k) >= 0;
-    if (reveal && q.ans){ if (o.k === q.ans) cls = ' r-good sel'; else if (o.k === picked) cls = ' r-bad sel'; }
-    else if (o.k === picked) cls = ' on';
-    if (cross && cross[o.k] && o.k !== picked) cls += ' crossed';
-    if (isDead && !reveal) cls += ' crossed r-bad';
-    else if (isDead && reveal && o.k !== q.ans) cls += ' r-bad';
-    h += '<button type="button" class="opt' + cls + '" data-ex="pick" data-k="' + o.k + '"' + (reveal || isDead ? ' disabled' : '') + '><kbd>' + o.k + '</kbd><span class="t">' + esc(o.t) + '</span></button>';
+/* ---------- the exam screen: laid out like the real thing ---------- */
+function nbOpts(e, q, o){
+  /* o: picked, reveal, cross, dead[], first, sec, live */
+  var h = '<ul class="nb-opts">';
+  q.opts.forEach(function(x){
+    var k = x.k, cls = [], tag = '', isDead = o.dead.indexOf(k) >= 0;
+    if ((o.cross && o.cross[k]) || (isDead && !o.reveal)) cls.push('strike');
+    if (o.reveal && q.ans){
+      if (k === q.ans){ cls.push('correct'); tag += '<span class="tag ok">&#10003; ' + (k === o.picked ? 'Your answer' : 'Correct') + '</span>'; }
+      else if (k === o.picked){ cls.push('wrong'); tag += '<span class="tag bad">Your answer</span>'; }
+      if (o.first && o.first === k && k !== o.picked) tag += '<span class="tag prev">First answer</span>';
+      if (isDead && k !== q.ans && k !== o.picked && k !== o.first) cls.push('wrong');
+    } else if (o.first === k) tag += '<span class="tag prev">First answer</span>';
+    if (o.live && k === o.picked) cls.push('sel');
+    h += '<li class="' + cls.join(' ') + '"' + (o.live && !isDead && k !== o.first ? ' data-ex="pick" data-k="' + k + '"' : '') + '><input type="radio" tabindex="-1" name="nbopt"' + (k === o.picked ? ' checked' : '') + (o.live ? '' : ' disabled') + '><span class="L">' + k + ')</span><span class="T">' + esc(x.t) + '</span>' + tag + (o.live && !isDead && k !== o.first ? '<button type="button" class="x" title="Cross out (or right-click)" data-ex="strike" data-k="' + k + '">&#10005;</button>' : '') + '</li>';
   });
-  return h + '</div>';
+  return h + '</ul>';
 }
-function exRunHTML(e){
-  var r = EX.run, q = e.qs[r.i], picked = r.answers[q.n], inc = r.mode === 'inc', reveal = (r.mode === 'tutor' || inc) && r.shown[q.n];
-  var h = '<div class="exbar"><b>' + esc(e.title) + '</b><span class="spacer"></span><span class="extime" id="exTimer">' + (r.limit ? exClock(r.limit - (Date.now() - r.start) / 1000) : exClock((Date.now() - r.start) / 1000)) + '</span><button type="button" class="btn ghost sm" data-ex="end">' + (inc ? 'Stop for now' : 'End exam') + '</button></div>';
-  var f1 = r.first[q.n], dead = inc ? (r.dead[q.n] || []) : f1;
-  h += '<div class="exlay">' + '<nav class="exnav" aria-label="Questions">' + e.qs.map(function(x, k){ return '<button type="button" class="' + (k === r.i ? 'cur ' : '') + (r.answers[x.n] || r.first[x.n] || r.shown[x.n] ? 'ans ' : '') + (r.flags[x.n] ? 'flg' : '') + '" data-ex="goto" data-i="' + k + '">' + (k + 1) + '</button>'; }).join('') + '</nav>';
-  h += '<main class="card"><div class="step"><span>Question ' + (r.i + 1) + ' of ' + e.qs.length + (q.src ? ' · from ' + esc(q.src.title) + ', question ' + q.src.n : '') + '</span>' + (r.hl[q.n] ? '<button type="button" class="lnk" data-ex="hlclear">Clear highlights</button>' : '') + '<button type="button" class="flagb' + (r.flags[q.n] ? ' on' : '') + '" data-ex="flag">' + XI.flag + (r.flags[q.n] ? 'Flagged' : 'Flag') + '</button></div>' + exQHTML(e, q, picked, reveal, r.cross[q.n], dead, r.hl[q.n], !reveal);
-  if (inc && !reveal && dead.length) h += fbHtml('warn', esc(dead[dead.length - 1]) + ' is not it. It is crossed out. Go back to the stem and pick again.', 'Not yet');
-  if (inc && q.firstPick) h += '<p class="muted sm">The first time, you picked ' + esc(q.firstPick) + '.</p>';
-  if (!inc && f1 && !reveal) h += fbHtml('warn', esc(f1) + ' is not it. The answer stays hidden. Go back to the stem, find the clue that rules ' + esc(f1) + ' out, and pick again.', 'Second chance');
-  if (reveal){
-    if (inc) h += fbHtml('good', 'The answer is ' + esc(q.ans) + '. ' + (dead.length ? 'You got there in ' + (dead.length + 1) + ' tries.' : 'First try this time.'), dead.length ? 'Got it' : 'Correct');
-    else h += q.ans ? fbHtml(picked === q.ans ? 'good' : 'bad', 'The answer is ' + esc(q.ans) + '.' + (f1 ? (picked === q.ans ? ' You got there on your second chance. Your score counts the first answer.' : ' Two tries. This one is worth working through with your senior.') : '') + (q.ai ? ' Keyed by My Senior Resident, not the publisher.' : ''), picked === q.ans ? (f1 ? 'Got it on the second try' : 'Correct') : 'Not quite') : fbHtml('note', 'This PDF has no answer for this question. Work it through with your senior.', 'No key');
-    h += whyHTML(q, inc ? dead[0] : (f1 || picked));
-    h += '<div class="row"><button type="button" class="btn ghost sm" data-ex="coach">Coach me through it</button>' + (q.page ? '<button type="button" class="btn ghost sm" data-ex="page">Original page</button>' : '') + '</div>';
-  } else if (q.page) h += '<div class="row"><button type="button" class="lnk" data-ex="page">See the original page</button></div>';
-  h += '<div class="row foot"><button type="button" class="btn ghost" data-ex="prev"' + (r.i === 0 ? ' disabled' : '') + '>Back</button><span class="spacer"></span>';
-  if ((r.mode === 'tutor' || inc) && !reveal) h += '<button type="button" class="btn" data-ex="check"' + (picked ? '' : ' disabled') + '>' + (f1 ? 'Check second chance' : 'Check') + '</button>';
-  else h += r.i < e.qs.length - 1 ? '<button type="button" class="btn" data-ex="next">Next</button>' : '<button type="button" class="btn" data-ex="end">Finish</button>';
-  h += '</div></main></div>';
+function nbExplain(e, q, picked, verdict){
+  var h = verdict || '';
+  h += whyHTML(q, picked);
+  h += '<div class="row"><button type="button" class="btn ghost sm" data-ex="coach">Coach me through it</button>' + (q.page && !q.src ? '<button type="button" class="btn ghost sm" data-ex="page">Original page</button>' : '') + '</div>';
+  return h;
+}
+function nbVerdict(cls, title, body){ return '<div class="nb-verdict ' + cls + '"><b>' + title + '</b>' + (body ? ' ' + body : '') + '</div>'; }
+function exRunHTML(e){ return nbHTML(e, false); }
+function exReviewHTML(e){ return nbHTML(e, true); }
+function nbHTML(e, rv){
+  var r = EX.run, a = e.attempts[0] || {}, i = rv ? EX.rev : r.i, q = e.qs[i], N = e.qs.length, inc = !rv && r.mode === 'inc';
+  if (!q) return '';
+  var flags = rv ? (a.flags || {}) : r.flags, pane = '', body = '';
+  var nav = e.qs.map(function(x, k){
+    var c = k === i ? 'cur' : '';
+    if (!rv){ if (r.answers[x.n] || r.first[x.n] || r.shown[x.n]) c += ' ans'; if (flags[x.n]) c += ' mk'; }
+    else { var p = a.answers[x.n], s2 = (a.second || {})[x.n]; c += !x.ans ? ' rv-nk' : p === x.ans ? ' rv-ok' : (a.sc && !s2) ? ' rv-sc' : (s2 && s2.ok ? ' rv-two' : (p ? ' rv-bad' : ' rv-om')); if (flags[x.n]) c += ' mk'; }
+    return '<button type="button" class="' + c + '" data-ex="' + (rv ? 'rev' : 'goto') + '" data-i="' + k + '">' + (k + 1) + '</button>';
+  }).join('');
+  body += '<div class="nb-qnum">Question ' + (i + 1) + (q.src ? ' <span class="muted">from ' + esc(q.src.title) + ', question ' + q.src.n + '</span>' : '') + '</div>';
+  if (!rv){
+    var picked = r.answers[q.n], reveal = (r.mode === 'tutor' || inc) && r.shown[q.n], dead = inc ? (r.dead[q.n] || []) : [];
+    body += '<div class="exstem nb-stem"' + (reveal ? '' : ' data-hl="' + q.n + '"') + '>' + (r.hl[q.n] || esc(q.stem)) + '</div>' + figHTML(e, q);
+    body += nbOpts(e, q, { picked:picked, reveal:reveal, cross:r.cross[q.n], dead:dead, live:!reveal });
+    if (inc && !reveal && dead.length) body += '<p class="nb-note bad">' + esc(dead[dead.length - 1]) + ' is not it. Go back to the stem and pick again.</p>';
+    if (inc && q.firstPick && !reveal) body += '<p class="nb-note">The first time, you picked ' + esc(q.firstPick) + '.</p>';
+    if ((r.mode === 'tutor' || inc) && !reveal) body += '<div class="nb-subrow"><button type="button" class="nb-sub" data-ex="check"' + (picked ? '' : ' disabled') + '>Submit answer</button></div>';
+    if (!reveal) body += '<p class="nb-hint">Select text to highlight it. Click a highlight to remove it. Right-click a choice, or tap the &#10005;, to cross it out.' + (r.hl[q.n] ? ' <button type="button" class="lnk" data-ex="hlclear">Clear highlights</button>' : '') + '</p>';
+    if (reveal){
+      var v = !q.ans ? nbVerdict('note', 'No key.', 'This PDF has no answer for this question.') : inc ? nbVerdict('ok', 'The answer is ' + esc(q.ans) + '.', dead.length ? 'You got there in ' + (dead.length + 1) + ' tries.' : 'First try this time.') : picked === q.ans ? nbVerdict('ok', 'Correct.', 'The answer is ' + esc(q.ans) + '.') : nbVerdict('bad', 'Incorrect.', 'The answer is ' + esc(q.ans) + '.');
+      pane = nbExplain(e, q, inc ? dead[0] : picked, v);
+    }
+  } else {
+    a.second = a.second || {};
+    var p0 = a.answers[q.n], miss = q.ans && p0 !== q.ans, sec = a.second[q.n], hold = a.sc && miss && !sec;
+    body += '<div class="exstem nb-stem">' + ((a.hl || {})[q.n] || esc(q.stem)) + '</div>' + figHTML(e, q);
+    if (hold){
+      body += nbOpts(e, q, { picked:EX.pick2, reveal:false, cross:(a.cross || {})[q.n], dead:p0 ? [p0] : [], first:p0, live:true });
+      body += '<div class="nb-scbox"><b>Second chance.</b> ' + (p0 ? esc(p0) + ' was not it.' : 'You left this one blank.') + ' The answer stays hidden. Read the stem again and commit to one.'
+        + '<div class="row"><button type="button" class="nb-sub" data-ex="sccheck"' + (EX.pick2 ? '' : ' disabled') + '>Submit second answer</button>' + (onVacation() ? '' : '<button type="button" class="btn ghost sm" data-ex="sccoach">Work it with my senior resident</button>') + '<span class="spacer"></span><button type="button" class="lnk" data-ex="scskip">Show me the answer</button></div></div>';
+    } else {
+      var shownPick = sec && sec.pick ? sec.pick : p0;
+      body += nbOpts(e, q, { picked:shownPick, reveal:true, cross:(a.cross || {})[q.n], dead:[], first:sec && sec.pick ? p0 : '', live:false });
+      var v2 = !q.ans ? nbVerdict('note', 'No key.', 'This PDF has no answer for this question.')
+        : !miss ? nbVerdict('ok', 'Correct.', 'You picked ' + esc(p0) + '.')
+        : sec ? (sec.skip ? nbVerdict('bad', 'Answer shown.', 'It is ' + esc(q.ans) + '.') : sec.coach ? nbVerdict('ok', 'Worked out with your senior resident.', 'The answer is ' + esc(q.ans) + '.') : sec.ok ? nbVerdict('two', 'Got it on the second try.', 'Now say which clue you read past the first time.') : nbVerdict('bad', 'Missed twice.', 'The answer is ' + esc(q.ans) + '. This one needs your senior.'))
+        : nbVerdict('bad', p0 ? 'Incorrect.' : 'Left blank.', 'The answer is ' + esc(q.ans) + '.');
+      pane = nbExplain(e, q, p0, v2);
+    }
+  }
+  var timer = rv ? 'Time used ' + exClock(a.secs || 0) : (r.limit ? exClock(r.limit - (Date.now() - r.start) / 1000) : exClock((Date.now() - r.start) / 1000));
+  var h = '<div class="nbx' + (pane ? ' haspane' : '') + '" role="application" aria-label="Exam">'
+    + '<div class="nb-head"><div><div>Item ' + (i + 1) + ' of ' + N + '</div>' + (rv ? (flags[q.n] ? '<span class="nb-mk">Marked</span>' : '') : '<label><input type="checkbox" data-ex="flag"' + (flags[q.n] ? ' checked' : '') + '> Mark</label>') + '</div>'
+    + '<div class="ttl"><b>' + esc(e.title) + '</b><span>' + (rv ? 'Review' : inc ? 'All incorrects' : r.mode === 'timed' ? 'Timed' : 'Tutor') + '</span></div>'
+    + '<div class="r"><div class="nb-timer' + (!rv && r.limit && r.limit - (Date.now() - r.start) / 1000 < 300 ? ' low' : '') + '" id="exTimer">' + timer + '</div>' + (!rv && r.limit ? '<div class="nb-tl">Time remaining</div>' : '') + '</div></div>'
+    + '<div class="nb-body"><nav class="nb-nav" aria-label="Questions">' + nav + '</nav><div class="nb-q" id="nbQ">' + body + '</div>' + (pane ? '<aside class="nb-rp">' + pane + '</aside>' : '') + '</div>'
+    + '<div class="nb-foot"><button type="button" class="nb-fb" data-ex="' + (rv ? 'revprev' : 'prev') + '"' + (i === 0 ? ' disabled' : '') + '>&#9664; Previous</button><button type="button" class="nb-fb" data-ex="' + (rv ? 'revnext' : 'next') + '"' + (i === N - 1 ? ' disabled' : '') + '>Next &#9654;</button><span class="sp"></span>'
+    + '<button type="button" class="nb-fb" data-ex="labs">Lab Values</button>'
+    + (rv ? '<button type="button" class="nb-fb" data-ex="toresults">Score</button><button type="button" class="nb-fb" data-ex="home">Exit</button>'
+          : '<button type="button" class="nb-fb" data-ex="revmodal">Review</button>' + (inc ? '' : '<button type="button" class="nb-fb" data-ex="pause">Pause</button>') + '<button type="button" class="nb-fb" data-ex="endask">' + (inc ? 'Stop for now' : 'End Exam') + '</button>')
+    + '</div></div>';
   return h;
 }
 function exResultsHTML(e){
@@ -419,39 +524,47 @@ function exResultsHTML(e){
   var s = a.score, missed = exMissed(e, a), blank = e.qs.filter(function(q){ return !a.answers[q.n]; }).length;
   var tried = missed.filter(function(q){ return a.second[q.n]; }), won = tried.filter(function(q){ return a.second[q.n].ok; }).length, left = a.sc ? missed.length - tried.length : 0;
   var h = '<div class="qhead"><button type="button" class="lnk" data-ex="home">All exams</button><span class="spacer"></span><button type="button" class="lnk" data-ex="restart">Sit it again</button></div>';
-  h += '<section class="panel exres"><div class="ring" style="--p:' + (s.pct === null ? 0 : s.pct) + '"><b>' + (s.pct === null ? '—' : s.pct + '%') + '</b></div><div><h2>' + esc(e.title) + '</h2><p class="muted">' + (s.pct === null ? 'No answer key, so there is no score. Review each question with your senior.' : s.ok + ' of ' + s.keyed + ' correct on the first pass') + ' · ' + exClock(a.secs) + (blank ? ' · ' + blank + ' left blank' : '') + '</p>'
+  h += '<section class="panel exres"><div class="ring" style="--p:' + (s.pct === null ? 0 : s.pct) + '"><b>' + (s.pct === null ? '-' : s.pct + '%') + '</b></div><div><h2>' + esc(e.title) + '</h2><p class="muted">' + (s.pct === null ? 'No answer key, so there is no score.' : s.ok + ' of ' + s.keyed + ' correct') + ' · ' + exClock(a.secs) + (blank ? ' · ' + blank + ' left blank' : '') + '</p>'
     + (a.sc && tried.length ? '<p class="scline"><b>' + (s.ok + won) + ' of ' + s.keyed + '</b> after second chance. ' + won + ' of ' + tried.length + ' misses recovered.</p>' : '')
     + (e.key === 'ai' ? '<p class="muted sm">Some answers were keyed by My Senior Resident, not the publisher.</p>' : '') + '</div></section>';
-  if (missed.length) h += '<section class="panel revkey"><div><h2>The score is the start. The review is the point.</h2><p class="muted">' + (left ? left + ' missed ' + (left === 1 ? 'question is' : 'questions are') + ' waiting. The answers stay hidden until you have taken your second chance on each one.' : (a.sc ? 'Every miss has had its second chance. Now work the ones you missed twice with your senior.' : 'Go through every miss and ask what clue you read past.')) + '</p></div>' + (left ? '<button type="button" class="btn" data-ex="scnext">Start second chance review</button>' : '') + '</section>';
-  if (EX.rev >= 0 && e.qs[EX.rev]){
-    var q = e.qs[EX.rev], picked = a.answers[q.n], isMiss = q.ans && picked !== q.ans, sec = a.second[q.n], hold = a.sc && isMiss && !sec;
-    h += '<main class="card"><div class="step"><span>Question ' + (EX.rev + 1) + ' of ' + e.qs.length + '</span><em>' + (picked ? 'You picked ' + esc(picked) : 'Left blank') + (sec ? ', then ' + esc(sec.pick) : '') + '</em></div>';
-    if (hold){
-      h += exQHTML(e, q, EX.pick2, false, null, picked || '-', (a.hl || {})[q.n])
-        + fbHtml('warn', (picked ? esc(picked) + ' was not it.' : 'You left this one blank.') + ' The answer stays hidden. Read the stem again and commit to one, or work it through with your senior resident.', 'Second chance')
-        + '<div class="row">' + (onVacation() ? '' : '<button type="button" class="btn ghost" data-ex="sccoach">Work it with my senior resident</button>') + '<button type="button" class="btn" data-ex="sccheck"' + (EX.pick2 ? '' : ' disabled') + '>Check second chance</button><span class="spacer"></span><button type="button" class="lnk" data-ex="scskip">Show me the answer</button><button type="button" class="btn ghost" data-ex="revclose">Close</button></div></main>';
-    } else {
-      var nx = a.sc ? exNextRetry(e, a, EX.rev) : -1;
-      h += exQHTML(e, q, sec ? (sec.pick || q.ans) : picked, true, null, sec ? picked : null, (a.hl || {})[q.n])
-        + (sec ? fbHtml(sec.ok ? 'good' : 'bad', sec.skip ? 'You asked to see the answer. It is ' + esc(q.ans) + '.' : sec.coach ? 'You worked it through with your senior resident and reached ' + esc(q.ans) + '.' : sec.ok ? 'You found ' + esc(q.ans) + ' on your second chance. Now say out loud which clue you read past the first time.' : 'The answer is ' + esc(q.ans) + '. Two misses on one question means this one needs your senior.', sec.skip ? 'Answer shown' : sec.ok ? 'Got it on the second try' : 'Missed twice') : '')
-        + (q.ans ? '' : fbHtml('note', 'This PDF has no answer for this question.', 'No key'))
-        + whyHTML(q, picked)
-        + '<div class="row"><button type="button" class="btn' + (nx >= 0 && !(sec && !sec.ok) ? ' ghost' : '') + '" data-ex="coach">Coach me through it</button>' + (q.page ? '<button type="button" class="btn ghost" data-ex="page">Original page</button>' : '') + '<span class="spacer"></span>' + (nx >= 0 ? '<button type="button" class="btn' + (sec && !sec.ok ? ' ghost' : '') + '" data-ex="scnext">Next miss</button>' : '') + '<button type="button" class="btn ghost" data-ex="revclose">Close</button></div></main>';
-    }
-  }
-  h += '<section class="panel"><div class="row"><h2>Review</h2><span class="spacer"></span><span class="muted sm">' + missed.length + ' to go over</span></div><div class="exgrid">' + e.qs.map(function(q, k){
-    var p = a.answers[q.n], st = !q.ans ? 'nk' : (p === q.ans ? 'ok' : (a.second[q.n] && a.second[q.n].ok ? 'sc' : (p ? 'no' : 'bl')));
-    return '<button type="button" class="' + st + (k === EX.rev ? ' cur' : '') + (a.flags[q.n] ? ' flg' : '') + '" data-ex="rev" data-i="' + k + '">' + (k + 1) + '</button>'; }).join('') + '</div><p class="legend"><i class="ok"></i>Correct<i class="sc"></i>Second chance<i class="no"></i>Missed<i class="bl"></i>Blank<i class="nk"></i>No key</p></section>';
+  h += '<section class="panel"><h2>Review</h2>'
+    + (missed.length && !e.inc ? '<button type="button" class="sctog' + (a.sc ? ' on' : '') + '" role="switch" aria-checked="' + !!a.sc + '" data-ex="sc"><i></i><span><b>Second chance</b><em>Missed questions keep the answer hidden, so you get one more try before it is shown. Your score keeps your first answer.</em></span></button>' : '')
+    + '<div class="row"><button type="button" class="btn" data-ex="rev" data-i="' + (a.sc && left ? exNextRetry(e, a, -1) : 0) + '">' + (a.sc && left ? 'Review, starting with ' + left + ' miss' + (left === 1 ? '' : 'es') : 'Review answers') + '</button>' + (a.sc && left && !onVacation() ? '<button type="button" class="btn ghost" data-ex="scnext">Work the misses with my senior resident</button>' : '') + '</div>'
+    + '<div class="exgrid">' + e.qs.map(function(q, k){
+      var p = a.answers[q.n], st = !q.ans ? 'nk' : (p === q.ans ? 'ok' : (a.second[q.n] && a.second[q.n].ok ? 'sc' : (p ? 'no' : 'bl')));
+      return '<button type="button" class="' + st + (a.flags[q.n] ? ' flg' : '') + '" data-ex="rev" data-i="' + k + '">' + (k + 1) + '</button>'; }).join('') + '</div><p class="legend"><i class="ok"></i>Correct<i class="sc"></i>Second chance<i class="no"></i>Missed<i class="bl"></i>Blank<i class="nk"></i>No key</p></section>';
   return h;
 }
 function examHTML(){
   setTimeout(paintFigs, 0);
-  var e = exGet();
-  if (!e || EX.screen === 'home') return exHomeHTML();
-  if (EX.screen === 'run' && EX.run) return exRunHTML(e);
-  if (EX.screen === 'results') return exResultsHTML(e);
-  return exStartHTML(e);
+  var e = exGet(), on = false, out;
+  if (!e || EX.screen === 'home') out = exHomeHTML();
+  else if (EX.screen === 'run' && EX.run){ out = exRunHTML(e); on = true; }
+  else if (EX.screen === 'review' && e.attempts[0] && e.qs[EX.rev]){ out = exReviewHTML(e); on = true; }
+  else if (EX.screen === 'results') out = exResultsHTML(e);
+  else out = exStartHTML(e);
+  document.documentElement.classList.toggle('nbon', on);
+  return out;
 }
+function nbModal(h){ openModal('<div class="sheet nb-box">' + h + '</div>'); }
+function nbReviewModal(){
+  var e = exGet(), r = EX.run; if (!e || !r) return;
+  var un = e.qs.filter(function(q){ return !r.answers[q.n] && !r.shown[q.n]; }).length;
+  nbModal('<h3>Review</h3><p class="muted sm">Yellow is unanswered, red is marked. Click a number to go to it.</p><div class="revgrid">' + e.qs.map(function(q, k){ return '<button type="button" class="' + (r.answers[q.n] || r.shown[q.n] ? '' : 'un') + (r.flags[q.n] ? ' rmk' : '') + '" data-nbm="goto" data-i="' + k + '">' + (k + 1) + '</button>'; }).join('') + '</div><p>' + un + ' unanswered.</p><div class="row"><button type="button" class="btn ghost" data-nbm="close">Back to exam</button><span class="spacer"></span><button type="button" class="btn red" data-nbm="end">End exam</button></div>');
+}
+function nbEndAsk(){
+  var e = exGet(), r = EX.run; if (!e || !r) return;
+  if (r.mode === 'inc'){ exFinish(); return; }
+  var un = e.qs.filter(function(q){ return !r.answers[q.n] && !r.shown[q.n]; }).length;
+  nbModal('<h3>End exam?</h3><p>' + (un ? un + ' unanswered question' + (un === 1 ? '' : 's') + ' will be scored as incorrect. ' : '') + 'You cannot change answers after this.</p><div class="row"><button type="button" class="btn ghost" data-nbm="close">Go back</button><span class="spacer"></span><button type="button" class="btn red" data-nbm="end">End and score</button></div>');
+}
+function nbLabs(){ nbModal('<div class="row"><h3>Laboratory Values</h3><span class="spacer"></span><button type="button" class="btn ghost sm" data-nbm="close">Close</button></div><p class="muted sm">Reference ranges, conventional units</p><div class="nb-labwrap">' + (window.NB_LABS || '') + '</div>'); }
+document.addEventListener('click', function(ev){
+  var b = ev.target.closest('[data-nbm]'); if (!b) return;
+  var m = b.dataset.nbm; closeModal();
+  if (m === 'goto' && EX.run){ EX.run.i = +b.dataset.i; renderStage(); }
+  else if (m === 'end') exFinish();
+});
 
 /* ---------- input ---------- */
 stage.addEventListener('change', function(ev){ if (ev.target.id === 'exFile'){ if (!proGate()) return; examFromPdf(ev.target.files[0]); } else if (ev.target.id === 'exAnsFile'){ var e0 = exGet(); if (e0 && proGate()) answersFromPdf(e0, ev.target.files[0]); } });
@@ -459,20 +572,27 @@ stage.addEventListener('drop', function(ev){ if (ev.target.closest('#exDrop')){ 
 ['dragover','dragenter'].forEach(function(n){ stage.addEventListener(n, function(ev){ var d = ev.target.closest('#exDrop'); if (d){ ev.preventDefault(); d.classList.add('over'); } }); });
 stage.addEventListener('contextmenu', function(ev){
   var o = ev.target.closest('[data-ex="pick"]'); if (!o || view !== 'exam' || !EX.run) return;
-  ev.preventDefault(); var e = exGet(), q = e.qs[EX.run.i], c = EX.run.cross[q.n] = EX.run.cross[q.n] || {}; c[o.dataset.k] = !c[o.dataset.k]; renderStage();
+  ev.preventDefault(); var kp = nbKeep(), e = exGet(), q = e.qs[EX.run.i], c = EX.run.cross[q.n] = EX.run.cross[q.n] || {}; c[o.dataset.k] = !c[o.dataset.k]; renderStage(); nbRestore(kp);
 });
+function nbKeep(){ var qn = document.getElementById('nbQ'); return { i:EX.run ? EX.run.i : EX.rev, t:qn ? qn.scrollTop : 0, s:EX.screen }; }
+function nbRestore(k){ var qn = document.getElementById('nbQ'); if (qn && k.s === EX.screen && k.i === (EX.run ? EX.run.i : EX.rev)) qn.scrollTop = k.t; }
 stage.addEventListener('click', function(ev){
   var el = ev.target.closest('[data-ex]'); if (!el || view !== 'exam') return;
   var act = el.dataset.ex, e = exGet(), r = EX.run;
+  var keep = nbKeep();
   if (act === 'open'){ EX.id = el.dataset.id; if (EX.id === 'inc') incBuild(); EX.screen = exGet() && exGet().attempts.length ? 'results' : 'start'; EX.rev = -1; EX.msg = ''; }
   else if (act === 'del'){ exams = exams.filter(function(x){ return x.id !== el.dataset.id; }); saveExams(); idbDel(el.dataset.id); }
   else if (act === 'home'){ EX.screen = 'home'; EX.msg = ''; }
   else if (act === 'mode'){ EX.mode = el.dataset.m; }
-  else if (act === 'sc'){ EX.sc = !EX.sc; try { localStorage.setItem('sr_second', EX.sc ? '1' : '0'); } catch(x){} }
+  else if (act === 'sc'){ var at = e && e.attempts[0]; EX.sc = at ? !at.sc : !EX.sc; if (at){ at.sc = EX.sc; saveExams(); } try { localStorage.setItem('sr_second', EX.sc ? '1' : '0'); } catch(x){} }
+  else if (act === 'resume'){ exStart(true); return; }
+  else if (act === 'labs'){ nbLabs(); return; }
+  else if (act === 'toresults'){ EX.screen = 'results'; EX.rev = -1; }
+  else if ((act === 'revnext' || act === 'revprev') && e){ EX.rev = Math.max(0, Math.min(e.qs.length - 1, EX.rev + (act === 'revnext' ? 1 : -1))); EX.pick2 = ''; }
   else if (!r && e && e.attempts[0] && (act === 'pick' || act === 'sccheck' || act === 'scskip' || act === 'scnext' || act === 'sccoach')){
     var a0 = e.attempts[0], qv = e.qs[EX.rev]; a0.second = a0.second || {};
     if (act === 'sccoach'){ if (qv) coachSecond(e, qv); return; }
-    if (act === 'scnext'){ var ni = exNextRetry(e, a0, EX.rev); EX.pick2 = ''; if (ni >= 0){ EX.rev = ni; if (!onVacation() && !e.inc){ coachSecond(e, e.qs[ni]); return; } renderStage(); var c2 = stage.querySelector('main.card'); if (c2) c2.scrollIntoView({ block:'start', behavior:'smooth' }); return; } }
+    if (act === 'scnext'){ var ni = exNextRetry(e, a0, EX.rev); EX.pick2 = ''; if (ni >= 0){ EX.rev = ni; if (!onVacation() && !e.inc){ coachSecond(e, e.qs[ni]); return; } EX.screen = 'review'; } }
     else if (qv && act === 'pick'){ EX.pick2 = EX.pick2 === el.dataset.k ? '' : el.dataset.k; }
     else if (qv && act === 'sccheck' && EX.pick2){ a0.second[qv.n] = { pick:EX.pick2, ok:EX.pick2 === qv.ans }; EX.pick2 = ''; saveExams(); }
     else if (qv && act === 'scskip'){ a0.second[qv.n] = { pick:'', ok:false, skip:true }; EX.pick2 = ''; saveExams(); }
@@ -480,8 +600,7 @@ stage.addEventListener('click', function(ev){
   else if (act === 'key'){ if (e && proGate()) aiKey(e); return; }
   else if (act === 'start' || act === 'restart'){ exStart(); return; }
   else if (act === 'results'){ EX.screen = 'results'; }
-  else if (act === 'rev'){ EX.rev = +el.dataset.i; EX.pick2 = ''; renderStage(); var cd = stage.querySelector('main.card'); if (cd) cd.scrollIntoView({ block:'start', behavior:'smooth' }); return; }
-  else if (act === 'revclose'){ EX.rev = -1; }
+  else if (act === 'rev'){ EX.rev = Math.max(0, +el.dataset.i); EX.pick2 = ''; EX.screen = 'review'; }
   else if (act === 'coach'){ var q0 = r ? e.qs[r.i] : e.qs[EX.rev]; if (q0) coachFromExam(e, q0); return; }
   else if (act === 'page'){ var q1 = r ? e.qs[r.i] : e.qs[EX.rev]; if (q1) showPage(q1.src ? { id:q1.src.id } : e, q1.figp && el.dataset.fig ? q1.figp : q1.page); return; }
   else if (act === 'hlclear' && r && e){ delete r.hl[e.qs[r.i].n]; }
@@ -494,13 +613,17 @@ stage.addEventListener('click', function(ev){
       else if (r.sc && q.ans && pk && pk !== q.ans && !r.first[q.n]){ r.first[q.n] = pk; delete r.answers[q.n]; }
       else { if (r.first[q.n]) r.second[q.n] = { pick:pk, ok:pk === q.ans }; r.shown[q.n] = true; }
     }
+    else if (act === 'strike'){ var cz = r.cross[q.n] = r.cross[q.n] || {}; cz[el.dataset.k] = !cz[el.dataset.k]; }
+    else if (act === 'revmodal'){ nbReviewModal(); return; }
+    else if (act === 'endask'){ nbEndAsk(); return; }
+    else if (act === 'pause'){ exPause(); return; }
     else if (act === 'flag'){ r.flags[q.n] = !r.flags[q.n]; if (!r.flags[q.n]) delete r.flags[q.n]; }
     else if (act === 'next'){ if (r.mode === 'inc' && !r.shown[q.n]) return; r.i = Math.min(e.qs.length - 1, r.i + 1); window.scrollTo({ top:0 }); }
     else if (act === 'prev'){ r.i = Math.max(0, r.i - 1); window.scrollTo({ top:0 }); }
     else if (act === 'goto'){ r.i = +el.dataset.i; window.scrollTo({ top:0 }); }
     else if (act === 'end'){ exFinish(); return; }
   }
-  renderStage();
+  renderStage(); nbRestore(keep);
 });
 document.addEventListener('keydown', function(ev){
   if (view !== 'exam' || EX.screen !== 'run' || !EX.run || ev.metaKey || ev.ctrlKey || ev.altKey) return;
@@ -547,7 +670,7 @@ document.addEventListener('click', function(ev){
   var b = ev.target.closest('[data-exb]'); if (!b) return; var c = cases[cur]; if (!c || !c.exam) return;
   var e = exams.filter(function(x){ return x.id === c.exam.id; })[0]; if (!e || !e.attempts[0]){ go('exam'); return; }
   var i = e.qs.findIndex(function(q){ return q.n === c.exam.n; });
-  EX.id = e.id; EX.screen = 'results'; EX.rev = i; EX.pick2 = ''; EX.run = null;
+  EX.id = e.id; EX.screen = 'review'; EX.rev = i; EX.pick2 = ''; EX.run = null;
   if (b.dataset.exb === 'next'){ var ni = exNextRetry(e, e.attempts[0], i); if (ni >= 0 && ni !== i && !onVacation()){ EX.rev = ni; coachSecond(e, e.qs[ni]); return; } }
   go('exam');
 });

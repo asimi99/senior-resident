@@ -23,6 +23,7 @@ const EARLY_DAILY = Number(Deno.env.get("EARLY_DAILY") ?? 150);
 // and its status is not set to 'rejected' (set that in the sr_feedback table to undo spam credit).
 const BETA = (Deno.env.get("BETA") ?? "true") !== "false";
 const BETA_DAILY = Number(Deno.env.get("BETA_DAILY") ?? 5);
+const EXAM_DAILY = Number(Deno.env.get("EXAM_DAILY") ?? 400);   // page reads for scanned exams: a 50 question form is about 17 calls, so they get their own allowance
 const BETA_PER_FEEDBACK = Number(Deno.env.get("BETA_PER_FEEDBACK") ?? 5);
 const BETA_MAX_BONUS = Number(Deno.env.get("BETA_MAX_BONUS") ?? 35);
 const BETA_MONTHLY = Number(Deno.env.get("BETA_MONTHLY") ?? 300);
@@ -152,8 +153,14 @@ Deno.serve(async (req) => {
     bonus = Math.min(BETA_MAX_BONUS, good * BETA_PER_FEEDBACK);
   }
   const qLimit = (!userId || throwaway) ? ANON_DAILY : beta ? BETA_DAILY + bonus : !LIVE ? EARLY_DAILY : (plan === "chief" ? CHIEF_DAILY : plan === "pro" ? PRO_DAILY : FREE_DAILY);
-  const limit = isQuestion ? qLimit : qLimit * 12;
-  const { data: n, error } = await admin.rpc("bump_usage", { k: (isQuestion ? "srq:" : "sra:") + who });
+  const isRead = feature === "exam_read" || feature === "exam_answers";
+  let owner = false;
+  if (isRead && email) {
+    const { data: ad } = await admin.from("sr_admins").select("email").ilike("email", email).maybeSingle();
+    owner = !!ad;
+  }
+  const limit = isQuestion ? qLimit : isRead ? ((!userId || throwaway) ? 0 : owner ? 100000 : EXAM_DAILY) : qLimit * 12;
+  const { data: n, error } = await admin.rpc("bump_usage", { k: (isQuestion ? "srq:" : isRead ? "srx:" : "sra:") + who });
   if (error) return fail(500, "usage");
   const meter: Record<string, string> = { "x-sr-used": String(n), "x-sr-limit": String(limit), "x-sr-plan": LIVE ? plan : "pro", "x-sr-period": "day", ...(beta ? { "x-sr-beta": "1", "x-sr-bonus": String(bonus) } : {}) };
   const planName = beta ? "beta" : (!userId ? "guest" : plan);
