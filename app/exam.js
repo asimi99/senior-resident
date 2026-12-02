@@ -164,9 +164,9 @@ var READ_A = 'These images are consecutive pages, in order, from the answer key 
   + '{"n":12,"ans":"C","start":"first eight words of the question if it is shown","ex":"...","opts":{"A":"...","B":"..."}}\n'
   + 'RULES\n- "n" is the printed item number, or 0 if none.\n- "ans" is the letter marked or stated as correct. Empty if you cannot tell.\n- "ex": in 2 to 4 plain sentences, why the correct answer is right, based only on the explanation printed on the page. Empty if the page gives none.\n- "opts": for each other choice the page explains, one short sentence on why it is wrong. Leave out choices it does not explain.\n- Canadian spelling. No em dashes or semicolons. Do not add medical facts that are not on the page.';
 async function visionRead(buf, prompt, label, only){
-  var lib = await pdfjs(), doc = await lib.getDocument({ data:buf }).promise, n = Math.min(doc.numPages, 240), starts = [], res = [], fails = 0, done = 0, next = 0, stop = null, per = only ? 1 : 4;
-  if (only) only.forEach(function(p){ if (p >= 1 && p <= n) starts.push(p); }); else for (var p = 1; p <= n; p += 4) starts.push(p);
-  var show = function(){ EX.msg = label + ', ' + (only ? done + ' of ' + starts.length : Math.min(n, done * 4) + ' of ' + n) + ' pages'; var el = document.getElementById('exMsg'); if (el) el.textContent = EX.msg; };
+  var lib = await pdfjs(), doc = await lib.getDocument({ data:buf }).promise, n = Math.min(doc.numPages, 240), starts = [], res = [], fails = 0, done = 0, next = 0, stop = null, per = (only || prompt === READ_Q) ? 1 : 4;
+  if (only) only.forEach(function(p){ if (p >= 1 && p <= n) starts.push(p); }); else for (var p = 1; p <= n; p += per) starts.push(p);
+  var show = function(){ EX.msg = label + ', ' + (only ? done + ' of ' + starts.length : Math.min(n, done * per) + ' of ' + n) + ' pages'; var el = document.getElementById('exMsg'); if (el) el.textContent = EX.msg; };
   show();
   async function one(i){
     var p = starts[i], pgs = [];
@@ -183,26 +183,33 @@ async function visionRead(buf, prompt, label, only){
   }
   /* three batches at a time, results kept in page order */
   async function worker(){ while (next < starts.length && !stop){ var i = next++; res[i] = await one(i); done++; show(); } }
-  await Promise.all([worker(), worker(), worker()]);
+  await Promise.all(per === 1 ? [worker(), worker(), worker(), worker(), worker()] : [worker(), worker(), worker()]);
   if (stop && !res.some(function(r){ return r && r.length; })) throw stop;
   var out = []; res.forEach(function(r){ (r || []).forEach(function(o){ out.push(o); }); });
   return { items:out, pages:doc.numPages, failed:fails, limited:!!stop };
 }
+/* the printed item number is the key: the same number seen twice is one question, so its parts are merged */
 function vqFrom(items, qs){
+  var byN = {}; qs.forEach(function(q){ byN[q.n] = q; });
   items.forEach(function(o){
-    var last = qs[qs.length - 1], opts = optList(o.opts);
-    if (o.cont && last){
-      if (o.stem && !last.opts.length) last.stem += '\n' + String(o.stem).trim();
-      opts.forEach(function(x){ if (!last.opts.some(function(y){ return y.k === x.k; })) last.opts.push(x); });
-      if (o.fig && !last.fig){ last.fig = o.fig; last.figp = o.page; }
+    var last = qs[qs.length - 1], opts = optList(o.opts), n = Math.round(+o.n) || 0, stem = String(o.stem || '').replace(/\\n/g, '\n').trim();
+    var into = n > 0 ? byN[n] : (o.cont ? last : null);
+    if (into){
+      if (stem && stem.length > into.stem.length && (!into.opts.length || !opts.length || opts.length >= into.opts.length)) into.stem = stem;
+      else if (stem && o.cont && !into.opts.length && into.stem.indexOf(stem) < 0) into.stem += '\n' + stem;
+      opts.forEach(function(x){ if (!into.opts.some(function(y){ return y.k === x.k; })) into.opts.push(x); });
+      if (Array.isArray(o.fig) && o.fig.length === 4 && !into.fig){ into.fig = o.fig.map(Number); into.figp = o.page; }
+      if (!into.page) into.page = o.page;
       return;
     }
-    if (!o.stem) return;
-    var n = Math.round(+o.n) || 0; if (!(n > 0) || qs.some(function(q){ return q.n === n; })) n = (last ? last.n : 0) + 1;
-    var q = { n:n, stem:String(o.stem).replace(/\\n/g, '\n').trim(), opts:opts, ans:'', page:o.page };
+    if (!stem) return;
+    if (!(n > 0)) n = (last ? last.n : 0) + 1;
+    while (byN[n]) n++;
+    var q = { n:n, stem:stem, opts:opts, ans:'', page:o.page };
     if (Array.isArray(o.fig) && o.fig.length === 4){ q.fig = o.fig.map(Number); q.figp = o.page; }
-    qs.push(q);
+    qs.push(q); byN[n] = q;
   });
+  qs.sort(function(x, y){ return x.n - y.n; });
   return qs;
 }
 /* which numbers should exist: the "Item x of N" total when the pages show it, else the highest number found */
@@ -234,9 +241,7 @@ async function visionParse(buf){
     var pg = vqPages(qs, miss, d.pages); if (!pg.length) break;
     var r = await visionRead(buf.slice(0), READ_Q, 'Double-checking ' + miss.length + ' missing question' + (miss.length === 1 ? '' : 's'), pg);
     items = items.concat(r.items);
-    var add = vqFrom(r.items.filter(function(o){ return !o.cont && miss.indexOf(Math.round(+o.n)) >= 0; }), []);
-    add.forEach(function(q){ if (!qs.some(function(x){ return x.n === q.n; })) qs.push(q); });
-    qs.sort(function(x, y){ return x.n - y.n; });
+    vqFrom(r.items.filter(function(o){ return Math.round(+o.n) > 0; }), qs);
     total = Math.max(total, vqExpect(items, qs)); miss = vqMissing(qs, total);
   }
   qs.forEach(function(q){ q.opts.sort(function(a, b){ return a.k < b.k ? -1 : 1; }); });
