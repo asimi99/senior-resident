@@ -1,6 +1,6 @@
 const fs=require('fs'); const src=fs.readFileSync(require('path').join(__dirname,'..','exam.js'),'utf8');
 function grab(name){ const i=src.indexOf('function '+name+'('); let d=0,j=src.indexOf('{',i); for(let k=j;k<src.length;k++){ if(src[k]=='{')d++; else if(src[k]=='}'){d--; if(!d) return src.slice(i,k+1);} } }
-eval(['optList','vqNorm','vqFull','vqTwin','vqWords','vqSame','vqSameQ','vqFrom','vqNumber','vqMissing','exClean','exStem'].map(grab).join('\n'));
+eval(['vqNums','optList','vqNorm','vqFull','vqTwin','vqWords','vqSame','vqSameQ','vqFrom','vqNumber','vqMissing','exClean','exStem'].map(grab).join('\n'));
 const S=(n)=>'A '+(20+n)+'-year-old patient number '+n+' comes to the physician with a different complaint '+['cough','rash','pain','fever','fatigue','headache','vomiting','syncope'][n%8]+' word'+n+' alpha'+n+' beta'+n;
 const O=(n)=>['A) drug'+n+'a','B) drug'+n+'b','C) drug'+n+'c'];
 function page(p,n,extra){ return Object.assign({page:p,n:n,stem:S(n),opts:O(n),cont:false},extra||{}); }
@@ -43,4 +43,16 @@ it=[]; for(let p=1;p<=25;p++){ it.push(page(p,2*p-1)); it.push(page(p,2*p)); } i
   console.log('spill all choices', r.length, r[0].opts.length, r.length===2&&r[0].opts.length===7?'ok':'FAIL');
   r=vqFrom([{n:1,page:1,stem:S(1),opts:O(1)},{n:0,page:2,stem:S(2),opts:O(2)},{n:3,page:3,stem:S(3),opts:O(3)}],[]);
   console.log('unnumbered new question stays', r.length, r.length===3?'ok':'FAIL');
+})();
+
+/* both numbers checked; one question on two pages */
+(function(){
+  var st='A 45-year-old man remains hospitalized 2 days after surgery. Laboratory studies show the following values on admission and now.';
+  var items=[]; for(var i=1;i<=6;i++){ if(i===3){ items.push({n:0,hn:3,page:3,stem:st,opts:[]}); items.push({n:0,hn:3,page:4,stem:'Urine studies show blood 3+. Which of the following is the most likely explanation?',opts:O(3)}); } else items.push({n:0,hn:i,page:i+(i>3?1:0),stem:S(i),opts:O(i)}); }
+  var r=vqFrom(items,[]); var q3=r.filter(function(q){return q.n===3;})[0];
+  console.log('header layout, split question', r.length, q3&&q3.opts.length, r.length===6&&q3&&q3.opts.length===3&&/Urine/.test(q3.stem)&&!r.some(function(q){return q.flag;})?'ok':'FAIL');
+  items=[]; for(i=1;i<=6;i++) items.push({n:i===4?0:i,hn:i,page:i,stem:S(i),opts:O(i)});
+  r=vqFrom(items,[]); console.log('one missing printed number is yellow', r.filter(function(q){return q.flag==='y';}).map(function(q){return q.n;}).join(','), r.length===6&&r.filter(function(q){return q.flag;}).length===1&&r[3].flag==='y'?'ok':'FAIL');
+  items=[]; for(i=1;i<=6;i++) items.push({n:i,hn:i-1,page:i,stem:S(i),opts:O(i)});
+  r=vqFrom(items,[]); console.log('header one behind is not flagged', r.filter(function(q){return q.flag;}).length===0&&r.length===6?'ok':'FAIL');
 })();

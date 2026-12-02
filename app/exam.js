@@ -180,8 +180,8 @@ function optList(arr){
     .filter(function(o, j, a){ return o.t && a.findIndex(function(x){ return x.k === o.k; }) === j; });
 }
 var READ_Q = 'This image is one page from a scan of a multiple-choice exam. Type out every question on it exactly as printed. Output JSON Lines only, one object per question, no other text:\n'
-  + '{"p":1,"n":12,"stem":"...","opts":["A. ...","B. ..."],"fig":null,"cont":false}\n'
-  + 'RULES\n- "p" is always 1.\n- "n" is the number printed in front of the question text itself, as in "36. A 62-year-old man...": use 36. The header ("Item 35 of 50") can lag one item behind while the screen says Please Wait, so the number beside the question wins whenever the two differ. Use the header number only when no number is printed beside the question. 0 if neither is shown.\n- "of" is the total from that header (50 in "Item 12 of 50"), or 0 if not shown.\n- Every question on the page must be in the output. A page can hold two or more questions: output each one.\n- "stem" is the full question word for word, including the final question sentence. Keep every number and unit exactly. Put each lab value, vital sign list item or table row on its own line with \\n, and separate table columns with " | ". Write subscripts and superscripts in plain text (PCO2, HCO3-, mm3).\n- "opts" has EVERY answer choice with its letter, however many there are. Some questions have 10 to 20 choices lettered A to T, sometimes in two columns: read down each column. Never drop, merge or reorder choices. If the choices are a table, write each row as one choice with columns separated by " | ", and add the column headings as the last line of the stem.\n- "fig": if the question has a photo, x-ray, ECG, graph or drawing, give its box as fractions of the page [left, top, right, bottom], for example [0.1,0.35,0.9,0.7]. Otherwise null.\n- "cont": true only when a page continues the question from the page before (the rest of its stem or its choices). Then give only the continued part.\n- The scan may be a screenshot of someone sitting the exam. Ignore the exam header bar, timer, dates, page labels, a filled-in answer bubble, crossed-out choices, highlighting and handwritten notes. Type crossed-out choices as normal text. Never say which choice was selected.\n- Do not answer, explain or correct anything. If the page has no question, output nothing.';
+  + '{"p":1,"n":12,"hn":12,"stem":"...","opts":["A. ...","B. ..."],"fig":null,"cont":false}\n'
+  + 'RULES\n- "p" is always 1.\n- "n" is the number printed in front of the question text itself, as in "36. A 62-year-old man...": use 36. 0 if no number is printed there. Never copy the header number into "n".\n- "hn" is the item number in the header bar, as in "Item 35 of 50": use 35. 0 if there is no header. Report both exactly as shown, even when they differ.\n- "of" is the total from that header (50 in "Item 12 of 50"), or 0 if not shown.\n- Every question on the page must be in the output. A page can hold two or more questions: output each one.\n- "stem" is the full question word for word, including the final question sentence. Keep every number and unit exactly. Put each lab value, vital sign list item or table row on its own line with \\n, and separate table columns with " | ". Write subscripts and superscripts in plain text (PCO2, HCO3-, mm3).\n- "opts" has EVERY answer choice with its letter, however many there are. Some questions have 10 to 20 choices lettered A to T, sometimes in two columns: read down each column. Never drop, merge or reorder choices. If the choices are a table, write each row as one choice with columns separated by " | ", and add the column headings as the last line of the stem.\n- "fig": if the question has a photo, x-ray, ECG, graph or drawing, give its box as fractions of the page [left, top, right, bottom], for example [0.1,0.35,0.9,0.7]. Otherwise null.\n- "cont": true only when a page continues the question from the page before (the rest of its stem or its choices). Then give only the continued part.\n- The scan may be a screenshot of someone sitting the exam. Ignore the exam header bar, timer, dates, page labels, a filled-in answer bubble, crossed-out choices, highlighting and handwritten notes. Type crossed-out choices as normal text. Never say which choice was selected.\n- Do not answer, explain or correct anything. If the page has no question, output nothing.';
 var READ_A = 'This image is one page from the answer key or answer explanations of a multiple-choice exam. For each question on the page, output JSON Lines only, one object per question, no other text:\n'
   + '{"n":12,"of":50,"ans":"C","anst":"","start":"first eight words of the question if it is shown","ex":"...","opts":{"A":"...","B":"..."}}\n'
   + 'RULES\n- "n" is the item number printed beside the question on this page, as in "24. A 27-year-old woman...": use 24. The header ("Item 23 of 50") can lag one item behind, so the number beside the question wins whenever the two differ. Use the header only when nothing is printed beside the question. 0 if neither is shown.\n- "of" is the total from that header, or 0.\n- "ans" is the letter stated as correct, for example in "Correct Answer: C", or the choice highlighted as correct. A red X or a filled bubble marks the test-taker\'s own pick: ignore it. Empty if the page does not say.\n- "anst": when the page gives the correct answer in words and no letter, as in "29) Pyloric stenosis", copy those words here and leave "ans" empty. Otherwise empty.\n- "ex": in 2 to 4 plain sentences, why the correct answer is right, based only on the explanation printed on the page. Empty if this page gives none.\n- "opts": for each other choice this page explains, one short sentence on why it is wrong. Leave out choices it does not explain.\n- A page may only continue the explanation of an item from the page before. Still output its object with the item number and whatever this page adds.\n- Canadian spelling. No em dashes or semicolons. Do not add medical facts that are not on the page.';
@@ -237,7 +237,18 @@ function vqSameQ(q, stem, opts){
 function vqNorm(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
 function vqFull(x){ return !!(x.stem && x.opts && x.opts.length >= 2); }
 function vqTwin(q, stem, opts){ return vqNorm(q.stem) === vqNorm(stem) && vqNorm(q.opts.map(function(x){ return x.t; }).join('')) === vqNorm(opts.map(function(x){ return x.t; }).join('')); }
+/* every question is checked against both numbers: the one printed beside it and the one in the header. When one is missing or they disagree, the other takes over and the question is marked */
+function vqNums(items){
+  var real = items.filter(function(o){ return !o.cont && String(o.stem || '').length >= 20; }), printed = real.filter(function(o){ return Math.round(+o.n) > 0; }).length, hdr = real.length > 0 && printed < real.length * 0.2;
+  items.forEach(function(o){
+    if (o.numbered) return; o.numbered = 1;
+    var n = Math.round(+o.n) || 0, h = Math.round(+o.hn) || 0;
+    if (n && h){ if (n !== h && n !== h + 1) o.yl = 'The number beside this question (' + n + ') and the number in the header (' + h + ') did not agree. The number beside the question was used.'; }   // the header runs one behind on a loading screen: that is expected
+    else if (!n && h && !o.cont){ o.n = h; if (!hdr) o.yl = 'No number was printed beside this question, so the header number was used.'; }
+  });
+}
 function vqFrom(items, qs){
+  vqNums(items);
   items.forEach(function(o){
     var last = qs[qs.length - 1], opts = optList(o.opts), n = Math.round(+o.n) || 0, stem = String(o.stem || '').replace(/\\n/g, '\n').trim();
     var amb = null, inc = { stem:stem, opts:opts }, near = function(q){ return Math.abs((q.page || 0) - (o.page || 0)) <= 1; }, into = null;
@@ -247,6 +258,7 @@ function vqFrom(items, qs){
       if (hit && near(hit)){
         if (vqFull(hit) && vqFull(inc)){ if (vqTwin(hit, stem, opts)) into = hit; else if (vqSameQ(hit, stem, opts)) amb = hit; }
         else if (!stem || vqSame(hit.stem, stem)) into = hit;
+        else if (!hit.opts.length && opts.length && (o.page || 0) > (hit.page || 0)){ into = hit; o.cont = true; }   // one question on two pages: the stem, then the rest of it with the choices
       }
       if (!into && vqFull(inc)) into = qs.filter(function(q){ return near(q) && vqTwin(q, stem, opts); })[0] || null;
       if (!into && !vqFull(inc) && stem) into = qs.filter(function(q){ return near(q) && !vqFull(q) && vqSame(q.stem, stem); })[0] || null;
@@ -269,6 +281,7 @@ function vqFrom(items, qs){
     }
     if (!stem) return;
     var q = { n:n > 0 ? n : 0, stem:stem, opts:opts, ans:'', page:o.page, seq:qs.length };
+    if (o.yl){ q.flag = 'y'; q.flagWhy = o.yl; }
     if (amb) q.amb = amb;   // same number and nearly the same text: a second item on a shared vignette, or the same item seen twice
     if (Array.isArray(o.fig) && o.fig.length === 4){ q.fig = o.fig.map(Number); q.figp = o.page; }
     qs.push(q);
@@ -295,7 +308,7 @@ function vqNumber(qs){
     var pick = 0, am = list[i2].amb;
     if (am){ [am.n + 1, am.n - 1].forEach(function(c){ if (!pick && c > lo && c < hi && c > 0 && !used[c]) pick = c; }); }
     else for (var c = lo + 1; c < hi; c++) if (!used[c]){ pick = c; break; }
-    if (pick){ list[i2].n = pick; list[i2].fixed = true; used[pick] = 1; }
+    if (pick){ if (!list[i2].flag){ list[i2].flag = 'y'; list[i2].flagWhy = list[i2].n > 0 && list[i2].n !== pick ? 'Its printed number read as ' + list[i2].n + ', which did not fit the order, so it was numbered ' + pick + ' by its place in the PDF.' : 'No number could be read for this question, so it was numbered by its place in the PDF.'; } list[i2].n = pick; list[i2].fixed = true; used[pick] = 1; }
     else {
       list[i2].drop = true;
       if (am){ list[i2].opts.forEach(function(x){ if (!am.opts.some(function(y){ return y.k === x.k; })) am.opts.push(x); }); if (list[i2].stem.length > am.stem.length) am.stem = list[i2].stem; }
@@ -336,7 +349,7 @@ async function visionParse(buf){
     var pg = vqPages(qs, miss, d.pages); if (!pg.length) break;
     var r = await visionRead(buf.slice(0), READ_Q, 'Double-checking ' + miss.length + ' missing question' + (miss.length === 1 ? '' : 's'), pg);
     items = items.concat(r.items);
-    vqFrom(r.items.filter(function(o){ return Math.round(+o.n) > 0; }), qs);
+    vqNums(r.items); vqFrom(r.items.filter(function(o){ return Math.round(+o.n) > 0; }), qs);
     total = Math.max(total, vqExpect(items, qs)); miss = vqMissing(qs, total);
   }
   qs.forEach(function(q){ q.opts.sort(function(a, b){ return a.k < b.k ? -1 : 1; }); });
@@ -385,6 +398,21 @@ function exGapNote(e, qs){
   try { if (typeof sendTicket === 'function') sendTicket('bug', 'Exam answers not found in the answers PDF. Exam: ' + e.title + '. Worked out by the coach: ' + (filled.join(', ') || 'none') + '. Still blank: ' + (open.join(', ') || 'none') + '.', '', { code:'exam_key_gap', exam:e.title, filled:filled, open:open, auto:true }); } catch(z){}
   exGapShow();
 }
+/* red: something probably went wrong, check the PDF. yellow: probably right, look if it seems off */
+function exFlags(e, keyed){
+  e.qs.forEach(function(q){
+    var cut = q.opts.length < 3 || q.opts.some(function(o, j){ return o.k !== String.fromCharCode(65 + j); });
+    if (cut){ q.flag = 'r'; q.flagWhy = 'Some answer choices may be missing or out of order.'; }
+    else if (q.ai){ q.flag = 'r'; q.flagWhy = 'The answer was not found in your answers PDF. Your senior resident worked it out.'; }
+    else if (keyed && !q.ans){ q.flag = 'r'; q.flagWhy = 'No answer was found for this question.'; }
+    else if (q.flag === 'r') { delete q.flag; delete q.flagWhy; }
+  });
+  var red = e.qs.filter(function(q){ return q.flag === 'r'; }).map(function(q){ return q.n; }), yel = e.qs.filter(function(q){ return q.flag === 'y'; }).map(function(q){ return q.n; });
+  var sig = red.join(',') + '|' + yel.join(',') + '|' + (e.missing || []).join(',');
+  if ((red.length + yel.length + (e.missing || []).length > 2 || (e.missing || []).length) && e.flagSig !== sig){ e.flagSig = sig; try { if (typeof sendTicket === 'function') sendTicket('bug', 'Exam flagged. ' + e.title + '. Red: ' + (red.join(', ') || 'none') + '. Yellow: ' + (yel.join(', ') || 'none') + '. Missing questions: ' + ((e.missing || []).join(', ') || 'none') + '.', '', { code:'exam_flagged', exam:e.title, red:red, yellow:yel, missing:e.missing || [], auto:true }); } catch(z){} }
+  return { red:red, yellow:yel };
+}
+function exFlagHTML(q){ return q.flag ? '<p class="nb-flag ' + (q.flag === 'r' ? 'r' : 'y') + '"><b>' + (q.flag === 'r' ? 'Check this against your PDF.' : 'Read with less certainty.') + '</b> ' + esc(q.flagWhy || '') + '</p>' : ''; }
 /* a question left with too few choices, or letters that skip: its choices were probably cut off at a page break */
 function exCutNote(e){
   var cut = e.qs.filter(function(q){ return q.opts.length < 3 || q.opts.some(function(o, j){ return o.k !== String.fromCharCode(65 + j); }); }).map(function(q){ return q.n; });
@@ -427,7 +455,7 @@ async function answersFromPdf(e, file, quiet){
     if (hit){
       var blank = e.qs.filter(function(q){ return !q.ans; });
       if (blank.length && blank.length <= 12){ EX.msg = 'Working out ' + blank.length + ' answer' + (blank.length === 1 ? '' : 's') + ' the PDF does not give'; var em = document.getElementById('exMsg'); if (em) em.textContent = EX.msg; try { await aiKey(e, blank, true); } catch(z){} exGapNote(e, blank); }
-      e.key = 'pdf'; e.attempts.forEach(function(a){ a.score = exScore(e, a); }); saveExams(); EX.msg = '';
+      e.key = 'pdf'; exFlags(e, true); e.attempts.forEach(function(a){ a.score = exScore(e, a); }); saveExams(); EX.msg = '';
     }
     else EX.msg = 'No answers could be read from that PDF.';
   } catch(err){ EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Add the answers again tomorrow.' : 'That file could not be read as a PDF.'; }
@@ -493,7 +521,7 @@ async function exRefill(e){
     var buf = await idbGet(e.id); if (!buf) throw { code:'nofile' };
     var miss = e.missing.slice(), pg = vqPages(e.qs, miss, e.pages || 999);
     var r = await visionRead(buf.slice(0), READ_Q, 'Double-checking ' + miss.length + ' missing question' + (miss.length === 1 ? '' : 's'), pg);
-    var add = vqFrom(r.items.filter(function(o){ return !o.cont && miss.indexOf(Math.round(+o.n)) >= 0; }), []).filter(function(q){ return q.stem.length >= 20 && q.opts.length >= 2; });
+    vqNums(r.items); var add = vqFrom(r.items.filter(function(o){ return !o.cont && miss.indexOf(Math.round(+o.n)) >= 0; }), []).filter(function(q){ return q.stem.length >= 20 && q.opts.length >= 2; });
     add.forEach(function(q){ q.opts.sort(function(a, b){ return a.k < b.k ? -1 : 1; }); if (!e.qs.some(function(x){ return x.n === q.n; })) e.qs.push(q); });
     e.qs.sort(function(x, y){ return x.n - y.n; }); e.missing = vqMissing(e.qs, e.expect || 0);
     try { await exLimit(60000, cropFigs(buf.slice(0), add)); } catch(x){}
@@ -569,6 +597,7 @@ async function examFromPdf(file, quiet){
     exams.unshift(e); exams = exams.slice(0, 60); saveExams();
     idbPut(e.id, keep); made = e;
     if (viaScan) exCutNote(e);
+    exFlags(e, false); saveExams();
     if (!quiet){ EX.id = e.id; EX.screen = 'start'; } EX.busy = ''; EX.msg = '';
   } catch(err){ EX.busy = ''; EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Try this PDF again tomorrow.' : 'That file could not be read as a PDF.'; }
   renderStage(); return made;
@@ -778,7 +807,7 @@ function nbHTML(e, rv){
   body += '<div class="nb-qnum">Question ' + (i + 1) + (q.src ? ' <span class="muted">from ' + esc(q.src.title) + ', question ' + q.src.n + '</span>' : '') + '</div>';
   if (!rv){
     var picked = r.answers[q.n], reveal = (r.mode === 'tutor' || inc) && r.shown[q.n], dead = inc ? (r.dead[q.n] || []) : [];
-    body += '<div class="exstem nb-stem"' + (reveal ? '' : ' data-hl="' + q.n + '"') + '>' + (r.hl[q.n] || exStemHTML(q.stem)) + '</div>' + figHTML(e, q);
+    body += exFlagHTML(q) + '<div class="exstem nb-stem"' + (reveal ? '' : ' data-hl="' + q.n + '"') + '>' + (r.hl[q.n] || exStemHTML(q.stem)) + '</div>' + figHTML(e, q);
     body += nbOpts(e, q, { picked:picked, reveal:reveal, cross:r.cross[q.n], dead:dead, live:!reveal });
     if (inc && !reveal && dead.length) body += '<p class="nb-note bad">' + esc(dead[dead.length - 1]) + ' is not it. Go back to the stem and pick again.</p>';
     if (inc && q.firstPick && !reveal) body += '<p class="nb-note">The first time, you picked ' + esc(q.firstPick) + '.</p>';
@@ -791,7 +820,7 @@ function nbHTML(e, rv){
   } else {
     a.second = a.second || {};
     var p0 = a.answers[q.n], miss = q.ans && p0 !== q.ans, sec = a.second[q.n], hold = a.sc && miss && !sec;
-    body += '<div class="exstem nb-stem">' + ((a.hl || {})[q.n] || exStemHTML(q.stem)) + '</div>' + figHTML(e, q);
+    body += exFlagHTML(q) + '<div class="exstem nb-stem">' + ((a.hl || {})[q.n] || exStemHTML(q.stem)) + '</div>' + figHTML(e, q);
     if (hold){
       body += nbOpts(e, q, { picked:EX.pick2, reveal:false, cross:(a.cross || {})[q.n], dead:p0 ? [p0] : [], first:p0, live:true });
       body += '<div class="nb-scbox"><b>Second chance.</b> ' + (p0 ? esc(p0) + ' was not it.' : 'You left this one blank.') + ' The answer stays hidden. Read the stem again and commit to one.'
