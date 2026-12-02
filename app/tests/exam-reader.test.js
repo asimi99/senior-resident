@@ -30,3 +30,17 @@ it=[]; for(let p=1;p<=10;p++) it.push(page(p,p)); it.splice(5,0,Object.assign(pa
 it=[]; for(let p=1;p<=10;p++) it.push(page(p,p)); it[4].opts=[]; it.splice(5,0,{page:6,n:5,stem:'',opts:O(5),cont:true}); for(let k=6;k<it.length;k++) it[k].page+=0; q=vqFrom(it,[]); console.log('split', q.length, q.find(x=>x.n===5).opts.length);
 // 12. two per page, q5 missing first pass, recovered on re-read of page 3
 it=[]; for(let p=1;p<=25;p++){ it.push(page(p,2*p-1)); it.push(page(p,2*p)); } it=it.filter(x=>x.n!==5); q=vqFrom(it,[]); vqFrom([page(3,5),page(3,6)],q); console.log('reread recover', q.length, vqMissing(q,50).join(','));
+
+/* choices that spill onto the next page */
+(function(){
+  var st='A 57-year-old woman comes to the physician because of fever and rash. Laboratory studies show values.\nBlood cultures are negative. Which of the following is the most appropriate next step in management?';
+  var full=['A) Measurement of AFP','B) Serum parvovirus assay','C) Discontinuation of phenytoin','D) Prednisone','E) Switch to lisinopril','F) Bone marrow biopsy','G) Lymph node biopsy'];
+  var r=vqFrom([{n:1,page:1,stem:st,opts:full.slice(0,2)},{n:0,page:2,stem:'Blood cultures are negative. Which of the following is the most appropriate next step in management?',opts:full},{n:2,page:3,stem:S(2),opts:O(2)}],[]);
+  console.log('spill redo', r.length, r[0].opts.length, r.length===2&&r[0].opts.length===7?'ok':'FAIL');
+  r=vqFrom([{n:1,page:1,stem:st,opts:full.slice(0,3)},{n:0,page:2,stem:'',opts:full.slice(3)},{n:2,page:3,stem:S(2),opts:O(2)}],[]);
+  console.log('spill next letters', r.length, r[0].opts.length, r.length===2&&r[0].opts.length===7?'ok':'FAIL');
+  r=vqFrom([{n:1,page:1,stem:st,opts:[]},{n:0,page:2,stem:'',opts:full},{n:2,page:3,stem:S(2),opts:O(2)}],[]);
+  console.log('spill all choices', r.length, r[0].opts.length, r.length===2&&r[0].opts.length===7?'ok':'FAIL');
+  r=vqFrom([{n:1,page:1,stem:S(1),opts:O(1)},{n:0,page:2,stem:S(2),opts:O(2)},{n:3,page:3,stem:S(3),opts:O(3)}],[]);
+  console.log('unnumbered new question stays', r.length, r.length===3?'ok':'FAIL');
+})();
