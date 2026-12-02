@@ -1,0 +1,476 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#081226;font-family:'Inter',system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+.bg{position:absolute;inset:0;background:radial-gradient(1200px 700px at 78% 12%,#1a4c9a55,transparent 60%),radial-gradient(900px 600px at 10% 95%,#2f7ee033,transparent 60%),linear-gradient(160deg,#0a1a36,#081226 60%)}
+.grid{position:absolute;inset:0;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(900px 600px at 50% 45%,#000,transparent)}
+.scene{position:absolute;inset:0;opacity:0;display:flex;align-items:center;justify-content:center}
+.col{display:flex;flex-direction:column;align-items:center;gap:34px;text-align:center}
+.h{font-weight:800;font-size:104px;letter-spacing:-.035em;line-height:1.05}
+.h.s{font-size:80px}.h.xs{font-size:56px}
+.sub{font-size:44px;color:#b7cbe8;font-weight:500;letter-spacing:-.01em}
+.warn{color:#ffb86b}.blue{color:#6fb1ff}.gold{color:#f2cf7a}
+[data-a]{opacity:0;will-change:transform,opacity}
+.stemcard{background:#fff;color:#22344b;border-radius:24px;padding:40px 48px;font-size:42px;line-height:1.5;width:1400px;text-align:left;box-shadow:0 30px 80px #0008}
+.hl{background:linear-gradient(#ffe37a,#ffe37a) no-repeat left/0% 100%;border-radius:4px;padding:0 3px}
+.logo{width:220px;height:220px}
+.word{font-weight:800;font-size:120px;letter-spacing:-.04em}
+/* demo */
+.frame{width:1700px;height:862px;border-radius:22px;background:#fff;overflow:hidden;box-shadow:0 40px 110px #000a;display:flex;flex-direction:column;position:absolute;left:110px;top:44px}
+.chrome{background:#dfe5ee;display:flex;flex-direction:column;flex:none}.tabsr{height:46px;display:flex;align-items:flex-end;gap:9px;padding:0 18px}.tabsr>i{align-self:center;margin-right:0}.tabsr>i:nth-child(3){margin-right:16px}
+.tb{height:36px;display:flex;align-items:center;gap:9px;padding:0 18px;border-radius:11px 11px 0 0;font-size:15px;font-weight:600;color:#5d6d82;min-width:170px}.tb.on{background:#f4f6fa;color:#22344b}.tb u{width:13px;height:13px;border-radius:4px;background:#1a5fb4;flex:none}.tabsr em{font-style:normal;color:#7f90a8;font-size:22px;align-self:center;margin-left:4px}
+.tool{height:50px;background:#f4f6fa;display:flex;align-items:center;gap:14px;padding:0 20px;border-bottom:1px solid #d9e2ee}.tool svg{width:22px;height:22px;fill:none;stroke:#6b7d92;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}.tool b{height:32px;flex:1;border-radius:16px;background:#e6ebf2}
+.chrome i{width:14px;height:14px;border-radius:50%;background:#c4cfdd;flex:none}
+.body{flex:1;display:flex;min-height:0}
+.qb{flex:1;padding:44px 50px;color:#2a3b52;font-size:29px;line-height:1.6;display:flex;flex-direction:column;gap:22px;min-width:0;background:#fbfcfe}
+.qb .qn{font-size:17px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#7f90a8}
+.qb ol{list-style:none;display:flex;flex-direction:column;gap:12px}
+.qb li{display:flex;gap:14px;align-items:center}.qb li::before{content:"";width:20px;height:20px;border:2.5px solid #9fb0c5;border-radius:50%;flex:none}
+.panel{width:0;flex:none;overflow:hidden;background:#f3f6fb;border-left:1px solid #d9e2ee;color:#0f1f33}
+.pin{width:560px;height:80%;display:flex;flex-direction:column;zoom:1.25}
+.ptop{height:60px;background:#fff;border-bottom:1px solid #d9e2ee;display:flex;align-items:center;gap:11px;padding:0 20px;font-weight:700;font-size:21px;flex:none}
+.ptop svg{width:30px;height:30px}.ptop span{margin-left:auto;background:#e7f0fc;color:#1a5fb4;font-size:14px;border-radius:99px;padding:4px 12px}
+.pb{padding:20px;display:flex;flex-direction:column;gap:14px;position:relative;flex:1}
+.prog{display:flex;gap:6px}.prog i{flex:1;height:7px;border-radius:4px;background:#d9e2ee;overflow:hidden;position:relative}.prog i u{position:absolute;inset:0;background:#1a5fb4;transform-origin:left;transform:scaleX(0)}
+.card{position:absolute;left:20px;right:20px;top:48px;background:#fff;border:1px solid #d9e2ee;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:11px;box-shadow:0 6px 20px #0f1f3312;opacity:0}
+.st{display:flex;justify-content:space-between;font-size:14px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#1a5fb4}.st b{color:#586a80}
+.card h4{font-size:23px;line-height:1.3;letter-spacing:-.01em}
+.o{border:2px solid #d9e2ee;border-radius:12px;padding:11px 13px;background:#f7f9fd;display:flex;gap:11px;align-items:center;font-size:19px;position:relative}
+.o kbd{font:700 14px Inter;width:26px;height:26px;border-radius:7px;border:2px solid #d9e2ee;display:grid;place-items:center;color:#586a80;background:#fff;flex:none}
+.o .tx{position:relative}.o .tx s{position:absolute;left:0;top:52%;height:2.5px;background:#7f90a8;width:0;text-decoration:none}
+.fb{border-radius:12px;padding:11px 14px;font-size:18px;line-height:1.45;border-left:5px solid;opacity:0}
+.fb b{display:block;font-size:13px;letter-spacing:.07em;text-transform:uppercase}
+.fb.bad{background:#fbe6e3;border-color:#b3362b}.fb.bad b{color:#b3362b}.fb.good{background:#e2f4ea;border-color:#1b7f4d}.fb.good b{color:#1b7f4d}
+.ans{background:linear-gradient(135deg,#1a5fb4,#123f86);color:#fff;border-radius:12px;padding:14px 16px;font-size:21px;font-weight:600;opacity:0}
+.ans b{display:block;font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+.skel{position:absolute;left:20px;right:20px;top:48px;display:flex;flex-direction:column;gap:13px;opacity:0}
+.skel i{height:18px;border-radius:8px;background:#dfe7f2}.skel b{height:54px;border-radius:12px;background:#e6edf6}
+.reading{display:flex;gap:10px;align-items:center;color:#586a80;font-size:19px}.reading u{width:9px;height:9px;border-radius:50%;background:#1a5fb4}
+.cap{position:absolute;left:0;right:0;bottom:62px;text-align:center;font-size:50px;font-weight:700;letter-spacing:-.02em}
+.cap span{position:absolute;left:0;right:0;bottom:0;opacity:0}
+#cur{position:absolute;width:38px;height:38px;left:0;top:0;z-index:9;opacity:0;filter:drop-shadow(0 3px 6px #0006)}
+#ring{position:absolute;width:60px;height:60px;border-radius:50%;border:4px solid #2f7ee0;left:0;top:0;opacity:0;z-index:8}
+/* attending */
+.two{display:grid;grid-template-columns:1fr 880px;gap:80px;align-items:center;width:1700px}
+.two .h{text-align:left}
+.chat{background:#f3f6fb;border-radius:28px;padding:26px;display:flex;flex-direction:column;gap:18px;color:#0f1f33;box-shadow:0 40px 100px #000a;min-height:640px;padding:34px}
+.chd{display:flex;align-items:center;gap:14px;font-size:34px;font-weight:700}.chd svg{width:44px;height:44px;color:#1a5fb4}
+.chd em{font-style:normal;font-size:17px;font-weight:700;color:#1b7f4d;background:#e2f4ea;border-radius:99px;padding:3px 13px}
+.bub{max-width:90%;border-radius:26px;padding:20px 26px;font-size:36px;line-height:1.42}
+.bub.me{align-self:flex-end;background:#1a5fb4;color:#fff;border-bottom-right-radius:6px}
+.bub.at{align-self:flex-start;background:#fff;border:1px solid #d9e2ee;border-bottom-left-radius:6px}
+.bub.at i{display:block;font-style:normal;font-size:15px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#1a5fb4;margin-bottom:4px}
+.dots{display:flex;gap:9px;padding:10px 4px}.dots u{width:14px;height:14px;border-radius:50%;background:#9fb0c5}
+/* review */
+.pearl{background:#fff4d8;color:#3b2c06;border-radius:24px;padding:38px 42px;font-size:40px;line-height:1.42;text-align:left;box-shadow:0 30px 80px #0008}
+.pearl b{display:block;font-size:17px;letter-spacing:.09em;text-transform:uppercase;color:#a66a00;margin-bottom:6px}
+.prof{background:#fff;color:#0f1f33;border-radius:24px;padding:30px 34px;display:flex;flex-direction:column;gap:20px;box-shadow:0 30px 80px #0008;text-align:left}
+.prof{padding:38px 42px!important;gap:28px!important}.prof h5{font-size:34px}.prow{display:grid;grid-template-columns:230px 1fr 96px;gap:20px;align-items:center;font-size:31px}
+.prow i{height:18px;border-radius:9px;background:#e3eaf3;overflow:hidden;display:block}.prow i u{display:block;height:100%;border-radius:7px;width:0}
+.prow em{font-style:normal;font-weight:700;text-align:right}
+.chips{display:flex;flex-wrap:wrap;gap:22px;justify-content:center;max-width:1560px}
+.chips span{border:2px solid #ffffff33;background:#ffffff12;border-radius:99px;padding:20px 40px;font-size:44px;font-weight:600}
+.btn{background:#2f7ee0;border-radius:24px;padding:26px 56px;font-size:48px;font-weight:700;box-shadow:0 20px 50px #2f7ee066}
+.url{font-size:34px;color:#9db8de;font-weight:500}
+#fade{position:absolute;inset:0;background:#000;opacity:0;z-index:20}
+
+.w{display:inline-block;will-change:transform,opacity}
+.lab{font-size:26px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#6fb1ff}
+.left{position:absolute;left:150px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:30px;text-align:left}
+.xl{font-weight:800;font-size:168px;letter-spacing:-.045em;line-height:1}
+.badge{position:absolute;right:150px;top:120px;width:260px;height:260px}
+.tag{position:absolute;bottom:60px;display:flex;align-items:center;gap:16px;background:#ffffff14;border:2px solid #ffffff2e;backdrop-filter:blur(6px);border-radius:22px;padding:20px 30px;font-size:40px;font-weight:700;letter-spacing:-.015em;opacity:0}
+.tag::before{content:"";position:absolute;top:-52px;left:60px;height:50px;border-left:3px dashed #ffffff55}
+.tag i{width:18px;height:18px;border-radius:50%;background:#6fb1ff;flex:none}
+.tag.big{font-size:54px;background:#2f7ee0;border-color:transparent;box-shadow:0 20px 50px #2f7ee066}.tag.big i{background:#fff}
+.chain{position:relative;width:1560px;height:150px;margin-top:10px}
+.chain .ln{position:absolute;left:40px;right:40px;top:28px;height:6px;border-radius:3px;background:#ffffff22;overflow:hidden}.chain .ln u{position:absolute;inset:0;background:linear-gradient(90deg,#2f7ee0,#6fb1ff);transform-origin:left;transform:scaleX(0)}
+.node{position:absolute;top:0;width:390px;display:flex;flex-direction:column;align-items:center;gap:18px;font-size:35px;font-weight:600;color:#dbe8fb;opacity:0;line-height:1.25}
+.node b{width:62px;height:62px;border-radius:50%;background:#2f7ee0;display:grid;place-items:center;font-size:28px;box-shadow:0 0 0 10px #2f7ee033}
+.ul{position:absolute;left:0;right:0;bottom:-18px;height:22px;overflow:visible}
+
+.pill2{display:inline-flex;align-items:center;gap:16px;background:#2f7ee0;border-radius:99px;padding:18px 40px;font-size:46px;font-weight:700;box-shadow:0 20px 50px #2f7ee066}
+.pdfstage{position:relative;width:860px;height:620px}
+.pdff{position:absolute;left:230px;top:90px;width:400px;height:440px;border-radius:26px;background:#fff;box-shadow:0 40px 100px #000a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;color:#0f1f33;opacity:0}
+.pdff svg{width:150px;height:150px}.pdff b{font-size:30px}.pdff em{font-style:normal;font-size:22px;color:#586a80}
+.exui{position:absolute;inset:0;border-radius:26px;background:#f3f6fb;box-shadow:0 40px 100px #000a;color:#0f1f33;padding:26px;display:flex;flex-direction:column;gap:18px;opacity:0}
+.exh{display:flex;align-items:center;gap:14px;font-size:26px;font-weight:700}.exh span{margin-left:auto;font-variant-numeric:tabular-nums;background:#fff;border:2px solid #d9e2ee;border-radius:12px;padding:6px 16px}
+.exq{background:#fff;border:1px solid #d9e2ee;border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.exq i{height:16px;border-radius:8px;background:#dfe7f2;display:block}
+.exo{border:2px solid #d9e2ee;border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:12px;font-size:22px;background:#f7f9fd}
+.exo kbd{font:700 15px Inter;width:28px;height:28px;border-radius:8px;border:2px solid #d9e2ee;display:grid;place-items:center;color:#586a80;background:#fff}
+.exg{display:grid;grid-template-columns:repeat(12,1fr);gap:8px}.exg u{height:40px;border-radius:9px;border:2px solid #d9e2ee;background:#fff;display:grid;place-items:center;font-size:18px;font-weight:700;color:#586a80;text-decoration:none}
+.scorec{position:absolute;left:150px;top:150px;width:560px;border-radius:26px;background:#fff;box-shadow:0 40px 100px #000c;color:#0f1f33;padding:34px;display:flex;align-items:center;gap:30px;opacity:0}
+.ringv{width:170px;height:170px;border-radius:50%;display:grid;place-items:center;position:relative;flex:none}.ringv::before{content:"";position:absolute;inset:17px;border-radius:50%;background:#fff}.ringv b{position:relative;font-size:46px;letter-spacing:-.03em}
+.scorec div b{font-size:32px;display:block}.scorec div span{font-size:25px;color:#586a80}
+.dev{display:inline-flex;align-items:center;gap:18px;background:#fff;color:#0f1f33;border-radius:24px;padding:24px 40px;font-size:44px;font-weight:700;box-shadow:0 24px 60px #0008}
+.dev svg{width:54px;height:54px;color:#1a5fb4}
+
+.hk{position:absolute;left:120px;top:0;bottom:0;width:900px;display:flex;flex-direction:column;justify-content:center;gap:26px;text-align:left}
+.hq{position:absolute;right:110px;top:150px;width:760px;height:780px;background:#fff;border-radius:24px;color:#22344b;box-shadow:0 40px 110px #000a;padding:30px 34px;display:flex;flex-direction:column;gap:14px;overflow:hidden}
+.hq .hh{display:flex;justify-content:space-between;font-size:19px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#7f90a8}
+.hq .ln{height:15px;border-radius:8px;background:#dfe7f2;flex:none}
+.hq .op{display:flex;align-items:center;gap:14px;border:2.500px solid #d9e2ee;border-radius:14px;padding:13px 16px;flex:none}
+.hq .op::before{content:"";width:20px;height:20px;border:2.500px solid #9fb0c5;border-radius:50%;flex:none}
+.hq .op i{height:13px;border-radius:7px;background:#dfe7f2;display:block}
+.hbad{display:flex;align-items:center;gap:12px;background:#fbe6e3;color:#b3362b;border-left:6px solid #b3362b;border-radius:12px;padding:12px 16px;font-size:26px;font-weight:800;opacity:0;flex:none}
+.hexp{flex:1;border:2px solid #d9e2ee;border-radius:14px;overflow:hidden;position:relative;opacity:0;min-height:0}
+.hexp b{position:absolute;left:0;right:0;top:0;background:#f3f6fb;padding:10px 18px;font-size:19px;letter-spacing:.07em;text-transform:uppercase;color:#586a80;z-index:2;border-bottom:2px solid #d9e2ee}
+.hexp div{position:absolute;left:18px;right:18px;top:58px;display:flex;flex-direction:column;gap:13px}
+.hexp:after{content:"";position:absolute;right:6px;top:52px;width:7px;height:70px;border-radius:4px;background:#c4cfdd;transform:translateY(var(--sb,0px))}
+.hnx{align-self:flex-end;background:#1a5fb4;color:#fff;border-radius:12px;padding:12px 34px;font-size:24px;font-weight:700;flex:none}
+#hcur{position:absolute;width:38px;height:38px;left:0;top:0;z-index:9;opacity:0;filter:drop-shadow(0 3px 6px #0006)}
+.hlg{background:linear-gradient(#ffe08a,#ffe08a) no-repeat left/0% 100%;border-radius:4px;padding:0 3px}
+.hlb{background:linear-gradient(#b9dcff,#b9dcff) no-repeat left/0% 100%;border-radius:4px;padding:0 3px}
+.swap{display:grid}.swap>*{grid-area:1/1;align-self:start}
+.card .o{font-size:18px}
+.pgrow{display:flex;align-items:center;gap:12px;font-size:17px;color:#586a80;opacity:0}
+.pgrow u{text-decoration:none;display:inline-flex;align-items:center;gap:8px;border:2px solid #1a5fb4;color:#1a5fb4;font-weight:700;border-radius:99px;padding:7px 15px;background:#fff}
+.pgrow svg{width:18px;height:18px}
+.pchat{display:flex;flex-direction:column;gap:9px;opacity:0}
+.pchat .m{align-self:flex-end;background:#1a5fb4;color:#fff;border-radius:14px 14px 4px 14px;padding:9px 13px;font-size:16.500px;line-height:1.35;max-width:88%;min-height:40px}
+.pchat .a{align-self:flex-start;background:#f3f6fb;border:1px solid #d9e2ee;border-radius:14px 14px 14px 4px;padding:9px 13px;font-size:16.500px;line-height:1.4;max-width:94%;min-height:92px}
+.pchat .a i{display:block;font-style:normal;font-size:11.500px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#1a5fb4;margin-bottom:2px}
+
+
+
+.hk3{position:absolute;left:120px;width:880px;top:0;bottom:150px;justify-content:center;display:flex;flex-direction:column;gap:22px;font-weight:800;font-size:70px;letter-spacing:-.035em;line-height:1.08}
+.hk3>div{opacity:0}
+.sw{position:relative;display:inline-block}.sw svg{position:absolute;left:0;right:0;bottom:-20px;width:100%;height:18px;overflow:visible}
+.hq{top:90px!important;height:730px!important}
+.tally{position:absolute;left:1050px;width:760px;top:850px;display:grid;grid-template-columns:repeat(10,60px);gap:14px;justify-content:center}
+.tally i{width:60px;height:60px;border-radius:16px;display:grid;place-items:center;font-style:normal;font-size:30px;font-weight:800;opacity:0}
+.tally i.x{background:#3a1a1c;color:#ff8b7e;border:3px solid #b3362b}.tally i.v{background:#12321f;color:#7fe0a6;border:3px solid #1b7f4d}
+.conn{width:5px;height:28px;border-radius:3px;background:linear-gradient(#f2cf7a,#6fb1ff);flex:none}
+#pillw .conn:last-child{background:linear-gradient(#6fb1ff,#6fb1ff)}#pillw .conn:first-child{background:linear-gradient(#f2cf7a,#f2cf7a)}
+#exui{display:grid!important;grid-template-columns:96px 1fr;grid-template-rows:auto 1fr;gap:18px}#exui .exh{grid-column:1/3}#exui .exg{grid-row:2;grid-column:1;grid-template-columns:1fr;align-content:start;gap:9px}#exui .exq{grid-row:2;grid-column:2;gap:16px;justify-content:center}
+.pchat .a i{display:flex!important;align-items:center;gap:7px}.pchat .a i em{font-style:normal;text-transform:none;letter-spacing:0;font-size:11px;font-weight:700;color:#1b7f4d;background:#e2f4ea;border-radius:99px;padding:1px 8px}.pchat .a i b{display:inline-flex;gap:4px;margin-left:2px}.pchat .a i b u{width:6px;height:6px;border-radius:50%;background:#7f90a8;display:block}#attx span{display:inline-block;white-space:pre}
+.dropz{position:absolute;left:90px;top:70px;width:680px;height:480px;border:5px dashed #6fb1ff88;border-radius:30px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:16px;padding-bottom:44px;color:#dbe8fb;font-size:32px;font-weight:700;opacity:0}.dropz small{font-size:23px;font-weight:500;color:#9db8de}.upb{width:420px;height:12px;border-radius:6px;background:#ffffff22;overflow:hidden;opacity:0}.upb u{display:block;height:100%;width:0;background:#6fb1ff;border-radius:6px}
+#hring{position:absolute;width:90px;height:90px;border-radius:50%;border:5px solid #6fb1ff;left:0;top:0;opacity:0;z-index:8}
+.h[data-a*="mask"],.sub[data-a*="mask"]{padding-bottom:.16em}
+
+/* Anki scenes */
+.an-r{position:relative;width:900px;height:800px}
+.an-sp{position:absolute;left:0;top:40px;width:600px;background:#fff;border-radius:22px;box-shadow:0 30px 80px #0008;color:#14202f;padding:26px;display:flex;flex-direction:column;gap:16px}
+.an-hd{display:flex;align-items:center;gap:12px;font-weight:800;font-size:24px}.an-hd svg{width:36px;height:36px}
+.an-row{display:flex;align-items:center;gap:14px}
+.an-ic{width:60px;height:60px;border-radius:50%;border:2px solid #d9e2ee;display:grid;place-items:center;color:#1a5fb4;position:relative;background:#fff}
+.an-ic svg{width:30px;height:30px}.an-ic.on{border-color:#1a5fb4;background:#e7f0fc}
+.an-ic em{position:absolute;right:-5px;bottom:-5px;width:26px;height:26px;border-radius:50%;background:#1b7f4d;color:#fff;font:700 15px/26px Inter;font-style:normal;text-align:center}
+.an-seg{display:flex;gap:8px}.an-seg span{border:2px solid #d9e2ee;border-radius:10px;padding:8px 14px;font-size:19px;font-weight:700;color:#4a5b70}.an-seg span.on{background:#1a5fb4;border-color:#1a5fb4;color:#fff}
+.an-lb{font-weight:700;font-size:21px}
+.an-ta{border:2px solid #d9e2ee;border-radius:12px;padding:12px 14px;font-size:22px;min-height:56px;color:#22344b}
+.an-ta u{display:inline-block;width:2px;height:24px;background:#1a5fb4;vertical-align:middle}
+.an-bt{align-self:flex-start;background:#1a5fb4;color:#fff;font-weight:800;font-size:21px;border-radius:12px;padding:13px 20px}
+.an-aw{position:absolute;right:0;top:0;width:760px;height:620px;border-radius:16px;background:#ececec;box-shadow:0 40px 110px #000c;overflow:hidden;color:#1b2533}
+.an-awt{height:46px;background:#d8d8d8;display:flex;align-items:center;gap:8px;padding:0 16px;font-size:17px;font-weight:700;color:#444}
+.an-awt i{width:13px;height:13px;border-radius:50%}.an-awt span{margin:0 auto;transform:translateX(-30px)}
+.an-tool{display:flex;gap:26px;justify-content:center;padding:10px 0;font-size:17px;color:#2a4a8a;font-weight:600;background:#f4f4f4;border-bottom:1px solid #ddd}
+.an-dk{background:#fff;margin:16px;border-radius:10px;padding:6px 0;font-size:20px}
+.an-dk div{display:flex;justify-content:space-between;padding:9px 20px}.an-dk div.hi{background:#e7f0fc;font-weight:800}.an-dk b{color:#1a5fb4;font-variant-numeric:tabular-nums}
+.an-pv{margin:0 16px;height:300px;border-radius:12px;background:linear-gradient(160deg,#f4f8fd,#e9f0f9);display:flex;align-items:center;justify-content:center}
+.an-src{width:640px;background:#fff;border-radius:16px;box-shadow:0 6px 24px rgba(20,40,80,.10);border-top:5px solid #2f6fdb;padding:22px 26px;font-size:25px;line-height:1.5}
+.an-src .cz{font-weight:800;color:#2f6fdb}.an-src .bl{display:inline-block;background:#dbe6f7;border-radius:6px;color:#2f6fdb;padding:0 10px}
+.an-src .x{margin-top:12px;padding-top:10px;border-top:1px solid #e3e9f2;font-size:19px;color:#4a5668}
+/* flowchart */
+.fc{position:relative;width:820px;height:470px;background:#fff;border-radius:14px;color:#14202f;font-family:Inter}
+.fc h6{position:absolute;left:0;right:0;top:14px;text-align:center;font-size:24px;font-weight:800}
+.fn{position:absolute;border:2px solid #9fb3cc;border-radius:10px;background:#f4f8fd;font-size:17px;font-weight:600;line-height:1.3;padding:8px 10px;text-align:center;display:flex;align-items:center;justify-content:center}
+.fn.t{background:#e7f0fc;border-color:#1a5fb4}
+.fc svg.ar{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ob{position:absolute;border-radius:8px;background:#f5a524;border:2px solid #c97f0a;box-shadow:0 2px 6px #0003}
+.ob.act{background:#e5484d;border-color:#a8262a}
+.ob.act:after{content:"?";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:800 30px Inter}
+.ob.drw{background:#f5a52499;border:3px dashed #c97f0a}
+.an-io{position:absolute;left:0;top:30px;width:880px;background:#fff;border-radius:22px;box-shadow:0 30px 80px #0008;color:#14202f;padding:24px 30px 26px;display:flex;flex-direction:column;gap:14px}
+.an-hide{display:flex;gap:12px;align-items:center}.an-hide .an-ta{flex:1;min-height:0;padding:10px 14px;font-size:20px}
+.an-big{position:absolute;left:0;top:0;width:900px;height:800px;border-radius:16px;background:#ececec;box-shadow:0 40px 110px #000c;overflow:hidden;color:#1b2533}
+.an-stage{display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 0}
+.an-ans{display:flex;gap:12px;justify-content:center}.an-ans span{border-radius:10px;padding:12px 22px;font-size:19px;font-weight:700;background:#fff;border:1px solid #c9c9c9;color:#333}
+.an-ans span.g{color:#1b7f4d}.an-ans span.a{color:#b3362b}.an-ans span.pr{background:#dbe6f7;border-color:#1a5fb4}
+#cur2{position:absolute;left:0;top:0;width:44px;height:44px;z-index:30;pointer-events:none}
+.spc{background:#fff;color:#22344b;border-radius:24px;padding:30px 34px;box-shadow:0 30px 80px #0008;display:flex;flex-direction:column;gap:14px;text-align:left}.sph{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}.sph b{font-size:30px;font-weight:800}.sph span{font-size:22px;font-weight:700;color:#2f6aa3;background:#dde8f4;border-radius:99px;padding:6px 16px}.sprow{display:grid;grid-template-columns:70px 1fr auto 44px;align-items:center;gap:16px;border:2px solid #e3e9f2;border-radius:14px;padding:14px 18px;font-size:25px}.sprow .sd{font-weight:800;color:#7f90a8;font-size:21px}.sprow .spt{font-weight:700}.sy{font-size:18px;font-weight:800;border-radius:99px;padding:5px 12px}.sy.high{background:#fde7d6;color:#a4470d}.sy.mid{background:#e6edf6;color:#4a5d78}.sk{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:22px;background:#2f9a57;color:#fff;opacity:0}.spf{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;margin-top:6px;font-size:22px;font-weight:700;color:#4a5d78}.spf i{height:14px;border-radius:7px;background:#e6edf6;overflow:hidden;display:block}.spf u{display:block;height:100%;width:0;background:#2f9a57;border-radius:7px}
+
+/* light theme, matching the store screenshots */
+@font-face{font-family:'SS4';src:url(ss4-600.woff2) format('woff2');font-weight:600}
+html,body{background:#f3f6fa!important;color:#14202e!important}
+.bg{background:radial-gradient(60% 70% at 85% 30%,#dde8f4 0%,rgba(221,232,244,0) 70%),radial-gradient(50% 60% at 5% 100%,#e6eef8 0%,rgba(230,238,248,0) 70%),#f3f6fa!important}
+.grid{display:none!important}
+.h,.xl{font-family:'SS4',Georgia,serif!important;font-weight:600!important;letter-spacing:-.02em!important}
+.sub{color:#56637a!important}
+.warn{color:#b4531b!important}.blue{color:#2f6aa3!important}.gold{color:#9a6400!important}
+.stemcard,.frame,.chat,.pearl,.prof,.pdff,.exui,.scorec,.dev,.hq{box-shadow:0 30px 70px rgba(20,32,46,.16),0 2px 6px rgba(20,32,46,.06)!important}
+.chips span{border-color:#d9e2ee!important;background:#fff!important;color:#14202e!important}
+.btn{background:#1f3a5f!important;color:#fff!important;box-shadow:0 20px 50px rgba(31,58,95,.25)!important}
+.url{color:#56637a!important}
+.lab{color:#2f6aa3!important}
+.tag{background:#fff!important;border-color:#d9e2ee!important;color:#14202e!important;box-shadow:0 16px 40px rgba(20,32,46,.12)!important}
+.tag::before{border-left-color:#9fb3cc!important}.tag i{background:#2f6aa3!important}
+.tag.big{background:#1f3a5f!important;color:#fff!important;border-color:transparent!important}.tag.big i{background:#fff!important}
+.chain .ln{background:#d9e2ee!important}.chain .ln u{background:linear-gradient(90deg,#1f3a5f,#2f6aa3)!important}
+.node{color:#22344b!important}.node b{background:#1f3a5f!important;color:#fff!important;box-shadow:0 0 0 10px rgba(31,58,95,.12)!important}
+.pill2{background:#1f3a5f!important;color:#fff!important;box-shadow:0 20px 50px rgba(31,58,95,.25)!important}
+#fade{background:#f3f6fa!important}
+</style></head><body>
+<div class="bg"></div><div class="grid"></div>
+
+<div class="scene" data-s="-100,6.6" style="display:block;padding:0">
+  <div class="hk3"><div id="hl_1">You guess the answer.</div><div id="hl_2">You skim the explanation.</div><div id="hl_3" class="warn">You call it <span class="sw" style="padding-bottom:4px">studying...<svg style="bottom:-30px" viewBox="0 0 300 18" preserveAspectRatio="none"><path id="sw1" d="M4 10C70 3 190 3 296 9" fill="none" stroke="#ffb86b" stroke-width="7" stroke-linecap="round"/></svg></span></div></div>
+  <div class="hq" id="hq1"><div class="hh"><span id="hqn">Question 1 of 20</span><span>Tutor</span></div><span class="ln" style="width:96%"></span><span class="ln" style="width:90%"></span><span class="ln" style="width:72%"></span><div class="op" data-o="0"><i style="width:42%"></i></div><div class="op" data-o="1"><i style="width:55%"></i></div><div class="op" data-o="2"><i style="width:38%"></i></div><div class="op" data-o="3"><i style="width:48%"></i></div>
+    <div class="hbad" id="hbad"><span id="hbtx">Incorrect</span></div>
+    <div class="hexp" id="hexp"><b>Explanation</b><div id="hscr"><span class="ln" style="width:97%"></span><span class="ln" style="width:92%"></span><span class="ln" style="width:95%"></span><span class="ln" style="width:60%"></span><span class="ln" style="width:0%"></span><span class="ln" style="width:96%"></span><span class="ln" style="width:88%"></span><span class="ln" style="width:93%"></span><span class="ln" style="width:90%"></span><span class="ln" style="width:45%"></span><span class="ln" style="width:0%"></span><span class="ln" style="width:94%"></span><span class="ln" style="width:97%"></span><span class="ln" style="width:85%"></span><span class="ln" style="width:70%"></span><span class="ln" style="width:0%"></span><span class="ln" style="width:92%"></span><span class="ln" style="width:96%"></span><span class="ln" style="width:90%"></span><span class="ln" style="width:88%"></span><span class="ln" style="width:52%"></span><span class="ln" style="width:0%"></span><span class="ln" style="width:95%"></span><span class="ln" style="width:91%"></span><span class="ln" style="width:97%"></span><span class="ln" style="width:64%"></span><span class="ln" style="width:0%"></span><span class="ln" style="width:93%"></span><span class="ln" style="width:89%"></span><span class="ln" style="width:40%"></span></div></div>
+    <div class="hnx" id="hnx">Next</div></div>
+  <div class="tally" id="tally"></div>
+  <div id="hring"></div><svg id="hcur" viewBox="0 0 24 24"><path d="M4 2l15 9-6.500 1.800L16 20l-3.200 1.500-3.400-7.300L4 18z" fill="#fff" stroke="#0f1f33" stroke-width="1.400" stroke-linejoin="round"/></svg>
+</div>
+
+<div class="scene" data-s="6.6,15.5"><div class="col" style="gap:26px">
+  <div id="glw" style="overflow:hidden"><div class="h s gold" style="line-height:1.3" data-a="6.8,rise,.08">Sometimes it's a knowledge gap.</div></div>
+  <div id="stemw" style="overflow:hidden"><div class="stemcard" id="stem" style="width:1560px;font-size:46px;padding:44px 56px" data-a="6.9,pop">A 19-year-old man has abdominal pain that <span class="hlb" id="hl2">began near the umbilicus and moved to the right lower quadrant</span>. <span class="hlg" id="hl1">Rovsing sign is positive.</span> Temperature is 38.6&deg;C.</div></div>
+  <div id="pillw" style="overflow:hidden;height:0;display:flex;flex-direction:column;align-items:center;gap:22px"><div id="brl" style="overflow:hidden;height:0"><svg class="logo" style="width:170px;height:170px" viewBox="0 0 64 64"><g fill="none" stroke="#14263d" stroke-width="2.8" stroke-linecap="round"><path d="M10.5 24.5q-3.6 8.5 0.4 17"/><path d="M5.5 21.5q-5.8 12 0.6 23.5"/><path d="M53.5 21q3.6 8.5-0.4 17"/><path d="M58.5 18q5.8 12-0.6 23.5"/></g><g transform="rotate(-14 32 32)"><rect x="16" y="23.5" width="35" height="24" rx="7" fill="#1f3a5f"/><rect x="36" y="16.5" width="7.5" height="7" rx="2" fill="#3d7fc0"/><rect x="13.5" y="20.5" width="35" height="24" rx="7" fill="#4a8bd0"/><rect x="17.5" y="24.5" width="17" height="10" rx="2.2" fill="#14263d"/><rect x="20" y="27" width="9" height="2.2" rx="1.1" fill="#d4e6f8"/><rect x="20" y="30.6" width="5.5" height="1.9" rx=".95" fill="#d4e6f8" opacity=".7"/><circle cx="41.5" cy="28.5" r="2.5" fill="#14263d"/><rect x="18" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/><rect x="30" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/></g></svg></div><i class="conn" id="cn1"></i><div class="pill2" style="font-size:62px;padding:30px 54px">My Senior Resident trains both.</div><i class="conn" id="cn2"></i><div id="brt" style="overflow:hidden;height:0"><div class="sub" style="font-size:52px;color:#dbe8fb">A reasoning coach that sits beside your question bank.</div></div></div>
+  <div id="blw" style="overflow:hidden"><div class="h s blue" style="line-height:1.3" data-a="9.1,rise,.08">Sometimes it's the clue you read past.</div></div>
+</div></div>
+
+<div class="scene" data-s="15.5,43.5" style="display:block">
+  <div class="frame" data-a="15.65,up"><div class="chrome"><div class="tabsr"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span class="tb on"><u></u>Question bank</span><span class="tb"><u style="background:#2e9e5b;border-radius:50%"></u>Entrada</span><span class="tb"><u style="background:#c98a1a"></u>Lecture notes</span><span class="tb"><u style="background:#2b7cd3"></u>Inbox</span><em>+</em></div><div class="tool"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg><svg viewBox="0 0 24 24" style="opacity:.4"><path d="M10 6l6 6-6 6"/></svg><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.100-5M19 5v4h-4"/></svg><b></b><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="12" cy="19" r="1.300"/></svg></div></div><div class="body">
+    <div class="qb"><span class="qn">Question 14 of 20</span>
+      <p>A 19-year-old man has 18 hours of abdominal pain that began near the umbilicus and moved to the right lower quadrant. He has nausea and no appetite. He has had no recent cold or sore throat. Temperature is 38.6&deg;C. There is guarding and rebound tenderness at McBurney point. WBC is 16,000/mm&sup3;.</p>
+      <p>Which of the following is the most likely diagnosis?</p>
+      <ol><li>Mesenteric adenitis</li><li>Acute appendicitis</li><li>Gastroenteritis</li><li>Kidney stone</li></ol></div>
+    <div class="panel" id="panel"><div class="pin">
+      <div class="ptop"><svg viewBox="0 0 64 64"><g fill="none" stroke="#14263d" stroke-width="2.8" stroke-linecap="round"><path d="M10.5 24.5q-3.6 8.5 0.4 17"/><path d="M5.5 21.5q-5.8 12 0.6 23.5"/><path d="M53.5 21q3.6 8.5-0.4 17"/><path d="M58.5 18q5.8 12-0.6 23.5"/></g><g transform="rotate(-14 32 32)"><rect x="16" y="23.5" width="35" height="24" rx="7" fill="#1f3a5f"/><rect x="36" y="16.5" width="7.5" height="7" rx="2" fill="#3d7fc0"/><rect x="13.5" y="20.5" width="35" height="24" rx="7" fill="#4a8bd0"/><rect x="17.5" y="24.5" width="17" height="10" rx="2.2" fill="#14263d"/><rect x="20" y="27" width="9" height="2.2" rx="1.1" fill="#d4e6f8"/><rect x="20" y="30.6" width="5.5" height="1.9" rx=".95" fill="#d4e6f8" opacity=".7"/><circle cx="41.5" cy="28.5" r="2.5" fill="#14263d"/><rect x="18" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/><rect x="30" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/></g></svg>My Senior Resident<span>Q14</span></div>
+      <div class="pb"><div class="prog"><i><u id="p1"></u></i><i><u id="p2"></u></i><i><u id="p3"></u></i><i><u id="p4"></u></i></div>
+        <div class="skel" id="skel"><div class="reading"><u></u><u></u><u></u>Reading the question</div><i style="width:40%"></i><i style="width:92%"></i><i style="width:70%"></i><b></b><b></b><b></b></div>
+        <div class="card" id="c1"><div class="st">Step 1 of 4 <b>Key finding</b></div><h4>The pain began at the umbilicus, then moved to the right lower quadrant. What does the move mean?</h4>
+          <div class="o" id="c1a"><kbd>A</kbd>It is spreading across the abdomen</div><div class="o" id="c1b"><kbd>B</kbd>The lining over one spot is now irritated</div><div class="o"><kbd>C</kbd>It is referred from the ureter</div>
+          <div class="swap"><div class="fb bad" id="f1a"><b>Not quite</b>Spreading pain gets wider. This pain got more exact.</div>
+          <div class="fb good" id="f1b"><b>Correct</b>Vague midline pain is visceral. Sharp pain in one spot means the lining there is inflamed.</div></div></div>
+        <div class="card" id="c2"><div class="st">Step 2 of 4 <b>Distractor</b></div><h4>He is nauseated with no appetite. How much weight does that carry?</h4>
+          <div class="o"><kbd>A</kbd>A lot. It points to a gut infection</div><div class="o" id="c2b"><kbd>B</kbd>Little. The pain came first</div><div class="o"><kbd>C</kbd>A lot. It suggests obstruction</div>
+          <div class="fb good" id="f2"><b>Correct</b>Pain, then nausea. When vomiting leads and pain follows, think gut infection.</div></div>
+        <div class="card" id="c3"><div class="st">Step 3 of 4 <b>Elimination</b></div><h4>Which choices can you rule out from the stem?</h4>
+          <div class="o" id="e1"><kbd>A</kbd><span class="tx">Mesenteric adenitis<s></s></span></div><div class="o"><kbd>B</kbd>Acute appendicitis</div><div class="o" id="e3"><kbd>C</kbd><span class="tx">Gastroenteritis<s></s></span></div><div class="o" id="e4"><kbd>D</kbd><span class="tx">Kidney stone<s></s></span></div>
+          <div class="fb good" id="fe" style="min-height:86px"><b id="felb">Good elimination</b><span id="fetx"></span></div></div>
+        <div class="card" id="c4"><div class="st">Step 4 of 4 <b>Final</b></div><h4>Two are left. Which one does the stem rule out?</h4>
+          <div class="o" id="g1"><kbd>A</kbd><span class="tx">Mesenteric adenitis<s></s></span></div><div class="o" id="g2"><kbd>B</kbd>Acute appendicitis</div>
+          <div class="swap" style="min-height:158px"><div class="pgrow" id="pgrow">Still stuck?<u id="pgbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M7 12h10M7 16h4"/></svg>Page the attending</u></div>
+            <div class="pchat" id="pchat"><div class="m" id="me"><span id="metx"></span></div><div class="a" id="at"><i>Attending <em>on call</em><b id="atdots"><u></u><u></u><u></u></b></i><span id="attx"></span></div></div>
+            <div class="fb good" id="f4"><b>Good elimination</b>No recent illness, and rebound means the peritoneum is involved.</div>
+            <div class="ans" id="ans"><b>You got there yourself</b>One choice left standing.</div></div></div>
+      </div></div></div>
+  </div></div>
+  <svg id="cur" viewBox="0 0 24 24"><path d="M4 2l15 9-6.500 1.800L16 20l-3.200 1.500-3.400-7.300L4 18z" fill="#fff" stroke="#0f1f33" stroke-width="1.400" stroke-linejoin="round"/></svg><div id="ring"></div>
+  <div class="tag" id="k1" style="right:170px"><i></i>It reads the question you are on</div>
+  <div class="tag" id="k2" style="left:170px"><i></i>You decide each step. Then it tells you why.</div>
+  <div class="tag" id="k4" style="right:170px"><i></i>Every rule-out gets feedback</div>
+  <div class="tag big" id="k5" style="left:170px"><i></i>Still stuck? Page the attending.</div>
+  <div class="tag big" id="k3" style="left:560px"><i></i>It never hands you the answer</div>
+</div>
+
+<div class="scene" data-s="43.5,47.4"><div class="col" style="gap:30px">
+  <div class="xl" style="font-size:150px" data-a="43.9,slam,.16">Not just a higher score.</div>
+  <div class="h blue" style="font-size:150px;line-height:1.15" data-a="44.7,mask">A sharper clinician.</div>
+</div></div>
+
+<div class="scene" data-s="47.4,55.1"><div class="two" style="grid-template-columns:1fr 860px">
+  <div class="col" style="align-items:flex-start;gap:22px"><div class="lab" data-a="47.55,track">Exam Builder</div>
+    <div class="h" style="text-align:left;font-size:88px;white-space:nowrap" data-a="47.75,slam,.09">Drop in any PDF.</div>
+    <div class="h blue" style="text-align:left;font-size:88px;white-space:nowrap" data-a="49.7,mask">Sit a real exam.</div><div class="sub" style="text-align:left;white-space:nowrap" data-a="50.6,mask">Timed, flagged, scored at the end.</div></div>
+  <div class="pdfstage"><div class="dropz" id="dropz"><span id="dztx">Drop your PDF here</span><div class="upb" id="upb"><u id="upu"></u></div><small id="dzsm">Any PDF of practice questions</small></div>
+    <div class="pdff" id="pdff"><svg viewBox="0 0 64 64"><path d="M16 6h22l12 12v36a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#e7f0fc" stroke="#1a5fb4" stroke-width="3"/><path d="M38 6v12h12" fill="none" stroke="#1a5fb4" stroke-width="3" stroke-linejoin="round"/><rect x="18" y="34" width="28" height="13" rx="3" fill="#1a5fb4"/><text x="32" y="44.5" font-family="Inter" font-weight="800" font-size="10" fill="#fff" text-anchor="middle">PDF</text></svg><b>Practice questions.pdf</b><em>40 questions</em></div>
+    <div class="exui" id="exui"><div class="exh">Practice questions<span id="extm">60:00</span></div>
+      <div class="exq"><i style="width:96%"></i><i style="width:88%"></i><i style="width:60%"></i>
+        <div class="exo"><kbd>A</kbd><i style="width:46%;height:14px;border-radius:7px;background:#dfe7f2;display:block"></i></div><div class="exo" id="exsel"><kbd>B</kbd><i style="width:58%;height:14px;border-radius:7px;background:#dfe7f2;display:block"></i></div><div class="exo"><kbd>C</kbd><i style="width:40%;height:14px;border-radius:7px;background:#dfe7f2;display:block"></i></div><div class="exo"><kbd>D</kbd><i style="width:52%;height:14px;border-radius:7px;background:#dfe7f2;display:block"></i></div></div>
+      <div class="exg" id="exg"></div></div>
+    <div class="scorec" id="scorec"><div class="ringv" id="ringv"><b id="ringn">0%</b></div><div><b>31 of 40 correct</b><span>Review 9 misses with your senior</span></div></div>
+  </div>
+</div></div>
+
+<div class="scene" data-s="55.1,58.971"><div class="two" style="grid-template-columns:1fr 760px">
+  <div class="col" style="align-items:flex-start;gap:22px"><div class="lab" data-a="55.2,track">Second chance</div>
+    <div class="h" style="text-align:left;font-size:96px" data-a="55.35,slam,.09">Missed one?</div>
+    <div class="h blue" style="text-align:left;font-size:96px" data-a="56.2,mask">The answer stays hidden.</div>
+    <div class="sub" style="text-align:left" data-a="57.6,mask">You try again first. The review is where your score moves.</div></div>
+  <div class="exui" id="sc2" style="position:relative;inset:auto;height:auto;opacity:1"><div class="exh">Review<span>Question 7</span></div>
+    <div class="exq"><i style="width:96%"></i><i style="width:82%"></i>
+      <div class="exo"><kbd>A</kbd><i style="width:46%;height:14px;border-radius:7px;background:#dfe7f2;display:block"></i></div><div class="exo" id="scB"><kbd>B</kbd><i style="width:58%;height:14px;border-radius:7px;background:#dfe7f2;display:block"></i></div><div class="exo" id="scC"><kbd>C</kbd><i style="width:40%;height:14px;border-radius:7px;background:#dfe7f2;display:block"></i></div><div class="exo"><kbd>D</kbd><i style="width:52%;height:14px;border-radius:7px;background:#dfe7f2;display:block"></i></div></div>
+    <div id="scfb" style="border-radius:14px;padding:16px 20px;font-size:25px;font-weight:700;border-left:6px solid #d97706;background:#fbecd3;color:#7a4a05">Second chance. B was not it. Pick again.</div></div>
+</div></div>
+
+<div class="scene" data-s="80,90"><div class="two" style="grid-template-columns:1fr 900px">
+  <div class="col" style="align-items:flex-start;gap:22px"><div class="lab" data-a="80.15,track">Anki, built in</div>
+    <div class="h" style="text-align:left;font-size:92px" data-a="80.35,slam,.09">One tap.</div>
+    <div class="h blue" style="text-align:left;font-size:92px;line-height:1.1" data-a="81.2,mask">A real card in your deck.</div>
+    <div class="sub" style="text-align:left" data-a="82.2,mask">Cloze or basic, your pick. No copy and paste.</div></div>
+  <div class="an-r">
+    <div class="an-sp" id="ansp"><div class="an-hd"><svg viewBox="0 0 64 64"><g fill="none" stroke="#14263d" stroke-width="2.8" stroke-linecap="round"><path d="M10.5 24.5q-3.6 8.5 0.4 17"/><path d="M5.5 21.5q-5.8 12 0.6 23.5"/><path d="M53.5 21q3.6 8.5-0.4 17"/><path d="M58.5 18q5.8 12-0.6 23.5"/></g><g transform="rotate(-14 32 32)"><rect x="16" y="23.5" width="35" height="24" rx="7" fill="#1f3a5f"/><rect x="36" y="16.5" width="7.5" height="7" rx="2" fill="#3d7fc0"/><rect x="13.5" y="20.5" width="35" height="24" rx="7" fill="#4a8bd0"/><rect x="17.5" y="24.5" width="17" height="10" rx="2.2" fill="#14263d"/><rect x="20" y="27" width="9" height="2.2" rx="1.1" fill="#d4e6f8"/><rect x="20" y="30.6" width="5.5" height="1.9" rx=".95" fill="#d4e6f8" opacity=".7"/><circle cx="41.5" cy="28.5" r="2.5" fill="#14263d"/><rect x="18" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/><rect x="30" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/></g></svg>My Senior Resident</div>
+      <div class="an-row"><div class="an-ic" id="anic"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="3.5" width="11" height="15" rx="2" transform="rotate(8 12 11)"/><rect x="4" y="5.5" width="11" height="15" rx="2" fill="#fff"/><path d="M7.5 11h4M7.5 14h4"/></g></svg><em id="anok">✓</em></div><div class="an-seg"><span class="on">Cloze</span><span>Basic</span><span>Image occlusion</span></div></div>
+      <div class="an-lb">What should this card cover?</div><div class="an-ta"><span id="antyp"></span><u id="ancar"></u></div><div class="an-bt" id="anmk">Make cloze card</div></div>
+    <div class="an-aw" id="anaw" style="top:250px"><div class="an-awt"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>Anki</span></div><div class="an-tool"><span>Decks</span><span>Add</span><span>Browse</span><span>Stats</span><span>Sync</span></div>
+      <div class="an-dk"><div><span>Peds shelf</span><b>214</b></div><div class="hi"><span>My Senior Resident</span><b id="ancnt">12</b></div></div>
+      <div class="an-pv"><div class="an-src" id="ansrc">Pain that starts at the umbilicus and moves to the right lower quadrant means <span class="cz" id="ancz"><span class="bl">[...]</span></span>.<div class="x" id="anx">Visceral pain first, then parietal pain once the peritoneum is irritated.</div></div></div></div>
+  </div>
+</div></div>
+<div class="scene" data-s="90,104"><div class="two" style="grid-template-columns:1fr 900px">
+  <div class="col" style="align-items:flex-start;gap:22px"><div class="lab" data-a="90.15,track">Image occlusion</div>
+    <div class="h" style="text-align:left;font-size:92px" data-a="90.35,slam,.09">Box any diagram.</div>
+    <div class="h blue" style="text-align:left;font-size:92px;line-height:1.1" data-a="91.3,mask">Every box is a card.</div>
+    <div class="sub" style="text-align:left" data-a="92.3,mask">The image goes from your computer straight into Anki.</div></div>
+  <div class="an-r">
+    <div class="an-io" id="anio"><div class="an-hd"><svg viewBox="0 0 64 64"><g fill="none" stroke="#14263d" stroke-width="2.8" stroke-linecap="round"><path d="M10.5 24.5q-3.6 8.5 0.4 17"/><path d="M5.5 21.5q-5.8 12 0.6 23.5"/><path d="M53.5 21q3.6 8.5-0.4 17"/><path d="M58.5 18q5.8 12-0.6 23.5"/></g><g transform="rotate(-14 32 32)"><rect x="16" y="23.5" width="35" height="24" rx="7" fill="#1f3a5f"/><rect x="36" y="16.5" width="7.5" height="7" rx="2" fill="#3d7fc0"/><rect x="13.5" y="20.5" width="35" height="24" rx="7" fill="#4a8bd0"/><rect x="17.5" y="24.5" width="17" height="10" rx="2.2" fill="#14263d"/><rect x="20" y="27" width="9" height="2.2" rx="1.1" fill="#d4e6f8"/><rect x="20" y="30.6" width="5.5" height="1.9" rx=".95" fill="#d4e6f8" opacity=".7"/><circle cx="41.5" cy="28.5" r="2.5" fill="#14263d"/><rect x="18" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/><rect x="30" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/></g></svg>Image occlusion</div>
+      <div class="an-hide"><div class="an-ta"><span id="anhide"></span></div><div class="an-bt" id="anbox" style="font-size:18px;padding:11px 16px">Box it for me</div></div>
+      <div class="fc" id="efc"><h6>The large intestine</h6><img src="colon.jpg" style="position:absolute;left:64px;top:48px;width:691px;height:420px"><div class="ob" id="eb1" style="left:97px;top:328px;width:84px;height:32px"></div><div class="ob" id="eb2" style="left:74px;top:180px;width:135px;height:62px"></div><div class="ob" id="eb3" style="left:546px;top:55px;width:151px;height:62px"></div><div class="ob" id="eb4" style="left:114px;top:406px;width:118px;height:29px"></div></div>
+      <div class="an-bt" id="anadd">Add 4 cards to Anki</div></div>
+    <div class="an-big" id="anbig"><div class="an-awt"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>Anki</span></div><div class="an-tool"><span>Decks</span><span>Add</span><span>Browse</span><span>Stats</span><span>Sync</span></div>
+      <div class="an-stage"><div class="fc" id="kfc"><h6>The large intestine</h6><img src="colon.jpg" style="position:absolute;left:64px;top:48px;width:691px;height:420px"><div class="ob" id="kb1" style="left:97px;top:328px;width:84px;height:32px"></div><div class="ob" id="kb2" style="left:74px;top:180px;width:135px;height:62px"></div><div class="ob" id="kb3" style="left:546px;top:55px;width:151px;height:62px"></div><div class="ob" id="kb4" style="left:114px;top:406px;width:118px;height:29px"></div></div><div class="an-ans" id="anfront"><span class="pr" id="anshow">Show Answer</span></div><div class="an-ans" id="anback"><span class="a">Again</span><span>Hard</span><span class="g" id="angood">Good</span><span>Easy</span></div></div></div>
+    <svg id="cur2" viewBox="0 0 24 24"><path d="M4 2l15 9-6.500 1.800L16 20l-3.200 1.500-3.400-7.300L4 18z" fill="#fff" stroke="#0f1f33" stroke-width="1.400" stroke-linejoin="round"/></svg>
+  </div>
+</div></div>
+<div class="scene" data-s="58.971,62.871"><div class="two" style="grid-template-columns:1fr 740px"><div class="col" style="align-items:flex-start;gap:22px"><div class="lab" data-a="59.071,track">Study plan</div><div class="h" style="text-align:left;font-size:80px;white-space:nowrap" data-a="59.171,slam,.09">Tell it your exam date.</div><div class="h blue" style="text-align:left;font-size:80px;white-space:nowrap" data-a="59.9,mask">It plans every day.</div><div class="sub" style="text-align:left" data-a="60.6,mask">Ordered by yield. Check in each morning.</div></div><div class="spc" data-a="59.3,pop"><div class="sph"><b>Internal medicine shelf</b><span>42 days to go</span></div><div class="sprow" data-a="59.50,left"><span class="sd">Mon</span><span class="spt">Cardiology</span><span class="sy high">High yield</span><i class="sk" id="sk0">✓</i></div><div class="sprow" data-a="59.72,left"><span class="sd">Tue</span><span class="spt">Renal and electrolytes</span><span class="sy high">High yield</span><i class="sk" id="sk1">✓</i></div><div class="sprow" data-a="59.94,left"><span class="sd">Wed</span><span class="spt">GI and hepatology</span><span class="sy high">High yield</span><i class="sk" id="sk2">✓</i></div><div class="sprow" data-a="60.16,left"><span class="sd">Thu</span><span class="spt">Infectious disease</span><span class="sy mid">Medium yield</span><i class="sk" id="sk3">✓</i></div><div class="sprow" data-a="60.38,left"><span class="sd">Fri</span><span class="spt">Endocrine</span><span class="sy mid">Medium yield</span><i class="sk" id="sk4">✓</i></div><div class="spf"><span>This week</span><i><u id="spbar"></u></i><em id="sppct">0%</em></div></div></div></div>
+<div class="scene" data-s="62.871,66.771"><div class="col" style="gap:40px">
+  <div class="h" data-a="62.971,rise,.08">Works with any question bank.</div>
+  <div style="display:flex;gap:30px"><div class="dev" data-a="63.671,fly,-260,0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>Chrome side panel</div><div class="dev" data-a="63.871,fly,260,0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.500 0 18M12 3c-3 3.500-3 14.500 0 18"/></svg>Web app</div></div>
+  <div class="chips"><span data-a="64.371,fly,-240,160">Screenshots</span><span data-a="64.571,fly,0,200">PDFs</span><span data-a="64.771,fly,240,160">Pasted text</span><span data-a="65,fly,0,220">Narrows with your cross-outs</span></div>
+  <div class="sub" data-a="65.271,mask">Read only. It never clicks or changes a thing.</div>
+</div></div>
+
+<div class="scene" data-s="66.771,71.771"><div class="col" style="gap:30px">
+  <svg class="logo" style="width:150px;height:150px" data-a="66.871,pop" viewBox="0 0 64 64"><g fill="none" stroke="#14263d" stroke-width="2.8" stroke-linecap="round"><path d="M10.5 24.5q-3.6 8.5 0.4 17"/><path d="M5.5 21.5q-5.8 12 0.6 23.5"/><path d="M53.5 21q3.6 8.5-0.4 17"/><path d="M58.5 18q5.8 12-0.6 23.5"/></g><g transform="rotate(-14 32 32)"><rect x="16" y="23.5" width="35" height="24" rx="7" fill="#1f3a5f"/><rect x="36" y="16.5" width="7.5" height="7" rx="2" fill="#3d7fc0"/><rect x="13.5" y="20.5" width="35" height="24" rx="7" fill="#4a8bd0"/><rect x="17.5" y="24.5" width="17" height="10" rx="2.2" fill="#14263d"/><rect x="20" y="27" width="9" height="2.2" rx="1.1" fill="#d4e6f8"/><rect x="20" y="30.6" width="5.5" height="1.9" rx=".95" fill="#d4e6f8" opacity=".7"/><circle cx="41.5" cy="28.5" r="2.5" fill="#14263d"/><rect x="18" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/><rect x="30" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/></g></svg>
+  <div class="h" data-a="67.271,slam,.1">Stop guessing answers.</div>
+  <div class="h blue" style="margin-top:-24px;padding-bottom:34px" data-a="68.071,mask">Learn to think like a <span class="sw">clinician.<svg viewBox="0 0 300 18" preserveAspectRatio="none"><path id="sw2" d="M4 10C70 3 190 3 296 9" fill="none" stroke="#6fb1ff" stroke-width="7" stroke-linecap="round"/></svg></span></div>
+  <div class="btn" data-a="68.871,pop">Now in beta testing</div>
+  <div class="url" data-a="69.271,up">My Senior Resident &nbsp;·&nbsp; myseniorresident.com</div>
+</div></div>
+<div id="fade"></div>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), pr=(t,a,d)=>cl((t-a)/d), eo=x=>1-Math.pow(1-x,3), eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, back=x=>{const c=1.7;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const scenes=$$('.scene').map(e=>{const [a,b]=e.dataset.s.split(',').map(Number);return{e,a,b}});
+const anims=$$('[data-a]').map(e=>{const p=e.dataset.a.split(',');const o={e,t:+p[0],k:p[1],x:p[2]===undefined?null:+p[2],y:p[3]===undefined?null:+p[3]};
+  if(o.k==='slam'||o.k==='rise'){const out=[];[...e.childNodes].forEach(n=>{if(n.nodeType===3){n.textContent.split(/(\s+)/).forEach(w=>{if(!w)return;if(/^\s+$/.test(w)){out.push(document.createTextNode(' '));return}const s=document.createElement('span');s.className='w';s.textContent=w;out.push(s)})}else out.push(n)});e.replaceChildren(...out);o.ws=[...e.querySelectorAll('.w')];e.style.opacity=1}
+  if(o.k==='type'){o.txt=e.textContent;e.style.opacity=1;e.textContent=''}
+  return o});
+$('#exg').innerHTML=Array.from({length:10},(_,i)=>`<u>${i+1}</u>`).join('');
+function card(id,t,a,b){const e=$(id);const o=Math.min(eo(pr(t,a,.4)),1-pr(t,b,.3));e.style.opacity=o;e.style.transform=`translateY(${(1-eo(pr(t,a,.4)))*22}px)`}
+function pick(id,t,at,cls){const e=$(id);const on=t>=at;const col={bad:['#b3362b','#fbe6e3'],good:['#1b7f4d','#e2f4ea']}[cls];e.style.borderColor=on?col[0]:'';e.style.background=on?col[1]:'';const k=e.querySelector('kbd');k.style.background=on?col[0]:'';k.style.color=on?'#fff':'';k.style.borderColor=on?'transparent':'';e.style.transform=`scale(${1+0.03*Math.sin(Math.PI*pr(t,at,.3))})`}
+function strike(id,t,at){const e=$(id);const p=eo(pr(t,at,.35));e.querySelector('s').style.width=(p*100)+'%';e.style.borderColor='';e.style.background=p>0?'#f1f4f8':'';e.style.opacity=1-.42*p;e.querySelector('.tx').style.color=p>0?'#7f90a8':''}
+function fbk(id,t,a,b){$(id).style.opacity=Math.min(eo(pr(t,a,.3)),b?1-pr(t,b,.25):1)}
+const P0=[1500,930];
+const ME='Both give RLQ pain and fever. How do I split them?', AT='Two things in the stem. Any recent cold or sore throat? And is there guarding with rebound?';
+const ELIM=[[29.4,'Keep it in play','He is young, with right lower quadrant pain and fever. Nothing rules this out yet.',1],[30.7,'Good elimination','The pain came before the nausea, and there is no diarrhea.',0],[31.9,'Good elimination','Stone pain is colicky in the flank, with no rebound.',0]];
+const CUR=[[15.6,P0],[19.2,P0],[19.9,'#c1a'],[21.3,'#c1a'],[21.9,'#c1b'],[25.2,'#c1b'],[26.0,'#c2b'],[28.6,'#c2b'],[29.2,'#e1'],[30.2,'#e1'],[30.55,'#e3'],[31.3,'#e3'],[31.75,'#e4'],[33.6,'#e4'],[34.3,'#g1'],[34.9,'#g1'],[35.15,'#g2'],[35.7,'#g2'],[35.9,'#g1'],[36.15,'#g1'],[36.45,'#pgbtn'],[36.6,'#pgbtn'],[37.1,[1590,770]],[40.6,[1590,770]],[41.1,'#g1'],[43.5,'#g1']];
+
+function pt(p){ if(Array.isArray(p)) return p; const r=$(p).getBoundingClientRect(); return [r.left+r.width*.62, r.top+r.height*.55]; }
+const HOOK=9, SEG=[[6.6,12.6,1.45],[12.6,15.5,1.3],[15.5,43.5,1.4],[43.5,47.4,1.25],[47.4,55.1,1.1],[55.1,58.971,1.25],[80,90,1.0],[90,104,1.0],[58.971,62.871,1.41],[62.871,66.771,1.0],[66.771,71.771,1.2]];
+function remap(T){if(T<HOOK)return 6.6-(HOOK-T);let x=T-HOOK;for(const [a,b,f] of SEG){if(!f)continue;const d=(b-a)*f;if(x<d)return a+x/f;x-=d}return 71.771+x}
+const CYC=(()=>{let g=Array.from({length:19},(_,i)=>Math.max(.1,.62*Math.pow(.86,i)));const sm=g.reduce((a,b)=>a+b,0);g=g.map(x=>x*4.5/sm);const d=[3.9].concat(g),o=[1,2,0,3,1,2,3,0,2,1,3,0];let t=.25;return d.map((x,i)=>{const c={a:t,d:x,r:(i===1||i===4)?1:0,o:o[i%12],n:1+i};t+=x;return c})})();
+$('#tally').innerHTML=CYC.map(c=>`<i class="${c.r?'v':'x'}">${c.r?'✓':'✕'}</i>`).join('');
+function hook(T){
+  if(T>HOOK+.2)return;
+  [['#hl_1',.9],['#hl_2',1.9],['#hl_3',3.2]].forEach(([id,a])=>{const e=$(id),p=pr(T,a,.35);e.style.opacity=cl(p*1.5);e.style.transform=`translateY(${(1-eo(p))*40}px)`});
+  const sw=$('#sw1');sw.style.strokeDasharray=300;sw.style.strokeDashoffset=300*(1-eio(pr(T,3.6,.45)));
+  let k=0;while(k<CYC.length-1&&T>=CYC[k+1].a)k++;const c=CYC[k],u=cl((T-c.a)/c.d),hold=T>=CYC[CYC.length-1].a+CYC[CYC.length-1].d;
+  const q=$('#hq1'),ops=[...q.querySelectorAll('.op')],picked=u>=.2||hold,col=c.r?['#1b7f4d','#e2f4ea']:['#b3362b','#fbe6e3'];
+  $('#hqn').textContent='Question '+c.n+' of 20';
+  ops.forEach((o,i)=>{const on=picked&&i===c.o;o.style.borderColor=on?col[0]:'';o.style.background=on?col[1]:''});
+  const hb=$('#hbad');hb.style.opacity=picked?1:0;hb.style.background=col[1];hb.style.color=col[0];hb.style.borderLeftColor=col[0];$('#hbtx').textContent=c.r?'Correct':'Incorrect';
+  const ex=$('#hexp'),sc=eio(cl((u-.36)/.4));ex.style.opacity=(u>=.3||hold)?1:0;$('#hscr').style.transform=`translateY(${-sc*(c.r?120:560)}px)`;ex.style.setProperty('--sb',(sc*190)+'px');
+  const fast=c.d<.3,out=(hold||fast)?0:cl((u-.88)/.12),inn=k===0?eo(pr(T,.25,.4)):(fast?1:cl(u/.1));
+  q.style.transform=`translateX(${-out*150+(1-inn)*150}px)`;q.style.opacity=Math.min(inn,1-out*(k<CYC.length-1?1:0));
+  [...$('#tally').children].forEach((e,i)=>{const p=pr(T,CYC[i].a+CYC[i].d*.25,.25);e.style.opacity=cl(p*2);e.style.transform=`scale(${.5+.5*back(p)})`});
+  const nb=$('#hnx').getBoundingClientRect(),cp=eio(pr(T,2.5,.6)),nx=nb.left+nb.width*.5,ny=nb.top+nb.height*.55,hx=1700+(nx-1700)*cp,hy=1010+(ny-1010)*cp;const hc=$('#hcur');
+  const ck=cl((u-.8)/.14),press=hold?0:Math.sin(Math.PI*ck);hc.style.transform=`translate(${hx}px,${hy}px) scale(${1-.18*press})`;hc.style.opacity=Math.min(pr(T,2.4,.2),1-pr(T,HOOK-.35,.3));
+  const hn=$('#hnx');hn.style.transform=`scale(${1+.16*press})`;hn.style.boxShadow=`0 0 0 ${10*press}px #2f7ee055,0 0 ${40*press}px #2f7ee0`;hn.style.filter=`brightness(${1+.35*press})`;
+  const rg=$('#hring');rg.style.opacity=hold?0:(ck>0&&ck<1?1-ck:0);rg.style.transform=`translate(${nx-45}px,${ny-45}px) scale(${.4+1.5*ck})`;
+}
+function seek(T){const t=remap(T);
+  scenes.forEach(s=>{const on=t>=s.a-0.01&&t<=s.b;const o=Math.min(pr(t,s.a,.3),1-pr(t,s.b-.3,.3));s.e.style.opacity=on?o:0;s.e.style.visibility=on?'visible':'hidden'});
+  anims.forEach(a=>{const e=a.e,p=pr(t,a.t,.6),q=eo(p);
+    if(a.k==='up'){e.style.opacity=cl(p*1.6);e.style.transform=`translateY(${(1-q)*46}px)`}
+    else if(a.k==='pop'){e.style.opacity=cl(p*1.6);e.style.transform=`scale(${.6+.4*back(p)})`}
+    else if(a.k==='left'||a.k==='right'){e.style.opacity=cl(p*1.4);e.style.transform=`translateX(${(a.k==='left'?-1:1)*(1-q)*160}px) rotate(${(a.k==='left'?-1:1)*(1-q)*2}deg)`}
+    else if(a.k==='mask'){e.style.opacity=p>0?1:0;e.style.clipPath=`inset(0 0 ${(1-q)*100}% 0)`;e.style.transform=`translateY(${(1-q)*50}px)`}
+    else if(a.k==='track'){e.style.opacity=cl(p*1.3);e.style.letterSpacing=(.2+.5*(1-q))+'em'}
+    else if(a.k==='track2'){e.style.opacity=cl(p*1.3);e.style.letterSpacing=(-.04+.22*(1-q))+'em'}
+    else if(a.k==='fly'){const pp=pr(t,a.t,.55);e.style.opacity=cl(pp*1.5);const b=back(pp);e.style.transform=`translate(${a.x*(1-b)}px,${a.y*(1-b)}px) scale(${.7+.3*b})`}
+    else if(a.k==='type'){e.textContent=a.txt.slice(0,Math.round(a.txt.length*pr(t,a.t,a.x||1.2)))}
+    else if(a.k==='slam'){a.ws.forEach((w,i)=>{const pp=pr(t,a.t+i*(a.x||.15),.28);w.style.opacity=cl(pp*2);w.style.transform=`scale(${1+1.1*Math.pow(1-pp,3)})`;w.style.filter=pp<1?`blur(${(1-pp)*10}px)`:''})}
+    else if(a.k==='rise'){a.ws.forEach((w,i)=>{const pp=pr(t,a.t+i*(a.x||.12),.45);w.style.opacity=cl(pp*1.6);w.style.transform=`translateY(${(1-eo(pp))*70}px) rotate(${(1-eo(pp))*6}deg)`})}
+  });
+  hook(T);
+  {const p=$('#sw2'),L=300;p.style.strokeDasharray=L;p.style.strokeDashoffset=L*(1-eio(pr(t,68.3,.5)))}
+  $('#hl1').style.backgroundSize=(eio(pr(t,7.6,.7))*100)+'% 100%';$('#hl2').style.backgroundSize=(eio(pr(t,9.7,.9))*100)+'% 100%';
+  {const sw=$('#stemw'),pw=$('#pillw'),gw=$('#glw'),bw=$('#blw'),G=26;if(!sw._h){sw._h=$('#stem').offsetHeight;pw._h=pw.scrollHeight;gw._h=gw.firstElementChild.offsetHeight;bw._h=bw.firstElementChild.offsetHeight;$('#brt')._h=$('#brt').firstElementChild.offsetHeight}
+   const p=eio(pr(t,10.7,.9));sw.style.overflow=p>0?'hidden':'visible';sw.style.height=(sw._h*(1-p))+'px';sw.style.marginTop=(20*(1-p)-G*p)+'px';sw.style.opacity=1-pr(t,10.6,.3);
+   const pill=pw.querySelector('.pill2'),pop=pr(t,10.95,.75);pw.style.opacity=cl(pr(t,10.85,.3));pill.style.transform=`scale(${.6+.4*back(pop)})`;
+   const b2=eio(pr(t,11.785,.9)),fo=1-pr(t,11.785,.35);pw.style.height=b2>0?'auto':(pw._h*p)+'px';
+   gw.style.overflow=bw.style.overflow=b2>0?'hidden':'visible';gw.style.height=(gw._h*(1-b2))+'px';gw.style.marginBottom=(-G*b2)+'px';gw.style.opacity=fo;bw.style.height=(bw._h*(1-b2))+'px';bw.style.marginTop=(-G*b2)+'px';bw.style.opacity=fo;
+   ['#cn1','#cn2'].forEach(c=>{const e=$(c),g=eo(pr(t,11.1,.4));e.style.height=(28*g*(1-b2))+'px';e.style.opacity=g*fo;e.style.marginTop=e.style.marginBottom=(-11*b2)+'px'});
+   const lg=$('#brl');lg.style.height=(180*b2)+'px';lg.style.opacity=cl(pr(t,11.95,.3));lg.firstElementChild.style.transform=`scale(${.5+.5*back(pr(t,11.95,.7))})`;$('#brt').style.height=($('#brt')._h*b2)+'px';$('#brt').style.opacity=cl(pr(t,12.2,.4));$('#brt').style.transform=`translateY(${(1-eo(pr(t,12.2,.5)))*24}px)`}
+  // demo
+  $('#panel').style.width=(eio(pr(t,16.2,.9))*700)+'px';
+  const sk=$('#skel');sk.style.opacity=Math.min(pr(t,17.0,.3),1-pr(t,18.2,.3));sk.querySelectorAll('.reading u').forEach((u,i)=>u.style.opacity=.3+.7*Math.abs(Math.sin(t*4-i*.6)));sk.querySelectorAll('i,b').forEach((x,i)=>x.style.opacity=.55+.45*Math.sin(t*5-i*.5));
+  card('#c1',t,18.4,24.4);if(t<22.1)pick('#c1a',t,20.1,'bad');else pick('#c1a',0,1,'bad');fbk('#f1a',t,20.2,21.9);pick('#c1b',t,22.1,'good');fbk('#f1b',t,22.2);
+  card('#c2',t,24.6,28.2);pick('#c2b',t,26.2,'good');fbk('#f2',t,26.3);
+  card('#c3',t,28.4,33.0);strike('#e3',t,30.6);strike('#e4',t,31.8);{const e=$('#e1'),w=eo(pr(t,29.3,.35))*(1-eo(pr(t,30.25,.3)));e.querySelector('s').style.width=(w*100)+'%';e.style.background=w>0?'#f1f4f8':'';e.style.opacity=1-.42*w;e.querySelector('.tx').style.color=w>0.5?'#7f90a8':'';e.style.transform=`translateX(${6*Math.sin(Math.PI*4*pr(t,29.45,.45))*(1-pr(t,29.45,.45))}px)`}
+  let ei=-1;ELIM.forEach((x,i)=>{if(t>=x[0])ei=i});const fe=$('#fe');if(ei>=0){$('#felb').textContent=ELIM[ei][1];$('#fetx').textContent=ELIM[ei][2];const wn=ELIM[ei][3];fe.style.background=wn?'#fbefd9':'';fe.style.borderColor=wn?'#b97a09':'';$('#felb').style.color=wn?'#8f5a00':'';const pp=pr(t,ELIM[ei][0],.3);fe.style.opacity=ei===0?eo(pp):1;fe.style.transform=`scale(${1+0.02*Math.sin(Math.PI*pp)})`}else fe.style.opacity=0;
+  card('#c4',t,33.2,99);
+  {const hv=(id,a,b)=>{const e=$(id);if(t>=a&&t<b){e.style.borderColor='#1a5fb4';e.style.background='#e3eefc';e.style.boxShadow='0 0 0 3px #1a5fb433'}};$('#g1').style.boxShadow='';$('#g2').style.boxShadow='';pick('#g2',0,1,'good');$('#g1').style.borderColor='';$('#g1').style.background='';
+   strike('#g1',t,41.4);hv('#g1',34.3,34.95);hv('#g2',35.1,35.75);hv('#g1',35.85,36.2);
+   $('#pgrow').style.opacity=Math.min(eo(pr(t,34.0,.4)),1-pr(t,36.5,.2));$('#pgbtn').style.transform=`scale(${1+.07*Math.sin(Math.PI*pr(t,36.4,.3))})`;$('#pgbtn').style.background=t>=36.4?'#e7f0fc':'';
+   $('#pchat').style.opacity=Math.min(eo(pr(t,36.6,.3)),1-pr(t,41.2,.25));$('#metx').textContent=ME.slice(0,Math.round(ME.length*pr(t,36.8,1.2)));
+   {const ax=$('#attx');if(!ax._w){ax.innerHTML=AT.split(' ').map(w=>`<span>${w} </span>`).join('');ax._w=[...ax.children]}
+    $('#at').style.opacity=cl(pr(t,38.0,.25));const typing=t>=38.0&&t<40.75,pg=pr(t,38.7,1.9)*(ax._w.length+3);
+    ax._w.forEach((w,i)=>{const o=eo(cl((pg-i)/3));w.style.opacity=o;w.style.transform=`translateY(${(1-o)*7}px)`});
+    $$('#atdots u').forEach((u,i)=>{u.style.opacity=typing?.35+.65*Math.abs(Math.sin(t*6-i*.8)):0;u.style.transform=`translateY(${typing?-3*Math.max(0,Math.sin(t*6-i*.8)):0}px)`})}
+   fbk('#f4',t,41.5,42.4);const an=$('#ans'),ap=eo(pr(t,42.5,.4));an.style.opacity=ap;an.style.transform=`translateY(${(1-ap)*14}px)`;
+   if(t>=42.5){const e=$('#g2');e.style.borderColor='#1b7f4d';e.style.background='#e2f4ea'}}
+  $('#p1').style.transform=`scaleX(${eo(pr(t,22.2,.5))})`;$('#p2').style.transform=`scaleX(${eo(pr(t,26.3,.5))})`;$('#p3').style.transform=`scaleX(${eo(pr(t,32.0,.5))})`;$('#p4').style.transform=`scaleX(${eo(pr(t,42.5,.4))})`;
+  [['#k1',16.5,18.3,1],['#k2',20.3,24.2,-1],['#k4',29.8,32.9,1],['#k5',36.5,40.9,-1],['#k3',41.6,43.3,0]].forEach(([id,a,b,dir])=>{const e=$(id);const p=pr(t,a,.4),o=Math.min(p,1-pr(t,b,.25));e.style.opacity=o;e.style.transform=dir?`translateX(${dir*(1-back(p))*140}px)`:`scale(${.7+.3*back(p)})`});
+  let i=0;while(i<CUR.length-2&&t>CUR[i+1][0])i++;const A=CUR[i],B=CUR[i+1];const p=eio(pr(t,A[0],B[0]-A[0]));const a=pt(A[1]),b=pt(B[1]);const x=a[0]+(b[0]-a[0])*p,y=a[1]+(b[1]-a[1])*p;
+  const c=$('#cur');c.style.transform=`translate(${x}px,${y}px)`;c.style.opacity=Math.min(pr(t,19.0,.3),1-pr(t,43.0,.4));
+  let rp=0,ro=0;[20.1,22.1,26.2,29.3,30.6,31.8,36.4,41.4].forEach(k=>{const q=pr(t,k,.45);if(q>0&&q<1){rp=q;ro=1-q}});const r=$('#ring');r.style.opacity=ro;r.style.transform=`translate(${x-26}px,${y-26}px) scale(${.4+rp})`;
+  // pdf to exam
+  {const pf=$('#pdff'),dz=$('#dropz'),dp=pr(t,47.9,.6),inn=eio(pr(t,49.05,.6)),go=pr(t,50.45,.35),land=t>=49.6,up=pr(t,49.65,.7);
+   dz.style.opacity=Math.min(eo(pr(t,48.65,.4)),1-go);dz.style.borderColor=land?'#6fb1ff':'';dz.style.borderStyle=land?'solid':'';dz.style.background=land?'#2f7ee022':'';dz.style.transform=`scale(${(.9+.1*back(pr(t,48.65,.5)))*(1+.03*Math.sin(Math.PI*pr(t,49.6,.3)))})`;
+   $('#dztx').textContent=up>=1?'40 questions found':land?'Reading the PDF':'Drop your PDF here';$('#dzsm').style.opacity=land?0:1;$('#upb').style.opacity=land?1:0;$('#upu').style.width=(eio(up)*100)+'%';
+   pf.style.opacity=Math.min(cl(dp*2),1-go);pf.style.transform=`translateY(${(1-back(dp))*-260-55*inn}px) rotate(${(1-back(dp))*-10}deg) scale(${1-.44*inn-go*.2})`}
+  const xu=$('#exui'),xp=eo(pr(t,50.6,.5));xu.style.opacity=Math.min(xp,1-pr(t,53.1,.3)*.75);xu.style.transform=`scale(${.86+.14*xp})`;
+  const sel=$('#exsel');const on=t>=51.7;sel.style.borderColor=on?'#1a5fb4':'';sel.style.background=on?'#e7f0fc':'';sel.querySelector('kbd').style.background=on?'#1a5fb4':'';sel.querySelector('kbd').style.color=on?'#fff':'';
+  const done=Math.floor(pr(t,51.2,1.8)*7);[...$('#exg').children].forEach((u,k)=>{const f=k<done;u.style.background=f?'#e7f0fc':'';u.style.color=f?'#1a5fb4':'';u.style.borderColor=f?'transparent':''});
+  const left=3600-Math.round(pr(t,50.8,2.6)*2380);$('#extm').textContent=Math.floor(left/60)+':'+('0'+left%60).slice(-2);
+  const sp=pr(t,53,.5),sv=eo(pr(t,53.2,1.0))*78;const sc=$('#scorec');sc.style.opacity=cl(sp*1.5);sc.style.transform=`scale(${.7+.3*back(sp)})`;$('#ringv').style.background=`conic-gradient(#1a5fb4 ${sv}%,#d9e2ee 0)`;$('#ringn').textContent=Math.round(sv)+'%';
+  [0,1,2].forEach(i=>{const e=$('#sk'+i),p=pr(t,60.9+i*.35,.25);e.style.opacity=cl(p*1.5);e.style.transform=`scale(${.4+.6*back(p)})`});{const pp=eo(pr(t,60.9,1.3));$('#spbar').style.width=(60*pp)+'%';$('#sppct').textContent=Math.round(60*pp)+'%'}
+  // second chance
+  {const p=eo(pr(t,55.3,.5));const c=$('#sc2');c.style.transform=`translateY(${(1-p)*120}px) scale(${.9+.1*p})`;c.style.opacity=p;
+   const B=$('#scB'),C=$('#scC'),fb=$('#scfb');B.style.borderColor='#dc2626';B.style.background='#fdecec';B.style.opacity=.6;
+   const pk=t>=57.2,ok=t>=57.8;C.style.borderColor=ok?'#16a34a':pk?'#1a5fb4':'';C.style.background=ok?'#dcf5e4':pk?'#e7f0fc':'';C.querySelector('kbd').style.background=ok?'#16a34a':pk?'#1a5fb4':'';C.querySelector('kbd').style.color=pk?'#fff':'';C.style.transform=`scale(${1+.05*Math.sin(Math.PI*pr(t,57.8,.35))})`;
+   fb.textContent=ok?'Got it on the second try.':'Second chance. B was not it. Pick again.';fb.style.borderLeftColor=ok?'#16a34a':'#d97706';fb.style.background=ok?'#dcf5e4':'#fbecd3';fb.style.color=ok?'#14532d':'#7a4a05';}
+
+  // anki scenes
+  {const sp=$('#ansp'),a=eo(pr(t,80.5,.6));sp.style.opacity=a;sp.style.transform=`translateY(${(1-a)*40}px)`;
+   const ic=$('#anic');ic.className='an-ic'+(t>=81.6&&t<85.4?' on':'');$('#anok').style.opacity=cl(pr(t,85.8,.3));
+   const TX='the migrating pain';$('#antyp').textContent=TX.slice(0,Math.round(TX.length*pr(t,82.4,1.3)));$('#ancar').style.opacity=Math.floor(t*2.5)%2?1:0;
+   const mk=$('#anmk');const pz=pr(t,84.6,.3);mk.style.transform=`scale(${1-.06*Math.sin(Math.PI*pz)})`;mk.style.filter=t>=84.6&&t<85?'brightness(1.25)':'';
+   const aw=$('#anaw'),w=eo(pr(t,85.1,.6));aw.style.opacity=w;aw.style.transform=`translateX(${(1-w)*120}px)`;$('#ancnt').textContent=t>=85.9?'13':'12';
+   const rv=t>=87.3;$('#ancz').innerHTML=rv?'acute appendicitis':'<span class="bl">[...]</span>';$('#anx').style.display=rv?'block':'none';$('#ansrc').style.opacity=cl(pr(t,85.6,.5))}
+  {const io=$('#anio'),a=eo(pr(t,90.6,.6)),out=pr(t,96.4,.4);io.style.opacity=Math.min(a,1-out);io.style.transform=`translateY(${(1-a)*40}px) scale(${1-.06*out})`;
+   const HT='cecum, appendix and two colon labels';$('#anhide').textContent=HT.slice(0,Math.round(HT.length*pr(t,91.3,1.3)));
+   const bt=$('#anbox');bt.style.filter=t>=92.8&&t<93.1?'brightness(1.3)':'';bt.style.transform=`scale(${1-.06*Math.sin(Math.PI*pr(t,92.8,.3))})`;
+   ['#eb1','#eb2','#eb3','#eb4'].forEach((id,i)=>{const e=$(id),p=pr(t,93.2+i*.45,.4);e.style.opacity=cl(p*1.5);e.style.transform=`scale(${.6+.4*back(p)})`;e.className='ob'+(p<1?' drw':'')});
+   const ad=$('#anadd');ad.style.opacity=cl(pr(t,95.1,.3));ad.style.transform=`scale(${1-.06*Math.sin(Math.PI*pr(t,95.9,.3))})`;
+   const bg=$('#anbig'),b=eio(pr(t,96.5,.7));bg.style.opacity=b;bg.style.transform=`scale(${.85+.15*b})`;
+   // review: card 1 asks box 2, card 2 asks box 3
+   const c2=t>=100.8,act=c2?2:1,shown=(t>=98.6&&t<100.8)||t>=102.6;
+   ['#kb1','#kb2','#kb3','#kb4'].forEach((id,i)=>{const e=$(id);const isA=i===act;e.className='ob'+(isA?' act':'');e.style.opacity=isA&&shown?0:1;e.style.transform=isA&&!shown?`scale(${1+.03*Math.sin(t*5)})`:''});
+   $('#anfront').style.display=shown?'none':'flex';$('#anback').style.display=shown?'flex':'none';
+   $('#anshow').style.transform=`scale(${1-.06*Math.sin(Math.PI*pr(t,98.3,.3))})`;$('#angood').style.background=t>=100.4&&t<100.8?'#dcf5e4':'';
+   const rc=e=>{const q=e.getBoundingClientRect();if(q.width)e._r=q;return e._r||q};const sh=rc($('#anshow')),gd=rc($('#angood')),bx=$('#anbox').getBoundingClientRect(),dd=$('#anadd').getBoundingClientRect(),r=$('#anio').parentNode.getBoundingClientRect();
+   const K=[[91,[880,700]],[92.4,[bx.left+bx.width*.5,bx.top+bx.height*.6]],[93,[bx.left+bx.width*.5,bx.top+bx.height*.6]],[95.4,[dd.left+dd.width*.5,dd.top+dd.height*.6]],[96.2,[dd.left+dd.width*.5,dd.top+dd.height*.6]],[97.4,[sh.left+sh.width*.5+30,sh.top+sh.height+60]],[98.2,[sh.left+sh.width*.5,sh.top+sh.height*.6]],[99.6,[sh.left+sh.width*.5,sh.top+sh.height*.6]],[100.3,[gd.left+gd.width*.5,gd.top+gd.height*.6]],[100.9,[gd.left+gd.width*.5,gd.top+gd.height*.6]],[102.2,[sh.left+sh.width*.5,sh.top+sh.height*.6]],[104,[sh.left+sh.width*.5,sh.top+sh.height*.6]]];
+   let i=0;while(i<K.length-2&&t>K[i+1][0])i++;const A=K[i],B=K[i+1],u=eio(pr(t,A[0],B[0]-A[0]));const x=A[1][0]+(B[1][0]-A[1][0])*u-r.left,y=A[1][1]+(B[1][1]-A[1][1])*u-r.top;
+   const c=$('#cur2');c.style.opacity=Math.min(pr(t,91.2,.3),1-pr(t,103.4,.4));const press=[92.8,95.9,98.3,100.45,102.3].some(k=>t>=k&&t<k+.25)?.82:1;c.style.transform=`translate(${x}px,${y}px) scale(${press})`;
+   if(t>=102.3&&t<102.6)$('#anshow').style.transform='scale(.94)';}
+  $('.grid').style.backgroundPosition=`${t*9}px ${t*6}px`;
+  $('#fade').style.opacity=Math.max(1-pr(T,0,.35),(t>=66&&t<79)?pr(t,70.871,.7):0);
+}
+window.seek=seek;seek(0);
+</script></body></html>
