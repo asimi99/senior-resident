@@ -123,7 +123,7 @@ function uploadHTML(){
       + '<div class="row"><button type="button" class="btn" data-act="grab">'+IC.read+'Read the question on screen</button></div>'
       + (statusMsg?'<p class="muted sm" id="status">'+esc(statusMsg)+'</p>':'') + '</section>';
   }
-  h += '<section class="panel"><h2>'+(EMBED?'Or add one yourself':'Add a question')+'</h2>' + levelHTML();
+  h += '<section class="panel"><h2>'+(EMBED?'Or add one yourself':'Add a question')+'</h2>' ;
   h += '<label class="drop" id="drop"><strong>Drop screenshots here, or choose files</strong><span class="muted sm">Paste works too. Any question bank, PDF page or textbook.</span>'
     + '<input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple></label>';
   if (up.files.length){
