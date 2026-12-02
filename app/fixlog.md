@@ -17,6 +17,7 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-02 | Last question missing when the questions PDF ends one page short | The page is not in the file | Known limit. The exam shows "Missing question N". Take it from the answers PDF |
 | 2026-12-02 | The second question of an item set got no answer | Its stem opens with the shared instruction line, so the answer's opening words did not match and the answer was sent to another question that opens with the same words | The numbered question wins when its stem holds those words anywhere. Another question is used only when exactly one matches (`applyAnswers`) |
 | 2026-12-02 | Some questions carried another question's answer and explanation | When an answer's opening words did not match the numbered question, it was given to any question that opens with the same six words. Common openings ("A 2-year-old girl is brought to") match several | Same fix as the item-set row. A fresh read of an answers file now replaces what an older read left, so re-dropping the answers PDF repairs an exam |
+| 2026-12-02 | Reading stopped forever on "Double-checking ... 3 of 3 pages" and the queue behind it never ran | A page request that never came back had no time limit | Each page request is dropped after 2 minutes and tried again. Saving figures is capped too (`visionRead`, `exLimit`) |
 
 ## Coach
 

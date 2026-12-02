@@ -186,6 +186,7 @@ var READ_A = 'This image is one page from the answer key or answer explanations 
   + '{"n":12,"of":50,"ans":"C","start":"first eight words of the question if it is shown","ex":"...","opts":{"A":"...","B":"..."}}\n'
   + 'RULES\n- "n" is the item number printed beside the question on this page, as in "24. A 27-year-old woman...": use 24. The header ("Item 23 of 50") can lag one item behind, so the number beside the question wins whenever the two differ. Use the header only when nothing is printed beside the question. 0 if neither is shown.\n- "of" is the total from that header, or 0.\n- "ans" is the letter stated as correct, for example in "Correct Answer: C", or the choice highlighted as correct. A red X or a filled bubble marks the test-taker\'s own pick: ignore it. Empty if the page does not say.\n- "ex": in 2 to 4 plain sentences, why the correct answer is right, based only on the explanation printed on the page. Empty if this page gives none.\n- "opts": for each other choice this page explains, one short sentence on why it is wrong. Leave out choices it does not explain.\n- A page may only continue the explanation of an item from the page before. Still output its object with the item number and whatever this page adds.\n- Canadian spelling. No em dashes or semicolons. Do not add medical facts that are not on the page.';
 var EX_TIER = 'quick';
+function exLimit(ms, p){ return Promise.race([p, new Promise(function(r){ setTimeout(r, ms); })]); }
 async function visionRead(buf, prompt, label, only){
   var lib = await pdfjs(), doc = await lib.getDocument({ data:buf }).promise, n = Math.min(doc.numPages, 240), starts = [], res = [], done = 0, next = 0, stop = null, failed = [];
   if (only) only.forEach(function(p){ if (p >= 1 && p <= n) starts.push(p); }); else for (var p = 1; p <= n; p++) starts.push(p);
@@ -197,7 +198,9 @@ async function visionRead(buf, prompt, label, only){
     var pb = await pageBlob(doc, p); if (!pb) return [];
     for (var t = 0; t < tries && !stop; t++){
       try {
-        var r = await sample(prompt, { modelTier:EX_TIER, images:[pb.blob], feat:prompt === READ_A ? 'exam_answers' : 'exam_read' }), a = jsonLines(r.text);
+        var ac = new AbortController(), tm = setTimeout(function(){ ac.abort(); }, 120000), r;   // a page request that never comes back is dropped and tried again
+        try { r = await sample(prompt, { modelTier:EX_TIER, images:[pb.blob], feat:prompt === READ_A ? 'exam_answers' : 'exam_read', signal:ac.signal }); } finally { clearTimeout(tm); }
+        var a = jsonLines(r.text);
         if (a.length || /^\s*(none|\[\s*\])?\s*$/i.test(r.text)){
           a.forEach(function(o){ o.page = p; if (Array.isArray(o.fig) && o.fig.length === 4){ var b = pb.box, f = o.fig.map(Number); o.fig = [b[0] + f[0] * (b[2] - b[0]), b[1] + f[1] * (b[3] - b[1]), b[0] + f[2] * (b[2] - b[0]), b[1] + f[3] * (b[3] - b[1])].map(function(v){ return Math.round(v * 1000) / 1000; }); } });
           return a;
@@ -437,7 +440,7 @@ async function exRefill(e){
     var add = vqFrom(r.items.filter(function(o){ return !o.cont && miss.indexOf(Math.round(+o.n)) >= 0; }), []).filter(function(q){ return q.stem.length >= 20 && q.opts.length >= 2; });
     add.forEach(function(q){ q.opts.sort(function(a, b){ return a.k < b.k ? -1 : 1; }); if (!e.qs.some(function(x){ return x.n === q.n; })) e.qs.push(q); });
     e.qs.sort(function(x, y){ return x.n - y.n; }); e.missing = vqMissing(e.qs, e.expect || 0);
-    try { await cropFigs(buf.slice(0), add); } catch(x){}
+    try { await exLimit(60000, cropFigs(buf.slice(0), add)); } catch(x){}
     saveExams(); EX.msg = e.missing.length ? 'Still missing ' + e.missing.join(', ') + '. Those pages may be cut off in the PDF.' : '';
   } catch(err){ EX.msg = err && err.code === 'nofile' ? 'The PDF is not saved on this device. Add it again from the computer you used.' : 'That did not work. Try again in a minute.'; }
   EX.busy = ''; renderStage();
@@ -503,7 +506,7 @@ async function examFromPdf(file, quiet){
     if (qs.length < 3 && chars >= d.pages * 250){ var tq = parseQuestions(d.lines); if (tq.length < 3) tq = await aiParse(d.lines); if (tq.length > qs.length){ qs = tq; viaScan = false; } }
     if (qs.length < 1 && capped){ EX.busy = ''; EX.msg = 'This account has converted its ' + EX_CAP + ' scanned exams for the beta. Text PDFs still work.'; renderStage(); return null; }
     if (qs.length < 1){ EX.busy = ''; EX.msg = scan ? 'The scanned pages could not be read just now. Try this PDF again in a minute.' : 'No multiple-choice questions were found in this PDF.'; renderStage(); return; }
-    if (viaScan){ exBump(); EX.msg = 'Saving the figures'; try { await cropFigs(keep, qs); } catch(e){} }
+    if (viaScan){ exBump(); EX.msg = 'Saving the figures'; try { await exLimit(240000, cropFigs(keep, qs)); } catch(e){} }
     var locked = 0, cap = (window.CFG && CFG.TRIAL_EXAM_QS) || 10;
     if (plan.trial && qs.length > cap){ locked = qs.length - cap; qs = qs.slice(0, cap); }   // a trial shows how it works without converting the whole PDF
     var e = { id:'x' + Date.now().toString(36), locked:locked, title:exClean(file.name).slice(0, 70), ts:Date.now(), pages:d.pages, qs:qs, expect:(typeof vExp !== 'undefined' && vExp) || 0, missing:(typeof vMiss !== 'undefined' && vMiss) || [], key:qs.some(function(q){ return q.ans; }) ? 'pdf' : '', attempts:[] };
