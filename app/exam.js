@@ -671,10 +671,11 @@ function nbHTML(e, rv){
   var h = '<div class="nbx' + (pane ? ' haspane' : '') + '" role="application" aria-label="Exam">'
     + '<div class="nb-head"><div><div>Item ' + (i + 1) + ' of ' + N + '</div>' + (rv ? (flags[q.n] ? '<span class="nb-mk">Marked</span>' : '') : '<label><input type="checkbox" data-ex="flag"' + (flags[q.n] ? ' checked' : '') + '> Mark</label>') + '</div>'
     + '<div class="ttl"><b>' + esc(e.title) + '</b><span>' + (rv ? 'Review' : inc ? 'All incorrects' : r.mode === 'timed' ? 'Timed' : 'Tutor') + '</span></div>'
-    + '<div class="r"><div class="nb-timer' + (!rv && r.limit && r.limit - (Date.now() - r.start) / 1000 < 300 ? ' low' : '') + '" id="exTimer">' + timer + '</div>' + (!rv && r.limit ? '<div class="nb-tl">Time remaining</div>' : '') + '</div></div>'
-    + '<div class="nb-body"><nav class="nb-nav" aria-label="Questions">' + nav + '</nav><div class="nb-q" id="nbQ">' + body + '</div>' + (pane ? '<aside class="nb-rp">' + pane + '</aside>' : '') + '</div>'
+    + '<div class="r"><div class="nb-tr">' + (!rv && !inc ? '<button type="button" class="nb-gear" data-ex="gear" aria-label="Exam settings" aria-expanded="' + !!EX.gear + '"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>' : '') + '<div class="nb-timer' + (!rv && r.limit && r.limit - (Date.now() - r.start) / 1000 < 300 ? ' low' : '') + '" id="exTimer">' + timer + '</div></div>' + (!rv && r.limit ? '<div class="nb-tl">Time remaining</div>' : '') + '</div></div>'
+    + (!rv && !inc && EX.gear ? '<div class="nb-menu" role="menu"><b>Mode</b><div class="nb-seg"><button type="button" data-ex="tmode" data-m="timed" aria-pressed="' + (r.mode === 'timed') + '">Timed</button><button type="button" data-ex="tmode" data-m="tutor" aria-pressed="' + (r.mode === 'tutor') + '">Tutor</button></div><p>' + (r.mode === 'tutor' ? 'Each answer is checked when you submit it.' : 'Answers are checked when you end the exam.') + '</p><b>Time</b><button type="button" class="nb-mi" data-ex="treset">Reset the clock</button>' + (r.limit ? '<button type="button" class="nb-mi" data-ex="tadd">Add 5 minutes</button>' : '') + '</div>' : '')
+    + '<div class="nb-body"><nav class="nb-nav" aria-label="Questions">' + nav + '</nav><div class="nb-q" id="nbQ">' + body + '</div>' + (pane ? '<aside class="nb-rp">' + pane + '</aside>' : '') + (EX.labs ? '<aside class="nb-labs" aria-label="Laboratory values"><div class="nb-labh"><b>Lab Values</b><button type="button" class="nb-labx" data-ex="labs" aria-label="Close lab values">&#10005;</button></div><div class="nb-labwrap">' + (window.NB_LABS || '') + '</div></aside>' : '') + '</div>'
     + '<div class="nb-foot"><button type="button" class="nb-fb" data-ex="' + (rv ? 'revprev' : 'prev') + '"' + (i === 0 ? ' disabled' : '') + '>&#9664; Previous</button><button type="button" class="nb-fb" data-ex="' + (rv ? 'revnext' : 'next') + '"' + (i === N - 1 ? ' disabled' : '') + '>Next &#9654;</button><span class="sp"></span>'
-    + '<button type="button" class="nb-fb" data-ex="labs">Lab Values</button>'
+    + '<button type="button" class="nb-fb' + (EX.labs ? ' on' : '') + '" data-ex="labs" aria-pressed="' + !!EX.labs + '">Lab Values</button>'
     + (rv ? '<button type="button" class="nb-fb" data-ex="toresults">Score</button><button type="button" class="nb-fb" data-ex="home">Exit</button>'
           : '<button type="button" class="nb-fb" data-ex="revmodal">Review</button>' + (inc ? '' : '<button type="button" class="nb-fb" data-ex="pause">Pause</button>') + '<button type="button" class="nb-fb" data-ex="endask">' + (inc ? 'Stop for now' : 'End Exam') + '</button>')
     + '</div></div>';
@@ -736,12 +737,13 @@ stage.addEventListener('contextmenu', function(ev){
   var o = ev.target.closest('[data-ex="pick"]'); if (!o || view !== 'exam' || !EX.run) return;
   ev.preventDefault(); var kp = nbKeep(), e = exGet(), q = e.qs[EX.run.i], c = EX.run.cross[q.n] = EX.run.cross[q.n] || {}; c[o.dataset.k] = !c[o.dataset.k]; renderStage(); nbRestore(kp);
 });
-function nbKeep(){ var qn = document.getElementById('nbQ'); return { i:EX.run ? EX.run.i : EX.rev, t:qn ? qn.scrollTop : 0, s:EX.screen }; }
-function nbRestore(k){ var qn = document.getElementById('nbQ'); if (qn && k.s === EX.screen && k.i === (EX.run ? EX.run.i : EX.rev)) qn.scrollTop = k.t; }
+function nbKeep(){ var qn = document.getElementById('nbQ'), lw = document.querySelector('.nb-labs .nb-labwrap'); return { i:EX.run ? EX.run.i : EX.rev, t:qn ? qn.scrollTop : 0, s:EX.screen, lab:lw ? lw.scrollTop : 0 }; }
+function nbRestore(k){ var lw = document.querySelector('.nb-labs .nb-labwrap'); if (lw && k.lab) lw.scrollTop = k.lab; var qn = document.getElementById('nbQ'); if (qn && k.s === EX.screen && k.i === (EX.run ? EX.run.i : EX.rev)) qn.scrollTop = k.t; }
 stage.addEventListener('click', function(ev){
   var el = ev.target.closest('[data-ex]'); if (!el || view !== 'exam') return;
   var act = el.dataset.ex, e = exGet(), r = EX.run;
   var keep = nbKeep();
+  if (act !== 'gear' && act !== 'tmode' && act !== 'treset' && act !== 'tadd') EX.gear = false;
   if (act === 'open'){ EX.id = el.dataset.id; if (EX.id === 'inc') incBuild(); EX.screen = exGet() && exGet().attempts.length ? 'results' : 'start'; EX.rev = -1; EX.msg = ''; }
   else if (act === 'del'){ exams = exams.filter(function(x){ return x.id !== el.dataset.id; }); saveExams(); idbDel(el.dataset.id); }
   else if (act === 'home'){ EX.screen = 'home'; EX.msg = ''; }
@@ -750,7 +752,11 @@ stage.addEventListener('click', function(ev){
   else if (act === 'resume'){ exStart(true); return; }
   else if (act === 'qclear'){ EX.done = null; }
   else if (act === 'refill'){ exRefill(e); return; }
-  else if (act === 'labs'){ nbLabs(); return; }
+  else if (act === 'labs'){ var lw = document.querySelector('.nb-labs .nb-labwrap'); EX.labScroll = lw ? lw.scrollTop : (EX.labScroll || 0); EX.labs = !EX.labs; }
+  else if (act === 'gear'){ EX.gear = !EX.gear; }
+  else if (act === 'treset' && r){ var keepI = r.i; r.start = Date.now(); r.asked = false; EX.gear = false; exSnap(); }
+  else if (act === 'tadd' && r && r.limit){ r.limit += 300; r.extra = (r.extra || 0) + 5; r.asked = false; EX.gear = false; exSnap(); }
+  else if (act === 'tmode' && r && r.mode !== 'inc'){ var md2 = el.dataset.m === 'tutor' ? 'tutor' : 'timed'; if (md2 !== r.mode){ r.mode = md2; EX.mode = md2; r.limit = md2 === 'timed' ? e.qs.length * 90 + (r.extra || 0) * 60 : 0; r.asked = false; exSnap(); } EX.gear = false; }
   else if (act === 'toresults'){ EX.screen = 'results'; EX.rev = -1; }
   else if ((act === 'revnext' || act === 'revprev') && e){ EX.rev = Math.max(0, Math.min(e.qs.length - 1, EX.rev + (act === 'revnext' ? 1 : -1))); EX.pick2 = ''; }
   else if (!r && e && e.attempts[0] && (act === 'pick' || act === 'sccheck' || act === 'scskip' || act === 'scnext' || act === 'sccoach')){
