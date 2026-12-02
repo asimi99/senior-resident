@@ -152,41 +152,65 @@ async function pageBlob(doc, p, w){
   var blob = await new Promise(function(res){ o.toBlob(function(b){ res(b); }, 'image/jpeg', 0.85); });
   return { blob:blob, box:[x0 / W, y0 / H, x1 / W, y1 / H] };
 }
+/* a PDF made of page pictures (a scan, or screenshots) often carries a hidden text layer from the scanner.
+   That layer is unreliable, so such pages are read as pictures. */
+async function pdfIsPictures(buf){
+  try {
+    var lib = await pdfjs(), doc = await lib.getDocument({ data:buf }).promise, n = doc.numPages, hit = 0, seen = 0, step = Math.max(1, Math.floor(n / 6));
+    var ops = lib.OPS || {}, imgOps = [ops.paintImageXObject, ops.paintJpegXObject, ops.paintInlineImageXObject, ops.paintImageXObjectRepeat].filter(function(x){ return x != null; });
+    for (var p = 1; p <= n && seen < 6; p += step){
+      var page = await doc.getPage(p), ol = await page.getOperatorList(), vp = page.getViewport({ scale:1 }), big = false, ctm = [1,0,0,1,0,0], stack = [];
+      for (var i = 0; i < ol.fnArray.length && !big; i++){
+        var f = ol.fnArray[i], a = ol.argsArray[i];
+        if (f === ops.save) stack.push(ctm.slice());
+        else if (f === ops.restore) ctm = stack.pop() || [1,0,0,1,0,0];
+        else if (f === ops.transform && a) ctm = [ctm[0]*a[0] + ctm[2]*a[1], ctm[1]*a[0] + ctm[3]*a[1], ctm[0]*a[2] + ctm[2]*a[3], ctm[1]*a[2] + ctm[3]*a[3], ctm[0]*a[4] + ctm[2]*a[5] + ctm[4], ctm[1]*a[4] + ctm[3]*a[5] + ctm[5]];
+        else if (imgOps.indexOf(f) >= 0){ var w = Math.abs(ctm[0]) + Math.abs(ctm[2]), h = Math.abs(ctm[1]) + Math.abs(ctm[3]); if (w * h >= 0.45 * vp.width * vp.height) big = true; }
+      }
+      seen++; if (big) hit++;
+    }
+    return seen > 0 && hit >= Math.ceil(seen * 0.7);
+  } catch(e){ return false; }
+}
 function jsonLines(text){ var out = []; String(text || '').split('\n').forEach(function(l){ l = l.trim().replace(/,$/, ''); if (l.charAt(0) !== '{') return; try { out.push(JSON.parse(l)); } catch(e){} }); return out; }
 function optList(arr){
   return (arr || []).map(function(t, j){ var m = String(t).match(/^\(?([A-T])\s*[.):]\s*([\s\S]*)$/); return { k:m ? m[1] : String.fromCharCode(65 + j), t:(m ? m[2] : String(t)).trim() }; })
     .filter(function(o, j, a){ return o.t && a.findIndex(function(x){ return x.k === o.k; }) === j; });
 }
-var READ_Q = 'These images are consecutive pages, in order, from a scan of a multiple-choice exam. Type out every question exactly as printed. Output JSON Lines only, one object per question, no other text:\n'
+var READ_Q = 'This image is one page from a scan of a multiple-choice exam. Type out every question on it exactly as printed. Output JSON Lines only, one object per question, no other text:\n'
   + '{"p":1,"n":12,"stem":"...","opts":["A. ...","B. ..."],"fig":null,"cont":false}\n'
-  + 'RULES\n- "p" is which image the question starts on (1 for the first image).\n- "n" is the printed item number, or 0 if none is printed. Exam screenshots show it in the header as "Item 12 of 50": use 12.\n- "of" is the total from that header (50 in "Item 12 of 50"), or 0 if not shown.\n- Every question that starts on these pages must be in the output. Pages often hold two questions: output both.\n- "stem" is the full question word for word, including the final question sentence. Keep every number and unit exactly. Put each lab value, vital sign list item or table row on its own line with \\n, and separate table columns with " | ". Write subscripts and superscripts in plain text (PCO2, HCO3-, mm3).\n- "opts" has EVERY answer choice with its letter, however many there are. Some questions have 10 to 20 choices lettered A to T, sometimes in two columns: read down each column. Never drop, merge or reorder choices. If the choices are a table, write each row as one choice with columns separated by " | ", and add the column headings as the last line of the stem.\n- "fig": if the question has a photo, x-ray, ECG, graph or drawing, give its box as fractions of the page [left, top, right, bottom], for example [0.1,0.35,0.9,0.7]. Otherwise null.\n- "cont": true only when a page continues the question from the page before (the rest of its stem or its choices). Then give only the continued part.\n- The scan may be a screenshot of someone sitting the exam. Ignore the exam header bar, timer, dates, page labels, a filled-in answer bubble, crossed-out choices, highlighting and handwritten notes. Type crossed-out choices as normal text. Never say which choice was selected.\n- Do not answer, explain or correct anything. Skip pages with no question.';
-var READ_A = 'These images are consecutive pages, in order, from the answer key or answer explanations of a multiple-choice exam. For every question shown, output JSON Lines only, one object per question, no other text:\n'
-  + '{"n":12,"ans":"C","start":"first eight words of the question if it is shown","ex":"...","opts":{"A":"...","B":"..."}}\n'
-  + 'RULES\n- "n" is the printed item number, or 0 if none.\n- "ans" is the letter marked or stated as correct. Empty if you cannot tell.\n- "ex": in 2 to 4 plain sentences, why the correct answer is right, based only on the explanation printed on the page. Empty if the page gives none.\n- "opts": for each other choice the page explains, one short sentence on why it is wrong. Leave out choices it does not explain.\n- Canadian spelling. No em dashes or semicolons. Do not add medical facts that are not on the page.';
+  + 'RULES\n- "p" is always 1.\n- "n" is the printed item number, or 0 if none is printed. Exam screenshots show it in the header as "Item 12 of 50": use 12.\n- "of" is the total from that header (50 in "Item 12 of 50"), or 0 if not shown.\n- Every question on the page must be in the output. A page can hold two or more questions: output each one.\n- "stem" is the full question word for word, including the final question sentence. Keep every number and unit exactly. Put each lab value, vital sign list item or table row on its own line with \\n, and separate table columns with " | ". Write subscripts and superscripts in plain text (PCO2, HCO3-, mm3).\n- "opts" has EVERY answer choice with its letter, however many there are. Some questions have 10 to 20 choices lettered A to T, sometimes in two columns: read down each column. Never drop, merge or reorder choices. If the choices are a table, write each row as one choice with columns separated by " | ", and add the column headings as the last line of the stem.\n- "fig": if the question has a photo, x-ray, ECG, graph or drawing, give its box as fractions of the page [left, top, right, bottom], for example [0.1,0.35,0.9,0.7]. Otherwise null.\n- "cont": true only when a page continues the question from the page before (the rest of its stem or its choices). Then give only the continued part.\n- The scan may be a screenshot of someone sitting the exam. Ignore the exam header bar, timer, dates, page labels, a filled-in answer bubble, crossed-out choices, highlighting and handwritten notes. Type crossed-out choices as normal text. Never say which choice was selected.\n- Do not answer, explain or correct anything. If the page has no question, output nothing.';
+var READ_A = 'This image is one page from the answer key or answer explanations of a multiple-choice exam. For each question on the page, output JSON Lines only, one object per question, no other text:\n'
+  + '{"n":12,"of":50,"ans":"C","start":"first eight words of the question if it is shown","ex":"...","opts":{"A":"...","B":"..."}}\n'
+  + 'RULES\n- "n" is the printed item number. Exam screenshots show it in the header as "Item 12 of 50": use 12. 0 if none is printed.\n- "of" is the total from that header, or 0.\n- "ans" is the letter stated as correct, for example in "Correct Answer: C", or the choice highlighted as correct. A red X or a filled bubble marks the test-taker\'s own pick: ignore it. Empty if the page does not say.\n- "ex": in 2 to 4 plain sentences, why the correct answer is right, based only on the explanation printed on the page. Empty if this page gives none.\n- "opts": for each other choice this page explains, one short sentence on why it is wrong. Leave out choices it does not explain.\n- A page may only continue the explanation of an item from the page before. Still output its object with the item number and whatever this page adds.\n- Canadian spelling. No em dashes or semicolons. Do not add medical facts that are not on the page.';
+var EX_TIER = 'quick';
 async function visionRead(buf, prompt, label, only){
-  var lib = await pdfjs(), doc = await lib.getDocument({ data:buf }).promise, n = Math.min(doc.numPages, 240), starts = [], res = [], fails = 0, done = 0, next = 0, stop = null, per = (only || prompt === READ_Q) ? 1 : 4;
-  if (only) only.forEach(function(p){ if (p >= 1 && p <= n) starts.push(p); }); else for (var p = 1; p <= n; p += per) starts.push(p);
-  var show = function(){ EX.msg = label + ', ' + (only ? done + ' of ' + starts.length : Math.min(n, done * per) + ' of ' + n) + ' pages'; var el = document.getElementById('exMsg'); if (el) el.textContent = EX.msg; };
+  var lib = await pdfjs(), doc = await lib.getDocument({ data:buf }).promise, n = Math.min(doc.numPages, 240), starts = [], res = [], done = 0, next = 0, stop = null, failed = [];
+  if (only) only.forEach(function(p){ if (p >= 1 && p <= n) starts.push(p); }); else for (var p = 1; p <= n; p++) starts.push(p);
+  var show = function(){ EX.msg = label + ', ' + done + ' of ' + starts.length + ' pages'; var el = document.getElementById('exMsg'); if (el) el.textContent = EX.msg; };
+  var nap = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
   show();
-  async function one(i){
-    var p = starts[i], pgs = [];
-    for (var k = p; k < p + per && k <= n; k++){ var pb = await pageBlob(doc, k); if (pb){ pb.p = k; pgs.push(pb); } }
-    if (!pgs.length) return [];
-    var blobs = pgs.map(function(x){ return x.blob; }), got = null;
-    for (var t = 0; t < 3 && !got && !stop; t++){
-      try { var r = await sample(prompt, { modelTier:'quick', images:blobs, feat:prompt === READ_A ? 'exam_answers' : 'exam_read' }); var a = jsonLines(r.text); if (a.length) got = a; }
-      catch(e){ if (e && e.code === 'rate_limited'){ stop = e; break; } }
+  /* one page per call: a page that fails is retried with a pause, and again at the end */
+  async function one(p, tries){
+    var pb = await pageBlob(doc, p); if (!pb) return [];
+    for (var t = 0; t < tries && !stop; t++){
+      try {
+        var r = await sample(prompt, { modelTier:EX_TIER, images:[pb.blob], feat:prompt === READ_A ? 'exam_answers' : 'exam_read' }), a = jsonLines(r.text);
+        if (a.length || /^\s*(none|\[\s*\])?\s*$/i.test(r.text)){
+          a.forEach(function(o){ o.page = p; if (Array.isArray(o.fig) && o.fig.length === 4){ var b = pb.box, f = o.fig.map(Number); o.fig = [b[0] + f[0] * (b[2] - b[0]), b[1] + f[1] * (b[3] - b[1]), b[0] + f[2] * (b[2] - b[0]), b[1] + f[3] * (b[3] - b[1])].map(function(v){ return Math.round(v * 1000) / 1000; }); } });
+          return a;
+        }
+      } catch(e){ if (e && (e.code === 'rate_limited' || e.code === 'session_expired' || e.code === 'pro_only')){ stop = e; break; } }
+      await nap(1500 + t * 4000);
     }
-    if (!got){ fails++; return []; }
-    got.forEach(function(o){ var pg = pgs[Math.max(1, Math.min(pgs.length, +o.p || 1)) - 1]; o.page = pg.p; if (Array.isArray(o.fig) && o.fig.length === 4){ var b = pg.box, f = o.fig.map(Number); o.fig = [b[0] + f[0] * (b[2] - b[0]), b[1] + f[1] * (b[3] - b[1]), b[0] + f[2] * (b[2] - b[0]), b[1] + f[3] * (b[3] - b[1])].map(function(v){ return Math.round(v * 1000) / 1000; }); } });
-    return got;
+    return null;
   }
-  /* three batches at a time, results kept in page order */
-  async function worker(){ while (next < starts.length && !stop){ var i = next++; res[i] = await one(i); done++; show(); } }
-  await Promise.all(per === 1 ? [worker(), worker(), worker(), worker(), worker()] : [worker(), worker(), worker()]);
+  async function worker(){ while (next < starts.length && !stop){ var i = next++; var r = await one(starts[i], 3); if (r === null) failed.push(i); else res[i] = r; done++; show(); } }
+  await Promise.all([worker(), worker(), worker(), worker(), worker()]);
+  if (failed.length && !stop){ var again = failed.slice(); failed = []; for (var k = 0; k < again.length && !stop; k++){ var r2 = await one(starts[again[k]], 3); if (r2 === null) failed.push(again[k]); else res[again[k]] = r2; } }
   if (stop && !res.some(function(r){ return r && r.length; })) throw stop;
-  var out = []; res.forEach(function(r){ (r || []).forEach(function(o){ out.push(o); }); });
-  return { items:out, pages:doc.numPages, failed:fails, limited:!!stop };
+  var out = []; for (var j = 0; j < starts.length; j++) (res[j] || []).forEach(function(o){ out.push(o); });
+  return { items:out, pages:doc.numPages, failed:failed.map(function(i){ return starts[i]; }), limited:!!stop };
 }
 /* the printed item number is the key: the same number seen twice is one question, so its parts are merged */
 function vqFrom(items, qs){
@@ -250,17 +274,18 @@ async function visionParse(buf){
 }
 /* the answers usually come as a second PDF */
 function applyAnswers(e, items){
-  var norm = function(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }, hit = 0, seq = 0;
+  var norm = function(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }, hit = 0, seq = 0, lastN = 0;
   items.forEach(function(o){
-    var a = String(o.ans || '').toUpperCase().trim().charAt(0), q = null, st = norm(o.start).split(' ').slice(0, 6).join(' ');
+    var a = String(o.ans || '').toUpperCase().trim().charAt(0), q = null, st = norm(o.start).split(' ').slice(0, 6).join(' '), n = Math.round(+o.n) || 0;
     seq++;
-    if (st.length > 14) q = e.qs.filter(function(x){ return norm(x.stem).indexOf(st) === 0; })[0] || null;
-    if (!q && +o.n) q = e.qs.filter(function(x){ return x.n === +o.n; })[0] || null;
-    if (!q && !+o.n) q = e.qs[seq - 1] || null;
+    if (n) q = e.qs.filter(function(x){ return x.n === n; })[0] || null;
+    if (!q && !n && st.length > 14) q = e.qs.filter(function(x){ return norm(x.stem).indexOf(st) === 0; })[0] || null;
+    if (!q && !n && lastN) q = e.qs.filter(function(x){ return x.n === lastN; })[0] || null;   // a page that carries on the item before it
     if (!q) return;
-    if (/^[A-T]$/.test(a) && q.opts.some(function(x){ return x.k === a; })){ q.ans = a; q.ai = false; hit++; }
-    if (o.ex) q.why = String(o.ex).slice(0, 900);
-    if (o.opts && typeof o.opts === 'object'){ q.whyo = {}; Object.keys(o.opts).forEach(function(k){ var K = k.toUpperCase().charAt(0); if (q.opts.some(function(x){ return x.k === K; })) q.whyo[K] = String(o.opts[k]).slice(0, 300); }); }
+    lastN = q.n;
+    if (/^[A-T]$/.test(a) && q.opts.some(function(x){ return x.k === a; }) && (!q.ans || q.ai)){ q.ans = a; q.ai = false; hit++; }
+    if (o.ex && (!q.why || q.whyAi || String(o.ex).length > q.why.length + 40)){ q.why = String(o.ex).slice(0, 1200); q.whyAi = false; }
+    if (o.opts && typeof o.opts === 'object'){ q.whyo = q.whyo || {}; Object.keys(o.opts).forEach(function(k){ var K = k.toUpperCase().charAt(0), t = String(o.opts[k] || '').slice(0, 400); if (t && q.opts.some(function(x){ return x.k === K; }) && (!q.whyo[K] || t.length > q.whyo[K].length)) q.whyo[K] = t; }); }
   });
   return hit;
 }
@@ -268,17 +293,17 @@ async function answersFromPdf(e, file, quiet){
   if (!file || EX.busy) return;
   EX.busy = 'ans'; EX.msg = 'Opening the answers'; renderStage();
   try {
-    var buf = await file.arrayBuffer(), d = await pdfLines(buf.slice(0)), k = parseKey(d.lines, e.qs.length), hit = 0;
+    var buf = await file.arrayBuffer(), d = await pdfLines(buf.slice(0)), pics = await pdfIsPictures(buf.slice(0)), k = pics ? { key:{} } : parseKey(d.lines, e.qs.length), hit = 0;
     if (Object.keys(k.key).length){ e.qs.forEach(function(q){ var a = k.key[q.n]; if (a && q.opts.some(function(x){ return x.k === a; })){ q.ans = a; hit++; } }); }
     else {
       var keepA = buf.slice(0), v = await visionRead(buf, READ_A, 'Reading the answers'); hit = applyAnswers(e, v.items);
       /* double check: re-read the answer pages around any question still without an answer */
       for (var rd = 0; rd < 2; rd++){
-        var gaps = e.qs.filter(function(q){ return !q.ans; }).map(function(q){ return q.n; }); if (!gaps.length || gaps.length > 30) break;
+        var gaps = e.qs.filter(function(q){ return !q.ans; }).map(function(q){ return q.n; }); if (!gaps.length || gaps.length > 30 || v.limited) break;
         var seen = v.items.filter(function(o){ return +o.n && o.page; }).map(function(o){ return { n:Math.round(+o.n), page:o.page }; });
         var pg = vqPages(seen, gaps, v.pages); if (!pg.length) break;
         var r2 = await visionRead(keepA.slice(0), READ_A, 'Double-checking ' + gaps.length + ' missing answer' + (gaps.length === 1 ? '' : 's'), pg);
-        hit += applyAnswers(e, r2.items.filter(function(o){ return gaps.indexOf(Math.round(+o.n)) >= 0; }));
+        hit += applyAnswers(e, r2.items.filter(function(o){ return gaps.indexOf(Math.round(+o.n)) >= 0; })); v.items = v.items.concat(r2.items);
       }
     }
     if (hit){ e.key = 'pdf'; e.attempts.forEach(function(a){ a.score = exScore(e, a); }); saveExams(); EX.msg = ''; }
@@ -375,12 +400,14 @@ async function examFromPdf(file, quiet){
   try {
     var buf = await file.arrayBuffer(), keep = buf.slice(0);
     var d = await pdfLines(buf, function(p, n){ if (p % 5 === 0 || p === n){ EX.msg = 'Reading page ' + p + ' of ' + n; var el = document.getElementById('exMsg'); if (el) el.textContent = EX.msg; } });
-    var qs = parseQuestions(d.lines), chars = d.lines.reduce(function(a, l){ return a + l.t.length; }, 0), scan = chars < d.pages * 250, viaScan = false;
+    var chars = d.lines.reduce(function(a, l){ return a + l.t.length; }, 0), pics = await pdfIsPictures(keep.slice(0)), scan = pics || chars < d.pages * 250, viaScan = false, capped = exUsed() >= EX_CAP && !exOwner;
+    var qs = scan ? [] : parseQuestions(d.lines);
     if (qs.length < 3 && !scan) qs = await aiParse(d.lines);
-    if (qs.length < 3){
-      if (exUsed() >= EX_CAP && !exOwner){ EX.busy = ''; EX.msg = 'This account has converted its ' + EX_CAP + ' scanned exams for the beta. Text PDFs still work.'; renderStage(); return; }
+    if (qs.length < 3 && !capped){
       var v = await visionParse(keep.slice(0)); if (v.qs.length > qs.length){ qs = v.qs; viaScan = true; var vExp = v.expect, vMiss = v.missing; }
     }
+    if (qs.length < 3 && chars >= d.pages * 250){ var tq = parseQuestions(d.lines); if (tq.length < 3) tq = await aiParse(d.lines); if (tq.length > qs.length){ qs = tq; viaScan = false; } }
+    if (qs.length < 1 && capped){ EX.busy = ''; EX.msg = 'This account has converted its ' + EX_CAP + ' scanned exams for the beta. Text PDFs still work.'; renderStage(); return null; }
     if (qs.length < 1){ EX.busy = ''; EX.msg = scan ? 'The scanned pages could not be read just now. Try this PDF again in a minute.' : 'No multiple-choice questions were found in this PDF.'; renderStage(); return; }
     if (viaScan){ exBump(); EX.msg = 'Saving the figures'; try { await cropFigs(keep, qs); } catch(e){} }
     var locked = 0, cap = (window.CFG && CFG.TRIAL_EXAM_QS) || 10;
