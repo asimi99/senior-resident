@@ -251,6 +251,13 @@ function vqFrom(items, qs){
       if (!into && vqFull(inc)) into = qs.filter(function(q){ return near(q) && vqTwin(q, stem, opts); })[0] || null;
       if (!into && !vqFull(inc) && stem) into = qs.filter(function(q){ return near(q) && !vqFull(q) && vqSame(q.stem, stem); })[0] || null;
       if (!into && o.cont && last && near(last)) into = last;
+      /* choices that spill onto the next page: no number, and they carry on the question before */
+      if (!into && n === 0 && last && near(last) && (o.page || 0) >= (last.page || 0)){
+        var ls = vqNorm(last.stem), ts = vqNorm(stem), tail = !ts || (ts.length >= 12 && ls.indexOf(ts) >= 0) || (ts.length >= 12 && ts.length < 400 && !/\d-(year|month|week|day)-old/i.test(stem) && !opts.length);
+        var same = function(x, y){ return x.k === y.k && vqNorm(x.t) === vqNorm(y.t); }, redo = last.opts.length && opts.length > last.opts.length && last.opts.every(function(y){ return opts.some(function(x){ return same(x, y); }); });
+        var lk = last.opts.length ? last.opts[last.opts.length - 1].k : '', next = opts.length && lk && opts[0].k === String.fromCharCode(lk.charCodeAt(0) + 1), fresh = opts.length && !last.opts.length;
+        if (opts.length ? ((tail || redo) && (redo || next || fresh)) || (!stem && (next || fresh)) : (tail && ts && ls.indexOf(ts) < 0 && !last.opts.length)){ into = last; o.cont = true; if (ts && ls.indexOf(ts) >= 0) stem = ''; }
+      }
     }
     if (into){
       if (stem && stem.length > into.stem.length && (!into.opts.length || !opts.length || opts.length >= into.opts.length)) into.stem = stem;
@@ -374,18 +381,28 @@ var exGaps = [];
 function exGapNote(e, qs){
   var filled = qs.filter(function(q){ return q.ans && q.ai; }).map(function(q){ return q.n; }), open = qs.filter(function(q){ return !q.ans; }).map(function(q){ return q.n; });
   if (!filled.length && !open.length) return;
-  var row = { title:e.title, filled:filled, open:open }; exGaps.push(row);
+  var row = { title:e.title, filled:filled, open:open, cut:[] }; exGaps.push(row);
   try { if (typeof sendTicket === 'function') sendTicket('bug', 'Exam answers not found in the answers PDF. Exam: ' + e.title + '. Worked out by the coach: ' + (filled.join(', ') || 'none') + '. Still blank: ' + (open.join(', ') || 'none') + '.', '', { code:'exam_key_gap', exam:e.title, filled:filled, open:open, auto:true }); } catch(z){}
+  exGapShow();
+}
+/* a question left with too few choices, or letters that skip: its choices were probably cut off at a page break */
+function exCutNote(e){
+  var cut = e.qs.filter(function(q){ return q.opts.length < 3 || q.opts.some(function(o, j){ return o.k !== String.fromCharCode(65 + j); }); }).map(function(q){ return q.n; });
+  if (!cut.length || cut.length > 15) return;
+  exGaps.push({ title:e.title, filled:[], open:[], cut:cut });
+  try { if (typeof sendTicket === 'function') sendTicket('bug', 'Exam questions with choices that look cut off. Exam: ' + e.title + '. Questions: ' + cut.join(', ') + '.', '', { code:'exam_opts_cut', exam:e.title, cut:cut, auto:true }); } catch(z){}
   exGapShow();
 }
 function exGapShow(){
   var el = document.getElementById('exGap'); if (!exGaps.length){ if (el) el.remove(); return; }
   if (!el){ el = document.createElement('div'); el.id = 'exGap'; el.className = 'modal exgap'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el); }
-  var n = 0; exGaps.forEach(function(g){ n += g.filled.length + g.open.length; });
-  el.innerHTML = '<div class="sheet"><h2>Check ' + (n === 1 ? 'this answer' : 'these answers') + ' against your PDF</h2><p>' + (n === 1 ? 'One answer was' : n + ' answers were') + ' not found in the answers PDF. Your senior resident worked ' + (n === 1 ? 'it' : 'them') + ' out and marked ' + (n === 1 ? 'it' : 'them') + ' in review. The PDF may be missing a page, or the page may have been misread.</p><ul>'
-    + exGaps.map(function(g){ return '<li><b>' + esc(g.title) + '</b>' + (g.filled.length ? ': question' + (g.filled.length === 1 ? ' ' : 's ') + g.filled.join(', ') : '') + (g.open.length ? (g.filled.length ? '. ' : ': ') + 'Still blank: ' + g.open.join(', ') : '') + '</li>'; }).join('')
+  var n = 0, c = 0; exGaps.forEach(function(g){ n += g.filled.length + g.open.length; c += (g.cut || []).length; });
+  el.innerHTML = '<div class="sheet"><h2>Check ' + (n + c === 1 ? 'this question' : 'these questions') + ' against your PDF</h2>'
+    + (n ? '<p>' + (n === 1 ? 'One answer was' : n + ' answers were') + ' not found in the answers PDF. Your senior resident worked ' + (n === 1 ? 'it' : 'them') + ' out and marked ' + (n === 1 ? 'it' : 'them') + ' in review. The PDF may be missing a page, or the page may have been misread.</p>' : '')
+    + (c ? '<p>' + (c === 1 ? 'One question looks' : c + ' questions look') + ' like some answer choices were cut off at a page break.</p>' : '') + '<ul>'
+    + exGaps.map(function(g){ var cu = g.cut || [], parts = []; if (g.filled.length) parts.push('Answer worked out: ' + g.filled.join(', ')); if (g.open.length) parts.push('Still blank: ' + g.open.join(', ')); if (cu.length) parts.push('Choices may be cut off: ' + cu.join(', ')); return '<li><b>' + esc(g.title) + '</b>. ' + parts.join('. ') + '</li>'; }).join('')
     + '</ul><div class="row"><button type="button" class="btn" id="exGapOk">Report and close</button></div></div>';
-  document.getElementById('exGapOk').onclick = function(){ var rows = exGaps.slice(); exGaps = []; exGapShow(); try { if (typeof sendTicket === 'function') sendTicket('bug', 'Student closed the missing-answers note. ' + rows.map(function(g){ return g.title + ' (' + g.filled.concat(g.open).join(', ') + ')'; }).join('. '), '', { code:'exam_key_gap_ack' }); } catch(z){} };
+  document.getElementById('exGapOk').onclick = function(){ var rows = exGaps.slice(); exGaps = []; exGapShow(); try { if (typeof sendTicket === 'function') sendTicket('bug', 'Student closed the missing-answers note. ' + rows.map(function(g){ return g.title + ' (' + g.filled.concat(g.open, g.cut || []).join(', ') + ')'; }).join('. '), '', { code:'exam_key_gap_ack' }); } catch(z){} };
 }
 async function answersFromPdf(e, file, quiet){
   if (!file || EX.busy) return;
@@ -551,6 +568,7 @@ async function examFromPdf(file, quiet){
     var e = { id:'x' + Date.now().toString(36), locked:locked, title:exClean(file.name).slice(0, 70), ts:Date.now(), pages:d.pages, qs:qs, expect:(typeof vExp !== 'undefined' && vExp) || 0, missing:(typeof vMiss !== 'undefined' && vMiss) || [], key:qs.some(function(q){ return q.ans; }) ? 'pdf' : '', attempts:[] };
     exams.unshift(e); exams = exams.slice(0, 60); saveExams();
     idbPut(e.id, keep); made = e;
+    if (viaScan) exCutNote(e);
     if (!quiet){ EX.id = e.id; EX.screen = 'start'; } EX.busy = ''; EX.msg = '';
   } catch(err){ EX.busy = ''; EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Try this PDF again tomorrow.' : 'That file could not be read as a PDF.'; }
   renderStage(); return made;
