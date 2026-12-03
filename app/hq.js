@@ -79,10 +79,10 @@ function render(){
   var activeWeek = S.week_active || 0;
 
   var h = (D.setup ? '<p class="bar">Setup is not finished. Run the HQ setup in Supabase to see full 30-day totals, the exam table and the to-do lists. Showing the latest 3,000 calls for now.</p>' : '') + launchHTML() + '<div class="kpis">'
-    + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '') + kpi(new7.length, 'New in 7 days')
-    + kpi((S.today || {}).people || 0, 'Using it today') + kpi(activeWeek, 'Active this week')
-    + kpi($m(spendToday), 'Estimated spend today', 'rough, from token counts') + kpi($m(spend30), 'Estimated spend, 30 days', 'real bill: Anthropic console')
-    + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '') + kpi(D.exams.length, 'Exams saved', S.fails24n ? S.fails24n + ' failed calls in 24 h' : '', S.fails24n > 20 ? 'r' : '') + '</div>';
+    + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '', '', '#accounts') + kpi(new7.length, 'New in 7 days', '', '', '#signups')
+    + kpi((S.today || {}).people || 0, 'Using it today', '', '', '#accounts') + kpi(activeWeek, 'Active this week', '', '', '#accounts')
+    + kpi($m(spendToday), 'Estimated spend today', 'rough, from token counts', '', '#spend') + kpi($m(spend30), 'Estimated spend, 30 days', 'real bill: Anthropic console', '', 'https://platform.claude.com/cost')
+    + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '', 'feedback.html') + kpi(D.exams.length, 'Exams saved', S.fails24n ? S.fails24n + ' failed calls in 24 h' : '', S.fails24n > 20 ? 'r' : '', '#exams') + '</div>';
 
   /* live feed */
   var feed = [];
@@ -99,16 +99,16 @@ function render(){
   h += '<section><h2>To-do <small>edits save instantly</small></h2>' + (D.todo ? todoHTML() : '<p class="muted">To-do lists are not set up yet. ' + esc(D.todoErr || '') + '</p>') + '</section></div>';
 
   /* new users */
-  h += '<div class="two"><section><h2>New sign-ups <small>last 7 days</small></h2>' + (new7.length ? '<table><tbody>' + new7.map(function(u){ var a = acc[u.id]; return '<tr><td><b>' + esc(u.name || '') + '</b><br><span class="muted sm">' + esc(u.email) + '</span></td><td>' + esc(u.provider || '') + '</td><td>' + when(u.created_at) + '</td><td class="n">' + (a.calls ? a.calls + ' calls · ' + a.exams + ' exams' : '<span class="muted">not used yet</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No new sign-ups this week.</p>') + '</section>';
+  h += '<div class="two"><section id="signups"><h2>New sign-ups <small>last 7 days</small></h2>' + (new7.length ? '<table><tbody>' + new7.map(function(u){ var a = acc[u.id]; return '<tr><td><b>' + esc(u.name || '') + '</b><br><span class="muted sm">' + esc(u.email) + '</span></td><td>' + esc(u.provider || '') + '</td><td>' + when(u.created_at) + '</td><td class="n">' + (a.calls ? a.calls + ' calls · ' + a.exams + ' exams' : '<span class="muted">not used yet</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No new sign-ups this week.</p>') + '</section>';
 
   /* feedback */
-  h += '<section><h2>Reports waiting on you <small><a href="feedback.html">open the Feedback portal</a></small></h2>' + (openFb.length ? openFb.slice(0, 10).map(function(f){ var t = f.triage; return '<div class="fi"><span class="tag' + (t && ['real', 'likely'].indexOf(t.verdict) >= 0 ? ' r' : '') + '">' + esc(t ? ({ real:'Looks real', likely:'Probably real', unsure:'Unsure', not:'Probably not', expected:'As intended' })[t.verdict] || t.verdict : 'No first read') + '</span><span class="ft">' + esc((t && t.summary) || String(f.body || '').slice(0, 140)) + '<span class="racts"><button type="button" class="lnk" data-copy="' + f.id + '">Copy for Claude</button><a href="feedback.html#r=' + f.id + '&go=1">Look into it</a><a href="feedback.html#r=' + f.id + '">Open</a></span></span><span class="muted sm">' + ago(f.ts) + '</span></div>'; }).join('') : '<p class="muted">Nothing waiting.</p>') + '</section></div>';
+  h += '<section id="reports"><h2>Reports waiting on you <small><a href="feedback.html">open the Feedback portal</a></small></h2>' + (openFb.length ? openFb.slice(0, 10).map(function(f){ var t = f.triage; return '<div class="fi"><span class="tag' + (t && ['real', 'likely'].indexOf(t.verdict) >= 0 ? ' r' : '') + '">' + esc(t ? ({ real:'Looks real', likely:'Probably real', unsure:'Unsure', not:'Probably not', expected:'As intended' })[t.verdict] || t.verdict : 'No first read') + '</span><span class="ft"><b>' + esc((acc[f.user_id] || {}).name || (acc[f.user_id] || {}).email || f.email || 'Signed-out visitor') + ':</b> ' + esc((t && t.summary) || String(f.body || '').slice(0, 140)) + '<span class="racts"><button type="button" class="lnk" data-copy="' + f.id + '">Copy for Claude</button><a href="feedback.html#r=' + f.id + '&go=1">Look into it</a><a href="feedback.html#r=' + f.id + '">Open</a></span></span><span class="muted sm">' + ago(f.ts) + '</span></div>'; }).join('') : '<p class="muted">Nothing waiting.</p>') + '</section></div>';
 
   /* spend and features */
   var dk = []; for (var j = 29; j >= 0; j--) dk.push(fDay.format(new Date(Date.now() - j * 86400000)));
   var mx = Math.max.apply(null, [0.01].concat(dk.map(function(k){ return +(byDay[k] || {}).cost || 0; })));
   var fk = Object.keys(feats).sort(function(a, b){ return feats[b].n - feats[a].n; }), fm = Math.max.apply(null, [1].concat(fk.map(function(k){ return feats[k].n; })));
-  h += '<div class="two"><section><h2>Spend and people per day <small>last 30 days, hover for numbers</small></h2><div class="bars">' + dk.map(function(k){ var d = byDay[k] || { cost:0, people:0, calls:0 }; return '<i style="height:' + Math.max(1, (+d.cost || 0) / mx * 100) + '%" data-t="' + k + ': ' + $m(+d.cost || 0) + ', ' + (d.people || 0) + ' people, ' + (d.calls || 0) + ' calls"></i>'; }).join('') + '</div><div class="axis"><span>' + dk[0] + '</span><span>today</span></div></section>'
+  h += '<div class="two"><section id="spend"><h2>Spend and people per day <small>last 30 days, hover for numbers</small></h2><div class="bars">' + dk.map(function(k){ var d = byDay[k] || { cost:0, people:0, calls:0 }; return '<i style="height:' + Math.max(1, (+d.cost || 0) / mx * 100) + '%" data-t="' + k + ': ' + $m(+d.cost || 0) + ', ' + (d.people || 0) + ' people, ' + (d.calls || 0) + ' calls"></i>'; }).join('') + '</div><div class="axis"><span>' + dk[0] + '</span><span>today</span></div></section>'
     + '<section><h2>What people use <small>30 days, by number of calls</small></h2>' + (fk.length ? fk.map(function(k){ return '<div class="hbar"><span>' + esc(FEAT[k] || k) + '</span><i style="width:' + Math.max(2, feats[k].n / fm * 100) + '%"></i><em>' + feats[k].n + ' · ' + $m(feats[k].cost) + '</em></div>'; }).join('') : '<p class="muted">No usage yet.</p>') + '</section></div>';
 
   /* traffic */
@@ -131,13 +131,13 @@ function render(){
   var cols = [['name','Name'],['provider','Sign-in'],['plan','Plan'],['joined','Signed up'],['last','Last active'],['q','Coached',1],['reads','Exam reads',1],['exams','Exams',1],['fb','Reports',1],['fails','Failed',1],['today','Today',1],['cost','30 days',1]];
   var list = rows.filter(function(a){ return !Q || (a.name + ' ' + a.email).toLowerCase().indexOf(Q.toLowerCase()) >= 0; });
   list.sort(function(a, b){ var x = a[SORT.k], y = b[SORT.k]; if (x == null) x = ''; if (y == null) y = ''; return (x > y ? 1 : x < y ? -1 : 0) * SORT.d; });
-  h += '<section><h2>Every account <small>' + rows.length + ' · click a heading to sort</small><input id="q" type="search" placeholder="Search name or email" value="' + esc(Q) + '"></h2><table><thead><tr>' + cols.map(function(c){ return '<th data-k="' + c[0] + '"' + (c[2] ? ' class="n"' : '') + '>' + c[1] + (SORT.k === c[0] ? (SORT.d > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '</tr></thead><tbody>'
+  h += '<section id="accounts"><h2>Every account <small>' + rows.length + ' · click a heading to sort</small><input id="q" type="search" placeholder="Search name or email" value="' + esc(Q) + '"></h2><table><thead><tr>' + cols.map(function(c){ return '<th data-k="' + c[0] + '"' + (c[2] ? ' class="n"' : '') + '>' + c[1] + (SORT.k === c[0] ? (SORT.d > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '</tr></thead><tbody>'
     + list.map(function(a){ return '<tr' + (a.limits > 5 || a.today > 3 ? ' class="flag"' : '') + '><td><b>' + esc(a.name || '') + '</b><br><span class="muted sm">' + esc(a.email || '') + '</span></td><td>' + esc(a.provider || '') + '</td><td><span class="tag">' + esc(a.plan) + '</span></td><td>' + (a.joined ? fShort.format(new Date(a.joined)) : '') + '</td><td>' + ago(a.last || a.signin) + '</td><td class="n">' + a.q + '</td><td class="n">' + a.reads + '</td><td class="n">' + a.exams + '</td><td class="n">' + a.fb + '</td><td class="n">' + (a.fails || '') + '</td><td class="n">' + (a.today ? $m(a.today) : '') + '</td><td class="n">' + $m(a.cost) + '</td></tr>'; }).join('') + '</tbody></table></section>';
 
   /* exams across accounts */
   var ex = D.exams.map(function(x){ return { who:(acc[x.user_id] || {}).name || (acc[x.user_id] || {}).email || '', title:x.title, n:x.n, exp:x.expect, miss:x.missing, ans:x.answered, red:x.red, yel:x.yellow, tries:x.attempts, ts:x.updated_at }; });
   var exBad = ex.filter(function(e){ return e.miss || e.red || e.yel || e.ans < e.n; }).length;
-  h += '<section><h2>Exams saved <small>' + ex.length + ' across all accounts · ' + exBad + ' with something to check</small></h2><div class="scroll"><table><thead><tr><th>Account</th><th>Exam</th><th class="n">Questions</th><th class="n">Answers</th><th class="n">Not in file</th><th class="n">Red</th><th class="n">Yellow</th><th class="n">Attempts</th><th>Saved</th></tr></thead><tbody>'
+  h += '<section id="exams"><h2>Exams saved <small>' + ex.length + ' across all accounts · ' + exBad + ' with something to check</small></h2><div class="scroll"><table><thead><tr><th>Account</th><th>Exam</th><th class="n">Questions</th><th class="n">Answers</th><th class="n">Not in file</th><th class="n">Red</th><th class="n">Yellow</th><th class="n">Attempts</th><th>Saved</th></tr></thead><tbody>'
     + ex.map(function(e){ var bad = e.miss || e.red || e.yel || e.ans < e.n; return '<tr' + (bad ? ' class="flag"' : '') + '><td>' + esc(e.who) + '</td><td>' + esc(e.title) + '</td><td class="n">' + e.n + (e.exp && e.exp !== e.n ? ' / ' + e.exp : '') + '</td><td class="n">' + e.ans + '</td><td class="n">' + (e.miss || '') + '</td><td class="n">' + (e.red || '') + '</td><td class="n">' + (e.yel || '') + '</td><td class="n">' + (e.tries || '') + '</td><td>' + ago(e.ts) + '</td></tr>'; }).join('') + '</tbody></table></div></section>';
 
   /* versions */
@@ -152,7 +152,7 @@ function render(){
   document.getElementById('stamp').textContent = (LIVE === 'live' ? '● Live' : LIVE === 'poll' ? '● Refreshing every 30 s' : '○ Connecting') + ' · updated ' + fTime.format(D.at);
   document.getElementById('stamp').className = 'stamp ' + LIVE;
 }
-function kpi(v, l, sub, cls){ return '<div class="kpi' + (cls ? ' ' + cls : '') + '"><b>' + v + '</b><span>' + l + '</span>' + (sub ? '<em>' + esc(sub) + '</em>' : '') + '</div>'; }
+function kpi(v, l, sub, cls, href){ var tag = href ? 'a' : 'div', at = href ? ' href="' + href + '"' + (/^http/.test(href) ? ' target="_blank" rel="noopener"' : '') : ''; return '<' + tag + at + ' class="kpi' + (cls ? ' ' + cls : '') + (href ? ' go' : '') + '"><b>' + v + '</b><span>' + l + '</span>' + (sub ? '<em>' + esc(sub) + '</em>' : '') + '</' + tag + '>'; }
 
 /* to-dos: each has a status, who it is on, and a short note on where it stands */
 var LISTS = [['beta', 'Before the beta launch'], ['running', 'Running list']];
