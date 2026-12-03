@@ -1153,3 +1153,9 @@ html.is-phone .hm-desk{display:none}html.is-phone .hm-phone{display:block}
 .nb-lab3 tr.ls th{padding:12px 5px 4px;font-size:12px;letter-spacing:.04em;border-bottom:1px solid #ccc;text-align:left}
 .nb-lab3 tr.lss th{padding:8px 5px 2px;font-size:12px;font-weight:600;font-style:italic;color:#14263d;border:0;text-align:left}
 .nb-lab3 tbody tr:not(.ls):not(.lss):nth-child(even) td{background:#f6f8fb}
+
+.nudge{margin:14px 0 4px;padding:12px 14px;border:1px solid #c9dcf2;border-left:4px solid #2f6aa3;border-radius:12px;background:#f6f9fd}
+.nudge b{display:block;margin-bottom:6px}.nudge .nst{display:flex;gap:4px;margin-bottom:8px}
+.nudge .nst button{border:0;background:none;font-size:24px;line-height:1;color:#c8d3e0;cursor:pointer;padding:2px}.nudge .nst button.on{color:#e3a521}
+.nudge textarea{width:100%;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:#fff;color:var(--fg);resize:vertical}
+.nudge.sent{color:var(--good);font-weight:600}

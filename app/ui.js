@@ -287,7 +287,7 @@ function cardHTML(c){
   if (c.helpBusy) h += '<div class="skel" style="margin-top:12px"><i style="width:38%"></i><i style="width:92%"></i><i style="width:74%"></i><b></b><b></b></div>' + waitHTML('Writing new steps', true);
   if (!(st.solved && s.type==='final')) h += pageHTML(c, i);
   if (st.solved && s.type==='final'){
-    if (c.reveal){ h += revealHTML(c); c.revealShown = true; h += chatHTML(c); }
+    if (c.reveal){ h += revealHTML(c); c.revealShown = true; h += chatHTML(c); h += nudgeHTML(c); }
     else if (c.generating || c.queued) h += waitHTML(c.queued?'Waiting for the questions before it':'Preparing the explanation');
     else h += fbHtml('bad','The explanation did not come through.','Cut off') + '<div class="row"><button type="button" class="btn" data-act="retry">Try again</button><button type="button" class="btn ghost" data-h="report" data-where="case">Report this</button></div>';
   }
@@ -866,3 +866,24 @@ window.addEventListener('popstate', function(ev){
 /* Chrome loads the Google or Apple page before it shows the sign-in window, which takes a few seconds. Show that it is on its way. */
 function ssoBusy(el, t){ var sp = el.querySelector('span'); if (!sp) return; if (!el.dataset.orig) el.dataset.orig = sp.textContent; sp.textContent = t + '\u2026'; el.classList.add('busy'); clearTimeout(el._sso); el._sso = setTimeout(function(){ el.disabled = false; ssoDone(el); }, 45000); }
 function ssoDone(el){ var sp = el.querySelector('span'); if (sp && el.dataset.orig) sp.textContent = el.dataset.orig; el.classList.remove('busy'); clearTimeout(el._sso); }
+
+/* after the 3rd and the 10th finished question: a short, skippable "how is it going" card under the explanation */
+function nudgeHTML(c){
+  var ask = lsGet('sr_nudge', {}) || {}, n = (stats && stats.done) || 0;
+  var m = c.nudgeM || (n >= 10 && !ask.m10 ? 'm10' : n >= 3 && !ask.m3 ? 'm3' : '');
+  if (!m || c.nudgeDone) return c.nudgeDone === 'sent' ? '<div class="nudge sent">Thanks, that really helps.</div>' : '';
+  c.nudgeM = m; var r = c.nudgeR || 0;
+  return '<div class="nudge"><b>Quick one: how is your senior resident doing?</b><div class="nst">' + [1,2,3,4,5].map(function(k){ return '<button type="button" data-nudge="rate" data-r="' + k + '" class="' + (k <= r ? 'on' : '') + '" aria-label="' + k + ' out of 5">\u2605</button>'; }).join('') + '</div>'
+    + '<textarea id="nudgeT" rows="2" placeholder="What would make it better? (optional)">' + esc(c.nudgeTxt || '') + '</textarea><div class="row"><button type="button" class="btn sm" data-nudge="send"' + (r ? '' : ' disabled') + '>Send</button><button type="button" class="btn ghost sm" data-nudge="skip">Not now</button></div></div>';
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest && e.target.closest('[data-nudge]'); if (!b || cur < 0 || !cases[cur]) return;
+  var c = cases[cur], t = document.getElementById('nudgeT'); if (t) c.nudgeTxt = t.value;
+  var ask = lsGet('sr_nudge', {}) || {};
+  if (b.dataset.nudge === 'rate'){ c.nudgeR = +b.dataset.r; renderStage(); return; }
+  ask[c.nudgeM] = 1; if (c.nudgeM === 'm10') ask.m3 = 1; lsSet('sr_nudge', ask);
+  if (b.dataset.nudge === 'send'){ c.nudgeDone = 'sent'; sendTicket('other', 'Rating ' + c.nudgeR + ' out of 5' + (c.nudgeTxt ? ': ' + c.nudgeTxt : ''), '', { nudge:c.nudgeM, rating:c.nudgeR }); }
+  else c.nudgeDone = 'skip';
+  try { srTrack('nudge', b.dataset.nudge === 'send' ? 'Rated ' + c.nudgeR : 'Skipped'); } catch (z) {}
+  renderStage();
+});
