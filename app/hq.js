@@ -47,7 +47,11 @@ async function load(){
     sb.from('sr_events').select('ts,who,feature,ok,surface,user_id,cost').gte('ts', BILL_AT),
     sb.from('sr_hits').select('ts,vid,target').eq('ev', 'nokey').gte('ts', LAUNCH.toISOString()).limit(5000),
     sb.from('sr_events').select('ts,who,user_id,feature,ok,status,cost').eq('surface', 'ext').gte('ts', new Date(Date.now() - 30 * 864e5).toISOString()).order('ts', { ascending:false }).limit(10000),
-    sb.from('sr_hits').select('ts,vid,ev').eq('surface', 'ext').gte('ts', LAUNCH.toISOString()).limit(20000).order('ts', { ascending:true }).limit(10000)
+    sb.from('sr_hits').select('ts,vid,ev').eq('surface', 'ext').gte('ts', LAUNCH.toISOString()).limit(20000),
+    sb.rpc('sr_admin_emails'),
+    sb.from('stemcoach_history').select('*').limit(10000),
+    sb.from('sr_events').select('user_id,who,feature').in('feature', ['anki', 'occlusion']).eq('ok', true).gte('ts', new Date(Date.now() - 30 * 864e5).toISOString()).limit(10000),
+    sb.from('sr_hits').select('vid,meta').eq('ev', 'case_done').gte('ts', LAUNCH.toISOString()).limit(10000).order('ts', { ascending:true }).limit(10000)
   ]);
   var S = res[0].data, setup = !!res[0].error;
   if (setup){   // before the setup SQL runs: a light read of the latest usage only
@@ -59,7 +63,7 @@ async function load(){
   var hid = {}; try { (JSON.parse(localStorage.getItem('hq_hidden') || '[]')).forEach(function(x){ hid[String(x).toLowerCase()] = 1; }); } catch (z) {}
   var allU = (res[1].data || []).filter(function(u){ return !hid[u.id] && !hid[String(u.email || '').toLowerCase()]; }), admIds = {}; allU.forEach(function(u){ if (adm[String(u.email || '').toLowerCase()]) admIds[u.id] = 1; });
   ADMIN_IDS = admIds;
-  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []), launchEv:(res[8].data || []).filter(function(e){ return new Date(e.ts) >= LAUNCH; }), extEv:res[10] && !res[10].error ? (res[10].data || []) : [], extHits:res[11] && !res[11].error ? (res[11].data || []) : [], nokey:res[9] && !res[9].error ? (res[9].data || []) : [], anon:(res[8].data || []).filter(function(e){ return !e.user_id && new Date(e.ts) >= LAUNCH; }) };
+  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []), launchEv:(res[8].data || []).filter(function(e){ return new Date(e.ts) >= LAUNCH; }), emails:res[12] && !res[12].error ? (res[12].data || []) : null, hist:res[13] && !res[13].error ? (res[13].data || []) : [], ankiEv:res[14] && !res[14].error ? (res[14].data || []) : [], cases:res[15] && !res[15].error ? (res[15].data || []) : [], extEv:res[10] && !res[10].error ? (res[10].data || []) : [], extHits:res[11] && !res[11].error ? (res[11].data || []) : [], nokey:res[9] && !res[9].error ? (res[9].data || []) : [], anon:(res[8].data || []).filter(function(e){ return !e.user_id && new Date(e.ts) >= LAUNCH; }) };
   if (!VER) loadVersions();
   render(); FIRST = false;
 }
@@ -87,6 +91,8 @@ function render(){
   var fails24 = S.fails24 || [], spendToday = (S.today || {}).cost || 0, spend30 = S.spend || 0;
   D.exams.forEach(function(x){ if (acc[x.user_id]) acc[x.user_id].exams++; });
   D.fb.forEach(function(f){ if (f.user_id && acc[f.user_id]) acc[f.user_id].fb++; });
+  (D.hist || []).forEach(function(h0){ var a = acc[h0.user_id]; if (a) a.steps = (a.steps || 0) + (+h0.answered || 0); });
+  (D.ankiEv || []).forEach(function(e){ var a = acc[e.user_id]; if (a) a.anki = (a.anki || 0) + 1; });
   var rows = Object.keys(acc).map(function(k){ return acc[k]; });
   var post = function(u){ return new Date(u.created_at) >= LAUNCH; };
   var newToday = D.users.filter(function(u){ return post(u) && fDay.format(new Date(u.created_at)) === today; }), new7 = D.users.filter(function(u){ return post(u) && new Date(u.created_at) > wk; }), newL = D.users.filter(post);
@@ -154,11 +160,11 @@ function render(){
   } else P.traffic += '<section><h2>Traffic</h2><p class="muted">Traffic tracking is not set up yet.</p></section>';
 
   /* accounts */
-  var cols = [['name','Name'],['provider','Sign-in'],['plan','Plan'],['joined','Signed up'],['last','Last active'],['q','Coached',1],['reads','Exam reads',1],['exams','Exams',1],['fb','Reports',1],['fails','Failed',1]];
+  var cols = [['name','Name'],['provider','Sign-in'],['plan','Plan'],['joined','Signed up'],['last','Last active'],['q','Coached',1],['steps','Steps',1],['anki','Anki cards',1],['reads','Exam reads',1],['exams','Exams',1],['fb','Reports',1],['fails','Failed',1]];
   var list = rows.filter(function(a){ return !Q || (a.name + ' ' + a.email).toLowerCase().indexOf(Q.toLowerCase()) >= 0; });
   list.sort(function(a, b){ var x = a[SORT.k], y = b[SORT.k]; if (x == null) x = ''; if (y == null) y = ''; return (x > y ? 1 : x < y ? -1 : 0) * SORT.d; });
   h += '<section id="accounts"><h2>Every account <small>' + rows.length + ' · click a heading to sort</small><input id="q" type="search" placeholder="Search name or email" value="' + esc(Q) + '"></h2><table><thead><tr>' + cols.map(function(c){ return '<th data-k="' + c[0] + '"' + (c[2] ? ' class="n"' : '') + '>' + c[1] + (SORT.k === c[0] ? (SORT.d > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '</tr></thead><tbody>'
-    + list.map(function(a){ return '<tr class="go' + (a.limits > 5 ? ' flag' : '') + '" data-uid="' + esc(a.id) + '"><td>' + liveDot(a) + '<b>' + esc(a.name || '') + '</b><br><span class="muted sm">' + esc(a.email || '') + '</span></td><td>' + esc(a.provider || '') + '</td><td><span class="tag">' + esc(a.plan) + '</span></td><td>' + (a.joined ? fShort.format(new Date(a.joined)) : '') + '</td><td>' + ago(a.last || a.signin) + '</td><td class="n">' + a.q + '</td><td class="n">' + a.reads + '</td><td class="n">' + a.exams + '</td><td class="n">' + a.fb + '</td><td class="n">' + (a.fails || '') + '</td></tr>'; }).join('') + '</tbody></table></section>';
+    + list.map(function(a){ return '<tr class="go' + (a.limits > 5 ? ' flag' : '') + '" data-uid="' + esc(a.id) + '"><td>' + liveDot(a) + '<b>' + esc(a.name || '') + '</b><br><span class="muted sm">' + esc(a.email || '') + '</span></td><td>' + esc(a.provider || '') + '</td><td><span class="tag">' + esc(a.plan) + '</span></td><td>' + (a.joined ? fShort.format(new Date(a.joined)) : '') + '</td><td>' + ago(a.last || a.signin) + '</td><td class="n">' + a.q + '</td><td class="n">' + (a.steps || '') + '</td><td class="n">' + (a.anki || '') + '</td><td class="n">' + a.reads + '</td><td class="n">' + a.exams + '</td><td class="n">' + a.fb + '</td><td class="n">' + (a.fails || '') + '</td></tr>'; }).join('') + '</tbody></table></section>';
 
   /* exams across accounts */
   var ex = D.exams.map(function(x){ return { who:ADMIN_IDS[x.user_id] ? 'Me' : (acc[x.user_id] || {}).name || (acc[x.user_id] || {}).email || '', title:x.title, n:x.n, exp:x.expect, miss:x.missing, ans:x.answered, red:x.red, yel:x.yellow, tries:x.attempts, ts:x.updated_at }; });
@@ -173,7 +179,7 @@ function render(){
     + '<section><h2>Fix log <small>' + V.fixes.length + ' bugs fixed so far</small></h2>' + V.fixes.slice().reverse().slice(0, 14).map(function(f){ return '<div class="fi"><span class="tag">' + esc(f.area.replace('Exam Builder', 'Exam')) + '</span><span class="ft"><b>' + esc(f.what) + '.</b> ' + esc(f.fix) + '</span><span class="muted sm">' + esc(f.date.slice(5)) + '</span></div>'; }).join('') + '</section></div>';
 
   var qf = document.activeElement && document.activeElement.id === 'q', tf = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.td;
-  P.ext = extHTML();
+  P.ext = extHTML(); P.emails = emailsHTML(); P.stems = stemsHTML(rows);
   P.users = h;
   main.innerHTML = tabsHTML() + (TAB === 'todo' ? TODO_HTML : TAB === 'site' ? SITE_HTML : (P[TAB] || P.users));
   if (qf){ var q = document.getElementById('q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
@@ -275,7 +281,7 @@ function launchCostKPI(){
 /* tabs across the top of HQ */
 function tabsHTML(){
   var open = (D.todo || []).filter(function(t){ return tst(t) !== 'done'; }).length, rep = D.fb.filter(function(f){ return ['open', 'looking'].indexOf(f.status || 'open') >= 0; }).length;
-  return '<nav class="hqtabs">' + [['users','Users'],['ext','Extension'],['traffic','Traffic'],['cost','Cost'],['exams','Exams'],['reports','Reports' + (rep ? ' <span class="tag r">' + rep + '</span>' : '')],['site','Versions and fixes'],['todo','To-do' + (open ? ' <span class="tag">' + open + '</span>' : '')]].map(function(t){ return '<button type="button" data-hqtab="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</nav>';
+  return '<nav class="hqtabs">' + [['users','Users'],['ext','Extension'],['emails','Emails'],['stems','Stem Coach'],['traffic','Traffic'],['cost','Cost'],['exams','Exams'],['reports','Reports' + (rep ? ' <span class="tag r">' + rep + '</span>' : '')],['site','Versions and fixes'],['todo','To-do' + (open ? ' <span class="tag">' + open + '</span>' : '')]].map(function(t){ return '<button type="button" data-hqtab="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</nav>';
 }
 document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-hqtab]'); if (!b) return; TAB = b.dataset.hqtab; render(); window.scrollTo(0, 0); });
 /* US dollars to Canadian: live rate, 1.37 if the rate service is down */
@@ -362,4 +368,25 @@ function costPeopleHTML(rows){
     var pct = tot ? Math.round(x.cost / tot * 100) : 0;
     return '<tr class="go" ' + (x.uid ? 'data-uid="' + esc(x.uid) + '"' : 'data-who="' + esc(x.who) + '"') + '><td>' + liveDot({ last:x.last }) + '<b>' + esc(x.name) + '</b>' + (x.email ? '<br><span class="muted sm">' + esc(x.email) + '</span>' : '') + '</td><td>' + x.q + '</td><td>' + x.rep + '</td><td><b>CA$' + (x.cost * FX).toFixed(2) + '</b></td><td><div class="share"><i style="width:' + pct + '%"></i></div><span class="muted sm">' + pct + '%</span></td><td>' + ago(x.last) + '</td><td>'
       + (x.email ? '<a class="hb sm" href="mailto:' + esc(x.email) + '?subject=' + encodeURIComponent('Your senior resident') + '&body=' + encodeURIComponent('Hey ' + String(x.name).split(' ')[0] + ',\n\nI saw you have been using My Senior Resident a lot, thank you! Would you be up for telling me what is working and what is not? As a thank you, ') + '">Email</a>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No usage yet.</p>') + '</section>';
+}
+
+/* Emails tab: every email sent, who got it, when, and whether it went out */
+function emailsHTML(){
+  var L = D.emails;
+  if (!L) return '<section><h2>Emails</h2><p class="muted">The email log turns on after the setup query is run in Supabase.</p></section>';
+  var by = {}; L.forEach(function(e){ by[e.kind] = (by[e.kind] || 0) + 1; });
+  var h = '<div class="kpis">' + kpi(L.length, 'Emails sent') + Object.keys(by).map(function(k){ return kpi(by[k], k); }).join('') + '</div>';
+  return h + '<section><h2>Every email <small>newest first</small></h2>' + (L.length ? '<table><thead><tr><th>When</th><th>Who</th><th>Email</th><th>Result</th></tr></thead><tbody>' + L.map(function(e){
+    var ok = e.status && e.status < 300;
+    return '<tr><td>' + new Date(e.ts).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) + '</td><td>' + (e.to_email ? '<b>' + esc(e.name || e.to_email) + '</b>' + (e.name ? '<br><span class="muted sm">' + esc(e.to_email) + '</span>' : '') : '<span class="muted">Visitor (address not kept)</span>') + '</td><td>' + esc(e.kind) + '</td><td>' + (ok ? '<span class="tag">Sent</span>' : e.status ? '<span class="tag r">Failed (' + e.status + ')</span>' : '<span class="muted sm">Sending</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No emails yet.</p>') + '</section>';
+}
+/* Stem Coach tab: steps clicked through and Anki cards, per person */
+function stemsHTML(rows){
+  var R = rows.filter(function(a){ return !ADMIN_IDS[a.id] && (a.q || a.steps || a.anki); }).sort(function(a, b){ return (b.q || 0) - (a.q || 0); });
+  var g = D.cases || [], gs = g.filter(function(x){ return !(x.meta || {}).signed; });
+  var tq = R.reduce(function(t, a){ return t + (a.q || 0); }, 0), ts = R.reduce(function(t, a){ return t + (a.steps || 0); }, 0), ta = R.reduce(function(t, a){ return t + (a.anki || 0); }, 0);
+  var gSteps = gs.reduce(function(t, x){ return t + (+(x.meta || {}).answered || 0); }, 0);
+  var h = '<div class="kpis">' + kpi(tq, 'Questions coached', 'signed-in students, 30 days') + kpi(ts, 'Steps clicked through') + kpi(tq ? (ts / tq).toFixed(1) : '0', 'Steps per question') + kpi(ta, 'Anki cards made') + kpi(tq ? (ta / tq).toFixed(2) : '0', 'Anki cards per question') + kpi(gs.length + ' / ' + gSteps, 'No-account questions / steps', 'since launch') + '</div>';
+  return h + '<section><h2>Per person <small>click a row for details</small></h2>' + (R.length ? '<table><thead><tr><th>Person</th><th>Questions</th><th>Steps</th><th>Steps per question</th><th>Anki cards</th><th>Cards per question</th><th>Last active</th></tr></thead><tbody>' + R.map(function(a){
+    return '<tr class="go" data-uid="' + esc(a.id) + '"><td>' + liveDot(a) + '<b>' + esc(a.name || a.email || '') + '</b></td><td>' + (a.q || 0) + '</td><td>' + (a.steps || 0) + '</td><td>' + (a.q ? ((a.steps || 0) / a.q).toFixed(1) : '') + '</td><td>' + (a.anki || 0) + '</td><td>' + (a.q ? ((a.anki || 0) / a.q).toFixed(2) : '') + '</td><td>' + ago(a.last) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No Stem Coach use yet.</p>') + '<p class="muted sm">Steps are counted from now on, when a question is finished. Questions before today show 0 steps.</p></section>';
 }

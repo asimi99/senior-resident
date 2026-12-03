@@ -531,7 +531,9 @@ function saveDone(c){
   var entry = { id:c.id, title:c.title||'Question', topic:r.topic||'', clean:clean, tries:c.tries||1, ts:Date.now(), src:c.src||'' };
   hist.unshift(entry); hist = hist.slice(0, 200); lsSet('sr_hist_v1', hist);
   if (r.pearl){ pearls.unshift({ id:c.id, title:entry.title, topic:entry.topic, pearl:r.pearl, trap:r.trap||'', answer:r.headline||'', ts:entry.ts }); pearls = pearls.slice(0, 400); lsSet('sr_pearls_v1', pearls); }
-  if (SR.user && SR.sb){ SR.sb.from('stemcoach_history').insert({ title:entry.title, tries:entry.tries }).then(function(){}, function(){}); }
+  var nSteps = (c.steps || []).length, nAns = 0, nSlip = 0; (c.steps || []).forEach(function(s0, i){ var f = c.st.first[i]; if (f !== undefined){ nAns++; if (f !== 'good') nSlip++; } });
+  try { srTrack('case_done', String(entry.title).slice(0, 60), { steps:nSteps, answered:nAns, slips:nSlip, signed:!!SR.user }); } catch (z) {}
+  if (SR.user && SR.sb){ SR.sb.from('stemcoach_history').insert({ title:entry.title, tries:entry.tries, steps:nSteps, answered:nAns, slips:nSlip }).then(function(r){ if (r && r.error) SR.sb.from('stemcoach_history').insert({ title:entry.title, tries:entry.tries }).then(function(){}, function(){}); }, function(){}); }
 }
 
 /* ---------- keep sessions across reloads ---------- */
