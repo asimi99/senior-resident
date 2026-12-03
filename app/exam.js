@@ -996,6 +996,7 @@ function exNoKeyPrompt(e, atStart){
   if (!e) return;
   if (!atStart){ if (e.noKeyAsked) return; e.noKeyAsked = true; try { saveExams(); } catch (z) {} }
   try { srTrack('nokey', atStart ? 'Reminded again at Start' : 'Reminded to add the answers PDF', { exam:String(e.title || '').slice(0, 60), n:e.qs.length }); } catch (z) {}
+  try { srPopup(atStart ? 'Answers PDF reminder at Start' : 'Answers PDF reminder'); } catch (z) {}
   nbModal('<h3>Add the answers PDF</h3><p>This PDF has the ' + e.qs.length + ' questions but no answers. Add the answers PDF too, so every question gets graded and explained.</p>'
     + '<div class="row"><button type="button" class="btn" data-nbm="addans">Add the answers PDF</button><button type="button" class="btn ghost" data-nbm="aikey">My senior writes the key</button></div>'
     + '<div class="row"><button type="button" class="btn ghost sm" data-nbm="' + (atStart ? 'nokeygo' : 'close') + '">' + (atStart ? 'Start without answers' : 'Not now') + '</button></div>');

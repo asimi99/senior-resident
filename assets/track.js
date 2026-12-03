@@ -49,6 +49,8 @@
   addEventListener('scroll', function(){ var h = document.documentElement, s = Math.round(100 * (h.scrollTop + innerHeight) / Math.max(1, h.scrollHeight)); if (s > maxScroll) maxScroll = Math.min(100, s); }, { passive:true });
   window.addEventListener('error', function(e){ push('jserr', String(e.message || 'error').slice(0, 80), { meta:{ src:String(e.filename || '').split('/').pop().slice(0, 40), line:e.lineno || 0 } }); });
   window.srTrack = function(ev, target, meta){ push(String(ev).slice(0, 30), target, meta ? { meta:meta } : null); };
+  var popSeen = {};
+  window.srPopup = function(name, meta){ name = String(name || '').slice(0, 80); if (!name || popSeen[name]) return; popSeen[name] = 1; push('popup', name, meta ? { meta:meta } : null); setTimeout(function(){ flush(); }, 300); };
   setInterval(function(){ flush(); }, 8000);
   addEventListener('pagehide', function(){ push('leave', lastPage, { secs:Math.round(active / 1000), scroll:maxScroll }); flush(true); });
   document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'hidden') flush(true); });
