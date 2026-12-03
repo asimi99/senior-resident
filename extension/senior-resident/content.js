@@ -130,7 +130,7 @@
     if (m.t === 'ping'){ reply({ ok: true }); return; }
     if (m.t === 'state'){ setOpen(!!m.open); if (m.open) setBg('idle'); }
     if (m.t === 'bg') setBg(m.state);
-    if (m.t === 'expl'){ reply({ text: OFF ? '' : explanation() }); return; }
+    if (m.t === 'expl'){ var mi = ''; try { mi = OFF ? '' : bankMine(); } catch(e){} reply({ text: OFF ? '' : explanation(), mine: mi, key: OFF ? '' : bankKey() }); return; }
     if (m.t === 'grab'){
       if (OFF){ reply({ text: '', src: SRC }); return; }
       grab().then(async function(q){
