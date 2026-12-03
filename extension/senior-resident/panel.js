@@ -48,7 +48,7 @@
     var d = e.data || {};
     if (d.type === 'sr-ready'){ ready = true; queue.splice(0).forEach(function(x){ coach.contentWindow.postMessage(x, ORIGIN); }); }
     if (d.type === 'sr-grab') doGrab(true, !!d.reread);
-    if (d.type === 'sr-expl') chrome.runtime.sendMessage({ t: 'expl' }, function(r){ void chrome.runtime.lastError; toCoach({ type: 'sr-expl-res', id: d.id, text: (r && r.text) || '' }); });
+    if (d.type === 'sr-expl') chrome.runtime.sendMessage({ t: 'expl' }, function(r){ void chrome.runtime.lastError; toCoach({ type: 'sr-expl-res', id: d.id, text: (r && r.text) || '', mine: (r && r.mine) || '' }); });
     if (d.type === 'sr-anki' && ANKI_OK.indexOf(d.action) >= 0 && (d.action !== 'storeMediaFile' || /^sr_io_\d+\.jpg$/.test((d.params || {}).filename || ''))){
       fetch('http://127.0.0.1:8765', { method: 'POST', body: JSON.stringify({ action: d.action, version: 6, params: d.params || {} }) })
         .then(function(r){ return r.ok ? r.json() : { error: 'http ' + r.status }; })

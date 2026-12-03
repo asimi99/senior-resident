@@ -161,12 +161,12 @@ function ankiExpl(c){
   if (c.explTxt || c.explNo) return Promise.resolve(c.explTxt || '');
   return new Promise(function(res){
     if (!EMBED || window.parent === window) return res('');
-    var id = ++explSeq; explWait[id] = function(t){ c.explTxt = t || ''; res(c.explTxt); };
+    var id = ++explSeq; explWait[id] = function(t, mi){ c.explTxt = t || ''; if (mi && !c.mine){ c.mine = String(mi).slice(0, 300); try { renderStage(); } catch(z){} } res(c.explTxt); };
     window.parent.postMessage({ type:'sr-expl', id:id }, '*');
     setTimeout(function(){ if (explWait[id]){ delete explWait[id]; c.explNo = 1; res(''); } }, 1200);   // an older extension never answers: stop asking
   });
 }
-window.addEventListener('message', function(e){ if (!EMBED || !fromExt(e.origin)) return; var d = e.data || {}; if (d.type === 'sr-expl-res' && explWait[d.id]){ var f = explWait[d.id]; delete explWait[d.id]; f(d.text); } });
+window.addEventListener('message', function(e){ if (!EMBED || !fromExt(e.origin)) return; var d = e.data || {}; if (d.type === 'sr-expl-res' && explWait[d.id]){ var f = explWait[d.id]; delete explWait[d.id]; f(d.text, d.mine); } });
 async function ankiDraft(c, ask, type){
   var r = c.reveal || {}, expl = await ankiExpl(c), lo = (String(expl || '').match(/(?:educational|learning)\s+objective[:\s]*([\s\S]{20,700}?)(?:\n\s*\n|references?:|copyright|$)/i) || [])[1] || '';
   var shape = type === 'scloze'
@@ -346,7 +346,7 @@ stage.addEventListener('click', function(e){
   if (k === 'allow'){ ankiAllow(); return; }
   if (k === 'recheck'){ ankiCheck().then(renderStage); renderStage(); return; }
   if (!c) return;
-  if (k === 'open'){ if (!proGate()) return; c.ankiOpen = true; c.ankiMsg = ''; renderStage(); var t = document.getElementById('ankiTxt'); if (t) t.focus({ preventScroll:true }); if (ANKI.status !== 'on') ankiCheck().then(function(){ if (c.ankiOpen) renderStage(); }); return; }
+  if (k === 'open'){ if (!proGate()) return; c.ankiOpen = true; c.ankiMsg = ''; if (!c.mine && EMBED){ c.explTxt = ''; c.explNo = 0; ankiExpl(c); } renderStage(); var t = document.getElementById('ankiTxt'); if (t) t.focus({ preventScroll:true }); if (ANKI.status !== 'on') ankiCheck().then(function(){ if (c.ankiOpen) renderStage(); }); return; }
   if (k === 'close'){ var tx = document.getElementById('ankiTxt'); c.ankiTxt = tx ? tx.value : ''; c.ankiOpen = false; renderStage(); return; }
   if (k === 'mine'){ var tx2 = document.getElementById('ankiTxt'); c.ankiTxt = tx2 ? tx2.value : c.ankiTxt; c.mine = c.mine === el.dataset.v ? '' : el.dataset.v; c.ankiPre = null; renderStage(); persist(); return; }
   if (k === 'make'){ if (!c.ankiBusy) ankiMake(c); return; }
