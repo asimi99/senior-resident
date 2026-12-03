@@ -444,7 +444,7 @@ function exFlags(e, keyed){
   if ((red.length + yel.length + (e.missing || []).length > 2 || (e.missing || []).length) && e.flagSig !== sig){ e.flagSig = sig; try { if (typeof sendTicket === 'function') sendTicket('error', 'Exam flagged. ' + e.title + '. Red: ' + (red.join(', ') || 'none') + '. Yellow: ' + (yel.join(', ') || 'none') + '. Missing questions: ' + ((e.missing || []).join(', ') || 'none') + '.', '', { code:'exam_flagged', exam:e.title, red:red, yellow:yel, missing:e.missing || [], auto:true }); } catch(z){} }
   return { red:red, yellow:yel };
 }
-function exFlagHTML(q){ return q.flag ? '<p class="nb-flag ' + (q.flag === 'r' ? 'r' : 'y') + '"><b>' + (q.flag === 'r' ? 'Check this against your PDF.' : 'Read with less certainty.') + '</b> ' + esc(q.flagWhy || '') + '</p>' : ''; }
+function exFlagHTML(q){ return q.flag ? '<p class="nb-flag ' + (q.flag === 'r' ? 'r' : 'y') + '"><b>' + (q.flag === 'r' ? 'This is likely wrong. Check your PDF.' : 'This may be off. We recommend checking your PDF.') + '</b> ' + esc(q.flagWhy || '') + '</p>' : ''; }
 /* a question left with too few choices, or letters that skip: its choices were probably cut off at a page break */
 function exCutNote(e){
   var cut = e.qs.filter(function(q){ return q.opts.length < 3 || q.opts.some(function(o, j){ return o.k !== String.fromCharCode(65 + j); }); }).map(function(q){ return q.n; });
@@ -475,7 +475,7 @@ function exCountShow(){
   if (!exCounts.length){ if (el) el.remove(); return; }
   var e = exams.filter(function(x){ return x.id === exCounts[0]; })[0];
   if (!el){ el = document.createElement('div'); el.id = 'exCnt'; el.className = 'modal exgap'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el); }
-  el.innerHTML = '<div class="sheet"><h2>A quick note about ' + esc(e.title) + '</h2><p>' + esc(exCountText(e)) + ' Please confirm with your PDF.</p>'
+  el.innerHTML = '<div class="sheet"><h2>A quick note about ' + esc(e.title) + '</h2><p>' + esc(exCountText(e)) + ' Please check your PDF, then confirm or report it before you start.</p>'
     + '<p class="excnt-more" id="exCntMore" hidden><label for="exCntTxt">What does your file show? (optional)</label><textarea id="exCntTxt" rows="2" maxlength="400"></textarea></p>'
     + '<div class="row"><button type="button" class="btn" id="exCntYes">Yes, that matches my file</button><button type="button" class="btn ghost" id="exCntNo">No, report it</button></div></div>';
   document.getElementById('exCntYes').onclick = function(){ exCountAns(e.id, true); };
@@ -721,6 +721,7 @@ function exNextRetry(e, a, from){ var m = exMissed(e, a).filter(function(q){ ret
 function exClock(s){ s = Math.max(0, Math.round(s)); var m = Math.floor(s / 60), h = Math.floor(m / 60); return (h ? h + ':' + ('0' + (m % 60)).slice(-2) : m) + ':' + ('0' + (s % 60)).slice(-2); }
 function exStart(resume){
   var e = exGet(); if (!e) return;
+  if (!resume && !e.inc && (e.missing || []).length && !e.cntAck){ if (exCounts.indexOf(e.id) < 0) exCounts.push(e.id); exCountShow(); return; }
   var md = e.inc ? 'inc' : EX.mode;
   if (resume && e.paused){ EX.run = e.paused; EX.run.start = Date.now() - (EX.run.used || 0) * 1000; EX.mode = EX.run.mode; }
   else EX.run = { i:0, answers:{}, flags:{}, cross:{}, shown:{}, first:{}, second:{}, hl:{}, dead:{}, tries:{}, sc:false, start:Date.now(), limit:md === 'timed' ? e.qs.length * 90 : 0, mode:md };
@@ -805,6 +806,9 @@ function exStartHTML(e){
     + '<p class="muted">' + e.qs.length + ' questions' + (e.pages ? ' from ' + e.pages + ' pages' : '') + '. ' + (keyed === e.qs.length ? 'Answer key found.' : keyed ? 'Answer key found for ' + keyed + ' of them.' : 'No answer key in this PDF.') + (e.key === 'ai' ? ' Some answers were keyed by My Senior Resident, not the publisher.' : '') + '</p>';
   if (e.inc) return h + '<p class="muted">One question at a time. A wrong pick gets crossed out and you try again, so you cannot move on until you reach the answer. Your first answer from the original exam is shown beside each one.</p><div class="row"><button type="button" class="btn" data-ex="start">Start</button>' + (a ? '<button type="button" class="btn ghost" data-ex="results">Last result</button>' : '') + '</div></section>';
   if ((e.missing || []).length && !e.inc) h += '<div class="fb warn"><b>' + esc(exCountText(e)) + '</b>' + (e.cntAck === 'ok' ? 'You confirmed this matches your file. ' : e.cntAck === 'no' ? 'You reported this. Thank you. ' : 'Please confirm with your PDF. <button type="button" class="lnk" data-ex="cnt">Confirm or report</button> ') + (EX.busy === 'read' ? '<span id="exMsg">' + esc(EX.msg || '') + '</span>' : '<button type="button" class="lnk" data-ex="refill">Read the file again</button>') + '</div>';
+  var fR = e.qs.filter(function(q){ return q.flag === 'r'; }).map(function(q){ return q.n; }), fY = e.qs.filter(function(q){ return q.flag === 'y'; }).map(function(q){ return q.n; });
+  if (fR.length) h += '<p class="nb-flag r"><b>Likely wrong: question' + (fR.length === 1 ? ' ' : 's ') + fR.join(', ') + '.</b> Something did not read cleanly. Check ' + (fR.length === 1 ? 'it' : 'them') + ' against your PDF.</p>';
+  if (fY.length) h += '<p class="nb-flag y"><b>May be off: question' + (fY.length === 1 ? ' ' : 's ') + fY.join(', ') + '.</b> Probably right. We recommend checking ' + (fY.length === 1 ? 'it' : 'them') + ' against your PDF.</p>';
   if (p) h += '<div class="fb note"><b>Paused</b>Item ' + (p.i + 1) + ' of ' + e.qs.length + ', ' + Object.keys(p.answers || {}).length + ' answered' + (p.limit ? ', ' + exClock(p.limit - p.used) + ' left' : '') + '.</div><div class="row"><button type="button" class="btn" data-ex="resume">Resume</button><button type="button" class="btn ghost" data-ex="start">Start over</button></div></section>';
   if (p) return h;
   if (keyed < e.qs.length) h += (EX.busy === 'ans' ? waitHTML(EX.msg || 'Reading the answers').replace('<span>', '<span id="exMsg">') : '<label class="drop sm" id="exAnsDrop"><strong>Add the answers PDF</strong><span class="muted sm">If the answers came as a separate file, add it here. The key and explanations are matched to each question.</span><input type="file" id="exAnsFile" accept="application/pdf"></label>') + (EX.msg && EX.busy !== 'ans' ? '<p class="er">' + esc(EX.msg) + '</p>' : '');
