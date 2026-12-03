@@ -520,16 +520,16 @@ function progress(c){
 function renderStage(){
   renderTabs();
   if (!EMBED) srHist();
-  if (view!=='exam') document.body.classList.remove('drawer-on');
   var hm = typeof showHome === 'function' && showHome(); document.body.classList.toggle('home', !!hm);
   if (hm){ stage.innerHTML = homeHTML(); return; }
   if (view==='schedule' && !EMBED){ stage.innerHTML = scheduleHTML(); return; }
   if (view==='review'){ stage.innerHTML = reviewHTML(); return; }
   if (view==='exam'){
-    var dc = typeof exDrawerCase === 'function' ? exDrawerCase() : null, odb = document.querySelector('.exdrawer .exdb'), dy = odb ? odb.scrollTop : 0, nk = dc && typeof nbKeep === 'function' ? nbKeep() : null;
-    stage.innerHTML = examHTML() + (dc ? exDrawerHTML(dc) : ''); document.body.classList.toggle('drawer-on', !!dc);
+    var orp = document.querySelector('.nb-rp'), ry = orp ? orp.scrollTop : 0, nk = window.EX && EX.drawer && typeof nbKeep === 'function' ? nbKeep() : null;
+    stage.innerHTML = examHTML();
     if (nk && typeof nbRestore === 'function') nbRestore(nk);
-    var ndb = document.querySelector('.exdrawer .exdb'); if (ndb && dy) ndb.scrollTop = dy;
+    var nrp = document.querySelector('.nb-rp'); if (nrp && ry) nrp.scrollTop = ry;
+    if (window.EX && EX.dscroll){ EX.dscroll = 0; var dp = document.getElementById('exdpane'); if (dp) dp.scrollIntoView({ block:'start', behavior:'smooth' }); }
     return;
   }
   if (view==='account'){ stage.innerHTML = accountHTML(); mountGoogle(); return; }
