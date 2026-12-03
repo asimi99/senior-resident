@@ -115,8 +115,8 @@ function render(){
   D.fb.slice(0, 60).forEach(function(f){ var a = ADMIN_IDS[f.user_id] ? { name:'Me' } : (acc[f.user_id] || {}); feed.push({ fb:1, ts:f.ts, t:'fb', h:'<b>' + esc(a.name || f.email || 'Someone') + '</b> ' + (f.meta && f.meta.auto ? 'triggered a flag' : 'sent a report') + ': ' + esc((f.triage && f.triage.summary) || String(f.body || '').slice(0, 110)) }); });
   D.exams.slice(0, 60).forEach(function(x){ var a = ADMIN_IDS[x.user_id] ? { name:'Me' } : (acc[x.user_id] || {}); feed.push({ uid:x.user_id, ts:x.updated_at, t:'exam', h:'<b>' + esc(a.name || a.email || 'Someone') + '</b> saved <i>' + esc(x.title) + '</i> (' + x.n + ' questions)' }); });
   /* 429 = someone used up their allowance (a free try or the daily limit). Not a bug: shown as "Hit the limit". Anything else is a real error and becomes an automatic ticket. */
-  var whoAt = {}; (D.allEv || []).forEach(function(x){ whoAt[x.ts] = x.who; });
-  fails24 = fails24.filter(function(e){ if (!e.who) e.who = whoAt[e.ts] || ''; return !HIDDEN[e.who]; });
+  var whoAt = {}; (D.allEv || []).forEach(function(x){ whoAt[Math.round(new Date(x.ts) / 1000)] = x.who; });
+  fails24 = fails24.filter(function(e){ if (!e.who) e.who = whoAt[Math.round(new Date(e.ts) / 1000)] || ''; return !HIDDEN[e.who]; });
   fails24.slice(0, 40).forEach(function(e){ var a = ADMIN_IDS[e.user_id] ? { name:'Me' } : (acc[e.user_id] || {}), who = a.name || e.email || (e.user_id ? 'A student' : 'A visitor without an account');
     if (+e.status === 429) feed.push({ uid:e.user_id, who:e.who, at:e.ts, ts:e.ts, t:'limit', h:'<b>' + esc(who) + '</b> ' + (e.user_id ? 'hit the daily limit on ' : 'used up the free try and wanted more on ') + esc(FEAT[e.feature] || e.feature) });
     else feed.push({ uid:e.user_id, who:e.who, at:e.ts, ts:e.ts, t:'fail', h:'<b>' + esc(who) + '</b>: ' + esc(FEAT[e.feature] || e.feature) + ' broke. A ticket was opened in Feedback' }); });
