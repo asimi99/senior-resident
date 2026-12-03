@@ -257,7 +257,7 @@ function attTag(){ return onVacation() ? '<span class="off">gone home</span>' : 
 function optKey(o, k){ var m = String(o.t||'').match(/^\s*([A-J])[.)]\s+/); return m ? m[1] : String.fromCharCode(65 + k); }
 function optText(o){ return String(o.t||'').replace(/^\s*[A-J][.)]\s+/, ''); }
 function cardHTML(c){
-  if (c.held && !c.steps.length) return '<div class="held"><b>Ready when you are</b><p class="muted">Your senior read this question. Start when you want to work through it.</p><button type="button" class="btn" data-act="coachheld">Coach this question</button></div>';
+  if (c.held && !c.steps.length) return '<div class="held"><button type="button" class="heldgo" data-act="coachheld"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Coach this question</span></button><p class="muted sm">Your senior has read it. One tap and it starts.</p></div>';
   var st=c.st, i=st.i, s=c.steps[i], h='';
   if (!s){
     if (c.error && c.error.code==='rate_limited') return paywallHTML();
