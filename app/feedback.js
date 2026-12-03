@@ -4,7 +4,7 @@
 var CFG = window.SR_CONFIG || {};
 var sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth:{ persistSession:true } });
 var main = document.getElementById('main'), TZ = 'America/Winnipeg';
-var ROWS = [], F = { cat:'', verdict:'', status:'open', src:'', q:'' }, OPEN = {}, BUSY = 0;
+var WHO = {}, ROWS = [], F = { cat:'', verdict:'', status:'open', src:'', q:'' }, OPEN = {}, BUSY = 0;
 var CATS = { exam_reading:'Exam Builder: reading', exam_answers:'Exam Builder: answers', exam_count:'Exam Builder: question count', coach:'Coach', sign_in:'Sign in and account', billing:'Billing', extension:'Extension', site:'Website', idea:'Idea or request', praise:'Praise', spam:'Spam or empty', other:'Other' };
 var VERD = { real:'Looks real', likely:'Probably real', unsure:'Unsure', not:'Probably not a bug', expected:'Working as intended' };
 var STAT = { open:'Not looked at', looking:'Looking into it', real:'Confirmed bug', notbug:'Not a bug', fixed:'Fixed', wontfix:'Leaving as is', rejected:'Spam' };
@@ -20,12 +20,14 @@ async function load(){
   var r = await sb.from('sr_feedback').select('*').order('ts', { ascending:false }).limit(1000);
   if (r.error){ main.innerHTML = '<p class="msg">Could not read reports: ' + esc(r.error.message) + '</p>'; return; }
   ROWS = r.data || [];
+  try { var us = await sb.rpc('sr_admin_users'); (us.data || []).forEach(function(u){ WHO[u.id] = u; }); } catch(e){}
   var hm = location.hash.match(/r=(\d+)/); if (hm){ OPEN[+hm[1]] = true; F.status = 'all'; }
   render(); triageAll();
   if (hm && /go=1/.test(location.hash)) deepLook(+hm[1]);
 }
 
 /* ---------- first read ---------- */
+function who(r){ var u = WHO[r.user_id]; return u ? (u.name || u.email) + (u.name ? ' (' + u.email + ')' : '') : r.email || 'Signed-out visitor'; }
 function source(r){ var m = r.meta || {}; return m.auto || /^exam_/.test(m.code || '') ? (/count_(ok|wrong)|ack/.test(m.code || '') ? 'student' : 'auto') : r.kind === 'escalation' ? 'helper' : 'student'; }
 async function backCheck(r){
   var m = r.meta || {}, out = [];
@@ -72,7 +74,7 @@ async function triage(r){
     + 'Give a first read of one report. Do not try to fix it. Say plainly whether you think it is a real problem in the app, using the back-end check below as evidence. If the check contradicts the report, say so. '
     + 'Reply with JSON only, no other text: {"category": one of ' + JSON.stringify(Object.keys(CATS)) + ', "verdict": one of ' + JSON.stringify(Object.keys(VERD)) + ', "severity": "high" | "medium" | "low", '
     + '"summary": one plain sentence on what the person reported, "impression": two or three plain sentences on what you think is going on and why, "checked": one or two sentences on what the back-end check confirmed or contradicted, "next": one short sentence on what the admin should look at first}.\n\n'
-    + 'Report kind: ' + r.kind + '\nSource: ' + source(r) + '\nSent: ' + r.ts + '\nText: ' + String(r.body || '').slice(0, 3000) + '\nDetails: ' + JSON.stringify(meta).slice(0, 1500) + '\n\nBack-end check:\n' + (check || 'Nothing to check for this report.');
+    + 'Sent by: ' + who(r) + '\nReport kind: ' + r.kind + '\nSource: ' + source(r) + '\nSent: ' + r.ts + '\nText: ' + String(r.body || '').slice(0, 3000) + '\nDetails: ' + JSON.stringify(meta).slice(0, 1500) + '\n\nBack-end check:\n' + (check || 'Nothing to check for this report.');
   var t = await ask(prompt), j = null;
   try { j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch(e){}
   if (!j) j = { category:'other', verdict:'unsure', severity:'low', summary:String(r.body || '').slice(0, 140), impression:'The first read could not be parsed.', checked:'', next:'' };
@@ -118,7 +120,7 @@ function alertBar(t){ var b = document.getElementById('bar'); if (b){ b.textCont
 function claudeBrief(r){
   var t = r.triage || {};
   return 'Look into this report from My Senior Resident (repo asimi99/senior-resident, site myseniorresident.com).\n\n'
-    + 'Report #' + r.id + ', sent ' + r.ts + ', kind ' + r.kind + (r.meta && r.meta.code ? ', code ' + r.meta.code : '') + '\n'
+    + 'Report #' + r.id + ' from ' + who(r) + ', sent ' + r.ts + ', kind ' + r.kind + (r.meta && r.meta.code ? ', code ' + r.meta.code : '') + '\n'
     + 'What came in:\n' + (r.body || '(no text)') + '\n\nDetails sent with it:\n' + JSON.stringify(r.meta || {}, null, 1) + '\n'
     + (t.impression ? '\nFirst read: ' + t.impression + '\n' : '') + (t.checked ? 'Back-end check: ' + t.checked + '\n' : '') + (t.facts ? 'Raw facts:\n' + t.facts + '\n' : '') + (t.deep ? '\nEarlier deeper look:\n' + t.deep.text + '\n' : '')
     + (r.admin_note ? '\nMy notes: ' + r.admin_note + '\n' : '')
@@ -180,7 +182,7 @@ function render(){
 function row(r){
   var t = r.triage, o = OPEN[r.id], st = r.status || 'open', sev = t && t.severity;
   var h = '<article class="rep' + (o ? ' open' : '') + '"><button class="head" data-open="' + r.id + '"><span class="when">' + esc(fmt.format(new Date(r.ts))) + '</span>'
-    + '<span class="sum">' + esc(t ? t.summary : String(r.body || '(no text)').slice(0, 140)) + '</span>'
+    + '<span class="sum"><b>' + esc(who(r)) + ':</b> ' + esc(t ? t.summary : String(r.body || '(no text)').slice(0, 140)) + '</span>'
     + (t ? '<span class="tag v-' + esc(t.verdict) + '">' + esc(VERD[t.verdict]) + '</span><span class="tag">' + esc(CATS[t.category] || t.category) + '</span>' + (sev === 'high' ? '<span class="tag v-real">High</span>' : '') : '<span class="tag">' + (r.triageErr ? 'First read failed' : 'Not read yet') + '</span>')
     + '<span class="tag s-' + st + '">' + esc(STAT[st] || st) + '</span></button>';
   if (!o) return h + '</article>';
