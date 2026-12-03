@@ -764,9 +764,9 @@ function coachFromExam(e, q){
     if (ix < 0){
       var opt = q.ans ? q.opts.filter(function(o){ return o.k === q.ans; })[0] : null;
       var nc = newCase({ src:e.title, num:String(q.n), title:'Question ' + q.n, exq:tag, key:opt ? q.ans + '. ' + opt.t : '', text:q.stem + '\n\nAnswer choices:\n' + q.opts.map(function(o){ return o.k + '. ' + o.t; }).join('\n') });
-      cases.push(nc); ix = cases.length - 1; cur = ix; EX.drawer = nc.id; renderStage(); gen(nc); return;
+      cases.push(nc); ix = cases.length - 1; cur = ix; EX.drawer = nc.id; EX.dscroll = 1; renderStage(); gen(nc); return;
     }
-    cur = ix; EX.drawer = cases[ix].id; renderStage(); return;
+    cur = ix; EX.drawer = cases[ix].id; EX.dscroll = 1; renderStage(); return;
   }
   var c = newCase({ src:e.title, num:String(q.n), text:q.stem + '\n\nAnswer choices:\n' + q.opts.map(function(o){ return o.k + '. ' + o.t; }).join('\n') });
   cases.push(c); view = 'coach'; cur = cases.length - 1; renderAll(); window.scrollTo({ top:0 }); gen(c);
@@ -914,8 +914,10 @@ function nbHTML(e, rv){
         : sec ? (sec.skip ? nbVerdict('bad', 'Answer shown.', 'It is ' + esc(q.ans) + '.') : sec.coach ? nbVerdict('ok', 'Worked out with your senior resident.', 'The answer is ' + esc(q.ans) + '.') : sec.ok ? nbVerdict('two', 'Got it on the second try.', 'Now say which clue you read past the first time.') : nbVerdict('bad', 'Missed twice.', 'The answer is ' + esc(q.ans) + '. This one needs your senior.'))
         : nbVerdict('bad', p0 ? 'Incorrect.' : 'Left blank.', 'The answer is ' + esc(q.ans) + '.');
       pane = nbExplain(e, q, p0, v2);
+      var dcx = typeof exDrawerCase === 'function' ? exDrawerCase() : null; var dcxh = dcx ? exDrawerHTML(dcx) : '';
       if (q.ai) pane += '<p class="nb-ainote">This answer was not found in your answers PDF. Your senior resident worked it out. Check it against the PDF.</p>';
       if (q.ans && !miss && !e.inc) pane += '<button type="button" class="nb-toinc' + ((e.toInc || {})[q.n] ? ' on' : '') + '" data-ex="toinc" aria-pressed="' + !!(e.toInc || {})[q.n] + '">' + ((e.toInc || {})[q.n] ? '&#10003; In All incorrects' : 'Add to All incorrects') + '</button>';
+      pane += dcxh;
     }
   }
   var timer = rv ? 'Time used ' + exClock(a.secs || 0) : (r.limit ? exClock(r.limit - (Date.now() - r.start) / 1000) : exClock((Date.now() - r.start) / 1000));
@@ -1117,6 +1119,6 @@ function exDrawerCase(){
   return c && c.exq === e.id + ':' + q.n ? c : null;
 }
 function exDrawerHTML(c){
-  return '<div class="exdrawer" role="dialog" aria-label="My Senior Resident"><div class="exdh"><b>My Senior Resident</b><span>Question ' + esc(c.num || '') + '</span><span class="spacer"></span><button type="button" class="exdx" data-exd="close" aria-label="Close">&#10005;</button></div><div class="exdb">' + caseHTML(c) + '</div></div>';
+  return '<div class="exdpane" id="exdpane" role="region" aria-label="My Senior Resident"><div class="exdh"><b>My Senior Resident</b><span>Question ' + esc(c.num || '') + '</span><span class="spacer"></span><button type="button" class="exdx" data-exd="close" aria-label="Close">&#10005;</button></div><div class="exdb">' + caseHTML(c) + '</div></div>';
 }
 document.addEventListener('click', function(ev){ var b = ev.target.closest && ev.target.closest('[data-exd]'); if (!b) return; EX.drawer = null; renderStage(); });
