@@ -31,6 +31,7 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-02 | A question whose choices are only letters (A to E pointing at points on a graph) disappeared | Choices with no words after the letter were thrown away, leaving the question with none | Letter-only choices are kept, and the reader is told to list them. Found on Medicine 8 question 48 |
 | 2026-12-02 | One question counted twice (51 of 50) | The same question was captured on two scrolled screenshots, the first cut off after choice D, so the two reads looked like different questions | The same stem where one set of choices is the start of the other is now merged into one question. Found on Emergency Medicine 2 question 50 |
 | 2026-12-02 | An app update could reload a tab in the middle of reading a batch of exams | The update check only knew about the exam being read right now, not the ones still waiting in the queue | The tab waits until every exam in the queue is finished |
+| 2026-12-02 | Refreshing the page during a batch of exam uploads silently stopped the batch | Nothing warned before leaving the page | The browser now asks to confirm before leaving or refreshing while exams are still being read |
 
 ## Coach
 

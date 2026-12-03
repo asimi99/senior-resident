@@ -530,6 +530,11 @@ function exClean(name){
 function exStem(name){ return exClean(name).toLowerCase().split(' ').map(function(w){ return w.length > 3 ? w.replace(/s$/, '') : w; }).join(' '); }
 function exIsAns(name){ return /(answer|explanation|solution|\bkey\b)/i.test(name.replace(/\.pdf$/i, '')); }
 EX.queue = null;
+/* leaving or refreshing the page while exams are being read would lose the queue: the browser asks first */
+window.addEventListener('beforeunload', function(e){
+  var going = EX.busy || (EX.queue && EX.queue.some(function(q){ return /^(Waiting|Reading)/.test(String(q.st || '')); }));
+  if (going){ e.preventDefault(); e.returnValue = 'Your exams are still being read. Leave anyway?'; return e.returnValue; }
+});
 async function exQueue(files){
   files = Array.prototype.filter.call(files || [], function(f){ return /\.pdf$/i.test(f.name) || f.type === 'application/pdf'; });
   if (!files.length || (EX.busy && !EX.queue)) return;
