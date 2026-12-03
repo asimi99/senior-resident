@@ -277,3 +277,18 @@ function startCostKPI(){
   var tot = rows.reduce(function(a, r){ return a + (+r.usd || 0); }, 0);
   return kpi(rows.length ? 'CA$' + (tot * FX).toFixed(2) : 'Open', 'Cost since started (testing)', '', '', 'https://platform.claude.com/cost');
 }
+
+/* Ask Claude: copies a short snapshot of HQ, then opens the owner's Claude chat in a new tab (paste it in, or just type) */
+var CLAUDE_CHAT = 'https://claude.ai/code/session_01XRZYvySvP4R559tQzMth1p';
+function hqSnapshot(){
+  var k = [].map.call(document.querySelectorAll('.kpis > .kpi'), function(x){ var b = x.querySelector('b'), l = x.querySelector('span'); return (l ? l.textContent : '') + ': ' + (b ? b.textContent : ''); });
+  var f = [].slice.call(document.querySelectorAll('.feed .fi'), 0, 12).map(function(x){ return '- ' + x.textContent.replace(/\s+/g, ' ').trim(); });
+  return 'From SR HQ, ' + new Date().toLocaleString('en-CA') + '\n\n' + k.join('\n') + (f.length ? '\n\nLatest activity:\n' + f.join('\n') : '') + '\n\n';
+}
+document.addEventListener('click', function(e){
+  if (!e.target.closest || !e.target.closest('#askClaude')) return;
+  var w = window.open(CLAUDE_CHAT, '_blank', 'noopener');
+  try { navigator.clipboard.writeText(hqSnapshot()); } catch (z) {}
+  var b = document.getElementById('askClaude'), sp = b && b.querySelector('span'); if (sp){ sp.textContent = 'Snapshot copied'; setTimeout(function(){ sp.textContent = 'Ask Claude'; }, 2500); }
+  if (!w) location.href = CLAUDE_CHAT;
+});
