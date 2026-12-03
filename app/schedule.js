@@ -226,7 +226,7 @@ function spPreviewHTML(){
     + '<div class="row"><button type="button" class="btn" data-go="account">Sign in to build yours</button></div></section>';
 }
 function scheduleHTML(){
-  if (!SR.user) return spPreviewHTML();
+  if (!SR.user){ if (!SPW || SPW.step !== 1) SPW = { step:1, o:{ week:[true,true,true,true,true,true,true], start:'' } }; return '<div class="spgate">' + spStep1HTML() + '</div>'; }
   if (SPW && SPW.cooking) return spCookHTML(SPW.cooking);
   if (SPW && SPW.step === 1) return spStep1HTML();
   if (SPW && SPW.step === 2) return spStep2HTML();
@@ -335,3 +335,9 @@ function spDrop(e){
   var r = SPW.recs; SPW.recs = ord.map(function(i){ return r[i]; }); SPW.sort = ''; renderStage();
 }
 document.addEventListener('pointerup', spDrop); document.addEventListener('pointercancel', spDrop);
+
+/* signed out: the real form is shown, and touching any part of it opens sign up */
+(function(){
+  function gate(e){ if (SR.user || !e.target.closest) return; if (!e.target.closest('.spgate')) return; e.preventDefault(); e.stopPropagation(); try { e.target.blur(); } catch(z){} authMode = 'up'; go('account'); }
+  ['pointerdown','focusin','keydown'].forEach(function(t){ document.addEventListener(t, gate, true); });
+})();
