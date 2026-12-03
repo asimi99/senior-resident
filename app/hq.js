@@ -93,18 +93,21 @@ function render(){
     + kpi(anonList().length, 'Free tries, no account', 'since launch', '', '#freetries')
     + kpi((S.today || {}).people || 0, 'Using it today', '', '', '#accounts') + kpi(activeWeek, 'Active this week', '', '', '#accounts')
     + launchCostKPI() + startCostKPI()
-    + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '', 'feedback.html') + kpi(D.exams.length, 'Exams saved', S.fails24n ? S.fails24n + ' failed calls in 24 h' : '', S.fails24n > 20 ? 'r' : '', '#exams') + '</div>';
+    + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '', 'feedback.html') + kpi(D.exams.filter(function(x){ return !ADMIN_IDS[x.user_id]; }).length, 'Exams saved', '', '', '#exams') + '</div>';
 
   /* live feed */
   var feed = [];
   D.users.filter(post).forEach(function(u){ feed.push({ ts:u.created_at, t:'signup', h:'<b>' + esc(u.name || u.email) + '</b> signed up' + (u.provider && u.provider !== 'email' ? ' with ' + esc(u.provider) : '') }); });
   D.fb.filter(function(f){ return !ADMIN_IDS[f.user_id]; }).slice(0, 60).forEach(function(f){ var a = acc[f.user_id] || {}; feed.push({ ts:f.ts, t:'fb', h:'<b>' + esc(a.name || f.email || 'Someone') + '</b> ' + (f.meta && f.meta.auto ? 'triggered a flag' : 'sent a report') + ': ' + esc((f.triage && f.triage.summary) || String(f.body || '').slice(0, 110)) }); });
   D.exams.filter(function(x){ return !ADMIN_IDS[x.user_id]; }).slice(0, 60).forEach(function(x){ var a = acc[x.user_id] || {}; feed.push({ ts:x.updated_at, t:'exam', h:'<b>' + esc(a.name || a.email || 'Someone') + '</b> saved <i>' + esc(x.title) + '</i> (' + x.n + ' questions)' }); });
-  fails24.filter(function(e){ return !ADMIN_IDS[e.user_id]; }).slice(0, 40).forEach(function(e){ var a = acc[e.user_id] || {}; feed.push({ ts:e.ts, t:'fail', h:esc(a.name || e.email || 'Signed-out visitor') + ': ' + esc(FEAT[e.feature] || e.feature) + ' failed (' + esc(e.status || '?') + ')' }); });
+  /* 429 = someone used up their allowance (a free try or the daily limit). Not a bug: shown as "Hit the limit". Anything else is a real error and becomes an automatic ticket. */
+  fails24.filter(function(e){ return !ADMIN_IDS[e.user_id]; }).slice(0, 40).forEach(function(e){ var a = acc[e.user_id] || {}, who = a.name || e.email || (e.user_id ? 'A student' : 'A visitor without an account');
+    if (+e.status === 429) feed.push({ ts:e.ts, t:'limit', h:'<b>' + esc(who) + '</b> ' + (e.user_id ? 'hit the daily limit on ' : 'used up the free try and wanted more on ') + esc(FEAT[e.feature] || e.feature) });
+    else feed.push({ ts:e.ts, t:'fail', h:'<b>' + esc(who) + '</b>: ' + esc(FEAT[e.feature] || e.feature) + ' broke. A ticket was opened in Feedback' }); });
   anonList().forEach(function(x){ feed.push({ ts:x.first, t:'free', h:'<b>Someone</b> tried it free on the ' + (x.surf.Extension ? 'extension' : 'web') + (x.q ? ', ' + x.q + ' question' + (x.q > 1 ? 's' : '') + ' so far' : '') }); });
   feed.sort(function(a, b){ return a.ts < b.ts ? 1 : -1; }); feed = feed.slice(0, 40);
   var lastSeen = SEEN; SEEN = feed.length ? feed[0].ts : SEEN;
-  var tl = { signup:'Sign-up', fb:'Report', exam:'Exam', fail:'Failed call', free:'Free try' };
+  var tl = { signup:'Sign-up', fb:'Report', exam:'Exam', fail:'Error', limit:'Hit the limit', free:'Free try' };
   h += '<div class="two"><section><h2>Live feed <small>newest first</small></h2><div class="feed">' + (feed.length ? feed.map(function(f){ return '<div class="fi' + (lastSeen && f.ts > lastSeen ? ' new' : '') + '"><span class="tag t-' + f.t + '">' + tl[f.t] + '</span><span class="ft">' + f.h + '</span><span class="muted sm">' + ago(f.ts) + '</span></div>'; }).join('') : '<p class="muted">Nothing yet.</p>') + '</div></section>';
 
   /* to-dos */
