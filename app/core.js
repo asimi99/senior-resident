@@ -83,7 +83,7 @@ var SR = { sb:null, user:null, ready:false, listeners:[] };
 })();
 SR.onAuth = function(f){ SR.listeners.push(f); };
 /* what this browser keeps is one person's: a different account signing in, or signing out, clears it so the next person never sees it */
-var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_used','sr_tried','sr_plan_v2_anon'];
+var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_used','sr_tried','sr_guest','sr_plan_v2_anon'];
 SR.wipeLocal = function(){ SR.wiping = true; SR_MINE.forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} }); try { if (window.exams) exams.length = 0; if (window.cases) cases.length = 0; } catch(e){} try { indexedDB.deleteDatabase('sr_pdfs'); } catch(e){} };
 SR.onAuth(function(u){
   var id = u ? u.id : '', prev = ''; try { prev = localStorage.getItem('sr_owner') || ''; } catch(e){}
@@ -139,10 +139,14 @@ function billingLive(){ return !!CFG.BILLING_LIVE || BILLING_TEST; }
 function betaChief(){ if (CFG.BETA && CFG.BETA_CHIEF !== false && !billingLive() && SR.user && plan.name !== 'chief'){ plan.name = 'chief'; plan.trial = false; plan.beta = true; } }
 function isPro(){ return !billingLive() || plan.name==='pro' || plan.name==='chief'; }
 /* signed out: one coached question to try it, then a free account */
-function guestOut(){ return !!SR.ready && !SR.user && !!lsGet('sr_tried', false); }
+/* no account: 3 questions a day, on up to 3 different days, then sign up */
+var GUEST_DAILY = 3, GUEST_DAYS = 3;
+function guestState(){ var g = lsGet('sr_guest', null) || { days:[], day:'', n:0 }; if (g.day !== today()){ g.day = today(); g.n = 0; } return g; }
+function guestDaysUp(){ var g = guestState(); return g.days.length >= GUEST_DAYS && g.days.indexOf(today()) < 0; }
+function guestOut(){ if (!SR.ready || SR.user) return false; var g = guestState(); return guestDaysUp() || g.n >= GUEST_DAILY; }
 /* the server counts and enforces each plan's daily allowance. The browser only stops a signed-out visitor after the free try. */
 function canStart(){ return !guestOut(); }
-function bumpLocal(){ if (SR.ready && !SR.user) lsSet('sr_tried', true); plan.used++; lsSet('sr_used', { day:today(), n:plan.used }); }
+function bumpLocal(){ if (SR.ready && !SR.user){ var g = guestState(); g.n++; if (g.days.indexOf(today()) < 0) g.days.push(today()); lsSet('sr_guest', g); } plan.used++; lsSet('sr_used', { day:today(), n:plan.used }); }
 var planLoaded = false;
 async function loadPlan(){
   plan.name = 'free'; plan.until = null; plan.trial = false;

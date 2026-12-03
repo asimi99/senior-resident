@@ -238,7 +238,7 @@ var MOON = '<svg class="moon" viewBox="0 0 24 24" width="30" height="30" fill="n
 function nextFirst(){ var t = new Date(new Date().toLocaleString('en-US', { timeZone:'America/Winnipeg' })); return new Date(t.getFullYear(), t.getMonth() + 1, 1).toLocaleDateString('en-CA', { month:'long', day:'numeric' }); }
 var MIDNIGHT = 'midnight Winnipeg time';
 function paywallHTML(){
-  if (!SR.user) return '<div class="paywall vac">'+MOON+'<h2>Your senior resident went home</h2><p class="muted">Make a free account to keep going with your own resident.</p>'
+  if (!SR.user) return '<div class="paywall vac">'+MOON+(guestDaysUp() ? '<h2>Your 3 free days are up</h2><p class="muted">Make a free account to keep going with your own resident. It takes a few seconds and stays free during the beta.</p>' : '<h2>That is 3 for today</h2><p class="muted">Your senior resident is back tomorrow, or make a free account to keep going right now.</p>')
     + '<div class="row c'+(SR.user?'':' eq2')+'">'+vacCTA()+'<button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></div>';
   var beta = CFG.BETA && !billingLive(), paid = !beta && (plan.name==='pro' || plan.name==='chief');
   var head = vacMonth() ? '<h2>Your senior resident is off until '+nextFirst()+'</h2>' : '<h2>Your senior resident went home for the night</h2>';
