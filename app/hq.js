@@ -1,6 +1,8 @@
 /* launch: new-user counts start here. Accounts made before stay listed. */
 var ADMIN_IDS = {}, TAB = 'users', TODO_HTML = '', SITE_HTML = '', FX = 1.37;
-var LAUNCH = new Date('2026-12-03T17:25:00Z');   // went live 11:25 a.m. Winnipeg
+var LAUNCH = new Date('2026-12-03T17:25:00Z');
+/* running total: everything on the Anthropic console from day 1 up to BILL_AT (US dollars), plus every AI reply logged since */
+var BILL_USD = 66.35, BILL_AT = '2026-12-03T16:09:00Z';   // went live 11:25 a.m. Winnipeg
 /* Admin HQ. One live page: accounts, new sign-ups, usage, feedback, exams, versions, to-do lists.
    Reads through row level security, so only emails in sr_admins see anything. Updates are pushed live, with a 30 second refresh as a backup. */
 var CFG = window.SR_CONFIG || {};
@@ -42,7 +44,7 @@ async function load(){
     sb.from('sr_admin_todo').select('*').order('pos'),
     sb.rpc('sr_admin_traffic', { days:7 }),
     sb.from('sr_bill').select('day,usd,as_of'),
-    sb.from('sr_events').select('ts,who,feature,ok,surface,user_id,cost').gte('ts', LAUNCH.toISOString()).order('ts', { ascending:true }).limit(10000)
+    sb.from('sr_events').select('ts,who,feature,ok,surface,user_id,cost').gte('ts', BILL_AT).order('ts', { ascending:true }).limit(10000)
   ]);
   var S = res[0].data, setup = !!res[0].error;
   if (setup){   // before the setup SQL runs: a light read of the latest usage only
@@ -54,7 +56,7 @@ async function load(){
   var hid = {}; try { (JSON.parse(localStorage.getItem('hq_hidden') || '[]')).forEach(function(x){ hid[String(x).toLowerCase()] = 1; }); } catch (z) {}
   var allU = (res[1].data || []).filter(function(u){ return !hid[u.id] && !hid[String(u.email || '').toLowerCase()]; }), admIds = {}; allU.forEach(function(u){ if (adm[String(u.email || '').toLowerCase()]) admIds[u.id] = 1; });
   ADMIN_IDS = admIds;
-  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), launchEv:res[8].error ? [] : (res[8].data || []), anon:res[8].error ? [] : (res[8].data || []).filter(function(e){ return !e.user_id; }) };
+  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []), launchEv:(res[8].data || []).filter(function(e){ return new Date(e.ts) >= LAUNCH; }), anon:(res[8].data || []).filter(function(e){ return !e.user_id && new Date(e.ts) >= LAUNCH; }) };
   if (!VER) loadVersions();
   render(); FIRST = false;
 }
@@ -276,9 +278,8 @@ fetch('https://open.er-api.com/v6/latest/USD').then(function(r){ return r.json()
 
 /* everything the project has cost on Anthropic since the first call, testing included: daily totals from the console */
 function startCostKPI(){
-  var rows = D.bill || [];
-  var tot = rows.reduce(function(a, r){ return a + (+r.usd || 0); }, 0);
-  return kpi(rows.length ? 'CA$' + (tot * FX).toFixed(2) : 'Open', 'Cost since started (testing)', '', '', 'https://platform.claude.com/cost');
+  var since = (D.allEv || []).reduce(function(a, e){ return a + (+e.cost || 0); }, 0);
+  return kpi('CA$' + ((BILL_USD + since) * FX).toFixed(2), 'Total cost since day 1', '', '', 'https://platform.claude.com/cost');
 }
 
 
