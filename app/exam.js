@@ -707,7 +707,8 @@ function idbPut(k, v){ idb().then(function(db){ db.transaction('f', 'readwrite')
 function idbGet(k){ return idb().then(function(db){ return new Promise(function(res){ var r = db.transaction('f').objectStore('f').get(k); r.onsuccess = function(){ res(r.result || null); }; r.onerror = function(){ res(null); }; }); }, function(){ return null; }); }
 function idbDel(k){ idb().then(function(db){ db.transaction('f', 'readwrite').objectStore('f').delete(k); }, function(){}); }
 async function showPage(e, p){
-  var buf = await idbGet(e.id); if (!buf || !p) return;
+  var buf = await idbGet(e.id);
+  if (!buf || !p){ exToast(!buf ? 'The original PDF is kept only on the device and browser you uploaded it from. Add it again here to see its pages.' : 'No page number was saved for this question.'); return; }
   var lib = await pdfjs(), doc = await lib.getDocument({ data:buf.slice(0) }).promise, page = await doc.getPage(p), vp = page.getViewport({ scale:1.6 });
   var c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
   await page.render({ canvasContext:c.getContext('2d'), viewport:vp }).promise;
@@ -1122,3 +1123,5 @@ function exDrawerHTML(c){
   return '<div class="exdpane" id="exdpane" role="region" aria-label="My Senior Resident"><div class="exdh"><b>My Senior Resident</b><span>Question ' + esc(c.num || '') + '</span><span class="spacer"></span><button type="button" class="exdx" data-exd="close" aria-label="Close">&#10005;</button></div><div class="exdb">' + caseHTML(c) + '</div></div>';
 }
 document.addEventListener('click', function(ev){ var b = ev.target.closest && ev.target.closest('[data-exd]'); if (!b) return; EX.drawer = null; renderStage(); });
+
+function exToast(t){ var d = document.getElementById('exToast'); if (!d){ d = document.createElement('div'); d.id = 'exToast'; d.className = 'extoast'; document.body.appendChild(d); } d.textContent = t; d.hidden = false; clearTimeout(exToast.t); exToast.t = setTimeout(function(){ d.hidden = true; }, 5000); }
