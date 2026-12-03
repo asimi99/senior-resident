@@ -30,3 +30,8 @@ Until then everyone has full access and Upgrade collects a waitlist.
 4. Open https://myseniorresident.com/app/admin.html while signed in to the app with that email.
 A phone alert with yesterday's numbers goes to the ntfy topic at 7 am Winnipeg time.
 Costs are estimates. Adjust with the secrets PRICE_DEFAULT_IN, PRICE_DEFAULT_OUT, PRICE_QUICK_IN, PRICE_QUICK_OUT (US dollars per million tokens).
+
+## Feedback portal
+
+1. Supabase SQL editor: run `supabase/feedback-portal.sql`.
+2. Open https://myseniorresident.com/app/feedback.html while signed in with an admin email. Every report gets a first read and a back-end check when the page opens. Nothing is closed or deleted except by hand.
