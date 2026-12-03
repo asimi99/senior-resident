@@ -51,7 +51,8 @@ async function load(){
   }
   /* admin accounts (the owner's own sign-ins) are not users: left out of every count, list and cost */
   var adm = {}; (ad.data || []).forEach(function(a){ adm[String(a.email || '').toLowerCase()] = 1; });
-  var allU = res[1].data || [], admIds = {}; allU.forEach(function(u){ if (adm[String(u.email || '').toLowerCase()]) admIds[u.id] = 1; });
+  var hid = {}; try { (JSON.parse(localStorage.getItem('hq_hidden') || '[]')).forEach(function(x){ hid[String(x).toLowerCase()] = 1; }); } catch (z) {}
+  var allU = (res[1].data || []).filter(function(u){ return !hid[u.id] && !hid[String(u.email || '').toLowerCase()]; }), admIds = {}; allU.forEach(function(u){ if (adm[String(u.email || '').toLowerCase()]) admIds[u.id] = 1; });
   ADMIN_IDS = admIds;
   D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), launchEv:res[8].error ? [] : (res[8].data || []), anon:res[8].error ? [] : (res[8].data || []).filter(function(e){ return !e.user_id; }) };
   if (!VER) loadVersions();
