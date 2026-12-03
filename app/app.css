@@ -1093,3 +1093,4 @@ html.nbon .helpfab{display:none}
 .spexlab+.sppreview{margin-top:0}
 
 #spform .spbad{border-color:#c0392b!important;box-shadow:0 0 0 2px rgba(192,57,43,.18)!important;background:#fdf3f2}#spform .spweek.spbad{border:1.5px solid #c0392b;border-radius:12px;padding:6px;background:#fdf3f2}#sperr{color:#c0392b}
+input[type=date]{cursor:pointer}
