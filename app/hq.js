@@ -81,7 +81,7 @@ function render(){
   var h = (D.setup ? '<p class="bar">Setup is not finished. Run the HQ setup in Supabase to see full 30-day totals, the exam table and the to-do lists. Showing the latest 3,000 calls for now.</p>' : '') + '<div class="kpis">'
     + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '') + kpi(new7.length, 'New in 7 days')
     + kpi((S.today || {}).people || 0, 'Using it today') + kpi(activeWeek, 'Active this week')
-    + kpi($m(spendToday), 'Spent today') + kpi($m(spend30), 'Spent in 30 days')
+    + kpi($m(spendToday), 'Estimated spend today', 'rough, from token counts') + kpi($m(spend30), 'Estimated spend, 30 days', 'real bill: Anthropic console')
     + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '') + kpi(D.exams.length, 'Exams saved', S.fails24n ? S.fails24n + ' failed calls in 24 h' : '', S.fails24n > 20 ? 'r' : '') + '</div>';
 
   /* live feed */
