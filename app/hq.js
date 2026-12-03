@@ -36,14 +36,15 @@ async function load(){
     sb.from('sr_feedback').select('id,ts,user_id,kind,body,email,meta,status,triage').order('ts', { ascending:false }).limit(500),
     sb.rpc('sr_admin_exams'),
     sb.from('sr_profiles').select('user_id,plan,current_period_end'),
-    sb.from('sr_admin_todo').select('*').order('pos')
+    sb.from('sr_admin_todo').select('*').order('pos'),
+    sb.rpc('sr_admin_traffic', { days:7 })
   ]);
   var S = res[0].data, setup = !!res[0].error;
   if (setup){   // before the setup SQL runs: a light read of the latest usage only
     var ev = (await sb.from('sr_events').select('ts,user_id,email,who,feature,cost,ok,status').order('ts', { ascending:false }).limit(3000)).data || [];
     S = summarise(ev);
   }
-  D = { S:S, setup:setup, users:(res[1].data || []), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date() };
+  D = { S:S, setup:setup, users:(res[1].data || []), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data };
   if (!VER) loadVersions();
   render(); FIRST = false;
 }
@@ -109,6 +110,22 @@ function render(){
   var fk = Object.keys(feats).sort(function(a, b){ return feats[b].n - feats[a].n; }), fm = Math.max.apply(null, [1].concat(fk.map(function(k){ return feats[k].n; })));
   h += '<div class="two"><section><h2>Spend and people per day <small>last 30 days, hover for numbers</small></h2><div class="bars">' + dk.map(function(k){ var d = byDay[k] || { cost:0, people:0, calls:0 }; return '<i style="height:' + Math.max(1, (+d.cost || 0) / mx * 100) + '%" data-t="' + k + ': ' + $m(+d.cost || 0) + ', ' + (d.people || 0) + ' people, ' + (d.calls || 0) + ' calls"></i>'; }).join('') + '</div><div class="axis"><span>' + dk[0] + '</span><span>today</span></div></section>'
     + '<section><h2>What people use <small>30 days, by number of calls</small></h2>' + (fk.length ? fk.map(function(k){ return '<div class="hbar"><span>' + esc(FEAT[k] || k) + '</span><i style="width:' + Math.max(2, feats[k].n / fm * 100) + '%"></i><em>' + feats[k].n + ' · ' + $m(feats[k].cost) + '</em></div>'; }).join('') : '<p class="muted">No usage yet.</p>') + '</section></div>';
+
+  /* traffic */
+  var T = D.T;
+  if (T){
+    var tt = T.totals || {}, fu = T.funnel || {}, pct = function(a, b){ return b ? Math.round(a / b * 100) + '%' : '-'; };
+    var lbl = { site:'Website', app:'Web app', ext:'Extension' };
+    var tab = function(rows, cols){ return rows && rows.length ? '<table><thead><tr>' + cols.map(function(c){ return '<th' + (c[2] ? ' class="n"' : '') + '>' + c[1] + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function(r){ return '<tr>' + cols.map(function(c){ var v = r[c[0]]; if (c[0] === 'surface') v = lbl[v] || v; return '<td' + (c[2] ? ' class="n"' : '') + '>' + esc(v == null ? '' : v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Nothing yet.</p>'; };
+    h += '<section><h2>Traffic <small>last 7 days · anonymous usage only</small></h2><div class="kpis">'
+      + kpi(tt.live || 0, 'On the site right now') + kpi(tt.today || 0, 'Visitors today') + kpi(tt.visitors || 0, 'Visitors this week', (tt.new || 0) + ' first-time') + kpi(tt.views || 0, 'Pages viewed', (tt.clicks || 0) + ' clicks')
+      + '</div><div class="funnel">' + [['Saw the website', fu.site], ['Clicked something there', fu.clicked, pct(fu.clicked, fu.site)], ['Opened the app or extension', fu.app], ['Signed in', fu.signed, pct(fu.signed, fu.app)]].map(function(x){ return '<div><b>' + (x[1] || 0) + '</b><span>' + x[0] + (x[2] ? ' · ' + x[2] : '') + '</span></div>'; }).join('<i>›</i>') + '</div>'
+      + '<div class="two"><div><h3>First thing people click</h3>' + tab(T.first, [['surface','Where'],['page','Page'],['target','First click'],['n','Times',1],['secs','Seconds in',1]]) + '</div>'
+      + '<div><h3>Most clicked</h3><div class="scroll">' + tab(T.clicks, [['surface','Where'],['target','Button or link'],['n','Clicks',1],['people','People',1]]) + '</div></div></div>'
+      + '<div class="two"><div><h3>Pages and screens</h3>' + tab(T.pages, [['surface','Where'],['page','Page'],['visitors','People',1],['views','Views',1],['secs','Avg seconds',1],['scroll','Scrolled %',1]]) + '</div>'
+      + '<div><h3>Where they came from</h3>' + tab(T.refs, [['source','Source'],['visitors','People',1]]) + '<h3>Devices</h3>' + tab(T.devices, [['dev','Device'],['os','System'],['br','Browser'],['visitors','People',1]]) + '<h3>By surface</h3>' + tab(T.surfaces, [['surface','Where'],['visitors','People',1],['views','Views',1]])
+      + ((T.errors || []).length ? '<h3>App errors</h3>' + tab(T.errors, [['surface','Where'],['target','Error'],['src','File'],['n','Times',1]]) : '') + '</div></div></section>';
+  } else h += '<section><h2>Traffic</h2><p class="muted">Traffic tracking is not set up yet.</p></section>';
 
   /* accounts */
   var cols = [['name','Name'],['provider','Sign-in'],['plan','Plan'],['joined','Signed up'],['last','Last active'],['q','Coached',1],['reads','Exam reads',1],['exams','Exams',1],['fb','Reports',1],['fails','Failed',1],['today','Today',1],['cost','30 days',1]];
