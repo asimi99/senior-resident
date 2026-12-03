@@ -127,6 +127,8 @@ function ankiHTML(c){
     h += '<div class="ak-box"><div class="ak-seg" role="tablist"><button type="button" data-anki="mode" data-m="q" class="' + (ANKI.mode === 'q' ? 'on' : '') + '">From this question</button><button type="button" data-anki="mode" data-m="img" class="' + (ANKI.mode === 'img' ? 'on' : '') + '">From an image</button></div>';
     if (ANKI.mode === 'img') h += isChief() ? ankiIOHTML() : '<p class="ak-msg">Image occlusion cards are on the Chief plan. Box the labels yourself or have them boxed automatically.</p><button type="button" class="btn sm" data-act="upgrade">See Chief</button>';
     else {
+      var ol = ankiLetters(c);
+      if (ol.length && c.key) h += '<div class="ak-lab">Your answer on the question bank</div><div class="ak-mine">' + ol.map(function(o){ var on = c.mine && String(c.mine).charAt(0) === o.k; return '<button type="button" data-anki="mine" data-v="' + esc(o.t) + '" class="' + (on ? 'on' : '') + '" title="' + esc(o.t) + '">' + o.k + '</button>'; }).join('') + '</div>';
       h += '<label class="ak-lab" for="ankiTxt">What should this card cover?</label>'
         + '<textarea id="ankiTxt" rows="2" placeholder="Leave blank for the pearl, or say what you want: the trap you fell for, a cutoff, how to tell two diagnoses apart">' + esc(c.ankiTxt || '') + '</textarea>';
       if (c.ankiMsg) h += '<p class="ak-msg">' + esc(c.ankiMsg) + '</p>';
@@ -148,6 +150,7 @@ function srcHTML(c, useQid){
   var wrong = ankiWrong(c);
   if (r.headline) h += '<div class="qpa">The answer is <b>' + esc(r.headline) + '</b>.</div>';
   if (wrong) h += '<div class="qpa qmine">You picked <b>' + esc(wrong) + '</b>.</div>';
+  if (wrong && c.ankiWhyNot) h += '<div class="qwhy"><div class="qt">Why not ' + esc(String(wrong).charAt(0)) + '</div>' + esc(c.ankiWhyNot) + '</div>';
   if (r.trap) h += '<div class="qwhy"><div class="qt">The trap</div>' + esc(r.trap) + '</div>';
   if (r.pearl) h += '<div class="qok"><div class="qt">Why the answer is right</div>' + esc(r.pearl) + '</div>';
   return h === '<div class="qm">' ? '' : h + '</div>';
@@ -174,6 +177,7 @@ async function ankiDraft(c, ask, type){
     + (expl ? '\n\nThe question bank explanation for this question:\n' + expl.slice(0, 8000) : '')
     + '\nCorrect answer: ' + (r.headline || c.key || '') + (r.pearl ? '\nPearl: ' + r.pearl : '') + (r.trap ? '\nTrap: ' + r.trap : '')
     + (ankiWrong(c) ? '\nThe student picked this wrong answer: ' + ankiWrong(c) : '')
+    + (ankiWrong(c) ? '\nAlso add a field "whynot" to the JSON: one short line, from the source material, on why ' + ankiWrong(c).replace(/"/g, '') + ' is not the answer and what made it tempting.' : '')
     + '\n\nThe student wants the card to cover: ' + (ask || (ankiWrong(c) ? 'how to tell the correct answer apart from the wrong answer they picked: what in the question points to the correct one, and what rules out their pick' : 'the main teaching point of this question'))
     + (ankiWrong(c) && !ask ? (type === 'cloze' ? '\nInclude a row labelled Confused with that names their wrong pick and the one clue that separates it.' : '\nThe front asks how to tell the correct answer from their wrong pick. The verdict names the correct answer and the clue that points to it. Watch names their wrong pick and why it does not fit.') : '')
     + '\n\nRules: every fact on the card must come from the source material above' + (expl ? ', mostly from the explanation' : '') + '. Do not add facts, numbers, drugs, diagnoses or associations that are not stated there, even if they are true. If the material does not support what the student asked for, cover the closest point it does support. Reword in your own short phrases, never copy whole sentences. Never a full patient vignette. Plain text apart from the bold marks and cloze marks. No em dashes or semicolons. ' + SPELL[REGION] + '\n' + shape;
@@ -199,6 +203,7 @@ async function ankiMake(c){
   } catch(e){ card = null; }
   c.ankiPre = null;
   if (!card){ c.ankiBusy = false; c.ankiOpen = true; c.ankiTxt = ask; c.ankiMsg = 'Could not write the card. Try again.'; renderStage(); return; }
+  c.ankiWhyNot = card && card.whynot ? String(card.whynot).slice(0, 400) : '';
   var useQid = c.qid && !/^h/.test(c.qid) && ANKI.qid && isPro();
   var tags = ['SeniorResident'];
   if (card.topic) tags.push('SR::' + String(card.topic).replace(/[^\w-]+/g, '_'));
@@ -339,6 +344,7 @@ stage.addEventListener('click', function(e){
   if (!c) return;
   if (k === 'open'){ if (!proGate()) return; c.ankiOpen = true; c.ankiMsg = ''; renderStage(); var t = document.getElementById('ankiTxt'); if (t) t.focus({ preventScroll:true }); if (ANKI.status !== 'on') ankiCheck().then(function(){ if (c.ankiOpen) renderStage(); }); return; }
   if (k === 'close'){ var tx = document.getElementById('ankiTxt'); c.ankiTxt = tx ? tx.value : ''; c.ankiOpen = false; renderStage(); return; }
+  if (k === 'mine'){ var tx2 = document.getElementById('ankiTxt'); c.ankiTxt = tx2 ? tx2.value : c.ankiTxt; c.mine = c.mine === el.dataset.v ? '' : el.dataset.v; c.ankiPre = null; renderStage(); persist(); return; }
   if (k === 'make'){ if (!c.ankiBusy) ankiMake(c); return; }
   if (k === 'mode'){ var tx2 = document.getElementById('ankiTxt'); if (tx2) c.ankiTxt = tx2.value; ioKeep(); ANKI.mode = el.dataset.m; renderStage(); return; }
   if (k === 'rmbox'){ ioKeep(); if (ANKI.io && ANKI.io.boxes) ANKI.io.boxes.splice(+el.dataset.i, 1); renderStage(); return; }
@@ -350,3 +356,10 @@ stage.addEventListener('input', function(e){ if (e.target && e.target.id === 'an
 /* a hover label should not hang around while the page scrolls under a still cursor */
 window.addEventListener('scroll', function(){ document.documentElement.classList.add('notip'); }, { passive:true });
 window.addEventListener('mousemove', function(){ document.documentElement.classList.remove('notip'); }, { passive:true });
+
+/* the answer choices of the question, as letters, so a student can say which one they picked when the page did not tell us */
+function ankiLetters(c){
+  var opts = ((c.meta || {}).options || []).slice();
+  if (!opts.length){ var m = String(c.text || '').split(/Answer choices:\s*/i)[1]; if (m) opts = m.split(/\n+/).filter(function(l){ return /^\s*[A-J][.)]\s/.test(l); }); }
+  return opts.map(function(t){ t = String(t).trim(); var z = t.match(/^([A-J])[.)]\s*/); return z ? { k:z[1], t:t } : null; }).filter(Boolean);
+}

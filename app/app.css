@@ -1111,3 +1111,4 @@ input[type=date]{cursor:pointer}
 .extoast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:310;background:#14202e;color:#fff;border-radius:10px;padding:10px 16px;font:14px/1.4 Inter,system-ui,sans-serif;max-width:min(520px,90vw);box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .nbx:has(#exdpane) [data-ex="sccoach"]{display:none}
 .sitools{display:inline-flex;align-items:center}a.tt,a.ib{text-decoration:none}.sitools .tooltabs{border-left:0}
+.ak-mine{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 10px}.ak-mine button{min-width:34px;height:32px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface);font:600 13px var(--font);cursor:pointer;color:var(--fg)}.ak-mine button.on{background:#fdecec;border-color:#c0392b;color:#8a1c12}
