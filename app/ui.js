@@ -698,10 +698,10 @@ stage.addEventListener('click', async function(e){
   if (act==='authin'){ authMode = 'in'; renderStage(); return; }
   if (act==='goext'){
     var gr = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function(x){ return ('0'+x.toString(16)).slice(-2); }).join('');
-    window.__gRaw = gr; el.disabled = true; var ge = document.getElementById('auerr'); if (ge) ge.textContent = '';
+    window.__gRaw = gr; ssoBusy(el, 'Opening Google'); el.disabled = true; var ge = document.getElementById('auerr'); if (ge) ge.textContent = '';
     window.parent.postMessage({ type:'sr-google', clientId:CFG.GOOGLE_CLIENT_ID, nonce:await sha256hex(gr) }, '*'); return;
   }
-  if (act==='appleext'){ el.disabled = true; var ae = document.getElementById('auerr'); if (ae) ae.textContent = ''; window.parent.postMessage({ type:'sr-apple' }, '*'); return; }
+  if (act==='appleext'){ ssoBusy(el, 'Opening Apple'); el.disabled = true; var ae = document.getElementById('auerr'); if (ae) ae.textContent = ''; window.parent.postMessage({ type:'sr-apple' }, '*'); return; }
   if (act==='appleauth'){ SR.sb.auth.signInWithOAuth({ provider:'apple', options:{ redirectTo: location.href.split('#')[0] } }); return; }
   if (act==='goauth'){ SR.sb.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: location.href.split('#')[0] } }); return; }
   if (act==='copypearls'){ try { await navigator.clipboard.writeText(pearlsText()); el.textContent = 'Copied'; } catch(x){ el.textContent = 'Copy blocked'; } return; }
@@ -768,14 +768,14 @@ window.addEventListener('message', async function(e){
   var d = e.data || {};
   if (d.type==='sr-ext'){ window.EXT_APPLE = !!d.apple; var sa = document.getElementById('ssoApple'); if (sa && CFG.APPLE_SIGNIN === true) sa.hidden = !window.EXT_APPLE; return; }
   if (d.type==='sr-apple-token'){
-    var ab = stage.querySelector('[data-act="appleext"]'), aer = document.getElementById('auerr'); if (ab) ab.disabled = false;
+    var ab = stage.querySelector('[data-act="appleext"]'), aer = document.getElementById('auerr'); if (ab){ ab.disabled = false; ssoDone(ab); }
     if (!d.at || !d.rt){ if (aer) aer.textContent = d.cancelled ? '' : 'Apple sign in did not go through. Sign in with email for now.'; return; }
     var ar2 = await SR.sb.auth.setSession({ access_token:String(d.at), refresh_token:String(d.rt) });
     if (ar2.error && aer) aer.textContent = 'Apple sign in did not go through. Sign in with email for now.';
     return;
   }
   if (d.type==='sr-google-token'){
-    var gb = stage.querySelector('[data-act="goext"]'), ger = document.getElementById('auerr'); if (gb) gb.disabled = false;
+    var gb = stage.querySelector('[data-act="goext"]'), ger = document.getElementById('auerr'); if (gb){ gb.disabled = false; ssoDone(gb); }
     if (!d.token){ if (ger) ger.textContent = d.cancelled ? '' : 'Google sign in did not go through. Sign in with email for now.' + (d.redirect ? ' Setup: authorize ' + d.redirect + ' as a redirect URI for the Google sign-in client.' : ''); return; }
     var gr2 = await SR.sb.auth.signInWithIdToken({ provider:'google', token:String(d.token), nonce:window.__gRaw || '' });
     if (gr2.error && ger) ger.textContent = 'Google sign in did not go through. Sign in with email for now.';
@@ -861,3 +861,7 @@ window.addEventListener('popstate', function(ev){
   if (s.ex && window.EX){ EX.id = s.ex.id; EX.screen = s.ex.s; if (!s.ex.run) EX.run = null; EX.drawer = null; }
   renderAll(); window.scrollTo(0, 0);
 });
+
+/* Chrome loads the Google or Apple page before it shows the sign-in window, which takes a few seconds. Show that it is on its way. */
+function ssoBusy(el, t){ var sp = el.querySelector('span'); if (!sp) return; if (!el.dataset.orig) el.dataset.orig = sp.textContent; sp.textContent = t + '\u2026'; el.classList.add('busy'); clearTimeout(el._sso); el._sso = setTimeout(function(){ el.disabled = false; ssoDone(el); }, 45000); }
+function ssoDone(el){ var sp = el.querySelector('span'); if (sp && el.dataset.orig) sp.textContent = el.dataset.orig; el.classList.remove('busy'); clearTimeout(el._sso); }
