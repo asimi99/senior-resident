@@ -203,6 +203,7 @@ function spPlanHTML(){
   SP.days.forEach(function(x){
     h += '<tr class="k-' + x.kind + (x.date === S.today ? ' now' : '') + (x.date < S.today ? ' past' : '') + '"><td>' + esc(spNice(x.date)) + '</td><td>' + esc(x.what) + '</td><td>' + (x.kind === 'off' ? '' : spCheckHTML(x)) + '</td></tr>';
   });
+  if (SP.o && SP.o.exam) h += '<tr class="k-examday"><td>' + esc(spNice(SP.o.exam)) + '</td><td>Exam day' + (SP.o.ex ? ': ' + esc(SP.o.subject ? SP.o.subject : SP.o.ex) : '') + '. Good luck.</td><td></td></tr>';
   return h + '</tbody></table></div></section>';
 }
 function spCheckHTML(x){
