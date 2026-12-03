@@ -1,3 +1,5 @@
+/* launch: new-user counts start here. Accounts made before stay listed. */
+var LAUNCH = new Date('2026-12-03T15:45:00Z');
 /* Admin HQ. One live page: accounts, new sign-ups, usage, feedback, exams, versions, to-do lists.
    Reads through row level security, so only emails in sr_admins see anything. Updates are pushed live, with a 30 second refresh as a backup. */
 var CFG = window.SR_CONFIG || {};
@@ -73,20 +75,21 @@ function render(){
   D.exams.forEach(function(x){ if (acc[x.user_id]) acc[x.user_id].exams++; });
   D.fb.forEach(function(f){ if (f.user_id && acc[f.user_id]) acc[f.user_id].fb++; });
   var rows = Object.keys(acc).map(function(k){ return acc[k]; });
-  var newToday = D.users.filter(function(u){ return fDay.format(new Date(u.created_at)) === today; }), new7 = D.users.filter(function(u){ return new Date(u.created_at) > wk; });
+  var post = function(u){ return new Date(u.created_at) >= LAUNCH; };
+  var newToday = D.users.filter(function(u){ return post(u) && fDay.format(new Date(u.created_at)) === today; }), new7 = D.users.filter(function(u){ return post(u) && new Date(u.created_at) > wk; }), newL = D.users.filter(post);
   var openFb = D.fb.filter(function(f){ return ['open', 'looking'].indexOf(f.status || 'open') >= 0; });
   var realFb = openFb.filter(function(f){ return f.triage && ['real', 'likely'].indexOf(f.triage.verdict) >= 0; });
   var activeWeek = S.week_active || 0;
 
   var h = (D.setup ? '<p class="bar">Setup is not finished. Run the HQ setup in Supabase to see full 30-day totals, the exam table and the to-do lists. Showing the latest 3,000 calls for now.</p>' : '') + launchHTML() + '<div class="kpis">'
-    + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '', '', '#accounts') + kpi(new7.length, 'New in 7 days', '', '', '#signups')
+    + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '', '', '#accounts') + kpi(newL.length, 'New since launch', new7.length + ' in the last 7 days', '', '#signups')
     + kpi((S.today || {}).people || 0, 'Using it today', '', '', '#accounts') + kpi(activeWeek, 'Active this week', '', '', '#accounts')
     + kpi($m(spendToday), 'Estimated spend today', 'rough, from token counts', '', '#spend') + kpi($m(spend30), 'Estimated spend, 30 days', 'real bill: Anthropic console', '', 'https://platform.claude.com/cost')
     + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '', 'feedback.html') + kpi(D.exams.length, 'Exams saved', S.fails24n ? S.fails24n + ' failed calls in 24 h' : '', S.fails24n > 20 ? 'r' : '', '#exams') + '</div>';
 
   /* live feed */
   var feed = [];
-  D.users.forEach(function(u){ feed.push({ ts:u.created_at, t:'signup', h:'<b>' + esc(u.name || u.email) + '</b> signed up' + (u.provider && u.provider !== 'email' ? ' with ' + esc(u.provider) : '') }); });
+  D.users.filter(post).forEach(function(u){ feed.push({ ts:u.created_at, t:'signup', h:'<b>' + esc(u.name || u.email) + '</b> signed up' + (u.provider && u.provider !== 'email' ? ' with ' + esc(u.provider) : '') }); });
   D.fb.slice(0, 60).forEach(function(f){ var a = acc[f.user_id] || {}; feed.push({ ts:f.ts, t:'fb', h:'<b>' + esc(a.name || f.email || 'Someone') + '</b> ' + (f.meta && f.meta.auto ? 'triggered a flag' : 'sent a report') + ': ' + esc((f.triage && f.triage.summary) || String(f.body || '').slice(0, 110)) }); });
   D.exams.slice(0, 60).forEach(function(x){ var a = acc[x.user_id] || {}; feed.push({ ts:x.updated_at, t:'exam', h:'<b>' + esc(a.name || a.email || 'Someone') + '</b> saved <i>' + esc(x.title) + '</i> (' + x.n + ' questions)' }); });
   fails24.slice(0, 40).forEach(function(e){ var a = acc[e.user_id] || {}; feed.push({ ts:e.ts, t:'fail', h:esc(a.name || e.email || 'Signed-out visitor') + ': ' + esc(FEAT[e.feature] || e.feature) + ' failed (' + esc(e.status || '?') + ')' }); });
