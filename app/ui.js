@@ -128,6 +128,7 @@ function uploadHTML(){
       + (statusMsg?'<p class="muted sm" id="status">'+esc(statusMsg)+'</p>':'') + '</section>';
   }
   h += '<section class="panel"><h2>'+(EMBED?'Or add one yourself':'Add a question')+'</h2>' ;
+  if (!EMBED) h += '<details class="sendmini apponly"><summary>On your phone? Send it to your computer</summary><form class="sendpc" novalidate><div class="sendrow"><input type="email" inputmode="email" autocomplete="email" placeholder="Your email" aria-label="Your email" required><button type="submit" class="btn sm" data-track="Send to my computer">Send</button></div><p class="sendmsg" role="status"></p></form></details>';
   h += '<label class="drop" id="drop"><strong>Drop screenshots here, or choose files</strong><span class="muted sm">Paste works too. Any question bank, PDF page or textbook.</span>'
     + '<input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple></label>';
   if (up.files.length){

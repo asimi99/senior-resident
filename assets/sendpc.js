@@ -9,7 +9,7 @@
     var inp = f.querySelector('input'), btn = f.querySelector('button'), msg = f.querySelector('.sendmsg'), em = (inp.value || '').trim();
     msg.className = 'sendmsg';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ msg.textContent = 'Check that email address.'; msg.classList.add('bad'); inp.focus(); return; }
-    var C = window.SR_CONFIG || {}; btn.disabled = true; btn.textContent = 'Sending…';
+    var C = window.SR_CONFIG || {}, lbl = btn.textContent; btn.disabled = true; btn.textContent = 'Sending…';
     fetch(C.SUPABASE_URL + '/rest/' + 'v1/rpc/sr_send_link', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:C.SUPABASE_ANON_KEY, Authorization:'Bearer ' + C.SUPABASE_ANON_KEY }, body: JSON.stringify({ to_email: em }) })
       .then(function(r){ return r.json().catch(function(){ return null; }).then(function(j){ return { ok:r.ok, j:j }; }); })
       .then(function(res){
@@ -18,6 +18,6 @@
         else { msg.textContent = 'That didn\u2019t send. Try again in a minute.'; msg.classList.add('bad'); }
       })
       .catch(function(){ msg.textContent = 'That didn\u2019t send. Try again in a minute.'; msg.classList.add('bad'); })
-      .then(function(){ btn.disabled = false; btn.textContent = 'Send to my computer'; });
+      .then(function(){ btn.disabled = false; btn.textContent = lbl; });
   });
 })();
