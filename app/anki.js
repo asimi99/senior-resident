@@ -20,7 +20,7 @@ var SR_CSS = '/*sr-v2*/.card{font-family:-apple-system,"SF Pro Text","Helvetica 
   + '.src{margin-top:11px;padding:6px 7px 1px;background:#fffdf5;border:2px solid #b8860b;border-radius:14px;font-size:13px;color:#6f6140!important}'
   + '.src::before{content:"From this question";display:block;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#7a5c12;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #e5cf9a}'
   + '.src .qm{margin:0 0 9px;padding:5px 8px;background:#eef4fb;border:1px solid #bcd3ea;border-left:5px solid #2c5d8f;border-radius:10px}'
-  + '.src .qh{font-size:11px;font-weight:500;color:#a9bbcf!important;margin-bottom:2px}.src .qpa{font-size:13px;color:#6f6140!important;margin-bottom:6px}.src .qpa b{color:#1f2a24!important}'
+  + '.src .qh{font-size:11px;font-weight:500;color:#a9bbcf!important;margin-bottom:2px}.src .qpa{font-size:13px;color:#6f6140!important;margin-bottom:6px}.src .qpa b{color:#1f2a24!important}.src .qmine b{color:#b3261e!important}'
   + '.src .qwhy,.src .qok{font-size:14px;color:#1f2a24!important;margin-bottom:6px}.qt{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;margin:4px 0 1px}.qwhy .qt{color:#8b1a1a!important}.qok .qt,.mist .qt{color:#0f6b4f!important}.mist .qt{color:#9a5b00!important}'
   + '.iohd{font-weight:700;margin-bottom:6px}.ioc{text-align:center}.io{position:relative;display:inline-block;max-width:100%}.io img{display:block;max-width:100%;height:auto;border-radius:8px}'
   + '.iob{position:absolute;box-sizing:border-box;background:#ffe9a8;border:2px solid #b8860b;border-radius:5px}.iob.on{background:#c0392b;border-color:#8b1a1a}.iob.rv{background:transparent;border:3px solid #c0392b}';
@@ -140,10 +140,14 @@ function ankiHTML(c){
 
 /* **word** marks the highest-yield words, shown in red like a shelf deck */
 function mdRed(s){ return esc(s).replace(/\*\*(.+?)\*\*/g, '<span class="red">$1</span>'); }
+/* the student's own pick, only when it was wrong */
+function ankiWrong(c){ var m = String(c.mine || '').trim(), k = String(c.key || (c.reveal || {}).headline || '').trim(); if (!m) return ''; var L = function(x){ var z = x.match(/^([A-J])[.)]/); return z ? z[1] : x.toLowerCase(); }; return k && L(m) === L(k) ? '' : m; }
 function srcHTML(c, useQid){
   var r = c.reveal || {}, h = '<div class="qm">';
-  if (useQid) h += '<div class="qh">' + esc((c.src || 'QID') + ' QID# ' + c.qid) + '</div>';
+  if (useQid) h += '<div class="qh">' + esc((c.src && !/^qid$/i.test(c.src) ? c.src + ' ' : '') + 'QID# ' + c.qid) + '</div>';
+  var wrong = ankiWrong(c);
   if (r.headline) h += '<div class="qpa">The answer is <b>' + esc(r.headline) + '</b>.</div>';
+  if (wrong) h += '<div class="qpa qmine">You picked <b>' + esc(wrong) + '</b>.</div>';
   if (r.trap) h += '<div class="qwhy"><div class="qt">The trap</div>' + esc(r.trap) + '</div>';
   if (r.pearl) h += '<div class="qok"><div class="qt">Why the answer is right</div>' + esc(r.pearl) + '</div>';
   return h === '<div class="qm">' ? '' : h + '</div>';
@@ -169,7 +173,9 @@ async function ankiDraft(c, ask, type){
     + 'Question as shown:\n' + String(c.text || '').slice(0, 5000) + '\n' + ctxText(c)
     + (expl ? '\n\nThe question bank explanation for this question:\n' + expl.slice(0, 8000) : '')
     + '\nCorrect answer: ' + (r.headline || c.key || '') + (r.pearl ? '\nPearl: ' + r.pearl : '') + (r.trap ? '\nTrap: ' + r.trap : '')
-    + '\n\nThe student wants the card to cover: ' + (ask || 'the main teaching point of this question')
+    + (ankiWrong(c) ? '\nThe student picked this wrong answer: ' + ankiWrong(c) : '')
+    + '\n\nThe student wants the card to cover: ' + (ask || (ankiWrong(c) ? 'how to tell the correct answer apart from the wrong answer they picked: what in the question points to the correct one, and what rules out their pick' : 'the main teaching point of this question'))
+    + (ankiWrong(c) && !ask ? (type === 'cloze' ? '\nInclude a row labelled Confused with that names their wrong pick and the one clue that separates it.' : '\nThe front asks how to tell the correct answer from their wrong pick. The verdict names the correct answer and the clue that points to it. Watch names their wrong pick and why it does not fit.') : '')
     + '\n\nRules: every fact on the card must come from the source material above' + (expl ? ', mostly from the explanation' : '') + '. Do not add facts, numbers, drugs, diagnoses or associations that are not stated there, even if they are true. If the material does not support what the student asked for, cover the closest point it does support. Reword in your own short phrases, never copy whole sentences. Never a full patient vignette. Plain text apart from the bold marks and cloze marks. No em dashes or semicolons. ' + SPELL[REGION] + '\n' + shape;
   var out = await sample(prompt, { modelTier:'quick', feat:'anki' }), m = out.text.match(/\{[\s\S]*\}/);
   var card = JSON.parse(m ? m[0] : out.text);

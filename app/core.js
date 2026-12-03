@@ -540,7 +540,7 @@ async function persistNow(){
   for (var i=0;i<keep.length;i++){
     var c = keep[i];
     if (!c.filesData) c.filesData = await Promise.all((c.files||[]).map(function(f){ return b64(f.blob); }));
-    out.push({ id:c.id, title:c.title, qid:c.qid, num:c.num, struck:c.struck||[], src:c.src, text:c.text, level:c.level, meta:c.meta, steps:c.steps, reveal:c.reveal, st:c.st, chat:c.chat, error:c.error, generating:c.generating, saved:c.saved, tries:c.tries, ts:c.ts, key:c.key, exam:c.exam, filesData:c.filesData });
+    out.push({ id:c.id, title:c.title, qid:c.qid, mine:c.mine||'', num:c.num, struck:c.struck||[], src:c.src, text:c.text, level:c.level, meta:c.meta, steps:c.steps, reveal:c.reveal, st:c.st, chat:c.chat, error:c.error, generating:c.generating, saved:c.saved, tries:c.tries, ts:c.ts, key:c.key, exam:c.exam, filesData:c.filesData });
   }
   var j; try { j = JSON.stringify({ cur: cases[cur] ? cases[cur].id : '', cases: out }); } catch(e){ return; }
   if (j === lastSaved) return;
