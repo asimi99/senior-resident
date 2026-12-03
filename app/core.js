@@ -77,11 +77,20 @@ var SR = { sb:null, user:null, ready:false, listeners:[] };
   SR.ready = true;
   SR.recovery = /type=recovery/.test(location.hash);
   SR.sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth:{ persistSession:true, detectSessionInUrl:true } });
-  function fire(){ SR.listeners.forEach(function(f){ try { f(SR.user); } catch(e){} }); }
+  function fire(){ SR.listeners.every(function(f){ try { f(SR.user); } catch(e){} return !SR.wiping; }); }
   SR.sb.auth.getSession().then(function(r){ SR.user = r.data.session ? r.data.session.user : null; fire(); });
   SR.sb.auth.onAuthStateChange(function(_e, s){ if (_e === 'PASSWORD_RECOVERY') SR.recovery = true; var was = SR.user && SR.user.id; SR.user = s ? s.user : null; if ((SR.user && SR.user.id) !== was) fire(); });
 })();
 SR.onAuth = function(f){ SR.listeners.push(f); };
+/* what this browser keeps is one person's: a different account signing in, or signing out, clears it so the next person never sees it */
+var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_used','sr_tried'];
+SR.wipeLocal = function(){ SR.wiping = true; SR_MINE.forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} }); try { if (window.exams) exams.length = 0; if (window.cases) cases.length = 0; } catch(e){} try { indexedDB.deleteDatabase('sr_pdfs'); } catch(e){} };
+SR.onAuth(function(u){
+  var id = u ? u.id : '', prev = ''; try { prev = localStorage.getItem('sr_owner') || ''; } catch(e){}
+  if (!id) return;
+  if (prev && prev !== id){ SR.wipeLocal(); try { localStorage.setItem('sr_owner', id); } catch(e){} setTimeout(function(){ location.reload(); }, 50); return; }
+  if (!prev) try { localStorage.setItem('sr_owner', id); } catch(e){}
+});
 SR.token = async function(){ if (!SR.sb) return null; var r = await SR.sb.auth.getSession(); return r.data.session ? r.data.session.access_token : null; };
 SR.resetPw = function(email){ return SR.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/app/' }); };
 SR.newPw = function(pw){ return SR.sb.auth.updateUser({ password: pw }); };
@@ -116,7 +125,7 @@ SR.signUpRaw = async function(email, pw, name){
   if (r.error || (r.data && r.data.session)) return r;
   return SR.sb.auth.signInWithPassword({ email:email, password:pw });
 };
-SR.signOut = function(){ return SR.sb.auth.signOut(); };
+SR.signOut = async function(){ var r = await SR.sb.auth.signOut(); SR.wipeLocal(); try { localStorage.removeItem('sr_owner'); } catch(e){} setTimeout(function(){ location.reload(); }, 50); return r; };
 
 /* ---------- plan and allowance ---------- */
 var plan = { name:'free', used:0, limit:CFG.FREE_DAILY||3, until:null, period:'day' };
