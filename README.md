@@ -35,3 +35,8 @@ Costs are estimates. Adjust with the secrets PRICE_DEFAULT_IN, PRICE_DEFAULT_OUT
 
 1. Supabase SQL editor: run `supabase/feedback-portal.sql`.
 2. Open https://myseniorresident.com/app/feedback.html while signed in with an admin email. Every report gets a first read and a back-end check when the page opens. Nothing is closed or deleted except by hand.
+
+## Admin HQ
+
+1. Supabase SQL editor: run `supabase/hq.sql`.
+2. Open https://myseniorresident.com/app/hq.html signed in with an admin email. It updates live.

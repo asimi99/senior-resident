@@ -1,0 +1,167 @@
+/* Admin HQ. One live page: accounts, new sign-ups, usage, feedback, exams, versions, to-do lists.
+   Reads through row level security, so only emails in sr_admins see anything. Updates are pushed live, with a 30 second refresh as a backup. */
+var CFG = window.SR_CONFIG || {};
+var sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth:{ persistSession:true } });
+var main = document.getElementById('main'), TZ = 'America/Winnipeg';
+var D = null, SORT = { k:'last', d:-1 }, Q = '', SEEN = null, LIVE = 'connecting', TIMER = null, FIRST = true, VER = null;
+var FEAT = { coach:'Coached questions', attending:'Paging the attending', followup:'Follow-ups', checkother:'Own reasoning check', morehelp:'Need more help', split:'Splitting pasted text', exam_read:'Exam: reading PDFs', exam_answers:'Exam: reading answers', exam_explain:'Exam: explanations', exam_parse:'Exam: text PDFs', anki:'Anki cards', occlusion:'Image occlusion', help:'Help chat', plan:'Study plan', other:'Other' };
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
+function $m(n){ return '$' + (n || 0).toFixed(n >= 100 ? 0 : 2); }
+var fDay = new Intl.DateTimeFormat('en-CA', { timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit' });
+var fShort = new Intl.DateTimeFormat('en-CA', { timeZone:TZ, month:'short', day:'numeric' });
+var fTime = new Intl.DateTimeFormat('en-CA', { timeZone:TZ, hour:'numeric', minute:'2-digit' });
+function ago(ts){ if (!ts) return 'never'; var m = (Date.now() - new Date(ts)) / 60000; return m < 1 ? 'just now' : m < 60 ? Math.round(m) + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; }
+function when(ts){ return fDay.format(new Date(ts)) === fDay.format(new Date()) ? fTime.format(new Date(ts)) : fShort.format(new Date(ts)) + ', ' + fTime.format(new Date(ts)); }
+async function all(q, cap){ var out = [], from = 0; for (;;){ var r = await q().range(from, from + 999); if (r.error) throw r.error; out = out.concat(r.data); if (r.data.length < 1000 || out.length >= (cap || 50000)) break; from += 1000; } return out; }
+
+async function load(){
+  if (FIRST) main.innerHTML = '<p class="msg">Loading</p>';
+  var s = (await sb.auth.getSession()).data.session;
+  if (!s){ main.innerHTML = '<p class="msg">Sign in to the app with your admin account in this browser, then come back.<br><a href="./#signin">Sign in</a></p>'; return; }
+  var ad = await sb.from('sr_admins').select('email').limit(1);
+  if (ad.error || !ad.data || !ad.data.length){ main.innerHTML = '<p class="msg">' + esc(s.user.email) + ' is not set up as an admin.</p>'; return; }
+  var since = new Date(Date.now() - 30 * 86400000).toISOString();
+  try {
+    var res = await Promise.all([
+      all(function(){ return sb.from('sr_events').select('ts,user_id,email,name,plan,who,feature,surface,cost,ok,status').gte('ts', since).order('ts', { ascending:false }); }),
+      sb.rpc('sr_admin_users'),
+      sb.from('sr_feedback').select('id,ts,user_id,kind,body,email,meta,status,triage').order('ts', { ascending:false }).limit(500),
+      sb.rpc('sr_admin_exams'),
+      sb.from('sr_profiles').select('user_id,plan,current_period_end'),
+      sb.from('sr_admin_todo').select('*').order('pos')
+    ]);
+  } catch(e){ main.innerHTML = '<p class="msg">Could not load: ' + esc(e.message || e) + '</p>'; return; }
+  D = { ev:res[0], users:(res[1].data || []), fb:(res[2].data || []), exams:(res[3].data || []), exErr:res[3].error && res[3].error.message, prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), todoErr:res[5].error && res[5].error.message, me:s.user, at:new Date() };
+  if (!VER) loadVersions();
+  render(); FIRST = false;
+}
+
+/* versions: what the live site is serving right now, plus recent changes */
+async function loadVersions(){
+  VER = { files:{}, ext:'', fixes:[], commits:[] };
+  try { var h = await (await fetch('./index.html?nc=' + Date.now(), { cache:'no-store' })).text(); (h.match(/(\w+)\.(js|css)\?v=(\d+)/g) || []).forEach(function(m){ var p = m.match(/(\w+)\.(js|css)\?v=(\d+)/); VER.files[p[1] + '.' + p[2]] = p[3]; }); } catch(e){}
+  try { VER.ext = (await (await fetch('../extension/senior-resident/manifest.json?nc=' + Date.now(), { cache:'no-store' })).json()).version; } catch(e){}
+  try { var md = await (await fetch('./fixlog.md?nc=' + Date.now(), { cache:'no-store' })).text(), area = '';
+    md.split('\n').forEach(function(l){ var a = l.match(/^##\s+(.*)/); if (a) area = a[1]; var c = l.split('|').map(function(x){ return x.trim(); }); if (c.length >= 6 && /^\d{4}-/.test(c[1])) VER.fixes.push({ area:area, date:c[1], what:c[2], fix:c[4] }); }); } catch(e){}
+  try { var r = await fetch('https://api.github.com/repos/asimi99/senior-resident/commits?per_page=12'); if (r.ok) VER.commits = (await r.json()).map(function(c){ return { ts:c.commit.author.date, msg:c.commit.message.split('\n')[0], sha:c.sha.slice(0, 7) }; }); } catch(e){}
+  render();
+}
+
+function render(){
+  if (!D) return;
+  var ev = D.ev, ok = ev.filter(function(e){ return e.ok; }), today = fDay.format(new Date()), wk = Date.now() - 7 * 86400000;
+  var plans = {}; D.prof.forEach(function(p){ plans[p.user_id] = p.plan; });
+  var acc = {};
+  D.users.forEach(function(u){ acc[u.id] = { id:u.id, email:u.email, name:u.name, provider:u.provider, joined:u.created_at, signin:u.last_sign_in_at, plan:plans[u.id] || 'beta', cost:0, today:0, q:0, reads:0, calls:0, fails:0, limits:0, last:null, exams:0, fb:0, ext:0, web:0 }; });
+  var spendToday = 0, spend30 = 0, whoToday = {}, byDay = {}, feats = {}, fails24 = [], dayN = Date.now() - 86400000;
+  ev.forEach(function(e){
+    var a = e.user_id && acc[e.user_id]; var dk = fDay.format(new Date(e.ts)), c = +e.cost || 0;
+    if (a && (!a.last || e.ts > a.last)) a.last = e.ts;
+    if (!e.ok){ if (a){ a.fails++; if (e.status === 429) a.limits++; } if (new Date(e.ts) > dayN) fails24.push(e); return; }
+    spend30 += c; if (dk === today){ spendToday += c; whoToday[e.who] = 1; if (a) a.today += c; }
+    var d = byDay[dk] = byDay[dk] || { cost:0, who:{}, n:0 }; d.cost += c; d.who[e.who] = 1; d.n++;
+    var f = feats[e.feature] = feats[e.feature] || { n:0, cost:0 }; f.n++; f.cost += c;
+    if (a){ a.cost += c; a.calls++; if (e.feature === 'coach') a.q++; if (e.feature === 'exam_read') a.reads++; if (e.surface === 'ext') a.ext++; else a.web++; }
+  });
+  D.exams.forEach(function(x){ if (acc[x.user_id]) acc[x.user_id].exams++; });
+  D.fb.forEach(function(f){ if (f.user_id && acc[f.user_id]) acc[f.user_id].fb++; });
+  var rows = Object.keys(acc).map(function(k){ return acc[k]; });
+  var newToday = D.users.filter(function(u){ return fDay.format(new Date(u.created_at)) === today; }), new7 = D.users.filter(function(u){ return new Date(u.created_at) > wk; });
+  var openFb = D.fb.filter(function(f){ return ['open', 'looking'].indexOf(f.status || 'open') >= 0; });
+  var realFb = openFb.filter(function(f){ return f.triage && ['real', 'likely'].indexOf(f.triage.verdict) >= 0; });
+  var activeWeek = rows.filter(function(a){ return a.last && new Date(a.last) > wk; }).length;
+
+  var h = '<div class="kpis">'
+    + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '') + kpi(new7.length, 'New in 7 days')
+    + kpi(Object.keys(whoToday).length, 'Using it today') + kpi(activeWeek, 'Active this week')
+    + kpi($m(spendToday), 'Spent today') + kpi($m(spend30), 'Spent in 30 days')
+    + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '') + kpi(D.exams.length, 'Exams saved', fails24.length ? fails24.length + ' failed calls in 24 h' : '', fails24.length > 20 ? 'r' : '') + '</div>';
+
+  /* live feed */
+  var feed = [];
+  D.users.forEach(function(u){ feed.push({ ts:u.created_at, t:'signup', h:'<b>' + esc(u.name || u.email) + '</b> signed up' + (u.provider && u.provider !== 'email' ? ' with ' + esc(u.provider) : '') }); });
+  D.fb.slice(0, 60).forEach(function(f){ var a = acc[f.user_id] || {}; feed.push({ ts:f.ts, t:'fb', h:'<b>' + esc(a.name || f.email || 'Someone') + '</b> ' + (f.meta && f.meta.auto ? 'triggered a flag' : 'sent a report') + ': ' + esc((f.triage && f.triage.summary) || String(f.body || '').slice(0, 110)) }); });
+  D.exams.slice(0, 60).forEach(function(x){ var a = acc[x.user_id] || {}; feed.push({ ts:x.updated_at, t:'exam', h:'<b>' + esc(a.name || a.email || 'Someone') + '</b> saved <i>' + esc(x.title) + '</i> (' + x.n + ' questions)' }); });
+  fails24.slice(0, 40).forEach(function(e){ var a = acc[e.user_id] || {}; feed.push({ ts:e.ts, t:'fail', h:esc(a.name || e.email || 'Signed-out visitor') + ': ' + esc(FEAT[e.feature] || e.feature) + ' failed (' + esc(e.status || '?') + ')' }); });
+  feed.sort(function(a, b){ return a.ts < b.ts ? 1 : -1; }); feed = feed.slice(0, 40);
+  var lastSeen = SEEN; SEEN = feed.length ? feed[0].ts : SEEN;
+  var tl = { signup:'Sign-up', fb:'Report', exam:'Exam', fail:'Failed call' };
+  h += '<div class="two"><section><h2>Live feed <small>newest first</small></h2><div class="feed">' + (feed.length ? feed.map(function(f){ return '<div class="fi' + (lastSeen && f.ts > lastSeen ? ' new' : '') + '"><span class="tag t-' + f.t + '">' + tl[f.t] + '</span><span class="ft">' + f.h + '</span><span class="muted sm">' + ago(f.ts) + '</span></div>'; }).join('') : '<p class="muted">Nothing yet.</p>') + '</div></section>';
+
+  /* to-dos */
+  h += '<section><h2>To-do <small>edits save instantly</small></h2>' + (D.todo ? todoHTML() : '<p class="muted">To-do lists are not set up yet. ' + esc(D.todoErr || '') + '</p>') + '</section></div>';
+
+  /* new users */
+  h += '<div class="two"><section><h2>New sign-ups <small>last 7 days</small></h2>' + (new7.length ? '<table><tbody>' + new7.map(function(u){ var a = acc[u.id]; return '<tr><td><b>' + esc(u.name || '') + '</b><br><span class="muted sm">' + esc(u.email) + '</span></td><td>' + esc(u.provider || '') + '</td><td>' + when(u.created_at) + '</td><td class="n">' + (a.calls ? a.calls + ' calls · ' + a.exams + ' exams' : '<span class="muted">not used yet</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No new sign-ups this week.</p>') + '</section>';
+
+  /* feedback */
+  h += '<section><h2>Reports waiting on you <small><a href="feedback.html">open the Feedback portal</a></small></h2>' + (openFb.length ? openFb.slice(0, 10).map(function(f){ var t = f.triage; return '<div class="fi"><span class="tag' + (t && ['real', 'likely'].indexOf(t.verdict) >= 0 ? ' r' : '') + '">' + esc(t ? ({ real:'Looks real', likely:'Probably real', unsure:'Unsure', not:'Probably not', expected:'As intended' })[t.verdict] || t.verdict : 'No first read') + '</span><span class="ft">' + esc((t && t.summary) || String(f.body || '').slice(0, 140)) + '</span><span class="muted sm">' + ago(f.ts) + '</span></div>'; }).join('') : '<p class="muted">Nothing waiting.</p>') + '</section></div>';
+
+  /* spend and features */
+  var dk = []; for (var j = 29; j >= 0; j--) dk.push(fDay.format(new Date(Date.now() - j * 86400000)));
+  var mx = Math.max.apply(null, [0.01].concat(dk.map(function(k){ return (byDay[k] || {}).cost || 0; })));
+  var fk = Object.keys(feats).sort(function(a, b){ return feats[b].n - feats[a].n; }), fm = Math.max.apply(null, [1].concat(fk.map(function(k){ return feats[k].n; })));
+  h += '<div class="two"><section><h2>Spend and people per day <small>last 30 days, hover for numbers</small></h2><div class="bars">' + dk.map(function(k){ var d = byDay[k] || { cost:0, who:{}, n:0 }; return '<i style="height:' + Math.max(1, d.cost / mx * 100) + '%" data-t="' + k + ': ' + $m(d.cost) + ', ' + Object.keys(d.who).length + ' people, ' + d.n + ' calls"></i>'; }).join('') + '</div><div class="axis"><span>' + dk[0] + '</span><span>today</span></div></section>'
+    + '<section><h2>What people use <small>30 days, by number of calls</small></h2>' + (fk.length ? fk.map(function(k){ return '<div class="hbar"><span>' + esc(FEAT[k] || k) + '</span><i style="width:' + Math.max(2, feats[k].n / fm * 100) + '%"></i><em>' + feats[k].n + ' · ' + $m(feats[k].cost) + '</em></div>'; }).join('') : '<p class="muted">No usage yet.</p>') + '</section></div>';
+
+  /* accounts */
+  var cols = [['name','Name'],['provider','Sign-in'],['plan','Plan'],['joined','Signed up'],['last','Last active'],['q','Coached',1],['reads','Exam reads',1],['exams','Exams',1],['fb','Reports',1],['fails','Failed',1],['today','Today',1],['cost','30 days',1]];
+  var list = rows.filter(function(a){ return !Q || (a.name + ' ' + a.email).toLowerCase().indexOf(Q.toLowerCase()) >= 0; });
+  list.sort(function(a, b){ var x = a[SORT.k], y = b[SORT.k]; if (x == null) x = ''; if (y == null) y = ''; return (x > y ? 1 : x < y ? -1 : 0) * SORT.d; });
+  h += '<section><h2>Every account <small>' + rows.length + ' · click a heading to sort</small><input id="q" type="search" placeholder="Search name or email" value="' + esc(Q) + '"></h2><table><thead><tr>' + cols.map(function(c){ return '<th data-k="' + c[0] + '"' + (c[2] ? ' class="n"' : '') + '>' + c[1] + (SORT.k === c[0] ? (SORT.d > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '</tr></thead><tbody>'
+    + list.map(function(a){ return '<tr' + (a.limits > 5 || a.today > 3 ? ' class="flag"' : '') + '><td><b>' + esc(a.name || '') + '</b><br><span class="muted sm">' + esc(a.email || '') + '</span></td><td>' + esc(a.provider || '') + '</td><td><span class="tag">' + esc(a.plan) + '</span></td><td>' + (a.joined ? fShort.format(new Date(a.joined)) : '') + '</td><td>' + ago(a.last || a.signin) + '</td><td class="n">' + a.q + '</td><td class="n">' + a.reads + '</td><td class="n">' + a.exams + '</td><td class="n">' + a.fb + '</td><td class="n">' + (a.fails || '') + '</td><td class="n">' + (a.today ? $m(a.today) : '') + '</td><td class="n">' + $m(a.cost) + '</td></tr>'; }).join('') + '</tbody></table></section>';
+
+  /* exams across accounts */
+  var ex = D.exams.map(function(x){ return { who:(acc[x.user_id] || {}).name || (acc[x.user_id] || {}).email || '', title:x.title, n:x.n, exp:x.expect, miss:x.missing, ans:x.answered, red:x.red, yel:x.yellow, tries:x.attempts, ts:x.updated_at }; });
+  var exBad = ex.filter(function(e){ return e.miss || e.red || e.yel || e.ans < e.n; }).length;
+  h += '<section><h2>Exams saved <small>' + ex.length + ' across all accounts · ' + exBad + ' with something to check</small></h2><div class="scroll"><table><thead><tr><th>Account</th><th>Exam</th><th class="n">Questions</th><th class="n">Answers</th><th class="n">Not in file</th><th class="n">Red</th><th class="n">Yellow</th><th class="n">Attempts</th><th>Saved</th></tr></thead><tbody>'
+    + ex.map(function(e){ var bad = e.miss || e.red || e.yel || e.ans < e.n; return '<tr' + (bad ? ' class="flag"' : '') + '><td>' + esc(e.who) + '</td><td>' + esc(e.title) + '</td><td class="n">' + e.n + (e.exp && e.exp !== e.n ? ' / ' + e.exp : '') + '</td><td class="n">' + e.ans + '</td><td class="n">' + (e.miss || '') + '</td><td class="n">' + (e.red || '') + '</td><td class="n">' + (e.yel || '') + '</td><td class="n">' + (e.tries || '') + '</td><td>' + ago(e.ts) + '</td></tr>'; }).join('') + '</tbody></table></div></section>';
+
+  /* versions */
+  var V = VER || { files:{}, fixes:[], commits:[] };
+  h += '<div class="two"><section><h2>Versions live now</h2><div class="vers">' + (V.ext ? '<div><b>' + esc(V.ext) + '</b><span>Chrome extension</span></div>' : '') + Object.keys(V.files).map(function(k){ return '<div><b>v' + esc(V.files[k]) + '</b><span>' + esc(k) + '</span></div>'; }).join('') + '</div>'
+    + (V.commits.length ? '<h3>Latest changes</h3>' + V.commits.map(function(c){ return '<div class="fi"><span class="muted sm mono">' + c.sha + '</span><span class="ft">' + esc(c.msg) + '</span><span class="muted sm">' + ago(c.ts) + '</span></div>'; }).join('') : '') + '</section>'
+    + '<section><h2>Fix log <small>' + V.fixes.length + ' bugs fixed so far</small></h2>' + V.fixes.slice().reverse().slice(0, 14).map(function(f){ return '<div class="fi"><span class="tag">' + esc(f.area.replace('Exam Builder', 'Exam')) + '</span><span class="ft"><b>' + esc(f.what) + '.</b> ' + esc(f.fix) + '</span><span class="muted sm">' + esc(f.date.slice(5)) + '</span></div>'; }).join('') + '</section></div>';
+
+  var qf = document.activeElement && document.activeElement.id === 'q', tf = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.td;
+  main.innerHTML = h;
+  if (qf){ var q = document.getElementById('q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  document.getElementById('stamp').textContent = (LIVE === 'live' ? '● Live' : LIVE === 'poll' ? '● Refreshing every 30 s' : '○ Connecting') + ' · updated ' + fTime.format(D.at);
+  document.getElementById('stamp').className = 'stamp ' + LIVE;
+}
+function kpi(v, l, sub, cls){ return '<div class="kpi' + (cls ? ' ' + cls : '') + '"><b>' + v + '</b><span>' + l + '</span>' + (sub ? '<em>' + esc(sub) + '</em>' : '') + '</div>'; }
+
+/* to-dos */
+var LISTS = [['beta', 'Before the beta launch'], ['running', 'Running list']];
+function todoHTML(){
+  return LISTS.map(function(L){
+    var it = D.todo.filter(function(t){ return t.list === L[0]; }), open = it.filter(function(t){ return !t.done; }), done = it.filter(function(t){ return t.done; });
+    return '<h3>' + L[1] + ' <small class="muted">' + open.length + ' open</small></h3><ul class="todo">' + open.concat(done.slice(-5)).map(function(t){ return '<li' + (t.done ? ' class="done"' : '') + '><input type="checkbox" data-tdc="' + t.id + '"' + (t.done ? ' checked' : '') + ' aria-label="Done"><span contenteditable="true" data-td="' + t.id + '">' + esc(t.text) + '</span></li>'; }).join('')
+      + '<li class="add"><input type="text" placeholder="Add a task" data-add="' + L[0] + '"></li></ul>';
+  }).join('');
+}
+async function todoSave(id, patch){ var r = await sb.from('sr_admin_todo').update(patch).eq('id', id); if (r.error) alert('Could not save: ' + r.error.message); var t = D.todo.filter(function(x){ return x.id === id; })[0]; if (t) Object.assign(t, patch); }
+async function todoAdd(list, text){ var pos = Math.max.apply(null, [0].concat(D.todo.filter(function(t){ return t.list === list; }).map(function(t){ return t.pos; }))) + 1; var r = await sb.from('sr_admin_todo').insert({ list:list, text:text, pos:pos }).select('*'); if (r.error){ alert('Could not add: ' + r.error.message); return; } D.todo.push(r.data[0]); render(); var i = document.querySelector('[data-add="' + list + '"]'); if (i) i.focus(); }
+
+main.addEventListener('click', function(e){ var t = e.target.closest('th[data-k]'); if (!t) return; var k = t.dataset.k; SORT = { k:k, d:SORT.k === k ? -SORT.d : (/^(name|provider|plan)$/.test(k) ? 1 : -1) }; render(); });
+main.addEventListener('input', function(e){ if (e.target.id === 'q'){ Q = e.target.value; render(); } });
+main.addEventListener('change', function(e){ var c = e.target.dataset.tdc; if (c){ var d = e.target.checked; todoSave(+c, { done:d, done_at:d ? new Date().toISOString() : null }).then(render); } });
+main.addEventListener('keydown', function(e){
+  if (e.target.dataset.add && e.key === 'Enter' && e.target.value.trim()){ todoAdd(e.target.dataset.add, e.target.value.trim()); }
+  if (e.target.dataset.td && e.key === 'Enter'){ e.preventDefault(); e.target.blur(); }
+});
+main.addEventListener('focusout', function(e){ var id = e.target.dataset && e.target.dataset.td; if (!id) return; var t = D.todo.filter(function(x){ return x.id === +id; })[0], v = e.target.textContent.trim(); if (t && v !== t.text){ if (!v){ if (confirm('Remove this task?')) sb.from('sr_admin_todo').delete().eq('id', +id).then(function(){ D.todo = D.todo.filter(function(x){ return x.id !== +id; }); render(); }); else render(); } else todoSave(+id, { text:v }); } });
+
+/* live: realtime pushes when it can, a 30 second refresh always. Never re-render while you are typing. */
+function busy(){ var a = document.activeElement; return a && (a.isContentEditable || (a.tagName === 'INPUT' && a.type === 'text')); }
+var due = null; function soon(){ clearTimeout(due); due = setTimeout(function(){ if (busy()) return soon(); load(); }, 1500); }
+function goLive(){
+  var ch = sb.channel('hq');
+  ['sr_events', 'sr_feedback', 'sr_exams', 'sr_admin_todo'].forEach(function(t){ ch.on('postgres_changes', { event:'*', schema:'public', table:t }, soon); });
+  ch.subscribe(function(st){ LIVE = st === 'SUBSCRIBED' ? 'live' : 'poll'; if (D) render(); });
+}
+setInterval(function(){ if (!busy() && document.visibilityState === 'visible') load(); }, 30000);
+setInterval(function(){ VER = null; }, 10 * 60000);
+document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') load(); });
+document.getElementById('reload').onclick = function(){ VER = null; load(); };
+load().then(goLive);
