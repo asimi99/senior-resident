@@ -1130,3 +1130,7 @@ html.is-phone .hm-desk{display:none}html.is-phone .hm-phone{display:block}
 @media (max-width:520px){.sendrow{flex-direction:column}.sendrow .btn{width:100%;padding-top:13px;padding-bottom:13px}}
 @media (max-width:880px){.hm-hero{grid-template-columns:minmax(0,1fr)}}
 .nochrome{display:none}html.no-chrome .nochrome{display:inline-block}
+
+.sendmini{margin-top:12px;font-size:14px}.sendmini summary{cursor:pointer;color:#2f6aa3;font-weight:600;list-style:none}.sendmini summary::-webkit-details-marker{display:none}
+.sendmini summary::after{content:" \203A"}.sendmini[open] summary{margin-bottom:8px}.sendmini .sendrow{flex-direction:row}.sendmini .sendrow input{padding:9px 12px;font-size:16px}
+.sendmini .sendrow .btn{width:auto;padding:9px 16px}.sendmini.apponly{display:none;margin:-6px 0 4px}html.is-phone .sendmini.apponly{display:block}
