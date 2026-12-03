@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>My Senior Resident</title><link rel="stylesheet" href="panel.css"></head>
 <body>
 <div id="setup" hidden><b id="setupT">Getting started</b><ol><li>Chrome asks to let My Senior Resident read this site. Click <b>Allow</b>. Missed it? Click the My Senior Resident icon in your toolbar again.</li><li>Refresh your question page once.</li><li>Open a question. Your senior reads it and starts coaching.</li></ol><div class="srow"><button type="button" id="setupReload">Refresh the page</button><button type="button" id="setupOk" class="ghost">Got it</button></div></div>
+<div id="pic" hidden><b>This question has a picture</b><p>Your senior needs to see it to coach you. Add a screenshot of the picture to continue.</p><label class="picdrop" id="picDrop"><input type="file" id="picFile" accept="image/*" multiple><span><b>Choose a screenshot</b> or paste it here (Ctrl+V or Cmd+V)</span></label><div class="srow"><button type="button" id="picSkip" class="ghost">Continue without the picture</button></div></div>
 <iframe id="coach" src="about:blank" title="My Senior Resident" allow="clipboard-write; identity-credentials-get"></iframe>
 <div class="bar">
   <span id="msg"></span>

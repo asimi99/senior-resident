@@ -12,3 +12,9 @@ body{display:flex;flex-direction:column}
 #setup .srow{display:flex;gap:6px;flex-wrap:wrap}#setup button{border:0;border-radius:8px;padding:7px 12px;font:600 13px system-ui,sans-serif;background:#14263d;color:#fff;cursor:pointer}
 #setup button.ghost{background:#eef4fc;color:#14263d}#setup[hidden]{display:none}
 @media (prefers-color-scheme:dark){#setup{background:#141f2f;color:#e8eef7;border-color:#27384e}#setup button.ghost{background:#27384e;color:#e8eef7}}
+
+#pic{position:fixed;left:10px;right:10px;top:10px;z-index:6;background:#fff;border:1px solid #f0d9a8;border-left:4px solid #d79a1f;border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(11,42,91,.18);font:13.5px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#14263d}
+#pic p{margin:6px 0 10px}#pic[hidden]{display:none}
+.picdrop{display:block;border:2px dashed #c9dcf2;border-radius:10px;padding:14px;text-align:center;cursor:pointer;background:#f6f9fd;margin-bottom:8px}.picdrop input{display:none}
+#pic .srow{display:flex;gap:6px}#pic button{border:0;border-radius:8px;padding:7px 12px;font:600 13px system-ui,sans-serif;background:#eef4fc;color:#14263d;cursor:pointer}
+@media (prefers-color-scheme:dark){#pic{background:#141f2f;color:#e8eef7;border-color:#5a4a24}.picdrop{background:#1b2a3f;border-color:#27384e}#pic button{background:#27384e;color:#e8eef7}}
