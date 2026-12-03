@@ -135,10 +135,13 @@ Deno.serve(async (req) => {
   }
 
   // usage log: who, which feature, tokens and estimated cost. Never the question or the reply.
+  // Signed-out visitors are logged by browser or extension install, not by network, so a whole school on one Wi-Fi is not one "visitor".
+  const devId = typeof body.dev === "string" ? body.dev.slice(0, 64) : "";
+  const logWho = !userId && devId ? "d:" + (await sha(devId)).slice(0, 32) : who;
   const tier = MODELS[body.tier as string] ? String(body.tier) : "default";
   const feature = FEATURES.has(String(body.feat)) ? String(body.feat) : (body.kind === "coach" ? "coach" : "other");
   const logRow = (extra: Record<string, unknown>) => {
-    const p = admin.from("sr_events").insert({ user_id: userId, email: email || null, name: name || null, who, feature,
+    const p = admin.from("sr_events").insert({ user_id: userId, email: email || null, name: name || null, who: logWho, feature,
       surface: body.where === "ext" ? "ext" : "web", model: MODELS[tier], images: images.length, ...extra }).then(() => {}, () => {});
     try { (globalThis as any).EdgeRuntime?.waitUntil?.(p); } catch { /* not on edge runtime */ }
     return p;
