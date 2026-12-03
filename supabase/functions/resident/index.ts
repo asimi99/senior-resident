@@ -11,7 +11,8 @@ const CORS = {
 const LIVE = (Deno.env.get("BILLING_LIVE") ?? "") === "true";
 const FREE_DAILY = Number(Deno.env.get("FREE_DAILY") ?? 3);
 const FREE_MONTHLY = Number(Deno.env.get("FREE_MONTHLY") ?? 30);
-const ANON_DAILY = Number(Deno.env.get("ANON_DAILY") ?? 3);   // signed out, per network: the app allows one try per browser. Kept above 1 because a whole hospital can share one address
+const ANON_DAILY = Number(Deno.env.get("ANON_DAILY") ?? 3);   // signed out, per browser or extension install, each day
+const ANON_NET = Number(Deno.env.get("ANON_NET") ?? 40);   // signed out, per network each day: a hospital or campus shares one address
 const PRO_DAILY = Number(Deno.env.get("PRO_DAILY") ?? 40);
 const PRO_MONTHLY = Number(Deno.env.get("PRO_MONTHLY") ?? 400);
 const CHIEF_DAILY = Number(Deno.env.get("CHIEF_DAILY") ?? 100);
@@ -159,7 +160,7 @@ Deno.serve(async (req) => {
     const { data: ad } = await admin.from("sr_admins").select("email").ilike("email", email).maybeSingle();
     owner = !!ad;
   }
-  const limit = owner ? 100000 : isQuestion ? qLimit : isRead ? ((!userId || throwaway) ? 0 : EXAM_DAILY) : qLimit * 12;
+  const limit = owner ? 100000 : isQuestion ? ((!userId || throwaway) ? ANON_NET : qLimit) : isRead ? ((!userId || throwaway) ? 0 : EXAM_DAILY) : qLimit * 12;
   const { data: n, error } = await admin.rpc("bump_usage", { k: (isQuestion ? "srq:" : isRead ? "srx:" : "sra:") + who });
   if (error) return fail(500, "usage");
   const meter: Record<string, string> = { "x-sr-used": String(n), "x-sr-limit": String(limit), "x-sr-plan": LIVE ? plan : "pro", "x-sr-period": "day", ...(beta ? { "x-sr-beta": "1", "x-sr-bonus": String(bonus) } : {}) };
