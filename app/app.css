@@ -1107,3 +1107,5 @@ input[type=date]{cursor:pointer}
 .exdb{flex:1;overflow:auto;padding:12px 16px 20px}.exdb>*{max-width:900px;margin-left:auto;margin-right:auto}.exdb .qhead{display:none}
 body.drawer-on .nbx{bottom:46vh}
 @media (max-width:760px){.exdrawer{height:62vh}body.drawer-on .nbx{bottom:62vh}}
+.sitools{display:inline-flex;align-items:center;gap:6px}.siav{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#1f3a64;color:#fff;font-weight:700;font-size:13px;text-decoration:none;margin-left:4px}
+@media (max-width:900px){.sitools .btn.ghost{display:none}}
