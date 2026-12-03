@@ -84,7 +84,7 @@ function render(){
   var h = (D.setup ? '<p class="bar">Setup is not finished. Run the HQ setup in Supabase to see full 30-day totals, the exam table and the to-do lists. Showing the latest 3,000 calls for now.</p>' : '') + launchHTML() + '<div class="kpis">'
     + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '', '', '#accounts') + kpi(newL.length, 'New since launch', new7.length + ' in the last 7 days', '', '#signups')
     + kpi((S.today || {}).people || 0, 'Using it today', '', '', '#accounts') + kpi(activeWeek, 'Active this week', '', '', '#accounts')
-    + kpi($m(spendToday), 'Estimated spend today', 'rough, from token counts', '', '#spend') + kpi($m(spend30), 'Estimated spend, 30 days', 'real bill: Anthropic console', '', 'https://platform.claude.com/cost')
+    + kpi('Open', 'Real spend', 'Anthropic billing page', '', 'https://platform.claude.com/cost')
     + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '', 'feedback.html') + kpi(D.exams.length, 'Exams saved', S.fails24n ? S.fails24n + ' failed calls in 24 h' : '', S.fails24n > 20 ? 'r' : '', '#exams') + '</div>';
 
   /* live feed */
@@ -109,10 +109,10 @@ function render(){
 
   /* spend and features */
   var dk = []; for (var j = 29; j >= 0; j--) dk.push(fDay.format(new Date(Date.now() - j * 86400000)));
-  var mx = Math.max.apply(null, [0.01].concat(dk.map(function(k){ return +(byDay[k] || {}).cost || 0; })));
+  var mx = Math.max.apply(null, [1].concat(dk.map(function(k){ return +(byDay[k] || {}).people || 0; })));
   var fk = Object.keys(feats).sort(function(a, b){ return feats[b].n - feats[a].n; }), fm = Math.max.apply(null, [1].concat(fk.map(function(k){ return feats[k].n; })));
-  h += '<div class="two"><section id="spend"><h2>Spend and people per day <small>last 30 days, hover for numbers</small></h2><div class="bars">' + dk.map(function(k){ var d = byDay[k] || { cost:0, people:0, calls:0 }; return '<i style="height:' + Math.max(1, (+d.cost || 0) / mx * 100) + '%" data-t="' + k + ': ' + $m(+d.cost || 0) + ', ' + (d.people || 0) + ' people, ' + (d.calls || 0) + ' calls"></i>'; }).join('') + '</div><div class="axis"><span>' + dk[0] + '</span><span>today</span></div></section>'
-    + '<section><h2>What people use <small>30 days, by number of calls</small></h2>' + (fk.length ? fk.map(function(k){ return '<div class="hbar"><span>' + esc(FEAT[k] || k) + '</span><i style="width:' + Math.max(2, feats[k].n / fm * 100) + '%"></i><em>' + feats[k].n + ' · ' + $m(feats[k].cost) + '</em></div>'; }).join('') : '<p class="muted">No usage yet.</p>') + '</section></div>';
+  h += '<div class="two"><section id="spend"><h2>People per day <small>last 30 days, hover for numbers</small></h2><div class="bars">' + dk.map(function(k){ var d = byDay[k] || { cost:0, people:0, calls:0 }; return '<i style="height:' + Math.max(1, (+d.people || 0) / mx * 100) + '%" data-t="' + k + ': ' + (d.people || 0) + ' people, ' + (d.calls || 0) + ' calls"></i>'; }).join('') + '</div><div class="axis"><span>' + dk[0] + '</span><span>today</span></div></section>'
+    + '<section><h2>What people use <small>30 days, by number of calls</small></h2>' + (fk.length ? fk.map(function(k){ return '<div class="hbar"><span>' + esc(FEAT[k] || k) + '</span><i style="width:' + Math.max(2, feats[k].n / fm * 100) + '%"></i><em>' + feats[k].n + '</em></div>'; }).join('') : '<p class="muted">No usage yet.</p>') + '</section></div>';
 
   /* traffic */
   var T = D.T;
@@ -131,11 +131,11 @@ function render(){
   } else h += '<section><h2>Traffic</h2><p class="muted">Traffic tracking is not set up yet.</p></section>';
 
   /* accounts */
-  var cols = [['name','Name'],['provider','Sign-in'],['plan','Plan'],['joined','Signed up'],['last','Last active'],['q','Coached',1],['reads','Exam reads',1],['exams','Exams',1],['fb','Reports',1],['fails','Failed',1],['today','Today',1],['cost','30 days',1]];
+  var cols = [['name','Name'],['provider','Sign-in'],['plan','Plan'],['joined','Signed up'],['last','Last active'],['q','Coached',1],['reads','Exam reads',1],['exams','Exams',1],['fb','Reports',1],['fails','Failed',1]];
   var list = rows.filter(function(a){ return !Q || (a.name + ' ' + a.email).toLowerCase().indexOf(Q.toLowerCase()) >= 0; });
   list.sort(function(a, b){ var x = a[SORT.k], y = b[SORT.k]; if (x == null) x = ''; if (y == null) y = ''; return (x > y ? 1 : x < y ? -1 : 0) * SORT.d; });
   h += '<section id="accounts"><h2>Every account <small>' + rows.length + ' · click a heading to sort</small><input id="q" type="search" placeholder="Search name or email" value="' + esc(Q) + '"></h2><table><thead><tr>' + cols.map(function(c){ return '<th data-k="' + c[0] + '"' + (c[2] ? ' class="n"' : '') + '>' + c[1] + (SORT.k === c[0] ? (SORT.d > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '</tr></thead><tbody>'
-    + list.map(function(a){ return '<tr' + (a.limits > 5 || a.today > 3 ? ' class="flag"' : '') + '><td><b>' + esc(a.name || '') + '</b><br><span class="muted sm">' + esc(a.email || '') + '</span></td><td>' + esc(a.provider || '') + '</td><td><span class="tag">' + esc(a.plan) + '</span></td><td>' + (a.joined ? fShort.format(new Date(a.joined)) : '') + '</td><td>' + ago(a.last || a.signin) + '</td><td class="n">' + a.q + '</td><td class="n">' + a.reads + '</td><td class="n">' + a.exams + '</td><td class="n">' + a.fb + '</td><td class="n">' + (a.fails || '') + '</td><td class="n">' + (a.today ? $m(a.today) : '') + '</td><td class="n">' + $m(a.cost) + '</td></tr>'; }).join('') + '</tbody></table></section>';
+    + list.map(function(a){ return '<tr' + (a.limits > 5 ? ' class="flag"' : '') + '><td><b>' + esc(a.name || '') + '</b><br><span class="muted sm">' + esc(a.email || '') + '</span></td><td>' + esc(a.provider || '') + '</td><td><span class="tag">' + esc(a.plan) + '</span></td><td>' + (a.joined ? fShort.format(new Date(a.joined)) : '') + '</td><td>' + ago(a.last || a.signin) + '</td><td class="n">' + a.q + '</td><td class="n">' + a.reads + '</td><td class="n">' + a.exams + '</td><td class="n">' + a.fb + '</td><td class="n">' + (a.fails || '') + '</td></tr>'; }).join('') + '</tbody></table></section>';
 
   /* exams across accounts */
   var ex = D.exams.map(function(x){ return { who:(acc[x.user_id] || {}).name || (acc[x.user_id] || {}).email || '', title:x.title, n:x.n, exp:x.expect, miss:x.missing, ans:x.answered, red:x.red, yel:x.yellow, tries:x.attempts, ts:x.updated_at }; });
