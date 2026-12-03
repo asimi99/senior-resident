@@ -37,7 +37,7 @@ var SR_MODELS = {
   io: { modelName:'My Senior Resident Occlusion', inOrderFields:['Occlusion','Image','Header','Back Extra','Source'], isCloze:true, css:SR_CSS,
     cardTemplates:[{ Name:'Cloze', Front: IO_FACE + '</div>' + IO_JS, Back: IO_FACE + '<i id="ioback"></i>{{#Back Extra}}<hr class="ans"><div class="extra">{{Back Extra}}</div>{{/Back Extra}}{{#Source}}<div class="src">{{Source}}</div>{{/Source}}</div>' + IO_JS }] }
 };
-var TYPES = [['cloze','Fact table','A bold topic, then a table with one blank per row. Red marks the highest yield.'], ['scloze','Simple cloze','One or two sentences with the key words blanked out.'], ['basic','Basic','One line on the front. The answer and what to watch for on the back.']];
+var TYPES = [['cloze','Fact table','A table with one blank per row, highest yield in red.', 1], ['scloze','Simple cloze','One or two sentences with the key words blanked out.'], ['basic','Basic','Question on the front, answer and watch-out on the back.'], ['io','Image occlusion','Upload an image and hide its labels.']];
 
 /* AnkiConnect only answers on this computer (127.0.0.1:8765). Only the Chrome extension can reach it, so the web app asks the side panel to call it. */
 function ankiCall(action, params){
@@ -95,7 +95,7 @@ function ankiStatusHTML(){
 }
 function ankiCfgHTML(c){
   var h = '<div class="ak-cfg"><b class="ak-lab">Card style</b>';
-  TYPES.forEach(function(t){ h += '<label class="ak-opt"><input type="radio" name="aktype" data-anki="type" value="' + t[0] + '"' + (ANKI.type === t[0] ? ' checked' : '') + '><span><b>' + t[1] + '</b><small>' + t[2] + '</small></span></label>'; });
+  TYPES.forEach(function(t){ h += '<label class="ak-opt"><input type="radio" name="aktype" data-anki="type" value="' + t[0] + '"' + ((t[0] === 'io' ? ANKI.mode === 'img' : ANKI.mode !== 'img' && ANKI.type === t[0]) ? ' checked' : '') + '><span><b>' + t[1] + (t[3] ? ' <i class="ak-rec">Recommended</i>' : '') + '</b><small>' + t[2] + '</small></span></label>'; });
   var can = isPro();
   h += '<label class="ak-chk' + (can ? '' : ' dis') + '"><input type="checkbox" data-anki="qid"' + (ANKI.qid && can ? ' checked' : '') + (can ? '' : ' disabled') + '> Add the question ID to each card' + (can ? '' : ' <span class="muted sm">Chief plan</span>') + '</label>';
   return h + '<p class="muted sm">Cards use the My Senior Resident note types. Restyle them any time in Anki under Tools, Manage Note Types.</p></div>';
@@ -124,7 +124,7 @@ function ankiHTML(c){
   h += '</div>';
   if (ANKI.cfg) h += ankiCfgHTML(c);
   if (c.ankiOpen){
-    h += '<div class="ak-box"><div class="ak-seg" role="tablist"><button type="button" data-anki="mode" data-m="q" class="' + (ANKI.mode === 'q' ? 'on' : '') + '">From this question</button><button type="button" data-anki="mode" data-m="img" class="' + (ANKI.mode === 'img' ? 'on' : '') + '">From an image</button></div>';
+    h += '<div class="ak-box">' + (ANKI.mode === 'img' ? '<div class="ak-boxh"><b>Image occlusion</b><button type="button" class="lnk" data-anki="mode" data-m="q">Use question card</button></div>' : '');
     if (ANKI.mode === 'img') h += isChief() ? ankiIOHTML() : '<p class="ak-msg">Image occlusion cards are on the Chief plan. Box the labels yourself or have them boxed automatically.</p><button type="button" class="btn sm" data-act="upgrade">See Chief</button>';
     else {
       var ol = ankiLetters(c);
@@ -339,7 +339,7 @@ stage.addEventListener('click', function(e){
   var el = e.target.closest('[data-anki]'); if (!el) return;
   var c = cases[cur], k = el.dataset.anki;
   if (k === 'qid'){ ANKI.qid = el.checked; lsSet('sr_anki_qid', ANKI.qid); return; }
-  if (k === 'type'){ ANKI.type = el.value; lsSet('sr_anki_type', ANKI.type); renderStage(); return; }
+  if (k === 'type'){ var tx3 = document.getElementById('ankiTxt'); if (tx3) c.ankiTxt = tx3.value; if (el.value === 'io'){ ANKI.mode = 'img'; c.ankiOpen = true; ANKI.cfg = false; } else { ioKeep(); ANKI.mode = 'q'; ANKI.type = el.value; lsSet('sr_anki_type', ANKI.type); } renderStage(); return; }
   if (k === 'cfg'){ ANKI.cfg = !ANKI.cfg; renderStage(); return; }
   if (k === 'export'){ if (!ANKI.queue.length) return; ANKI.last = ankiFile(ANKI.queue); ankiDownload(ANKI.last); ANKI.queue = []; ankiSave(); renderStage(); return; }
   if (k === 'again'){ if (ANKI.last) ankiDownload(ANKI.last); return; }
