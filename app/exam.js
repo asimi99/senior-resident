@@ -807,8 +807,8 @@ function exStartHTML(e){
   if (e.inc) return h + '<p class="muted">One question at a time. A wrong pick gets crossed out and you try again, so you cannot move on until you reach the answer. Your first answer from the original exam is shown beside each one.</p><div class="row"><button type="button" class="btn" data-ex="start">Start</button>' + (a ? '<button type="button" class="btn ghost" data-ex="results">Last result</button>' : '') + '</div></section>';
   var fR = e.qs.filter(function(q){ return q.flag === 'r'; }).map(function(q){ return q.n; }), fY = e.qs.filter(function(q){ return q.flag === 'y'; }).map(function(q){ return q.n; }), ck = [];
   if ((e.missing || []).length) ck.push('<p><i class="r"></i>' + esc(exCountText(e)) + ' ' + (e.cntAck === 'ok' ? 'You confirmed this.' : e.cntAck === 'no' ? 'You reported this.' : '<button type="button" class="lnk" data-ex="cnt">Confirm or report</button>') + ' ' + (EX.busy === 'read' ? '<span id="exMsg">' + esc(EX.msg || '') + '</span>' : '<button type="button" class="lnk" data-ex="refill">Read again</button>') + '</p>');
-  if (fR.length) ck.push('<p><i class="r"></i>Likely wrong: ' + fR.join(', ') + '. Check your PDF.</p>');
-  if (fY.length) ck.push('<p><i class="y"></i>May be off: ' + fY.join(', ') + '. Worth checking your PDF.</p>');
+  if (fR.length) ck.push('<p><i class="r"></i>Likely wrong: question' + (fR.length === 1 ? ' ' : 's ') + fR.join(', ') + '. Check your PDF.</p>');
+  if (fY.length) ck.push('<p><i class="y"></i>May be off: question' + (fY.length === 1 ? ' ' : 's ') + fY.join(', ') + '. Worth checking your PDF.</p>');
   if (ck.length) h += '<div class="exchk">' + ck.join('') + '</div>';
   if (p) h += '<div class="fb note"><b>Paused</b>Item ' + (p.i + 1) + ' of ' + e.qs.length + ', ' + Object.keys(p.answers || {}).length + ' answered' + (p.limit ? ', ' + exClock(p.limit - p.used) + ' left' : '') + '.</div><div class="row"><button type="button" class="btn" data-ex="resume">Resume</button><button type="button" class="btn ghost" data-ex="start">Start over</button></div></section>';
   if (p) return h;
