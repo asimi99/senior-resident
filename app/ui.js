@@ -242,7 +242,7 @@ function paywallHTML(){
   if (vacMonth()) body = beta ? 'That was this month\'s beta questions.' + (((plan.bonus||0) < (CFG.BETA_MAX_BONUS||35)) ? ' Send feedback on what works and what does not, and you get more this month and each day.' : ' Thanks for testing.') : 'Back on the 1st with a fresh month.';
   else if (beta) body = 'Back at midnight.' + (((plan.bonus||0) < (CFG.BETA_MAX_BONUS||35)) ? ' Send feedback and they come back in early, with '+(CFG.BETA_PER_FEEDBACK||5)+' more a day.' : '');
   else body = paid ? 'Back at midnight.' : 'Back at midnight. Resident keeps them on up to '+(CFG.PRO_DAILY||40)+' a day.';
-  return '<div class="paywall vac">'+MOON+head+'<p class="muted">'+body+'</p><div class="row c">'+vacCTA()+'</div></div>';
+  return '<div class="paywall vac">'+MOON+head+'<p class="muted">'+body+'</p><div class="row c">'+vacCTA()+'<button type="button" class="btn ghost" data-act="retry">Try again</button></div></div>';
 }
 function attVacHTML(){
   var when = !SR.user ? ' Sign up to page them.' : (vacMonth() ? ' Back on the 1st.' : ' Back at midnight.');
