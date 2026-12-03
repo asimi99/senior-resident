@@ -1085,3 +1085,7 @@ html.nbon .helpfab{display:none}
 .exchk{border:1px solid #e2e6ee;border-radius:8px;padding:8px 14px;margin:12px 0;font-size:14px;background:#fff}.exchk p{margin:5px 0}.exchk i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:9px;vertical-align:1px}.exchk i.r{background:#c0392b}.exchk i.y{background:#d4a017}
 
 .nm2{display:flex;gap:10px}.nm2 .inp{flex:1;min-width:0}
+
+.exgrid{grid-template-columns:repeat(10,1fr)}.exgrid button{height:40px}
+@media (max-width:560px){.exgrid{grid-template-columns:repeat(5,1fr)}}
+.exacts{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}.exacts .btn{width:100%;justify-content:center}@media (max-width:560px){.exacts{grid-auto-flow:row}}
