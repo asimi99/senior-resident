@@ -318,11 +318,17 @@ async function showPerson(o){
   var q = sb.from('sr_events').select('*').order('ts', { ascending:false }).limit(60);
   q = o.uid ? q.eq('user_id', o.uid) : q.eq('who', o.who);
   var r = await q, ev = r.data || [];
+  var hr = o.uid ? await sb.from('stemcoach_history').select('*').eq('user_id', o.uid).limit(500) : { data:[] }, H = (hr.data || []).map(function(x){ return { ts:x.ts || x.created_at || x.at, title:x.title, steps:x.steps, answered:x.answered, slips:x.slips, tries:x.tries }; }).filter(function(x){ return x.ts; });
+  /* each coached question: the steps clicked and Anki cards made before the next question started */
+  var asc = ev.slice().sort(function(a, b){ return a.ts < b.ts ? -1 : 1; }), coachTs = asc.filter(function(e){ return e.ok && e.feature === 'coach'; }).map(function(e){ return e.ts; });
+  function win(ts){ var i = coachTs.indexOf(ts), end = i >= 0 && i + 1 < coachTs.length ? coachTs[i + 1] : '9999'; return [ts, end]; }
+  function att(e){ var w = win(e.ts), h0 = H.filter(function(x){ return x.ts >= w[0] && x.ts < w[1]; })[0], ak = asc.filter(function(x){ return x.ok && (x.feature === 'anki' || x.feature === 'occlusion') && x.ts >= w[0] && x.ts < w[1]; }).length;
+    return { h:h0, anki:ak }; }
   var h = '<h2>' + esc(title) + '</h2>' + (u ? '<p class="muted">' + esc(u.email || '') + ' · ' + esc(u.provider || 'email') + ' · signed up ' + ago(u.created_at) + '</p>' : o.who ? '<p class="muted">No account. Device ' + esc(String(o.who).slice(-6)) + '</p>' : '');
   if (o.at){ var hit = ev.filter(function(e){ return e.ts === o.at; })[0]; if (hit){ var w = stWord(hit); h += '<div class="pnbox ' + (hit.ok ? '' : +hit.status === 429 ? 'warn' : 'bad') + '"><b>' + esc(w[0]) + '</b><p>' + esc(w[1]) + '</p><p class="muted sm">' + esc(FEAT[hit.feature] || hit.feature) + ' · ' + (hit.surface === 'ext' ? 'Chrome extension' : 'web app') + ' · ' + new Date(hit.ts).toLocaleString('en-CA') + (hit.status ? ' · code ' + esc(hit.status) : '') + '</p></div>'; } }
   var ok = ev.filter(function(e){ return e.ok; }), bad = ev.filter(function(e){ return !e.ok; });
   h += '<div class="pnk"><div><b>' + ok.filter(function(e){ return e.feature === 'coach'; }).length + '</b><span>Questions</span></div><div><b>' + ok.length + '</b><span>AI replies</span></div><div><b>' + bad.length + '</b><span>Problems</span></div><div><b>CA$' + (ev.reduce(function(a, e){ return a + (+e.cost || 0); }, 0) * FX).toFixed(2) + '</b><span>Cost</span></div></div>';
-  h += '<h3>Recent activity</h3>' + (ev.length ? '<table><thead><tr><th>When</th><th>What</th><th>Where</th><th>Result</th></tr></thead><tbody>' + ev.map(function(e){ var w = stWord(e); return '<tr' + (e.ts === o.at ? ' class="flag"' : '') + '><td>' + new Date(e.ts).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) + '</td><td>' + esc(FEAT[e.feature] || e.feature) + '</td><td>' + (e.surface === 'ext' ? 'Extension' : 'Web') + '</td><td>' + (e.ok ? '<span class="tag">Worked</span>' : '<span class="tag r" title="' + esc(w[1]) + '">' + esc(w[0]) + '</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No AI activity yet.</p>');
+  h += '<h3>Recent activity <small class="muted sm">tap a question for details</small></h3>' + (ev.length ? '<table><thead><tr><th>When</th><th>What</th><th>Where</th><th>Steps</th><th>Anki</th><th>Result</th></tr></thead><tbody>' + ev.map(function(e){ var w = stWord(e), A = e.ok && e.feature === 'coach' ? att(e) : null; return '<tr class="' + (e.ts === o.at ? 'flag ' : '') + (A ? 'pnq' : '') + '"' + (A ? ' data-det="' + esc(JSON.stringify({ t:A.h ? A.h.title : '', s:A.h ? A.h.steps : null, a:A.h ? A.h.answered : null, sl:A.h ? A.h.slips : null, k:A.anki })) + '"' : '') + '><td>' + new Date(e.ts).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) + '</td><td>' + esc(FEAT[e.feature] || e.feature) + '</td><td>' + (e.surface === 'ext' ? 'Extension' : 'Web') + '</td><td>' + (A ? (A.h ? (A.h.answered != null ? A.h.answered + (A.h.steps ? ' of ' + A.h.steps : '') : 'Finished') : '<span class="muted">0</span>') : '') + '</td><td>' + (A ? (A.anki || '<span class="muted">0</span>') : '') + '</td><td>' + (e.ok ? '<span class="tag">Worked</span>' : '<span class="tag r" title="' + esc(w[1]) + '">' + esc(w[0]) + '</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No AI activity yet.</p>');
   openPanel(h);
 }
 document.addEventListener('click', function(e){
@@ -390,3 +396,17 @@ function stemsHTML(rows){
   return h + '<section><h2>Per person <small>click a row for details</small></h2>' + (R.length ? '<table><thead><tr><th>Person</th><th>Questions</th><th>Steps</th><th>Steps per question</th><th>Anki cards</th><th>Cards per question</th><th>Last active</th></tr></thead><tbody>' + R.map(function(a){
     return '<tr class="go" data-uid="' + esc(a.id) + '"><td>' + liveDot(a) + '<b>' + esc(a.name || a.email || '') + '</b></td><td>' + (a.q || 0) + '</td><td>' + (a.steps || 0) + '</td><td>' + (a.q ? ((a.steps || 0) / a.q).toFixed(1) : '') + '</td><td>' + (a.anki || 0) + '</td><td>' + (a.q ? ((a.anki || 0) / a.q).toFixed(2) : '') + '</td><td>' + ago(a.last) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No Stem Coach use yet.</p>') + '<p class="muted sm">Steps are counted from now on, when a question is finished. Questions before today show 0 steps.</p></section>';
 }
+
+/* tap a coached question in the panel: what happened on it */
+document.addEventListener('click', function(e){
+  var tr = e.target.closest && e.target.closest('#hqpanel tr.pnq'); if (!tr) return;
+  var nx = tr.nextElementSibling; if (nx && nx.classList.contains('pndet')){ nx.remove(); return; }
+  var d = {}; try { d = JSON.parse(tr.dataset.det || '{}'); } catch (z) {}
+  var lines = [];
+  lines.push(d.t ? '<b>' + esc(d.t) + '</b>' : '<b>Question not finished</b>');
+  if (d.a != null) lines.push('Clicked through ' + d.a + (d.s ? ' of ' + d.s : '') + ' steps' + (d.sl ? ', ' + d.sl + ' wrong first try' : ', all right first try'));
+  else if (d.t) lines.push('Finished. Step count started being recorded today, after this one.');
+  else lines.push('No steps clicked. The question was read and coached but never worked through.');
+  lines.push(d.k ? d.k + ' Anki card' + (d.k > 1 ? 's' : '') + ' made' : 'No Anki cards made');
+  var row = document.createElement('tr'); row.className = 'pndet'; row.innerHTML = '<td colspan="6">' + lines.join('<br>') + '</td>'; tr.after(row);
+});
