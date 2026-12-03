@@ -69,3 +69,8 @@ it=[]; for(let p=1;p<=25;p++){ it.push(page(p,2*p-1)); it.push(page(p,2*p)); } i
   var h=exKeyLines(e,[{t:'    5.b'},{t:'6.e Uncal herniation'},{t:'2. Central'},{t:'29) Pyloric stenosis'}],0);
   console.log('typed key lines', h, e.qs.map(function(q){return q.ans||'-';}).join(''), e.qs.map(function(q){return q.ans||'-';}).join('')==='BE-D'?'ok':'FAIL');
 })();
+
+(function(){
+  var items=[]; for(var i=1;i<=8;i++) items.push({n:(i===2||i===3||i===6)?0:i,hn:0,page:i,stem:S(i),opts:O(i)});
+  var r=vqFrom(items,[]); console.log('unnumbered runs that fit exactly are not flagged', r.map(function(q){return q.n;}).join(','), r.length===8&&!r.some(function(q){return q.flag;})?'ok':'FAIL');
+})();
