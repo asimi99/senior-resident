@@ -173,8 +173,8 @@ Deno.serve(async (req) => {
   }
   if (isQuestion && (LIVE || beta) && userId && !throwaway && !owner) {
     // monthly allowance, so no account can cost more than it pays
-    const first = new Date(); first.setUTCDate(1);
-    const { data: rows } = await admin.from("usage").select("n").eq("key", "srq:" + who).gte("day", first.toISOString().slice(0, 10));
+    const first = new Date().toLocaleDateString("en-CA", { timeZone: "America/Winnipeg" }).slice(0, 7) + "-01";   // months start in Winnipeg time, like the daily count
+    const { data: rows } = await admin.from("usage").select("n").eq("key", "srq:" + who).gte("day", first);
     const month = (rows ?? []).reduce((a: number, r: any) => a + (r.n ?? 0), 0);
     const cap = beta ? BETA_MONTHLY + bonus * 15 : plan === "chief" ? CHIEF_MONTHLY : plan === "pro" ? PRO_MONTHLY : FREE_MONTHLY;
     if (month > cap){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", { ...meter, "x-sr-used": String(month), "x-sr-limit": String(cap), "x-sr-period": "month" }); }

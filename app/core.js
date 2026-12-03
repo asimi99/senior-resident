@@ -298,7 +298,7 @@ async function done(c){
 }
 function errCopy(e){
   var m = {
-    rate_limited:'Your senior resident went home for the night. Back at midnight.',
+    rate_limited:'Your senior resident went home for the night. Back at midnight Winnipeg time.',
     pro_only:'That is part of Pro.',
     session_expired:'Your sign-in expired. Sign in again and retry.',
     upstream_error:'My Senior Resident could not be reached. Try again in a moment.',

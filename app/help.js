@@ -1,5 +1,5 @@
 /* Help: an AI helper, feedback, and error reports. Tickets go to the sr_feedback table. */
-var HELP = { tab:'ask', chat:[], busy:false, esc:false, sent:'', kind:'idea', err:null, note:'', failed:false };
+var HELP = { tab:'fb', chat:[], busy:false, esc:false, sent:'', kind:'feedback', err:null, note:'', failed:false };
 var HVER = (function(){ try { return (document.currentScript.src.match(/v=(\d+)/) || [0, '?'])[1]; } catch(e){ return '?'; } })();
 var HELP_KB = window.SR_HELP_KB || '';
 function helpMeta(){
@@ -34,8 +34,7 @@ async function helpAsk(q){
   var lg = document.getElementById('hlog'); if (lg) lg.scrollTop = lg.scrollHeight;
 }
 function helpHTML(){
-  var h = '<div class="sheet help" role="dialog" aria-label="Help"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button><div class="ph2"><h2>Help</h2></div>'
-    + '<div class="seg" role="radiogroup" aria-label="Help"><button type="button" role="radio" aria-checked="' + (HELP.tab === 'ask') + '" data-h="tab" data-t="ask">Ask</button><button type="button" role="radio" aria-checked="' + (HELP.tab === 'fb') + '" data-h="tab" data-t="fb">Feedback</button></div>';
+  var h = '<div class="sheet help" role="dialog" aria-label="Help"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button><div class="ph2"><h2>Feedback</h2></div>';
   var needEmail = !SR.user, em = needEmail ? '<input class="inp" id="hemail" type="email" placeholder="Email for the reply" autocomplete="email">' : '';
   if (HELP.sent){
     return h + '<p class="okline">' + IC.check + ' ' + esc(HELP.sent) + '</p><div class="row"><button type="button" class="btn ghost" data-h="reset">Done</button></div></div>';
@@ -48,7 +47,7 @@ function helpHTML(){
     h += '<form id="hform" class="hrow"><textarea id="hq" rows="2" placeholder="Type your question" maxlength="1200"></textarea><button type="submit" class="btn"' + (HELP.busy ? ' disabled' : '') + '>Send</button></form>'
       + (HELP.esc || !HELP.chat.length ? '' : '<button type="button" class="lnk" data-h="wantperson">Not solved? Send it to a person</button>');
   } else {
-    var kinds = [['idea', 'Idea'], ['problem', 'Problem'], ['other', 'Other']];
+    var kinds = [['feedback', 'Feedback'], ['idea', 'Idea'], ['problem', 'Problem'], ['other', 'Other']];
     h += (HELP.err ? '<p class="muted sm">The error details are attached: ' + esc(HELP.err.code || 'error') + '. Add what you were doing if you can.</p>' : '<p class="muted sm">What should be better? Every message is read.'+((typeof CFG!=='undefined' && CFG.BETA && SR.user) ? ' During the beta, each note of a couple of sentences unlocks '+(CFG.BETA_PER_FEEDBACK||5)+' more questions a day.' : '')+'</p>')
       + '<div class="seg" role="radiogroup" aria-label="Type">' + kinds.map(function(k){ return '<button type="button" role="radio" aria-checked="' + (HELP.kind === k[0]) + '" data-h="kind" data-k="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div>'
       + '<textarea id="hfb" rows="5" placeholder="' + (HELP.kind === 'problem' ? 'What happened, and what did you expect?' : 'Tell us in your own words') + '" maxlength="4000">' + esc(HELP.note) + '</textarea>' + em
@@ -57,15 +56,15 @@ function helpHTML(){
   return h + '</div>';
 }
 function helpRender(){ openModal(helpHTML()); }
-function openHelp(tab, err){ HELP.tab = tab || 'ask'; HELP.err = err || null; if (err) HELP.kind = 'problem'; HELP.sent = ''; helpRender(); var f = document.getElementById(HELP.tab === 'ask' ? 'hq' : 'hfb'); if (f && !('ontouchstart' in window)) f.focus(); }
+function openHelp(tab, err){ HELP.tab = 'fb'; HELP.err = err || null; if (err) HELP.kind = 'problem'; HELP.sent = ''; helpRender(); var f = document.getElementById('hfb'); if (f && !('ontouchstart' in window)) f.focus(); }
 function reportError(err, where){ openHelp('fb', { code:(err && err.code) || 'error', message:String((err && err.message) || err || '').slice(0, 500), where:where || '' }); }
 function sentCopy(ok, person){ return ok ? (person ? 'Sent. A person will reply by email within 24 hours.' : 'Thank you. It has been sent.') : 'It could not be sent right now. It is saved on this device and will send the next time you open My Senior Resident.'; }
 
 document.addEventListener('click', async function(ev){
   var el = ev.target.closest('[data-h]'); if (!el) return; var act = el.dataset.h;
   var keep = function(){ var a = document.getElementById('hfb'); if (a) HELP.note = a.value; };
-  if (act === 'open'){ openHelp('ask'); }
-  if (act === 'open-fb'){ HELP.kind = 'idea'; openHelp('fb'); return; }
+  if (act === 'open'){ HELP.kind = HELP.kind || 'feedback'; openHelp('fb'); }
+  if (act === 'open-fb'){ HELP.kind = 'feedback'; openHelp('fb'); return; }
   else if (act === 'report'){ var c = cases[cur]; reportError((c && c.error) || { code:el.dataset.code || 'error', message:el.dataset.msg || '' }, el.dataset.where || 'case'); }
   else if (act === 'tab'){ keep(); HELP.tab = el.dataset.t; helpRender(); }
   else if (act === 'kind'){ keep(); HELP.kind = el.dataset.k; helpRender(); }
@@ -78,7 +77,7 @@ document.addEventListener('click', async function(ev){
     el.disabled = true; el.textContent = 'Sending';
     if (act === 'escalate'){ body = HELP.chat.map(function(m){ return (m.role === 'user' ? 'USER: ' : 'HELPER: ') + m.content; }).join('\n\n'); ok = await sendTicket('escalation', body, email); HELP.sent = sentCopy(ok, true); }
     else { keep(); if (!HELP.note.trim() && !HELP.err){ el.disabled = false; el.textContent = 'Send'; var a = document.getElementById('hfb'); if (a) a.focus(); return; }
-      ok = await sendTicket(HELP.err ? 'error' : HELP.kind, HELP.note, email, HELP.err ? { err:HELP.err } : null); HELP.sent = sentCopy(ok, false); }
+      ok = await sendTicket(HELP.err ? 'error' : HELP.kind === 'feedback' ? 'other' : HELP.kind, HELP.note, email, HELP.err ? { err:HELP.err } : { type:HELP.kind }); HELP.sent = sentCopy(ok, false); }
     helpRender();
   }
 });
@@ -103,4 +102,4 @@ window.addEventListener('unhandledrejection', function(e){ var r = e && e.reason
 (function(){ var b = document.createElement('button'); b.type = 'button'; b.className = 'helpfab'; b.dataset.h = 'open'; b.setAttribute('aria-label', 'Help and feedback');
   b.innerHTML = '<svg class="pgr" viewBox="0 0 64 64" width="38" height="38" aria-hidden="true"><g class="arc" fill="none" stroke="#14263d" stroke-width="2.8" stroke-linecap="round"><path d="M10.5 24.5q-3.6 8.5 0.4 17"/><path d="M5.5 21.5q-5.8 12 0.6 23.5"/><path d="M53.5 21q3.6 8.5-0.4 17"/><path d="M58.5 18q5.8 12-0.6 23.5"/></g><g class="bd"><g transform="rotate(-14 32 32)"><rect x="16" y="23.5" width="35" height="24" rx="7" fill="#1f3a5f"/><rect x="36" y="16.5" width="7.5" height="7" rx="2" fill="#3d7fc0"/><rect x="13.5" y="20.5" width="35" height="24" rx="7" fill="#4a8bd0"/><rect x="17.5" y="24.5" width="17" height="10" rx="2.2" fill="#14263d"/><rect x="20" y="27" width="9" height="2.2" rx="1.1" fill="#d4e6f8"/><rect x="20" y="30.6" width="5.5" height="1.9" rx=".95" fill="#d4e6f8" opacity=".7"/><circle cx="41.5" cy="28.5" r="2.5" fill="#14263d"/><rect x="18" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/><rect x="30" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/></g></g></svg>'; b.title = 'Page us for help';
   if (!BG && !EMBED) document.body.appendChild(b); })();   // in the side panel Help lives in the top bar, so nothing covers Continue
-if (location.hash === '#help'){ history.replaceState(null, '', location.pathname + location.search); setTimeout(function(){ openHelp('ask'); }, 300); }
+if (location.hash === '#help'){ history.replaceState(null, '', location.pathname + location.search); setTimeout(function(){ openHelp('fb'); }, 300); }
