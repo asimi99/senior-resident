@@ -40,3 +40,7 @@ Costs are estimates. Adjust with the secrets PRICE_DEFAULT_IN, PRICE_DEFAULT_OUT
 
 1. Supabase SQL editor: run `supabase/hq.sql`.
 2. Open https://myseniorresident.com/app/hq.html signed in with an admin email. It updates live.
+
+## Usage analytics
+
+Run `supabase/traffic.sql` once. Every page loads `assets/track.js`, which logs anonymous views, clicks and first clicks to `sr_hits`. HQ shows them.
