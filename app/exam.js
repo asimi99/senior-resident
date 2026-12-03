@@ -870,7 +870,8 @@ function nbOpts(e, q, o){
 function nbExplain(e, q, picked, verdict){
   var h = verdict || '';
   h += whyHTML(q, picked);
-  h += '<div class="row"><button type="button" class="btn ghost sm" data-ex="coach">Coach me through it</button>' + (q.page && !q.src ? '<button type="button" class="btn ghost sm" data-ex="page">Original page</button>' : '') + '</div>';
+  var missed = q.ans && picked !== q.ans, pg = q.page && !q.src;
+  if (missed || pg) h += '<div class="row">' + (missed ? '<button type="button" class="btn ghost sm" data-ex="coach">Coach me through it</button>' : '') + (pg ? '<button type="button" class="btn ghost sm" data-ex="page">Original page</button>' : '') + '</div>';
   return h;
 }
 function nbVerdict(cls, title, body){ return '<div class="nb-verdict ' + cls + '"><b>' + title + '</b>' + (body ? ' ' + body : '') + '</div>'; }
@@ -906,7 +907,8 @@ function nbHTML(e, rv){
     if (hold){
       body += nbOpts(e, q, { picked:EX.pick2, reveal:false, cross:(a.cross || {})[q.n], dead:p0 ? [p0] : [], first:p0, live:true });
       body += '<div class="nb-scbox"><b>Second chance.</b> ' + (p0 ? esc(p0) + ' was not it.' : 'You left this one blank.') + ' The answer stays hidden. Read the stem again and commit to one.'
-        + '<div class="row"><button type="button" class="nb-sub" data-ex="sccheck"' + (EX.pick2 ? '' : ' disabled') + '>Submit second answer</button>' + (onVacation() ? '' : '<button type="button" class="btn ghost sm" data-ex="sccoach">Work it with my senior resident</button>') + '<span class="spacer"></span><button type="button" class="lnk" data-ex="scskip">Show me the answer</button></div></div>';
+        + '<div class="row"><button type="button" class="nb-sub" data-ex="sccheck"' + (EX.pick2 ? '' : ' disabled') + '>Submit second answer</button>' + (onVacation() ? '' : '<button type="button" class="btn ghost sm" data-ex="sccoach">Coach me through it</button>') + '<span class="spacer"></span><button type="button" class="lnk" data-ex="scskip">Show me the answer</button></div></div>';
+      var dch = typeof exDrawerCase === 'function' ? exDrawerCase() : null; if (dch) pane = exDrawerHTML(dch);
     } else {
       var shownPick = sec && sec.pick ? sec.pick : p0;
       body += nbOpts(e, q, { picked:shownPick, reveal:true, cross:(a.cross || {})[q.n], dead:[], first:sec && sec.pick ? p0 : '', live:false });
@@ -1017,7 +1019,7 @@ stage.addEventListener('click', function(ev){
   else if ((act === 'revnext' || act === 'revprev') && e){ EX.rev = Math.max(0, Math.min(e.qs.length - 1, EX.rev + (act === 'revnext' ? 1 : -1))); EX.pick2 = ''; }
   else if (!r && e && e.attempts[0] && (act === 'pick' || act === 'sccheck' || act === 'scskip' || act === 'scnext' || act === 'sccoach')){
     var a0 = e.attempts[0], qv = e.qs[EX.rev]; a0.second = a0.second || {};
-    if (act === 'sccoach'){ if (qv) coachSecond(e, qv); return; }
+    if (act === 'sccoach'){ if (qv) coachFromExam(e, qv); return; }
     if (act === 'scnext'){ var ni = exNextRetry(e, a0, EX.rev); EX.pick2 = ''; if (ni >= 0){ EX.rev = ni; if (!onVacation() && !e.inc){ coachSecond(e, e.qs[ni]); return; } EX.screen = 'review'; } }
     else if (qv && act === 'pick'){ EX.pick2 = EX.pick2 === el.dataset.k ? '' : el.dataset.k; }
     else if (qv && act === 'sccheck' && EX.pick2){ a0.second[qv.n] = { pick:EX.pick2, ok:EX.pick2 === qv.ans }; EX.pick2 = ''; saveExams(); }
