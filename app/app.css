@@ -1134,3 +1134,15 @@ html.is-phone .hm-desk{display:none}html.is-phone .hm-phone{display:block}
 .sendmini{margin-top:12px;font-size:14px}.sendmini summary{cursor:pointer;color:#2f6aa3;font-weight:600;list-style:none}.sendmini summary::-webkit-details-marker{display:none}
 .sendmini summary::after{content:" \203A"}.sendmini[open] summary{margin-bottom:8px}.sendmini .sendrow{flex-direction:row}.sendmini .sendrow input{padding:9px 12px;font-size:16px}
 .sendmini .sendrow .btn{width:auto;padding:9px 16px}.sendmini.apponly{display:none;margin:-6px 0 4px}html.is-phone .sendmini.apponly{display:block}
+
+/* signed-in site header on phones: one row, logo left, tools and account on the right */
+@media (max-width:600px){
+  html.signed-in body.site .top,html.signed-in .landing .top{flex-wrap:nowrap;height:56px;padding-top:0;padding-bottom:0}
+  html.signed-in .top .brand span{display:none}
+  html.signed-in .top .lnav{margin-left:auto;gap:6px;flex-wrap:nowrap}
+  html.signed-in .sitools .tooltabs,html.signed-in body.site .sitools .tooltabs{order:0;flex-basis:auto;gap:5px;margin:0 2px 0 0;padding:0;border:0;overflow:visible}
+  html.signed-in .sitools .tt,html.signed-in body.site .sitools .tt{width:38px;height:38px;padding:0!important;display:grid;place-items:center;border-radius:10px}
+  html.signed-in .sitools .tt span{display:none!important}
+  html.signed-in .sitools .ib.av{width:36px;height:36px;margin:0 2px;font-size:13px}
+  html.signed-in .top .mnav{width:38px;height:38px}
+}
