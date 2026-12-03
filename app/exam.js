@@ -760,7 +760,7 @@ setInterval(function(){
 }, 1000);
 /* in review, the coach opens as a panel along the bottom of the exam instead of leaving it */
 function coachFromExam(e, q){
-  if (!EX.run && EX.screen === 'review'){
+  if (EX.run || EX.screen === 'review'){
     var tag = e.id + ':' + q.n, ix = cases.findIndex(function(x){ return x.exq === tag; });
     if (ix < 0){
       var opt = q.ans ? q.opts.filter(function(o){ return o.k === q.ans; })[0] : null;
@@ -899,6 +899,7 @@ function nbHTML(e, rv){
     if (reveal){
       var v = !q.ans ? nbVerdict('note', 'No key.', 'This PDF has no answer for this question.') : inc ? nbVerdict('ok', 'The answer is ' + esc(q.ans) + '.', dead.length ? 'You got there in ' + (dead.length + 1) + ' tries.' : 'First try this time.') : picked === q.ans ? nbVerdict('ok', 'Correct.', 'The answer is ' + esc(q.ans) + '.') : nbVerdict('bad', 'Incorrect.', 'The answer is ' + esc(q.ans) + '.');
       pane = nbExplain(e, q, inc ? dead[0] : picked, v);
+      var dcr = typeof exDrawerCase === 'function' ? exDrawerCase() : null; if (dcr) pane += exDrawerHTML(dcr);
     }
   } else {
     a.second = a.second || {};
@@ -1020,7 +1021,7 @@ stage.addEventListener('click', function(ev){
   else if (!r && e && e.attempts[0] && (act === 'pick' || act === 'sccheck' || act === 'scskip' || act === 'scnext' || act === 'sccoach')){
     var a0 = e.attempts[0], qv = e.qs[EX.rev]; a0.second = a0.second || {};
     if (act === 'sccoach'){ if (qv) coachFromExam(e, qv); return; }
-    if (act === 'scnext'){ var ni = exNextRetry(e, a0, EX.rev); EX.pick2 = ''; if (ni >= 0){ EX.rev = ni; if (!onVacation() && !e.inc){ coachSecond(e, e.qs[ni]); return; } EX.screen = 'review'; } }
+    if (act === 'scnext'){ var ni = exNextRetry(e, a0, EX.rev); EX.pick2 = ''; if (ni >= 0){ EX.rev = ni; EX.screen = 'review'; if (!onVacation() && !e.inc){ coachFromExam(e, e.qs[ni]); return; } } }
     else if (qv && act === 'pick'){ EX.pick2 = EX.pick2 === el.dataset.k ? '' : el.dataset.k; }
     else if (qv && act === 'sccheck' && EX.pick2){ a0.second[qv.n] = { pick:EX.pick2, ok:EX.pick2 === qv.ans }; EX.pick2 = ''; saveExams(); }
     else if (qv && act === 'scskip'){ a0.second[qv.n] = { pick:'', ok:false, skip:true }; EX.pick2 = ''; saveExams(); }
@@ -1081,6 +1082,7 @@ stage.addEventListener('click', function(ev){
 
 /* ---------- second chance with the senior resident: a miss is coached, never just shown ---------- */
 function coachSecond(e, q){
+  if (typeof coachFromExam === 'function'){ EX.id = e.id; EX.screen = 'review'; EX.rev = e.qs.indexOf(q); EX.run = null; view = 'exam'; coachFromExam(e, q); return; }
   var opt = q.opts.filter(function(o){ return o.k === q.ans; })[0];
   var had = cases.findIndex(function(c){ return c.exam && c.exam.id === e.id && c.exam.n === q.n; });
   if (had < 0){
@@ -1116,8 +1118,8 @@ document.addEventListener('click', function(ev){
 if (location.hash==='#exam'){ history.replaceState(null, '', location.pathname + location.search); go('exam'); }
 
 function exDrawerCase(){
-  if (!EX.drawer || EX.run || EX.screen !== 'review') return null;
-  var e = exGet(), q = e && e.qs[EX.rev]; if (!q) return null;
+  if (!EX.drawer || (!EX.run && EX.screen !== 'review')) return null;
+  var e = exGet(), q = e && e.qs[EX.run ? EX.run.i : EX.rev]; if (!q) return null;
   var c = cases.filter(function(x){ return x.id === EX.drawer; })[0];
   return c && c.exq === e.id + ':' + q.n ? c : null;
 }
