@@ -97,18 +97,18 @@ function render(){
 
   /* live feed */
   var feed = [];
-  D.users.filter(post).forEach(function(u){ feed.push({ ts:u.created_at, t:'signup', h:'<b>' + esc(u.name || u.email) + '</b> signed up' + (u.provider && u.provider !== 'email' ? ' with ' + esc(u.provider) : '') }); });
-  D.fb.slice(0, 60).forEach(function(f){ var a = ADMIN_IDS[f.user_id] ? { name:'Me' } : (acc[f.user_id] || {}); feed.push({ ts:f.ts, t:'fb', h:'<b>' + esc(a.name || f.email || 'Someone') + '</b> ' + (f.meta && f.meta.auto ? 'triggered a flag' : 'sent a report') + ': ' + esc((f.triage && f.triage.summary) || String(f.body || '').slice(0, 110)) }); });
-  D.exams.slice(0, 60).forEach(function(x){ var a = ADMIN_IDS[x.user_id] ? { name:'Me' } : (acc[x.user_id] || {}); feed.push({ ts:x.updated_at, t:'exam', h:'<b>' + esc(a.name || a.email || 'Someone') + '</b> saved <i>' + esc(x.title) + '</i> (' + x.n + ' questions)' }); });
+  D.users.filter(post).forEach(function(u){ feed.push({ uid:u.id, ts:u.created_at, t:'signup', h:'<b>' + esc(u.name || u.email) + '</b> signed up' + (u.provider && u.provider !== 'email' ? ' with ' + esc(u.provider) : '') }); });
+  D.fb.slice(0, 60).forEach(function(f){ var a = ADMIN_IDS[f.user_id] ? { name:'Me' } : (acc[f.user_id] || {}); feed.push({ fb:1, ts:f.ts, t:'fb', h:'<b>' + esc(a.name || f.email || 'Someone') + '</b> ' + (f.meta && f.meta.auto ? 'triggered a flag' : 'sent a report') + ': ' + esc((f.triage && f.triage.summary) || String(f.body || '').slice(0, 110)) }); });
+  D.exams.slice(0, 60).forEach(function(x){ var a = ADMIN_IDS[x.user_id] ? { name:'Me' } : (acc[x.user_id] || {}); feed.push({ uid:x.user_id, ts:x.updated_at, t:'exam', h:'<b>' + esc(a.name || a.email || 'Someone') + '</b> saved <i>' + esc(x.title) + '</i> (' + x.n + ' questions)' }); });
   /* 429 = someone used up their allowance (a free try or the daily limit). Not a bug: shown as "Hit the limit". Anything else is a real error and becomes an automatic ticket. */
   fails24.slice(0, 40).forEach(function(e){ var a = ADMIN_IDS[e.user_id] ? { name:'Me' } : (acc[e.user_id] || {}), who = a.name || e.email || (e.user_id ? 'A student' : 'A visitor without an account');
-    if (+e.status === 429) feed.push({ ts:e.ts, t:'limit', h:'<b>' + esc(who) + '</b> ' + (e.user_id ? 'hit the daily limit on ' : 'used up the free try and wanted more on ') + esc(FEAT[e.feature] || e.feature) });
-    else feed.push({ ts:e.ts, t:'fail', h:'<b>' + esc(who) + '</b>: ' + esc(FEAT[e.feature] || e.feature) + ' broke. A ticket was opened in Feedback' }); });
-  anonList().forEach(function(x){ feed.push({ ts:x.first, t:'free', h:'<b>Someone</b> tried it free on the ' + (x.surf.Extension ? 'extension' : 'web') + (x.q ? ', ' + x.q + ' question' + (x.q > 1 ? 's' : '') + ' so far' : '') }); });
+    if (+e.status === 429) feed.push({ uid:e.user_id, who:e.who, at:e.ts, ts:e.ts, t:'limit', h:'<b>' + esc(who) + '</b> ' + (e.user_id ? 'hit the daily limit on ' : 'used up the free try and wanted more on ') + esc(FEAT[e.feature] || e.feature) });
+    else feed.push({ uid:e.user_id, who:e.who, at:e.ts, ts:e.ts, t:'fail', h:'<b>' + esc(who) + '</b>: ' + esc(FEAT[e.feature] || e.feature) + ' broke. A ticket was opened in Feedback' }); });
+  anonList().forEach(function(x){ feed.push({ who:x.who, ts:x.first, t:'free', h:'<b>Someone</b> tried it free on the ' + (x.surf.Extension ? 'extension' : 'web') + (x.q ? ', ' + x.q + ' question' + (x.q > 1 ? 's' : '') + ' so far' : '') }); });
   feed.sort(function(a, b){ return a.ts < b.ts ? 1 : -1; }); feed = feed.slice(0, 40);
   var lastSeen = SEEN; SEEN = feed.length ? feed[0].ts : SEEN;
   var tl = { signup:'Sign-up', fb:'Report', exam:'Exam', fail:'Error', limit:'Hit the limit', free:'Free try' };
-  h += '<div class="two"><section><h2>Live feed <small>newest first</small></h2><div class="feed">' + (feed.length ? feed.map(function(f){ return '<div class="fi' + (lastSeen && f.ts > lastSeen ? ' new' : '') + '"><span class="tag t-' + f.t + '">' + tl[f.t] + '</span><span class="ft">' + f.h + '</span><span class="muted sm">' + ago(f.ts) + '</span></div>'; }).join('') : '<p class="muted">Nothing yet.</p>') + '</div></section>';
+  h += '<div class="two"><section><h2>Live feed <small>newest first</small></h2><div class="feed">' + (feed.length ? feed.map(function(f){ return '<div class="fi go' + (lastSeen && f.ts > lastSeen ? ' new' : '') + '" role="button" tabindex="0"' + (f.fb ? ' data-fbgo="1"' : '') + (f.uid ? ' data-uid="' + esc(f.uid) + '"' : '') + (f.who ? ' data-who="' + esc(f.who) + '"' : '') + (f.at ? ' data-at="' + esc(f.at) + '"' : '') + '><span class="tag t-' + f.t + '">' + tl[f.t] + '</span><span class="ft">' + f.h + '</span><span class="muted sm">' + ago(f.ts) + '</span></div>'; }).join('') : '<p class="muted">Nothing yet.</p>') + '</div></section>';
 
   /* to-dos */
   h += '<section id="freetries"><h2>Free tries without an account <small>since launch, one row per device, no personal info</small></h2>' + anonHTML() + '</section>' + '</div>';
@@ -117,7 +117,7 @@ function render(){
   TODO_HTML = '<section><h2>To-do <small>edits save instantly</small></h2>' + (D.todo ? todoHTML() : '<p class="muted">To-do lists are not set up yet. ' + esc(D.todoErr || '') + '</p>') + '</section>';
 
   /* new users */
-  h += '<div class="two"><section id="signups"><h2>New sign-ups <small>last 7 days</small></h2>' + (new7.length ? '<table><tbody>' + new7.map(function(u){ var a = acc[u.id]; return '<tr><td>' + liveDot(a) + '<b>' + esc(u.name || '') + '</b><br><span class="muted sm">' + esc(u.email) + '</span></td><td>' + esc(u.provider || '') + '</td><td>' + when(u.created_at) + '</td><td class="n">' + (a.calls ? a.calls + ' AI replies · ' + a.exams + ' exams' : '<span class="muted">not used yet</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No new sign-ups this week.</p>') + '</section>';
+  h += '<div class="two"><section id="signups"><h2>New sign-ups <small>last 7 days</small></h2>' + (new7.length ? '<table><tbody>' + new7.map(function(u){ var a = acc[u.id]; return '<tr class="go" data-uid="' + esc(u.id) + '"><td>' + liveDot(a) + '<b>' + esc(u.name || '') + '</b><br><span class="muted sm">' + esc(u.email) + '</span></td><td>' + esc(u.provider || '') + '</td><td>' + when(u.created_at) + '</td><td class="n">' + (a.calls ? a.calls + ' AI replies · ' + a.exams + ' exams' : '<span class="muted">not used yet</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No new sign-ups this week.</p>') + '</section>';
 
   /* feedback */
   h += '<section id="reports"><h2>Reports waiting on you <small><a href="feedback.html">open the Feedback portal</a></small></h2>' + (openFb.length ? openFb.slice(0, 10).map(function(f){ var t = f.triage; return '<div class="fi"><span class="tag' + (t && ['real', 'likely'].indexOf(t.verdict) >= 0 ? ' r' : '') + '">' + esc(t ? ({ real:'Looks real', likely:'Probably real', unsure:'Unsure', not:'Probably not', expected:'As intended' })[t.verdict] || t.verdict : 'No first read') + '</span><span class="ft"><b>' + esc((acc[f.user_id] || {}).name || (acc[f.user_id] || {}).email || f.email || 'Signed-out visitor') + ':</b> ' + esc((t && t.summary) || String(f.body || '').slice(0, 140)) + '<span class="racts"><button type="button" class="lnk" data-copy="' + f.id + '">Copy for Claude</button><a href="feedback.html#r=' + f.id + '&go=1">Look into it</a><a href="feedback.html#r=' + f.id + '">Open</a></span></span><span class="muted sm">' + ago(f.ts) + '</span></div>'; }).join('') : '<p class="muted">Nothing waiting.</p>') + '</section></div>';
@@ -150,7 +150,7 @@ function render(){
   var list = rows.filter(function(a){ return !Q || (a.name + ' ' + a.email).toLowerCase().indexOf(Q.toLowerCase()) >= 0; });
   list.sort(function(a, b){ var x = a[SORT.k], y = b[SORT.k]; if (x == null) x = ''; if (y == null) y = ''; return (x > y ? 1 : x < y ? -1 : 0) * SORT.d; });
   h += '<section id="accounts"><h2>Every account <small>' + rows.length + ' · click a heading to sort</small><input id="q" type="search" placeholder="Search name or email" value="' + esc(Q) + '"></h2><table><thead><tr>' + cols.map(function(c){ return '<th data-k="' + c[0] + '"' + (c[2] ? ' class="n"' : '') + '>' + c[1] + (SORT.k === c[0] ? (SORT.d > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '</tr></thead><tbody>'
-    + list.map(function(a){ return '<tr' + (a.limits > 5 ? ' class="flag"' : '') + '><td>' + liveDot(a) + '<b>' + esc(a.name || '') + '</b><br><span class="muted sm">' + esc(a.email || '') + '</span></td><td>' + esc(a.provider || '') + '</td><td><span class="tag">' + esc(a.plan) + '</span></td><td>' + (a.joined ? fShort.format(new Date(a.joined)) : '') + '</td><td>' + ago(a.last || a.signin) + '</td><td class="n">' + a.q + '</td><td class="n">' + a.reads + '</td><td class="n">' + a.exams + '</td><td class="n">' + a.fb + '</td><td class="n">' + (a.fails || '') + '</td></tr>'; }).join('') + '</tbody></table></section>';
+    + list.map(function(a){ return '<tr class="go' + (a.limits > 5 ? ' flag' : '') + '" data-uid="' + esc(a.id) + '"><td>' + liveDot(a) + '<b>' + esc(a.name || '') + '</b><br><span class="muted sm">' + esc(a.email || '') + '</span></td><td>' + esc(a.provider || '') + '</td><td><span class="tag">' + esc(a.plan) + '</span></td><td>' + (a.joined ? fShort.format(new Date(a.joined)) : '') + '</td><td>' + ago(a.last || a.signin) + '</td><td class="n">' + a.q + '</td><td class="n">' + a.reads + '</td><td class="n">' + a.exams + '</td><td class="n">' + a.fb + '</td><td class="n">' + (a.fails || '') + '</td></tr>'; }).join('') + '</tbody></table></section>';
 
   /* exams across accounts */
   var ex = D.exams.map(function(x){ return { who:ADMIN_IDS[x.user_id] ? 'Me' : (acc[x.user_id] || {}).name || (acc[x.user_id] || {}).email || '', title:x.title, n:x.n, exp:x.expect, miss:x.missing, ans:x.answered, red:x.red, yel:x.yellow, tries:x.attempts, ts:x.updated_at }; });
@@ -249,7 +249,7 @@ function anonHTML(){
   var L = anonList();
   if (!L.length) return '<p class="muted">No free tries since launch yet.</p>';
   return '<table><thead><tr><th>Visitor</th><th>Where</th><th>Questions</th><th>Used</th><th>First seen</th><th>Last seen</th></tr></thead><tbody>' + L.map(function(x, i){
-    return '<tr><td>' + liveDot({ last:x.last }) + '<b>Visitor ' + (L.length - i) + '</b><br><span class="muted sm">' + esc(String(x.who).slice(-6)) + '</span></td><td>' + Object.keys(x.surf).join(', ') + '</td><td>' + x.q + (x.fails ? ' <span class="tag r">' + x.fails + ' failed</span>' : '') + '</td><td class="sm">' + esc(Object.keys(x.feats).join(', ')) + '</td><td>' + ago(x.first) + '</td><td>' + ago(x.last) + '</td></tr>'; }).join('') + '</tbody></table>';
+    return '<tr class="go" data-who="' + esc(x.who) + '"><td>' + liveDot({ last:x.last }) + '<b>Visitor ' + (L.length - i) + '</b><br><span class="muted sm">' + esc(String(x.who).slice(-6)) + '</span></td><td>' + Object.keys(x.surf).join(', ') + '</td><td>' + x.q + (x.fails ? ' <span class="tag r">' + x.fails + ' failed</span>' : '') + '</td><td class="sm">' + esc(Object.keys(x.feats).join(', ')) + '</td><td>' + ago(x.first) + '</td><td>' + ago(x.last) + '</td></tr>'; }).join('') + '</tbody></table>';
 }
 
 /* what everyone except the owner has cost since going live: summed from the token counts Anthropic returned on each call.
@@ -281,3 +281,39 @@ function startCostKPI(){
 
 /* green dot: this account got an AI reply in the last 10 minutes, so they are using it right now */
 function liveDot(a){ var t = a && (a.last || a.signin); return t && Date.now() - new Date(a.last || 0) < 10 * 60000 ? '<i class="live" title="Using it right now"></i>' : ''; }
+
+/* click anything in the feed or a table row: a panel with what happened, in plain words, and that person's recent activity */
+var STATUS = { 429:['Hit the limit', 'They used up their allowance (the free try, or the daily cap). Not a bug. It means they wanted more.'],
+  401:['Not signed in', 'Their sign-in had run out, so the AI was not asked. Usually fixes itself when they sign in again.'],
+  403:['Blocked', 'The request was refused on purpose (wrong account or a blocked action).'],
+  400:['Bad request', 'Something the app sent was not accepted. Likely a bug on our side. Worth a look.'],
+  413:['Too big', 'The upload was larger than allowed (often a very large PDF or image).'],
+  500:['Server error', 'Our server broke while answering. This is a bug.'],
+  502:['AI service error', 'Anthropic did not answer properly. Usually brief, on their side.'],
+  503:['AI busy', 'Anthropic was overloaded for a moment. Usually brief, on their side.'],
+  504:['Timed out', 'The answer took too long and was cut off. Often a big PDF page.'],
+  529:['AI overloaded', 'Anthropic was overloaded for a moment. Usually brief, on their side.'] };
+function stWord(e){ if (e.ok) return ['Worked', '']; var x = STATUS[+e.status]; return x || ['Error ' + (e.status || ''), 'Something went wrong. Worth a look.']; }
+function openPanel(html){ var m = document.getElementById('hqpanel'); if (!m){ m = document.createElement('div'); m.id = 'hqpanel'; document.body.appendChild(m); m.addEventListener('click', function(e){ if (e.target === m || (e.target.closest && e.target.closest('[data-close]'))) m.classList.remove('on'); }); }
+  m.innerHTML = '<div class="pn"><button type="button" class="hb pnx" data-close="1" aria-label="Close">✕</button>' + html + '</div>'; m.classList.add('on'); }
+async function showPerson(o){
+  var u = o.uid ? (D.users.filter(function(x){ return x.id === o.uid; })[0] || null) : null, me = o.uid && ADMIN_IDS[o.uid];
+  var title = me ? 'Me' : u ? (u.name || u.email) : o.who ? 'Visitor without an account' : 'Someone';
+  openPanel('<h2>' + esc(title) + '</h2><p class="muted">Loading…</p>');
+  var q = sb.from('sr_events').select('*').order('ts', { ascending:false }).limit(60);
+  q = o.uid ? q.eq('user_id', o.uid) : q.eq('who', o.who);
+  var r = await q, ev = r.data || [];
+  var h = '<h2>' + esc(title) + '</h2>' + (u ? '<p class="muted">' + esc(u.email || '') + ' · ' + esc(u.provider || 'email') + ' · signed up ' + ago(u.created_at) + '</p>' : o.who ? '<p class="muted">No account. Device ' + esc(String(o.who).slice(-6)) + '</p>' : '');
+  if (o.at){ var hit = ev.filter(function(e){ return e.ts === o.at; })[0]; if (hit){ var w = stWord(hit); h += '<div class="pnbox ' + (hit.ok ? '' : +hit.status === 429 ? 'warn' : 'bad') + '"><b>' + esc(w[0]) + '</b><p>' + esc(w[1]) + '</p><p class="muted sm">' + esc(FEAT[hit.feature] || hit.feature) + ' · ' + (hit.surface === 'ext' ? 'Chrome extension' : 'web app') + ' · ' + new Date(hit.ts).toLocaleString('en-CA') + (hit.status ? ' · code ' + esc(hit.status) : '') + '</p></div>'; } }
+  var ok = ev.filter(function(e){ return e.ok; }), bad = ev.filter(function(e){ return !e.ok; });
+  h += '<div class="pnk"><div><b>' + ok.filter(function(e){ return e.feature === 'coach'; }).length + '</b><span>Questions</span></div><div><b>' + ok.length + '</b><span>AI replies</span></div><div><b>' + bad.length + '</b><span>Problems</span></div><div><b>CA$' + (ev.reduce(function(a, e){ return a + (+e.cost || 0); }, 0) * FX).toFixed(2) + '</b><span>Cost</span></div></div>';
+  h += '<h3>Recent activity</h3>' + (ev.length ? '<table><thead><tr><th>When</th><th>What</th><th>Where</th><th>Result</th></tr></thead><tbody>' + ev.map(function(e){ var w = stWord(e); return '<tr' + (e.ts === o.at ? ' class="flag"' : '') + '><td>' + new Date(e.ts).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) + '</td><td>' + esc(FEAT[e.feature] || e.feature) + '</td><td>' + (e.surface === 'ext' ? 'Extension' : 'Web') + '</td><td>' + (e.ok ? '<span class="tag">Worked</span>' : '<span class="tag r" title="' + esc(w[1]) + '">' + esc(w[0]) + '</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No AI activity yet.</p>');
+  openPanel(h);
+}
+document.addEventListener('click', function(e){
+  if (!e.target.closest || e.target.closest('#hqpanel') || e.target.closest('a,button,input,select,[contenteditable]')) return;
+  var el = e.target.closest('.go[data-uid], .go[data-who], .go[data-fbgo]'); if (!el) return;
+  if (el.dataset.fbgo){ location.href = 'feedback.html'; return; }
+  showPerson({ uid:el.dataset.uid || '', who:el.dataset.who || '', at:el.dataset.at || '' });
+});
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape'){ var m = document.getElementById('hqpanel'); if (m) m.classList.remove('on'); } });
