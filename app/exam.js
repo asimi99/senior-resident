@@ -824,6 +824,7 @@ function exStartHTML(e){
   if (ck.length) h += '<div class="exchk">' + ck.join('') + '</div>';
   if (p) h += '<div class="fb note"><b>Paused</b>Item ' + (p.i + 1) + ' of ' + e.qs.length + ', ' + Object.keys(p.answers || {}).length + ' answered' + (p.limit ? ', ' + exClock(p.limit - p.used) + ' left' : '') + '.</div><div class="row"><button type="button" class="btn" data-ex="resume">Resume</button><button type="button" class="btn ghost" data-ex="start">Start over</button></div></section>';
   if (p) return h;
+  if (!keyed && !e.inc && !e.noKeyAsked && EX.busy !== 'ans') setTimeout(function(){ exNoKeyPrompt(e, false); }, 250);
   if (keyed < e.qs.length) h += (EX.busy === 'ans' ? waitHTML(EX.msg || 'Reading the answers').replace('<span>', '<span id="exMsg">') : '<label class="drop sm" id="exAnsDrop"><strong>Add the answers PDF</strong><span class="muted sm">If the answers came as a separate file, add it here. The key and explanations are matched to each question.</span><input type="file" id="exAnsFile" accept="application/pdf"></label>') + (EX.msg && EX.busy !== 'ans' ? '<p class="er">' + esc(EX.msg) + '</p>' : '');
   var noWhy = e.qs.some(function(q){ return !q.why; });
   if (keyed < e.qs.length || noWhy) h += '<div class="row"><button type="button" class="btn ghost sm" data-ex="key"' + (EX.busy ? ' disabled' : '') + '>' + (EX.busy === 'key' ? 'Writing' : (keyed < e.qs.length ? 'Key the rest and write explanations' : 'Write explanations with My Senior Resident')) + '</button><span class="muted sm">' + (keyed < e.qs.length ? 'Its best answers and explanations, clearly marked. Not an official key.' : 'A short explanation for every question, shown after you answer.') + '</span></div>';
@@ -985,7 +986,20 @@ document.addEventListener('click', function(ev){
   var m = b.dataset.nbm; closeModal();
   if (m === 'goto' && EX.run){ EX.run.i = +b.dataset.i; renderStage(); }
   else if (m === 'end') exFinish();
+  else if (m === 'addans'){ try { srTrack('nokey', 'Chose to add the answers PDF'); } catch (z) {} var f = document.getElementById('exAnsFile'); if (f) f.click(); }
+  else if (m === 'aikey'){ try { srTrack('nokey', 'Chose senior writes the key'); } catch (z) {} var e1 = exGet(); if (e1 && proGate()) aiKey(e1); }
+  else if (m === 'nokeygo'){ try { srTrack('nokey', 'Started without answers'); } catch (z) {} EX.noKeyGo = true; exStart(); }
 });
+
+/* only the questions PDF was added: remind them to add the answers PDF (counted in HQ) */
+function exNoKeyPrompt(e, atStart){
+  if (!e) return;
+  if (!atStart){ if (e.noKeyAsked) return; e.noKeyAsked = true; try { saveExams(); } catch (z) {} }
+  try { srTrack('nokey', atStart ? 'Reminded again at Start' : 'Reminded to add the answers PDF', { exam:String(e.title || '').slice(0, 60), n:e.qs.length }); } catch (z) {}
+  nbModal('<h3>Add the answers PDF</h3><p>This PDF has the ' + e.qs.length + ' questions but no answers. Add the answers PDF too, so every question gets graded and explained.</p>'
+    + '<div class="row"><button type="button" class="btn" data-nbm="addans">Add the answers PDF</button><button type="button" class="btn ghost" data-nbm="aikey">My senior writes the key</button></div>'
+    + '<div class="row"><button type="button" class="btn ghost sm" data-nbm="' + (atStart ? 'nokeygo' : 'close') + '">' + (atStart ? 'Start without answers' : 'Not now') + '</button></div>');
+}
 
 /* ---------- input ---------- */
 stage.addEventListener('change', function(ev){ if (ev.target.id === 'exFile'){ if (!proGate()) return; exQueue(ev.target.files); } else if (ev.target.id === 'exAnsFile'){ var e0 = exGet(); if (e0 && proGate()) answersFromPdf(e0, ev.target.files[0]); } });
@@ -1030,7 +1044,7 @@ stage.addEventListener('click', function(ev){
     else if (qv && act === 'scskip'){ a0.second[qv.n] = { pick:'', ok:false, skip:true }; EX.pick2 = ''; saveExams(); }
   }
   else if (act === 'key'){ if (e && proGate()) aiKey(e); return; }
-  else if (act === 'start' || act === 'restart'){ exStart(); return; }
+  else if (act === 'start' || act === 'restart'){ if (e && !e.inc && !e.qs.some(function(q){ return q.ans; }) && !EX.noKeyGo){ exNoKeyPrompt(e, true); return; } EX.noKeyGo = false; exStart(); return; }
   else if (act === 'results'){ EX.screen = 'results'; }
   else if (act === 'rev'){ EX.rev = Math.max(0, +el.dataset.i); EX.pick2 = ''; EX.screen = 'review'; }
   else if (act === 'coach'){ var q0 = r ? e.qs[r.i] : e.qs[EX.rev]; if (q0) coachFromExam(e, q0); return; }
