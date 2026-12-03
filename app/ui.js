@@ -445,10 +445,10 @@ async function mountGoogle(){
   var box = document.getElementById('gis'); if (!box) return;
   var inExt = EMBED && window.parent !== window;
   var h = CFG.GOOGLE_CLIENT_ID ? '<div class="sso-g"><button type="button" class="sso" data-act="' + (inExt ? 'goext' : 'goauth') + '">' + SSO_G + '<span>Continue with Google</span></button><div class="sso-over" id="gisOver"></div></div>' : '';
-  var showApple = !inExt && (CFG.APPLE_SIGNIN !== false) && lsGet('sr_apple', true) !== false;   // shown at once with Google, then hidden only if the server says Apple is off
+  var showApple = !inExt && CFG.APPLE_SIGNIN === true && lsGet('sr_apple', true) !== false;   // APPLE_SIGNIN in config.js: turn on only once Apple sign-in is fully set up in Supabase   // shown at once with Google, then hidden only if the server says Apple is off
   h += '<button type="button" class="sso apple" data-act="appleauth" id="ssoApple"' + (showApple ? '' : ' hidden') + '>' + SSO_A + '<span>Continue with Apple</span></button>';
   box.innerHTML = h;
-  if (!inExt) appleOn().then(function(on){ var b = document.getElementById('ssoApple'); if (b) b.hidden = !on; });
+  if (!inExt && CFG.APPLE_SIGNIN === true) appleOn().then(function(on){ var b = document.getElementById('ssoApple'); if (b) b.hidden = !on; });
   if (inExt || !CFG.GOOGLE_CLIENT_ID) return;   // inside the extension, Google's own button cannot run, so the extension opens the Google window itself
   try {
     await gsi();
