@@ -447,7 +447,7 @@ var SSO_G = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
 async function mountGoogle(){
   var box = document.getElementById('gis'); if (!box) return;
   var inExt = EMBED && window.parent !== window;
-  var h = CFG.GOOGLE_CLIENT_ID ? '<div class="sso-g"><button type="button" class="sso" data-act="' + (inExt ? 'goext' : 'goauth') + '">' + SSO_G + '<span>Continue with Google</span></button><div class="sso-over" id="gisOver"></div></div>' : '';
+  var h = CFG.GOOGLE_CLIENT_ID ? '<div class="sso-g"><button type="button" class="sso" data-act="' + (inExt ? 'goext' : 'goauth') + '">' + SSO_G + '<span>Continue with Google</span></button>' + (inExt ? '' : '<div class="sso-over" id="gisOver"></div>') + '</div>' : '';
   var showApple = (!inExt || window.EXT_APPLE) && CFG.APPLE_SIGNIN === true && lsGet('sr_apple', true) !== false;   // APPLE_SIGNIN in config.js: turn on only once Apple sign-in is fully set up in Supabase   // shown at once with Google, then hidden only if the server says Apple is off
   h += '<button type="button" class="sso apple" data-act="' + (inExt ? 'appleext' : 'appleauth') + '" id="ssoApple"' + (showApple ? '' : ' hidden') + '>' + SSO_A + '<span>Continue with Apple</span></button>';
   box.innerHTML = h;
