@@ -110,11 +110,27 @@ chrome.runtime.onMessage.addListener(function(m, sender, reply){
   }
 });
 
+/* No site access at install. A click on the icon works on the page in front of you (activeTab). Chrome then asks once whether
+   My Senior Resident may keep reading that one site, so the side tab and auto-read work there from then on. */
+function sitePattern(url){ try { var u = new URL(url); return /^https:$/.test(u.protocol) ? 'https://' + u.hostname + '/*' : ''; } catch(e){ return ''; } }
+async function syncSites(){
+  try {
+    var all = await chrome.permissions.getAll(), pats = (all.origins || []).filter(function(o){ return /^https:\/\//.test(o) && o !== 'https://*/*'; });
+    var have = await chrome.scripting.getRegisteredContentScripts({ ids: ['sr-sites'] });
+    if (have.length) await chrome.scripting.unregisterContentScripts({ ids: ['sr-sites'] });
+    if (pats.length) await chrome.scripting.registerContentScripts([{ id: 'sr-sites', matches: pats, js: ['content.js'], css: ['content.css'], runAt: 'document_idle', persistAcrossSessions: true }]);
+    return pats;
+  } catch(e){ return []; }
+}
+chrome.permissions.onAdded.addListener(function(){ syncSites(); });
+chrome.permissions.onRemoved.addListener(function(){ syncSites(); });
 function toggle(tab, grab){
   if (panelPort && !grab){ closePanel(tab.windowId); return; }
   if (grab){ if (panelPort) panelPort.postMessage({ t: 'grab' }); else wantGrab = true; }
   openPanel(tab.windowId).catch(function(){});
   chrome.tabs.sendMessage(tab.id, { t: 'ping' }).catch(function(){ inject(tab.id); });
+  var pat = sitePattern(tab.url || '');
+  if (pat) chrome.permissions.request({ origins: [pat] }, function(){ void chrome.runtime.lastError; });   // already granted: no prompt. Must run inside the click, so no await before it.
 }
 chrome.action.onClicked.addListener(function(tab){ toggle(tab, false); });
 
@@ -125,10 +141,11 @@ async function selfUpdate(){
     if (m && m.version && m.version !== chrome.runtime.getManifest().version) chrome.runtime.reload();
   } catch(e){}
 }
-chrome.runtime.onInstalled.addListener(function(){
-  var pats = (chrome.runtime.getManifest().content_scripts || [{}])[0].matches || [];
+chrome.runtime.onInstalled.addListener(async function(){
+  var pats = await syncSites(); if (!pats.length) return;
   chrome.tabs.query({ url: pats }, function(tabs){ (tabs || []).forEach(function(t){ inject(t.id); }); });
 });
+chrome.runtime.onStartup.addListener(function(){ syncSites(); });
 chrome.runtime.onStartup.addListener(selfUpdate);
 chrome.runtime.onMessage.addListener(function(m){ if (m && (m.t === 'hello' || m.t === 'newq' || m.t === 'open')) selfUpdate(); });
 chrome.commands.onCommand.addListener(function(cmd, tab){ if (tab) toggle(tab, cmd === 'coach-question'); });
