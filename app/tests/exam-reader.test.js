@@ -1,6 +1,6 @@
 const fs=require('fs'); const src=fs.readFileSync(require('path').join(__dirname,'..','exam.js'),'utf8');
 function grab(name){ const i=src.indexOf('function '+name+'('); let d=0,j=src.indexOf('{',i); for(let k=j;k<src.length;k++){ if(src[k]=='{')d++; else if(src[k]=='}'){d--; if(!d) return src.slice(i,k+1);} } }
-eval(['exKeyLines','vqNums','optList','vqNorm','vqFull','vqTwin','vqWords','vqSame','vqSameQ','vqFrom','vqNumber','vqMissing','exClean','exStem'].map(grab).join('\n'));
+eval(['exKeyLines','vqNums','optList','vqNorm','vqFull','vqTwin','vqScroll','vqWords','vqSame','vqSameQ','vqFrom','vqNumber','vqMissing','exClean','exStem'].map(grab).join('\n'));
 const S=(n)=>'A '+(20+n)+'-year-old patient number '+n+' comes to the physician with a different complaint '+['cough','rash','pain','fever','fatigue','headache','vomiting','syncope'][n%8]+' word'+n+' alpha'+n+' beta'+n;
 const O=(n)=>['A) drug'+n+'a','B) drug'+n+'b','C) drug'+n+'c'];
 function page(p,n,extra){ return Object.assign({page:p,n:n,stem:S(n),opts:O(n),cont:false},extra||{}); }
@@ -78,3 +78,8 @@ it=[]; for(let p=1;p<=25;p++){ it.push(page(p,2*p-1)); it.push(page(p,2*p)); } i
 { const o=optList(['A)','B)','C)','D)','E)']); console.log(o.length===5&&o[0].k==='A'&&o[0].t===''?'ok   letter-only choices kept':'FAIL letter-only choices '+JSON.stringify(o));
   const o2=optList(['A. Aspirin','B. Heparin','Heparin again']); console.log(o2.length===3?'ok   normal choices':'FAIL normal choices '+JSON.stringify(o2));
   const it=[]; for(let p=1;p<=10;p++) it.push(page(p,p)); it[7].opts=['A)','B)','C)','D)','E)']; const q=vqFrom(it,[]); console.log(q.length===10&&q.find(x=>x.n===8).opts.length===5?'ok   letter-only question kept':'FAIL letter-only question '+q.length); }
+// Emergency Medicine 2 q50: one question on two scrolled screenshots, the first cut off after choice D
+{ const it=[]; for(let p=1;p<=10;p++) it.push(page(p,p)); it[9].opts=['A) drug10a','B) drug10b']; it.push(Object.assign(page(11,10),{opts:['A) drug10a','B) drug10b','C) drug10c']}));
+  const q=vqFrom(it,[]); console.log(q.length===10&&q.find(x=>x.n===10).opts.length===3?'ok   scrolled question with cut-off choices merged':'FAIL scrolled question '+q.length);
+  const it2=[]; for(let p=1;p<=10;p++) it2.push(page(p,p)); it2.push(Object.assign(page(11,10),{opts:['A) other1','B) other2','C) other3']}));
+  const q2=vqFrom(it2,[]); console.log(q2.length===11?'ok   same vignette, different choices kept apart':'FAIL vignette set '+q2.length); }

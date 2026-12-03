@@ -237,6 +237,12 @@ function vqSameQ(q, stem, opts){
    or when stem and choices are word for word the same (a page read twice). */
 function vqNorm(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
 function vqFull(x){ return !!(x.stem && x.opts && x.opts.length >= 2); }
+/* the same question captured twice while scrolling: the same stem, and one screenshot's choices are the start of the other's (the rest were below the fold) */
+function vqScroll(q, stem, opts){
+  if (vqNorm(q.stem) !== vqNorm(stem) || !q.opts.length || !opts.length || q.opts.length === opts.length) return false;
+  var s = q.opts.length < opts.length ? q.opts : opts, l = s === q.opts ? opts : q.opts;
+  return s.every(function(x, j){ return l[j] && l[j].k === x.k && vqNorm(l[j].t) === vqNorm(x.t); });
+}
 function vqTwin(q, stem, opts){ return vqNorm(q.stem) === vqNorm(stem) && vqNorm(q.opts.map(function(x){ return x.t; }).join('')) === vqNorm(opts.map(function(x){ return x.t; }).join('')); }
 /* every question is checked against both numbers: the one printed beside it and the one in the header. When one is missing or they disagree, the other takes over and the question is marked */
 function vqNums(items){
@@ -258,11 +264,11 @@ function vqFrom(items, qs){
       var hit = n > 0 ? qs.filter(function(q){ return q.n === n; })[0] : null;
       if (hit && !near(hit) && !hit.opts.length && opts.length && (o.page || 0) > (hit.page || 0) && (o.page || 0) - (hit.page || 0) <= 3){ into = hit; o.cont = true; }   // the stem, a full-page figure, then the choices
       if (!into && hit && near(hit)){
-        if (vqFull(hit) && vqFull(inc)){ if (vqTwin(hit, stem, opts)) into = hit; else if (vqSameQ(hit, stem, opts)) amb = hit; }
+        if (vqFull(hit) && vqFull(inc)){ if (vqTwin(hit, stem, opts) || vqScroll(hit, stem, opts)) into = hit; else if (vqSameQ(hit, stem, opts)) amb = hit; }
         else if (!stem || vqSame(hit.stem, stem)) into = hit;
         else if (!hit.opts.length && opts.length && (o.page || 0) > (hit.page || 0)){ into = hit; o.cont = true; }   // one question on two pages: the stem, then the rest of it with the choices
       }
-      if (!into && vqFull(inc)) into = qs.filter(function(q){ return near(q) && vqTwin(q, stem, opts); })[0] || null;
+      if (!into && vqFull(inc)) into = qs.filter(function(q){ return near(q) && (vqTwin(q, stem, opts) || vqScroll(q, stem, opts)); })[0] || null;
       if (!into && !vqFull(inc) && stem) into = qs.filter(function(q){ return near(q) && !vqFull(q) && vqSame(q.stem, stem); })[0] || null;
       if (!into && o.cont && last && near(last)) into = last;
       /* choices that spill onto the next page: no number, and they carry on the question before */
