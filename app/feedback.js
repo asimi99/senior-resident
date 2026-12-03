@@ -5,7 +5,7 @@ var CFG = window.SR_CONFIG || {};
 var sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth:{ persistSession:true } });
 var main = document.getElementById('main'), TZ = 'America/Winnipeg';
 var WHO = {}, ROWS = [], F = { cat:'', verdict:'', status:'open', src:'', q:'' }, OPEN = {}, BUSY = 0;
-var CATS = { exam_reading:'Exam Builder: reading', exam_answers:'Exam Builder: answers', exam_count:'Exam Builder: question count', coach:'Coach', sign_in:'Sign in and account', billing:'Billing', extension:'Extension', site:'Website', idea:'Idea or request', praise:'Praise', spam:'Spam or empty', other:'Other' };
+var CATS = { exam_reading:'Exam Builder: reading', exam_answers:'Exam Builder: answers', exam_count:'Exam Builder: question count', coach:'Stem Coach', sign_in:'Sign in and account', billing:'Billing', extension:'Extension', site:'Website', idea:'Idea or request', praise:'Praise', spam:'Spam or empty', other:'Other' };
 var VERD = { real:'Looks real', likely:'Probably real', unsure:'Unsure', not:'Probably not a bug', expected:'Working as intended' };
 var STAT = { open:'Not looked at', looking:'Looking into it', real:'Confirmed bug', notbug:'Not a bug', fixed:'Fixed', wontfix:'Leaving as is', rejected:'Spam' };
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
