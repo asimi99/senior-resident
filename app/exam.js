@@ -255,7 +255,8 @@ function vqFrom(items, qs){
     if (o.cont && !stem) into = n > 0 ? (qs.filter(function(q){ return q.n === n; })[0] || last) : last;
     else {
       var hit = n > 0 ? qs.filter(function(q){ return q.n === n; })[0] : null;
-      if (hit && near(hit)){
+      if (hit && !near(hit) && !hit.opts.length && opts.length && (o.page || 0) > (hit.page || 0) && (o.page || 0) - (hit.page || 0) <= 3){ into = hit; o.cont = true; }   // the stem, a full-page figure, then the choices
+      if (!into && hit && near(hit)){
         if (vqFull(hit) && vqFull(inc)){ if (vqTwin(hit, stem, opts)) into = hit; else if (vqSameQ(hit, stem, opts)) amb = hit; }
         else if (!stem || vqSame(hit.stem, stem)) into = hit;
         else if (!hit.opts.length && opts.length && (o.page || 0) > (hit.page || 0)){ into = hit; o.cont = true; }   // one question on two pages: the stem, then the rest of it with the choices
@@ -305,10 +306,19 @@ function vqNumber(qs){
     var lo = 0, hi = Infinity;
     for (var a = i2 - 1; a >= 0; a--) if (keep[a] || list[a].fixed){ lo = list[a].n; break; }
     for (var b = i2 + 1; b < L; b++) if (keep[b]){ hi = list[b].n; break; }
-    var pick = 0, am = list[i2].amb;
+    var pick = 0, am = list[i2].amb, run = 1;
+    for (var r1 = i2 - 1; r1 >= 0 && !keep[r1]; r1--) run++;
+    for (var r2 = i2 + 1; r2 < L && !keep[r2]; r2++) run++;
+    var sure = hi === Infinity ? true : run === hi - lo - 1;   // as many unnumbered questions as open numbers: only one way to number them
+
     if (am){ [am.n + 1, am.n - 1].forEach(function(c){ if (!pick && c > lo && c < hi && c > 0 && !used[c]) pick = c; }); }
     else for (var c = lo + 1; c < hi; c++) if (!used[c]){ pick = c; break; }
-    if (pick){ if (!list[i2].flag){ list[i2].flag = 'y'; list[i2].flagWhy = list[i2].n > 0 && list[i2].n !== pick ? 'Its printed number read as ' + list[i2].n + ', which did not fit the order, so it was numbered ' + pick + ' by its place in the PDF.' : 'No number could be read for this question, so it was numbered by its place in the PDF.'; } list[i2].n = pick; list[i2].fixed = true; used[pick] = 1; }
+    if (!pick && !am && lo > 1 && !used[lo - 1]){   // no room: the question before it took this number by a misread, so that one steps back
+      var pi = -1; for (var a2 = i2 - 1; a2 >= 0; a2--) if (list[a2].n === lo){ pi = a2; break; }
+      var before = 0; for (var a3 = pi - 1; a3 >= 0; a3--) if (keep[a3] || list[a3].fixed){ before = list[a3].n; break; }
+      if (pi >= 0 && lo - 1 > before){ delete used[lo]; list[pi].n = lo - 1; used[lo - 1] = 1; list[pi].flag = 'y'; list[pi].flagWhy = 'Its printed number read as ' + lo + ', which did not fit the order, so it was numbered ' + (lo - 1) + ' by its place in the PDF.'; pick = lo; sure = true; }
+    }
+    if (pick){ if (!list[i2].flag && !sure){ list[i2].flag = 'y'; list[i2].flagWhy = list[i2].n > 0 && list[i2].n !== pick ? 'Its printed number read as ' + list[i2].n + ', which did not fit the order, so it was numbered ' + pick + ' by its place in the PDF.' : 'No number could be read for this question, so it was numbered by its place in the PDF.'; } list[i2].n = pick; list[i2].fixed = true; used[pick] = 1; }
     else {
       list[i2].drop = true;
       if (am){ list[i2].opts.forEach(function(x){ if (!am.opts.some(function(y){ return y.k === x.k; })) am.opts.push(x); }); if (list[i2].stem.length > am.stem.length) am.stem = list[i2].stem; }
@@ -370,6 +380,20 @@ function exAnsLetter(q, ans, anst){
   var raw = String(ans || '').trim(), m = raw.match(/^\(?([A-Ta-t])\)?[.):]?$/) || raw.match(/^\(?([A-T])[.):]\s/), k = m ? m[1].toUpperCase() : '';
   if (k && q.opts.some(function(x){ return x.k === k; })) return k;
   return exOptByText(q, anst) || (raw.length > 2 ? exOptByText(q, raw.replace(/^\(?[A-T][.):]\s+/, '')) : '');
+}
+/* typed answer keys: lines the other passes could not use, such as "5.b" or "29) Pyloric stenosis" with no letter */
+function exKeyLines(e, lines, start){
+  var hit = 0, nm = function(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); };
+  e.qs.filter(function(q){ return !q.ans; }).forEach(function(q){
+    for (var li = (start > 0 ? start : 0); li < (lines || []).length; li++){
+      var mm = String(lines[li].t || '').match(/^\s*(\d{1,3})\s*[.):\-]\s*(.+)$/); if (!mm || +mm[1] !== q.n) continue;
+      var rest = mm[2].trim(), k = '', lm = rest.match(/^\(?([A-Ta-t])\)?(?:[.):]|\s|$)/);
+      if (lm && (rest.length <= 2 || /^\(?[A-Ta-t]\)?[.):\s]/.test(rest)) && q.opts.some(function(x){ return x.k === lm[1].toUpperCase(); })){ var tail = nm(rest.replace(/^\(?[A-Ta-t]\)?[.):]?\s*/, '')), ot = nm((q.opts.filter(function(x){ return x.k === lm[1].toUpperCase(); })[0] || {}).t); if (!tail || rest.length <= 3 || tail.indexOf(ot) >= 0 || ot.indexOf(tail) >= 0 || /^[a-t]$/.test(lm[1])) k = lm[1].toUpperCase(); }
+      if (!k){ var t = nm(rest), full = q.opts.filter(function(x){ var o = nm(x.t); return o.length >= 4 && (t === o || t.indexOf(o) === 0); }); if (full.length === 1) k = full[0].k; }
+      if (k){ q.ans = k; q.ai = false; hit++; break; }
+    }
+  });
+  return hit;
 }
 function applyAnswers(e, items){
   var norm = function(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }, hit = 0, seq = 0, lastN = 0, gotA = {}, gotW = {}, gotT = {};   // a fresh read of the answers replaces what an older read left behind
@@ -438,8 +462,7 @@ async function answersFromPdf(e, file, quiet){
   try {
     var buf = await file.arrayBuffer(), d = await pdfLines(buf.slice(0)), pics = await pdfIsPictures(buf.slice(0)), k = pics ? { key:{} } : parseKey(d.lines, e.qs.length), hit = 0;
     if (Object.keys(k.key).length){ e.qs.forEach(function(q){ var a = k.key[q.n]; if (a && q.opts.some(function(x){ return x.k === a; })){ q.ans = a; hit++; } }); 
-      /* lines the lettered pass could not use: "5.b", or the answer in words with no letter */
-      e.qs.filter(function(q){ return !q.ans; }).forEach(function(q){ for (var li = (k.start > 0 ? k.start : 0); li < d.lines.length; li++){ var mm = String(d.lines[li].t || '').match(/^\s*(\d{1,3})\s*[.):\-]\s*(.+)$/); if (!mm || +mm[1] !== q.n) continue; var kk = exAnsLetter(q, mm[2].trim().split(/\s+/).length === 1 ? mm[2] : '', '') || exAnsLetter(q, mm[2], mm[2]); if (kk){ q.ans = kk; q.ai = false; hit++; break; } } });
+      hit += exKeyLines(e, d.lines, k.start);
     }
     else {
       var keepA = buf.slice(0), v = await visionRead(buf, READ_A, 'Reading the answers'); hit = applyAnswers(e, v.items);
@@ -452,6 +475,7 @@ async function answersFromPdf(e, file, quiet){
         hit += applyAnswers(e, r2.items.filter(function(o){ return gaps.indexOf(Math.round(+o.n)) >= 0; })); v.items = v.items.concat(r2.items);
       }
     }
+    if (hit && e.qs.some(function(q){ return !q.ans; })) hit += exKeyLines(e, d.lines, 0);
     if (hit){
       var blank = e.qs.filter(function(q){ return !q.ans; });
       if (blank.length && blank.length <= 12){ EX.msg = 'Working out ' + blank.length + ' answer' + (blank.length === 1 ? '' : 's') + ' the PDF does not give'; var em = document.getElementById('exMsg'); if (em) em.textContent = EX.msg; try { await aiKey(e, blank, true); } catch(z){} exGapNote(e, blank); }
