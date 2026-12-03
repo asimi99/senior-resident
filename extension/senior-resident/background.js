@@ -62,10 +62,11 @@ async function bgCoach(tabId, qid){
 chrome.runtime.onConnect.addListener(function(port){
   if (port.name !== 'sr-panel') return;
   panelPort = port; bgBusy = ''; bgReady = '';
+  checkUpdate();
   closeOffscreen();
   notifyTabs({ t: 'state', open: true });
   if (wantGrab){ wantGrab = false; port.postMessage({ t: 'grab' }); }
-  port.onDisconnect.addListener(function(){ if (panelPort === port) panelPort = null; notifyTabs({ t: 'state', open: false }); });
+  port.onDisconnect.addListener(function(){ if (panelPort === port) panelPort = null; notifyTabs({ t: 'state', open: false }); if (updReady) chrome.runtime.reload(); });
 });
 
 chrome.runtime.onMessage.addListener(function(m, sender, reply){
@@ -152,3 +153,10 @@ chrome.runtime.onStartup.addListener(function(){ syncSites(); });
 chrome.runtime.onStartup.addListener(selfUpdate);
 chrome.runtime.onMessage.addListener(function(m){ if (m && (m.t === 'hello' || m.t === 'newq' || m.t === 'open')) selfUpdate(); });
 chrome.commands.onCommand.addListener(function(cmd, tab){ if (tab) toggle(tab, cmd === 'coach-question'); });
+
+/* store updates: ask Chrome for a newer version whenever the panel opens and when Chrome starts. A new version installs
+   at once if the panel is closed, otherwise as soon as it is closed, so nobody loses a coaching session mid-question. */
+var updReady = false;
+function checkUpdate(){ try { chrome.runtime.requestUpdateCheck(function(){ void chrome.runtime.lastError; }); } catch(e){} }
+chrome.runtime.onUpdateAvailable.addListener(function(){ if (!panelPort) chrome.runtime.reload(); else updReady = true; });
+chrome.runtime.onStartup.addListener(checkUpdate);
