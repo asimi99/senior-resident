@@ -222,7 +222,6 @@ function spCook(lines, then){
 function spPreviewHTML(){
   var demo = [['Mon','30 Gastrointestinal','✓'],['Tue','30 Gastrointestinal','½'],['Wed','15 Gastrointestinal, 15 Cardiovascular',''],['Thu','30 Cardiovascular',''],['Fri','Practice exam 1, then review every question',''],['Sat','Review only: misses and flagged topics','']];
   return '<section class="panel sp sppre"><h2>Build a study plan that keeps you honest</h2><p class="muted">Pick your exam and dates. It recommends an order from the published exam percentages, you accept or change it, and you get a day-by-day plan with check-ins and an on-track meter.</p>'
-    + '<div class="sppreview" aria-hidden="true"><div class="spstatus s-ontrack"><b>On track</b><span>To finish on time: about 30 a day.</span></div><div class="sptbl"><table><tbody>' + demo.map(function(d){ return '<tr><td>' + d[0] + '</td><td>' + d[1] + '</td><td>' + (d[2] ? '<span class="spchk"><button class="' + (d[2] === '✓' ? 'done' : 'half') + ' on">' + d[2] + '</button></span>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>'
     + '<div class="row"><button type="button" class="btn" data-go="account">Sign in to build yours</button></div></section>';
 }
 function scheduleHTML(){
