@@ -2,7 +2,7 @@
 var CFG = window.SR_CONFIG || {};
 var sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth:{ persistSession:true } });
 var main = document.getElementById('main'), TZ = 'America/Winnipeg';
-var FEAT = { coach:'Coached questions', attending:'Paging the attending', followup:'Follow-up questions', checkother:'Own reasoning check', morehelp:'Need more help', split:'Splitting pasted text', exam_read:'Exam Builder: reading PDFs', exam_answers:'Exam Builder: reading answers', exam_explain:'Exam Builder: explanations', exam_parse:'Exam Builder: text PDFs', anki:'Anki cards', occlusion:'Image occlusion boxes', help:'Help chat', plan:'Study plan', other:'Other' };
+var FEAT = { coach:'Stem Coach questions', attending:'Paging the attending', followup:'Follow-up questions', checkother:'Own reasoning check', morehelp:'Need more help', split:'Splitting pasted text', exam_read:'Exam Builder: reading PDFs', exam_answers:'Exam Builder: reading answers', exam_explain:'Exam Builder: explanations', exam_parse:'Exam Builder: text PDFs', anki:'Anki cards', occlusion:'Image occlusion boxes', help:'Help chat', plan:'Study plan', other:'Other' };
 var SORT = { k:'cost', d:-1 }, DATA = null;
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
 function $m(n){ return '$' + (n || 0).toFixed(n >= 100 ? 0 : 2); }

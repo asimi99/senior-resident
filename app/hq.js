@@ -6,7 +6,7 @@ var CFG = window.SR_CONFIG || {};
 var sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth:{ persistSession:true } });
 var main = document.getElementById('main'), TZ = 'America/Winnipeg';
 var D = null, SORT = { k:'last', d:-1 }, Q = '', SEEN = null, LIVE = 'connecting', TIMER = null, FIRST = true, VER = null;
-var FEAT = { coach:'Coached questions', attending:'Paging the attending', followup:'Follow-ups', checkother:'Own reasoning check', morehelp:'Need more help', split:'Splitting pasted text', exam_read:'Exam: reading PDFs', exam_answers:'Exam: reading answers', exam_explain:'Exam: explanations', exam_parse:'Exam: text PDFs', anki:'Anki cards', occlusion:'Image occlusion', help:'Help chat', plan:'Study plan', other:'Other' };
+var FEAT = { coach:'Stem Coach questions', attending:'Paging the attending', followup:'Follow-ups', checkother:'Own reasoning check', morehelp:'Need more help', split:'Splitting pasted text', exam_read:'Exam: reading PDFs', exam_answers:'Exam: reading answers', exam_explain:'Exam: explanations', exam_parse:'Exam: text PDFs', anki:'Anki cards', occlusion:'Image occlusion', help:'Help chat', plan:'Study plan', other:'Other' };
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
 function $m(n){ return '$' + (n || 0).toFixed(n >= 100 ? 0 : 2); }
 var fDay = new Intl.DateTimeFormat('en-CA', { timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit' });
