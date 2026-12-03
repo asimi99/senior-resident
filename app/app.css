@@ -1114,3 +1114,6 @@ input[type=date]{cursor:pointer}
 .ak-mine{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 10px}.ak-mine button{min-width:34px;height:32px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface);font:600 13px var(--font);cursor:pointer;color:var(--fg)}.ak-mine button.on{background:#fdecec;border-color:#c0392b;color:#8a1c12}
 .row.eq2{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:440px;margin-left:auto;margin-right:auto}.row.eq2 .btn{width:100%;justify-content:center;white-space:normal;min-height:46px}
 .row.eq2{align-items:stretch}.row.eq2 .btn{height:auto;align-self:stretch;margin:0;font-size:15px;padding:10px 12px}
+.ak-rec{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:#e3f4e8;color:#1f6b3b;border-radius:99px;padding:2px 7px;margin-left:6px;vertical-align:1px}.ak-opt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.ak-boxh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;font-size:14px}
+.ak-boxh b,.ak-boxh .lnk{white-space:nowrap}
