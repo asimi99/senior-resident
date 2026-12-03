@@ -428,10 +428,10 @@ function accountHTML(){
   }
   h += planCardHTML();
   var R = [['US','American'],['CA','Canadian'],['UK','British']];
-  h += '<section class="panel"><h2>Preferences</h2>'
+  if (u) h += '<section class="panel"><h2>Preferences</h2>'
     + (EMBED ? '<div class="pref"><span>Colour</span>'+themesHTML()+'</div>' : '')
-    + '<p class="muted sm">Keys: press an option letter to pick it, Enter continues, Backspace goes back. Right-click an option to cross it out.</p></section>'
-    + '<p class="legal"><a href="../privacy.html" target="_blank" rel="noopener">Privacy</a><a href="../terms.html" target="_blank" rel="noopener">Terms</a><span>Study aid only. Not medical advice. Independent and not affiliated with any question bank, app or exam body. Follow the terms of the services you use.</span></p>';
+    + '<p class="muted sm">Keys: press an option letter to pick it, Enter continues, Backspace goes back. Right-click an option to cross it out.</p></section>';
+  h += '<p class="legal"><a href="../privacy.html" target="_blank" rel="noopener">Privacy</a><a href="../terms.html" target="_blank" rel="noopener">Terms</a><span>Study aid only. Not medical advice. Independent and not affiliated with any question bank, app or exam body. Follow the terms of the services you use.</span></p>';
   return h;
 }
 var gsiP = null;
