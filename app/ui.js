@@ -238,6 +238,7 @@ var MOON = '<svg class="moon" viewBox="0 0 24 24" width="30" height="30" fill="n
 function nextFirst(){ var t = new Date(new Date().toLocaleString('en-US', { timeZone:'America/Winnipeg' })); return new Date(t.getFullYear(), t.getMonth() + 1, 1).toLocaleDateString('en-CA', { month:'long', day:'numeric' }); }
 var MIDNIGHT = 'midnight Winnipeg time';
 function paywallHTML(){
+  try { srPopup(!SR.user ? (guestDaysUp() ? 'Sign-up wall: free days used' : 'Sign-up wall: 3 for today') : (vacMonth() ? 'Monthly limit reached' : 'Daily limit reached')); } catch (z) {}
   if (!SR.user) return '<div class="paywall vac">'+MOON+(guestDaysUp() ? '<h2>Your 3 free days are up</h2><p class="muted">Make a free account to keep going with your own resident. It takes a few seconds and stays free during the beta.</p>' : '<h2>That is 3 for today</h2><p class="muted">Your senior resident is back tomorrow, or make a free account to keep going right now.</p>')
     + '<div class="row c'+(SR.user?'':' eq2')+'">'+vacCTA()+'<button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></div>';
   var beta = CFG.BETA && !billingLive(), paid = !beta && (plan.name==='pro' || plan.name==='chief');
@@ -873,6 +874,7 @@ function nudgeHTML(c){
   var m = c.nudgeM || (n >= 10 && !ask.m10 ? 'm10' : n >= 3 && !ask.m3 ? 'm3' : '');
   if (!m || c.nudgeDone) return c.nudgeDone === 'sent' ? '<div class="nudge sent">Thanks, that really helps.</div>' : '';
   c.nudgeM = m; var r = c.nudgeR || 0;
+  try { srPopup('Rating prompt after question ' + (m === 'm10' ? '10' : '3')); } catch (z) {}
   return '<div class="nudge"><b>Quick one: how is your senior resident doing?</b><div class="nst">' + [1,2,3,4,5].map(function(k){ return '<button type="button" data-nudge="rate" data-r="' + k + '" class="' + (k <= r ? 'on' : '') + '" aria-label="' + k + ' out of 5">\u2605</button>'; }).join('') + '</div>'
     + '<textarea id="nudgeT" rows="2" placeholder="What would make it better? (optional)">' + esc(c.nudgeTxt || '') + '</textarea><div class="row"><button type="button" class="btn sm" data-nudge="send"' + (r ? '' : ' disabled') + '>Send</button><button type="button" class="btn ghost sm" data-nudge="skip">Not now</button></div></div>';
 }
