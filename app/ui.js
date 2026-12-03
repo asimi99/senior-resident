@@ -40,7 +40,7 @@ function tierKey(){ return plan.name==='chief' ? 'chief' : plan.name==='pro' ? (
 function tierBadge(big){ var k = tierKey(); return '<span class="tier t-'+k+(big?' lg':'')+'">'+(k==='chief'?IC.bolt+'Chief':k==='resident'?IC.bolt+'Resident':k==='trial'?'Resident trial':'Free')+'</span>'; }
 function acctMenuHTML(){
   var u = SR.user, pl = plan.name==='chief' ? 'Chief' : plan.name==='pro' ? (plan.trial ? 'Resident (free trial)' : 'Resident') : 'Free';
-  if (!u) return '<div class="acmenu" role="menu"><p class="acnm">Not signed in</p><button type="button" data-acct="signin">Sign in</button><button type="button" data-acct="signup">Create account</button><hr><button type="button" data-acct="pricing">Plans and pricing</button></div>';
+  if (!u) return '<div class="acmenu" role="menu"><button type="button" data-acct="signin">Sign in</button><button type="button" data-acct="signup">Create account</button></div>';
   var nm = (u.user_metadata||{}).full_name || '';
   return '<div class="acmenu" role="menu"><div class="achd"><span class="acav t-'+tierKey()+'">'+userInitials(u)+'</span><div>'+(nm?'<b>'+esc(nm)+'</b>':'')+'<span>'+esc(u.email||'')+'</span>'+tierBadge()+'</div></div>'
     + '<hr>' + (billingLive() ? (plan.name==='pro'||plan.name==='chief' ? '<button type="button" data-acct="manage">Manage subscription</button>' : '<button type="button" data-acct="pricing">Upgrade</button>') : '')
