@@ -63,6 +63,7 @@ function ankiVizHTML(){
     +   '<div class="dc d2"><div class="io">' + HEART + '<i class="bx b1" style="left:4.7%;top:66.9%;width:12.3%;height:7.8%"></i><i class="bx b2" style="left:1.5%;top:31.5%;width:19.6%;height:14.9%"></i><i class="bx b3" style="left:69.7%;top:1.8%;width:21.9%;height:14.9%"></i><i class="bx b4 q" style="left:7.3%;top:85.3%;width:17.1%;height:7.1%"></i></div></div>'
     +   '<div class="db"><span class="sa">Show answer</span><span class="rt"><i>Again</i><i>Hard</i><i class="gd">Good</i><i>Easy</i></span></div>'
     +   '<span class="ak-cur c2"></span></div>'
+    + '<div class="akscrub" title="Drag to rewind"><i class="akfill"></i><i class="akknob"></i></div>'
     + '</div>';
 }
 function homeHTML(){
@@ -155,3 +156,4 @@ if (!EMBED){
   if (view !== 'coach' || h0) history.replaceState(null, '', location.pathname + location.search + ({ try:'', signin:'', signup:'' }[h0] !== undefined ? '' : location.hash));
 }
 window.addEventListener('hashchange', function(){ var h1 = location.hash.slice(1); if (!EMBED && SITE_HASH[h1] !== undefined){ location.href = '../' + SITE_HASH[h1]; return; } var v = HASHV[location.hash.slice(1)]; if (v && v !== view){ view = v; if (v === 'coach') cur = -1; renderAll(); window.scrollTo(0, 0); } });
+
