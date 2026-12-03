@@ -249,7 +249,7 @@ function anonHTML(){
   var L = anonList();
   if (!L.length) return '<p class="muted">No free tries since launch yet.</p>';
   return '<table><thead><tr><th>Visitor</th><th>Where</th><th>Questions</th><th>Used</th><th>First seen</th><th>Last seen</th></tr></thead><tbody>' + L.map(function(x, i){
-    return '<tr><td><b>Visitor ' + (L.length - i) + '</b><br><span class="muted sm">' + esc(String(x.who).slice(-6)) + '</span></td><td>' + Object.keys(x.surf).join(', ') + '</td><td>' + x.q + (x.fails ? ' <span class="tag r">' + x.fails + ' failed</span>' : '') + '</td><td class="sm">' + esc(Object.keys(x.feats).join(', ')) + '</td><td>' + ago(x.first) + '</td><td>' + ago(x.last) + '</td></tr>'; }).join('') + '</tbody></table>';
+    return '<tr><td>' + liveDot({ last:x.last }) + '<b>Visitor ' + (L.length - i) + '</b><br><span class="muted sm">' + esc(String(x.who).slice(-6)) + '</span></td><td>' + Object.keys(x.surf).join(', ') + '</td><td>' + x.q + (x.fails ? ' <span class="tag r">' + x.fails + ' failed</span>' : '') + '</td><td class="sm">' + esc(Object.keys(x.feats).join(', ')) + '</td><td>' + ago(x.first) + '</td><td>' + ago(x.last) + '</td></tr>'; }).join('') + '</tbody></table>';
 }
 
 /* what everyone except the owner has cost since going live: summed from the token counts Anthropic returned on each call.
