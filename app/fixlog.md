@@ -29,6 +29,7 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-02 | A PDF that stops early (for example at question 49 of 50) looked like a reading fault | The file itself has no such question, but the notice said "missing" | New note on upload: "This file contains 49 questions. Question 50 was not found in it. Please confirm with your PDF." The student answers "Yes, that matches my file" or "No, report it". Both answers are recorded |
 | 2026-12-02 | Automatic reports would have counted as student feedback credit | The first fix sent them as "problem", a kind that earns extra daily questions | Automatic reports and count answers now use "error", which earns no credit |
 | 2026-12-02 | A question whose choices are only letters (A to E pointing at points on a graph) disappeared | Choices with no words after the letter were thrown away, leaving the question with none | Letter-only choices are kept, and the reader is told to list them. Found on Medicine 8 question 48 |
+| 2026-12-02 | One question counted twice (51 of 50) | The same question was captured on two scrolled screenshots, the first cut off after choice D, so the two reads looked like different questions | The same stem where one set of choices is the start of the other is now merged into one question. Found on Emergency Medicine 2 question 50 |
 
 ## Coach
 
