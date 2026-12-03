@@ -345,3 +345,5 @@ document.addEventListener('pointerup', spDrop); document.addEventListener('point
 
 document.addEventListener('input', function(e){ var t = e.target; if (!t || !t.closest || !t.closest('#spform')) return; t.classList.remove('spbad'); var w = t.closest('.spweek'); if (w) w.classList.remove('spbad'); });
 document.addEventListener('change', function(e){ var t = e.target; if (!t || !t.closest || !t.closest('#spform')) return; t.classList.remove('spbad'); var w = t.closest('.spweek'); if (w) w.classList.remove('spbad'); });
+/* a click anywhere in a date box opens the calendar, not just on the icon */
+document.addEventListener('click', function(e){ var t = e.target; if (t && t.tagName === 'INPUT' && t.type === 'date' && typeof t.showPicker === 'function'){ try { t.showPicker(); } catch(z){} } });
