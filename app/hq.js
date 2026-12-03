@@ -287,7 +287,7 @@ function hqSnapshot(){
 }
 document.addEventListener('click', function(e){
   if (!e.target.closest || !e.target.closest('#askClaude')) return;
-  var w = window.open(CLAUDE_CHAT, '_blank', 'noopener');
+  var w = window.open(CLAUDE_CHAT, '_blank'); try { if (w) w.opener = null; } catch (z) {}
   try { navigator.clipboard.writeText(hqSnapshot()); } catch (z) {}
   var b = document.getElementById('askClaude'), sp = b && b.querySelector('span'); if (sp){ sp.textContent = 'Snapshot copied'; setTimeout(function(){ sp.textContent = 'Ask Claude'; }, 2500); }
   if (!w) location.href = CLAUDE_CHAT;
