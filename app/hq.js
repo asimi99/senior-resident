@@ -45,7 +45,9 @@ async function load(){
     sb.rpc('sr_admin_traffic', { days:7 }),
     sb.from('sr_bill').select('day,usd,as_of'),
     sb.from('sr_events').select('ts,who,feature,ok,surface,user_id,cost').gte('ts', BILL_AT),
-    sb.from('sr_hits').select('ts,vid,target').eq('ev', 'nokey').gte('ts', LAUNCH.toISOString()).limit(5000).order('ts', { ascending:true }).limit(10000)
+    sb.from('sr_hits').select('ts,vid,target').eq('ev', 'nokey').gte('ts', LAUNCH.toISOString()).limit(5000),
+    sb.from('sr_events').select('ts,who,user_id,feature,ok,status,cost').eq('surface', 'ext').gte('ts', new Date(Date.now() - 30 * 864e5).toISOString()).order('ts', { ascending:false }).limit(10000),
+    sb.from('sr_hits').select('ts,vid,ev').eq('surface', 'ext').gte('ts', LAUNCH.toISOString()).limit(20000).order('ts', { ascending:true }).limit(10000)
   ]);
   var S = res[0].data, setup = !!res[0].error;
   if (setup){   // before the setup SQL runs: a light read of the latest usage only
@@ -57,7 +59,7 @@ async function load(){
   var hid = {}; try { (JSON.parse(localStorage.getItem('hq_hidden') || '[]')).forEach(function(x){ hid[String(x).toLowerCase()] = 1; }); } catch (z) {}
   var allU = (res[1].data || []).filter(function(u){ return !hid[u.id] && !hid[String(u.email || '').toLowerCase()]; }), admIds = {}; allU.forEach(function(u){ if (adm[String(u.email || '').toLowerCase()]) admIds[u.id] = 1; });
   ADMIN_IDS = admIds;
-  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []), launchEv:(res[8].data || []).filter(function(e){ return new Date(e.ts) >= LAUNCH; }), nokey:res[9] && !res[9].error ? (res[9].data || []) : [], anon:(res[8].data || []).filter(function(e){ return !e.user_id && new Date(e.ts) >= LAUNCH; }) };
+  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []), launchEv:(res[8].data || []).filter(function(e){ return new Date(e.ts) >= LAUNCH; }), extEv:res[10] && !res[10].error ? (res[10].data || []) : [], extHits:res[11] && !res[11].error ? (res[11].data || []) : [], nokey:res[9] && !res[9].error ? (res[9].data || []) : [], anon:(res[8].data || []).filter(function(e){ return !e.user_id && new Date(e.ts) >= LAUNCH; }) };
   if (!VER) loadVersions();
   render(); FIRST = false;
 }
@@ -170,6 +172,7 @@ function render(){
     + '<section><h2>Fix log <small>' + V.fixes.length + ' bugs fixed so far</small></h2>' + V.fixes.slice().reverse().slice(0, 14).map(function(f){ return '<div class="fi"><span class="tag">' + esc(f.area.replace('Exam Builder', 'Exam')) + '</span><span class="ft"><b>' + esc(f.what) + '.</b> ' + esc(f.fix) + '</span><span class="muted sm">' + esc(f.date.slice(5)) + '</span></div>'; }).join('') + '</section></div>';
 
   var qf = document.activeElement && document.activeElement.id === 'q', tf = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.td;
+  P.ext = extHTML();
   P.users = h;
   main.innerHTML = tabsHTML() + (TAB === 'todo' ? TODO_HTML : TAB === 'site' ? SITE_HTML : (P[TAB] || P.users));
   if (qf){ var q = document.getElementById('q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
@@ -271,7 +274,7 @@ function launchCostKPI(){
 /* tabs across the top of HQ */
 function tabsHTML(){
   var open = (D.todo || []).filter(function(t){ return tst(t) !== 'done'; }).length, rep = D.fb.filter(function(f){ return ['open', 'looking'].indexOf(f.status || 'open') >= 0; }).length;
-  return '<nav class="hqtabs">' + [['users','Users'],['traffic','Traffic'],['cost','Cost'],['exams','Exams'],['reports','Reports' + (rep ? ' <span class="tag r">' + rep + '</span>' : '')],['site','Versions and fixes'],['todo','To-do' + (open ? ' <span class="tag">' + open + '</span>' : '')]].map(function(t){ return '<button type="button" data-hqtab="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</nav>';
+  return '<nav class="hqtabs">' + [['users','Users'],['ext','Extension'],['traffic','Traffic'],['cost','Cost'],['exams','Exams'],['reports','Reports' + (rep ? ' <span class="tag r">' + rep + '</span>' : '')],['site','Versions and fixes'],['todo','To-do' + (open ? ' <span class="tag">' + open + '</span>' : '')]].map(function(t){ return '<button type="button" data-hqtab="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</nav>';
 }
 document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-hqtab]'); if (!b) return; TAB = b.dataset.hqtab; render(); window.scrollTo(0, 0); });
 /* US dollars to Canadian: live rate, 1.37 if the rate service is down */
@@ -327,4 +330,23 @@ document.addEventListener('keydown', function(e){ if (e.key === 'Escape'){ var m
 function noKeyKPIs(){
   var rows = D.nokey || [], ppl = function(re){ var o = {}; rows.forEach(function(r){ if (re.test(r.target || '')) o[r.vid] = 1; }); return Object.keys(o).length; };
   return kpi(ppl(/^Reminded/), 'Reminded to add the answers PDF', '', '', '#exams') + kpi(ppl(/^Chose to add/), 'Added the answers after the reminder', '', '', '#exams') + kpi(ppl(/^(Chose senior|Started without)/), 'Went on without the answers PDF', '', '', '#exams');
+}
+
+/* Extension tab: who uses the Chrome extension and how much (AI use from the extension, plus panel opens since launch) */
+function extHTML(){
+  var ev = (D.extEv || []).filter(function(e){ return !ADMIN_IDS[e.user_id]; }), hits = D.extHits || [];
+  var L = new Date(LAUNCH), byP = {};
+  ev.forEach(function(e){ var k = e.user_id || e.who, x = byP[k] = byP[k] || { uid:e.user_id, who:e.who, q:0, rep:0, lim:0, err:0, cost:0, first:e.ts, last:e.ts };
+    if (e.ts > x.last) x.last = e.ts; if (e.ts < x.first) x.first = e.ts;
+    if (e.ok){ x.rep++; x.cost += +e.cost || 0; if (e.feature === 'coach') x.q++; } else if (+e.status === 429) x.lim++; else x.err++; });
+  var P = Object.keys(byP).map(function(k){ return byP[k]; }).sort(function(a, b){ return a.last < b.last ? 1 : -1; });
+  var since = P.filter(function(x){ return new Date(x.last) >= L; }), now = P.filter(function(x){ return Date.now() - new Date(x.last) < 10 * 60000; });
+  var signed = since.filter(function(x){ return x.uid; }).length, opens = {}; hits.forEach(function(r){ opens[r.vid] = 1; });
+  var qs = since.reduce(function(a, x){ return a + x.q; }, 0), today = fDay.format(new Date()), tq = ev.filter(function(e){ return e.ok && e.feature === 'coach' && fDay.format(new Date(e.ts)) === today; }).length;
+  var h = '<div class="kpis">' + kpi(since.length, 'People using the extension', 'since launch') + kpi(now.length, 'Using it right now') + kpi(Object.keys(opens).length, 'Opened the panel', 'since launch, includes people who only looked')
+    + kpi(signed + ' / ' + (since.length - signed), 'Signed in / no account') + kpi(qs, 'Questions coached on it', 'since launch') + kpi(tq, 'Questions today') + kpi('CA$' + (since.reduce(function(a, x){ return a + x.cost; }, 0) * FX).toFixed(2), 'Extension cost since launch') + '</div>';
+  h += '<section><h2>People on the extension <small>last 30 days, click a row for details</small></h2>' + (P.length ? '<table><thead><tr><th>Who</th><th>Questions</th><th>AI replies</th><th>Hit the limit</th><th>Errors</th><th>First used</th><th>Last used</th></tr></thead><tbody>' + P.map(function(x){
+    var u = x.uid ? (D.users.filter(function(z){ return z.id === x.uid; })[0] || {}) : null, nm = u ? (u.name || u.email || 'A student') : 'Visitor without an account';
+    return '<tr class="go" ' + (x.uid ? 'data-uid="' + esc(x.uid) + '"' : 'data-who="' + esc(x.who) + '"') + '><td>' + liveDot({ last:x.last }) + '<b>' + esc(nm) + '</b>' + (u && u.email ? '<br><span class="muted sm">' + esc(u.email) + '</span>' : '') + '</td><td>' + x.q + '</td><td>' + x.rep + '</td><td>' + (x.lim || '') + '</td><td>' + (x.err ? '<span class="tag r">' + x.err + '</span>' : '') + '</td><td>' + ago(x.first) + '</td><td>' + ago(x.last) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Nobody has used the extension yet.</p>') + '</section>';
+  return h;
 }
