@@ -391,6 +391,7 @@ function planCardHTML(){
       + '<div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>';
   } else if (plan.name==='pro' || plan.name==='chief'){
     var nm = plan.name==='chief' ? 'Chief' : plan.trial ? 'Resident, free trial' : 'Resident';
+    if (plan.beta){ h += '<p>'+tierBadge(true)+' <b>Every feature is open during the free beta.</b></p><p class="muted sm">Send feedback to help shape it. You will get founding-member pricing when paid plans launch.</p>'; return h + '</section>'; }
     h += (BILLING_TEST?'<p class="muted sm">Stripe test mode</p>':'')+'<p>'+tierBadge(true)+' '+(plan.until?(plan.trial?'Trial ends ':'Renews ')+esc(new Date(plan.until).toLocaleDateString())+'.':'')+'</p>'
       + '<p class="muted sm">Cancel, switch plans, change your card or download receipts.</p>'
       + '<div class="row"><button type="button" class="btn ghost" data-act="portal">Manage subscription</button></div><p class="er" id="portalerr"></p>';
