@@ -46,7 +46,14 @@
   function bankKey(){ var k = choiceRows().filter(function(o){ return o.key; }); return k.length === 1 ? k[0].t : ''; }
   /* the choice the student picked: the checked radio, or the row the bank marks as their wrong answer */
   function bankMine(){ var k = choiceRows().filter(function(o){ return o.mine; }); return k.length === 1 ? k[0].t : ''; }
-  function isMine(r, row){ try { return !!r.checked || !!(row && row.querySelector('[class*="wronganswer" i]')); } catch(e){ return false; } }
+  function isMine(r, row){
+    try {
+      if (r.checked || r.getAttribute('aria-checked') === 'true') return true;
+      if (row && row.querySelector('[class*="wronganswer" i], [class*="incorrect" i], [class*="radio-checked" i], [aria-checked="true"]')) return true;
+      for (var p = r, i = 0; i < 4 && p; i++, p = p.parentElement){ if (/radio-checked|\bchecked\b|\bchosen\b|useranswer|user-answer/i.test(typeof p.className === 'string' ? p.className : '')) return true; }
+      return false;
+    } catch(e){ return false; }
+  }
   function choiceRows(){
     var out = [];
     document.querySelectorAll('input[type=radio]').forEach(function(r){
