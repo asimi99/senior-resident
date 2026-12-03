@@ -26,7 +26,7 @@
   }
   function flush(keep){
     if (!buf.length) return; var rows = buf; buf = [];
-    try { fetch(C.SUPABASE_URL + '/rest/v1/sr_hits', { method:'POST', keepalive:!!keep, headers:{ 'Content-Type':'application/json', apikey:C.SUPABASE_ANON_KEY, Authorization:'Bearer ' + C.SUPABASE_ANON_KEY, Prefer:'return=minimal' }, body:JSON.stringify(rows) }).catch(function(){}); } catch(e){}
+    try { fetch(C.SUPABASE_URL + '/rest/'+'v1/sr_hits', { method:'POST', keepalive:!!keep, headers:{ 'Content-Type':'application/json', apikey:C.SUPABASE_ANON_KEY, Authorization:'Bearer ' + C.SUPABASE_ANON_KEY, Prefer:'return=minimal' }, body:JSON.stringify(rows) }).catch(function(){}); } catch(e){}
   }
   function label(el){
     var d = el.dataset || {};
