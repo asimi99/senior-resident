@@ -185,7 +185,14 @@ tr.me td{background:var(--good-soft)}
 .hist .mk{margin:0}
 
 .auth form{display:flex;flex-direction:column;gap:10px}
-#gis{display:flex;justify-content:center;min-height:44px}
+#gis{display:flex;flex-direction:column;align-items:stretch;gap:10px;min-height:46px;width:100%;max-width:400px;margin:0 auto}
+.sso{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:#fff;color:#1f2430;font:600 15px/1 inherit;font-family:inherit;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}
+.sso:hover,.sso-g:hover .sso{background:#f6f8fb;border-color:#c5cedb;box-shadow:0 1px 3px rgba(16,24,40,.08)}
+.sso.apple{background:#000;color:#fff;border-color:#000}.sso.apple:hover{background:#1c1c1e;border-color:#1c1c1e}
+.sso[hidden]{display:none}
+.sso-g{position:relative;height:46px}.sso-over{position:absolute;inset:0;opacity:.001;overflow:hidden;display:flex;justify-content:center;align-items:center}.sso-over>div,.sso-over iframe{width:100%!important}
+.auth{max-width:440px;margin-left:auto;margin-right:auto}.auth .inp{height:46px;border-radius:12px}.auth .btn.wide{height:46px;border-radius:12px}
+@media (max-width:520px){.sso,.sso-g,.auth .inp,.auth .btn.wide{height:50px}.sso{font-size:16px}}
 .or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
 .or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
 .er{color:var(--bad);font-size:13.5px;min-height:1px}

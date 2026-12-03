@@ -414,7 +414,7 @@ function accountHTML(){
     else h += '<section class="panel auth"><h2>'+(authMode==='in'?'Sign in':'Create your account')+'</h2><p class="muted">'+(authMode==='in'?'Your plan and history follow you to any device.':'Takes a few seconds.')+'</p>'
       + '<div id="gis"></div><div class="or"><span>or</span></div>'
       + '<form id="authform">'+(authMode==='in'?'':'<input class="inp" id="aun" type="text" placeholder="Full name" autocomplete="name" required minlength="3" maxlength="80">')+'<input class="inp" id="aue" type="email" placeholder="Email" autocomplete="email" required><input class="inp" id="aup" type="password" placeholder="Password (6+ characters)" minlength="6" autocomplete="'+(authMode==='in'?'current-password':'new-password')+'" required>'+(authMode==='in'?'':'<label class="agree"><input type="checkbox" id="auok" required><span>I am 18 or older and agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. I will use My Senior Resident in line with my question bank\'s own terms.</span></label>')+'<p class="er" id="auerr"></p><button class="btn wide" type="submit">'+(authMode==='in'?'Sign in':'Create account')+'</button></form>'
-      + '<p class="muted sm consent">By continuing with Google you agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>'
+      + '<p class="muted sm consent">By continuing with Google or Apple you agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>'
       + (authMode==='in' ? '<button type="button" class="lnk" data-act="forgot">Forgot password?</button>' : '')
       + '<button type="button" class="lnk" data-act="authsw">'+(authMode==='in'?'New here? Create an account':'Already have an account? Sign in')+'</button></section>';
   }
@@ -429,13 +429,21 @@ function accountHTML(){
 var gsiP = null;
 function gsi(){ if (!gsiP) gsiP = new Promise(function(res, rej){ if (window.google && google.accounts && google.accounts.id) return res(); var sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = function(){ res(); }; sc.onerror = rej; document.head.appendChild(sc); setTimeout(rej, 6000); }); return gsiP; }
 async function sha256hex(t){ var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return Array.prototype.map.call(new Uint8Array(b), function(x){ return ('0'+x.toString(16)).slice(-2); }).join(''); }
+var ssoApple = null;
+async function appleOn(){
+  if (ssoApple !== null) return ssoApple;
+  try { var r = await fetch(CFG.SUPABASE_URL + '/auth/v1/settings', { headers:{ apikey:CFG.SUPABASE_ANON_KEY } }), j = await r.json(); ssoApple = !!(j && j.external && j.external.apple); } catch(e){ ssoApple = false; }
+  return ssoApple;
+}
+var SSO_G = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.900a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.900 3.2-4.800 3.2-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.300 1.1-3.700 1.1-2.9 0-5.3-1.900-6.2-4.500H2.1v2.800A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.800 14.200a6.600 6.600 0 0 1 0-4.400V7H2.100a11 11 0 0 0 0 10z"/><path fill="#EA4335" d="M12 5.300c1.600 0 3.100.6 4.200 1.700l3.200-3.200A11 11 0 0 0 2.100 7l3.700 2.800C6.700 7.200 9.100 5.300 12 5.300z"/></svg>', SSO_A = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M16.4 12.700c0-2.300 1.900-3.400 2-3.500-1.100-1.600-2.800-1.800-3.400-1.800-1.400-.1-2.800.9-3.500.9-.7 0-1.800-.8-3-.8-1.500 0-3 .9-3.800 2.300-1.600 2.800-.4 7 1.200 9.300.8 1.100 1.700 2.400 2.900 2.300 1.200 0 1.600-.7 3-.7s1.800.7 3 .7c1.200 0 2-1.100 2.800-2.200.9-1.300 1.200-2.500 1.300-2.600-.1 0-2.500-1-2.500-3.900zM14.100 5.900c.6-.8 1.100-1.900.9-2.900-.9 0-2 .6-2.700 1.400-.6.7-1.100 1.800-1 2.800 1 .1 2.100-.5 2.800-1.300z"/></svg>';
 async function mountGoogle(){
-  var box = document.getElementById('gis'); if (!box || !CFG.GOOGLE_CLIENT_ID) return;
-  function fallback(){ box.innerHTML = '<button type="button" class="btn ghost wide" data-act="goauth">Continue with Google</button>'; }
-  if (EMBED && window.parent !== window){   // inside the extension, Google's own button cannot run, so the extension opens the Google window itself
-    box.innerHTML = '<button type="button" class="btn ghost wide" data-act="goext"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.900a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.900 3.2-4.800 3.2-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.300 1.1-3.700 1.1-2.9 0-5.3-1.900-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.800 14.2a6.6 6.6 0 0 1 0-4.4V7H2.1a11 11 0 0 0 0 10z"/><path fill="#EA4335" d="M12 5.3c1.6 0 3.1.6 4.2 1.700l3.2-3.2A11 11 0 0 0 2.1 7l3.700 2.8C6.700 7.200 9.100 5.3 12 5.3z"/></svg>Continue with Google</button>';
-    return;
-  }
+  var box = document.getElementById('gis'); if (!box) return;
+  var inExt = EMBED && window.parent !== window;
+  var h = CFG.GOOGLE_CLIENT_ID ? '<div class="sso-g"><button type="button" class="sso" data-act="' + (inExt ? 'goext' : 'goauth') + '">' + SSO_G + '<span>Continue with Google</span></button><div class="sso-over" id="gisOver"></div></div>' : '';
+  h += '<button type="button" class="sso apple" data-act="appleauth" id="ssoApple" hidden>' + SSO_A + '<span>Continue with Apple</span></button>';
+  box.innerHTML = h;
+  if (!inExt) appleOn().then(function(on){ var b = document.getElementById('ssoApple'); if (b && on) b.hidden = false; });
+  if (inExt || !CFG.GOOGLE_CLIENT_ID) return;   // inside the extension, Google's own button cannot run, so the extension opens the Google window itself
   try {
     await gsi();
     var raw = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function(x){ return ('0'+x.toString(16)).slice(-2); }).join('');
@@ -444,9 +452,10 @@ async function mountGoogle(){
       var r = await SR.sb.auth.signInWithIdToken({ provider:'google', token:resp.credential, nonce:raw });
       var er = document.getElementById('auerr'); if (r.error && er) er.textContent = 'Google sign in did not go through. Try again or use email.';
     }});
-    box.innerHTML = '';
-    google.accounts.id.renderButton(box, { theme:'outline', size:'large', text:'continue_with', shape:'rectangular', width: Math.min(360, box.clientWidth || 300), logo_alignment:'center' });
-  } catch(e){ fallback(); }
+    /* Google's own button sits invisibly over ours, so the click goes to Google and the look stays ours */
+    var over = document.getElementById('gisOver'); if (!over) return;
+    google.accounts.id.renderButton(over, { theme:'outline', size:'large', text:'continue_with', shape:'rectangular', width: Math.max(200, Math.min(400, over.clientWidth || 300)), logo_alignment:'center' });
+  } catch(e){}
 }
 function pricingHTML(){
   if (CFG.BETA && !billingLive()) return '<div class="sheet" role="dialog" aria-label="Free beta"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
@@ -674,6 +683,7 @@ stage.addEventListener('click', async function(e){
     window.__gRaw = gr; el.disabled = true; var ge = document.getElementById('auerr'); if (ge) ge.textContent = '';
     window.parent.postMessage({ type:'sr-google', clientId:CFG.GOOGLE_CLIENT_ID, nonce:await sha256hex(gr) }, '*'); return;
   }
+  if (act==='appleauth'){ SR.sb.auth.signInWithOAuth({ provider:'apple', options:{ redirectTo: location.href.split('#')[0] } }); return; }
   if (act==='goauth'){ SR.sb.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: location.href.split('#')[0] } }); return; }
   if (act==='copypearls'){ try { await navigator.clipboard.writeText(pearlsText()); el.textContent = 'Copied'; } catch(x){ el.textContent = 'Copy blocked'; } return; }
   if (act==='exportpearls'){
