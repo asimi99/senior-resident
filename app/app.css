@@ -1119,3 +1119,14 @@ input[type=date]{cursor:pointer}
 .ak-boxh b,.ak-boxh .lnk{white-space:nowrap}
 .sso.busy{opacity:.85;cursor:progress}.sso.busy svg{animation:ssospin 1s linear infinite}@keyframes ssospin{to{transform:rotate(360deg)}}
 @media (max-width:1320px){.sitools .tt span{display:none!important}.sitools .tt{padding:8px 10px!important}.sitools .tooltabs{gap:5px}}
+
+/* hero: computer gets install buttons, phone gets send-to-computer */
+.hm-cta{margin-top:22px}.hm-desk{display:flex;gap:10px;flex-wrap:wrap}.hm-phone{display:none}
+html.is-phone .hm-desk{display:none}html.is-phone .hm-phone{display:block}
+.sendpc label{display:block;font-size:15px;font-weight:600;color:var(--fg);margin:0 0 8px}
+.sendrow{display:flex;gap:8px}.sendrow input{flex:1;min-width:0;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--fg)}
+.sendrow .btn{white-space:nowrap}.sendmsg{font-size:14px;margin:8px 0 0;min-height:1em;color:var(--muted)}.sendmsg.ok{color:var(--good)}.sendmsg.bad{color:#b3141c}
+.sp-try{display:inline-block;margin-top:10px;font-size:15px;font-weight:600;color:#2f6aa3;text-decoration:none}
+@media (max-width:520px){.sendrow{flex-direction:column}.sendrow .btn{width:100%;padding-top:13px;padding-bottom:13px}}
+@media (max-width:880px){.hm-hero{grid-template-columns:minmax(0,1fr)}}
+.nochrome{display:none}html.no-chrome .nochrome{display:inline-block}

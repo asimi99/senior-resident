@@ -54,3 +54,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-03 | Anki cards | Your pick was only sent when a question was first read, so a question opened earlier never got it. | Opening the card box now asks the page for your pick again (extension 1.0.33), and the A to E row lets you set it by hand. | anki.js v19, ext 1.0.33 |
 | 2026-12-03 | Exam field is free text, known exams still matched. "1 free try" pill removed, sign-up prompt after the try reworded. |
 | 2026-12-03 | Coach renamed Stem Coach across site and app. Welcome email added. |
+| 2026-12-03 | Home hero: phones get Send to my computer (emails install and web app links), computers get Add to Chrome. |
