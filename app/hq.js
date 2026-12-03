@@ -92,7 +92,7 @@ function render(){
     + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '', '', '#accounts') + kpi(newL.length, 'New since launch', new7.length + ' in the last 7 days', '', '#signups')
     + kpi(anonList().length, 'Free tries, no account', 'since launch', '', '#freetries')
     + kpi((S.today || {}).people || 0, 'Using it today', '', '', '#accounts') + kpi(activeWeek, 'Active this week', '', '', '#accounts')
-    + launchCostKPI()
+    + launchCostKPI() + startCostKPI()
     + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '', 'feedback.html') + kpi(D.exams.length, 'Exams saved', S.fails24n ? S.fails24n + ' failed calls in 24 h' : '', S.fails24n > 20 ? 'r' : '', '#exams') + '</div>';
 
   /* live feed */
@@ -256,7 +256,7 @@ function launchCostKPI(){
   var ev = (D.launchEv || []).filter(function(e){ return !e.user_id || (e.user_id !== D.me.id && !ADMIN_IDS[e.user_id] && live[e.user_id]); });
   var tot = ev.reduce(function(a, e){ return a + (+e.cost || 0); }, 0), people = {};
   ev.forEach(function(e){ people[e.user_id || e.who] = 1; });
-  return kpi('CA$' + (tot * FX).toFixed(2), 'Cost since launch', ev.length + ' calls from ' + Object.keys(people).length + ' people, you left out', '', 'https://platform.claude.com/cost');
+  return kpi('CA$' + (tot * FX).toFixed(2), 'Cost since launch', '', '', 'https://platform.claude.com/cost');
 }
 
 /* tabs across the top of HQ */
@@ -267,3 +267,10 @@ function tabsHTML(){
 document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-hqtab]'); if (!b) return; TAB = b.dataset.hqtab; render(); window.scrollTo(0, 0); });
 /* US dollars to Canadian: live rate, 1.37 if the rate service is down */
 fetch('https://open.er-api.com/v6/latest/USD').then(function(r){ return r.json(); }).then(function(j){ var r = j && j.rates && +j.rates.CAD; if (r > 1 && r < 2){ FX = r; if (D) render(); } }).catch(function(){});
+
+/* everything the project has cost on Anthropic since the first call, testing included: daily totals from the console */
+function startCostKPI(){
+  var rows = D.bill || [];
+  var tot = rows.reduce(function(a, r){ return a + (+r.usd || 0); }, 0);
+  return kpi(rows.length ? 'CA$' + (tot * FX).toFixed(2) : 'Open', 'Cost since started (testing)', '', '', 'https://platform.claude.com/cost');
+}
