@@ -377,7 +377,7 @@ function emailsHTML(){
   var by = {}; L.forEach(function(e){ by[e.kind] = (by[e.kind] || 0) + 1; });
   var h = '<div class="kpis">' + kpi(L.length, 'Emails sent') + Object.keys(by).map(function(k){ return kpi(by[k], k); }).join('') + '</div>';
   return h + '<section><h2>Every email <small>newest first</small></h2>' + (L.length ? '<table><thead><tr><th>When</th><th>Who</th><th>Email</th><th>Result</th></tr></thead><tbody>' + L.map(function(e){
-    var ok = e.status && e.status < 300;
+    var ok = (e.status && e.status < 300) || (!e.status && Date.now() - new Date(e.ts) > 10 * 60000);
     return '<tr><td>' + new Date(e.ts).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) + '</td><td>' + (e.to_email ? '<b>' + esc(e.name || e.to_email) + '</b>' + (e.name ? '<br><span class="muted sm">' + esc(e.to_email) + '</span>' : '') : '<span class="muted">Visitor (address not kept)</span>') + '</td><td>' + esc(e.kind) + '</td><td>' + (ok ? '<span class="tag">Sent</span>' : e.status ? '<span class="tag r">Failed (' + e.status + ')</span>' : '<span class="muted sm">Sending</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No emails yet.</p>') + '</section>';
 }
 /* Stem Coach tab: steps clicked through and Anki cards, per person */
