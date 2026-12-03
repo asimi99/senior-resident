@@ -95,6 +95,14 @@
     }
     return list;
   }
+  /* the explanation shown after answering, for Anki cards built only from it */
+  function explanation(){
+    var sel = ['#explanation-container', '.explanation-container', '[class*="explanation-container" i]', '#explanation', '.explanation', '[id*="explanation" i]', '[class*="explanation" i]'];
+    for (var i = 0; i < sel.length; i++){ var els = document.querySelectorAll(sel[i]); for (var j = 0; j < els.length; j++){ var t = clean(els[j].innerText); if (t.length > 200 && visible(els[j])) return t.slice(0, 9000); } }
+    var all = clean(document.body.innerText || ''), a = all.search(/\bExplanation\b/), b = all.search(/Educational objective/i);
+    if (a >= 0) return all.slice(a, b > a ? Math.min(all.length, b + 600) : a + 6000).slice(0, 9000);
+    return '';
+  }
   async function grab(){
     var sel = clean(String(window.getSelection ? window.getSelection() : ''));
     if (sel.length > 80) return { qid: hash(sel.slice(0, 400)), src: SRC, text: sel.slice(0, 12000), images: [] };
@@ -112,6 +120,7 @@
     if (m.t === 'ping'){ reply({ ok: true }); return; }
     if (m.t === 'state'){ setOpen(!!m.open); if (m.open) setBg('idle'); }
     if (m.t === 'bg') setBg(m.state);
+    if (m.t === 'expl'){ reply({ text: OFF ? '' : explanation() }); return; }
     if (m.t === 'grab'){
       if (OFF){ reply({ text: '', src: SRC }); return; }
       grab().then(async function(q){
