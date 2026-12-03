@@ -55,3 +55,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-03 | Exam field is free text, known exams still matched. "1 free try" pill removed, sign-up prompt after the try reworded. |
 | 2026-12-03 | Coach renamed Stem Coach across site and app. Welcome email added. |
 | 2026-12-03 | Home hero: phones get Send to my computer (emails install and web app links), computers get Add to Chrome. |
+| 2026-12-03 | Exam Lab Values panel now shows conventional and SI units side by side, laid out like the official reference sheet. |
