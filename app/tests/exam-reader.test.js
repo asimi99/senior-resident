@@ -74,3 +74,7 @@ it=[]; for(let p=1;p<=25;p++){ it.push(page(p,2*p-1)); it.push(page(p,2*p)); } i
   var items=[]; for(var i=1;i<=8;i++) items.push({n:(i===2||i===3||i===6)?0:i,hn:0,page:i,stem:S(i),opts:O(i)});
   var r=vqFrom(items,[]); console.log('unnumbered runs that fit exactly are not flagged', r.map(function(q){return q.n;}).join(','), r.length===8&&!r.some(function(q){return q.flag;})?'ok':'FAIL');
 })();
+// Medicine 8 q48: choices are only letters pointing at labelled points on a graph
+{ const o=optList(['A)','B)','C)','D)','E)']); console.log(o.length===5&&o[0].k==='A'&&o[0].t===''?'ok   letter-only choices kept':'FAIL letter-only choices '+JSON.stringify(o));
+  const o2=optList(['A. Aspirin','B. Heparin','Heparin again']); console.log(o2.length===3?'ok   normal choices':'FAIL normal choices '+JSON.stringify(o2));
+  const it=[]; for(let p=1;p<=10;p++) it.push(page(p,p)); it[7].opts=['A)','B)','C)','D)','E)']; const q=vqFrom(it,[]); console.log(q.length===10&&q.find(x=>x.n===8).opts.length===5?'ok   letter-only question kept':'FAIL letter-only question '+q.length); }
