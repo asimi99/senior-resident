@@ -1,5 +1,5 @@
 /* launch: new-user counts start here. Accounts made before stay listed. */
-var LAUNCH = new Date('2026-12-03T15:45:00Z');
+var LAUNCH = new Date('2026-12-03T17:25:00Z');   // went live 11:25 a.m. Winnipeg
 /* Admin HQ. One live page: accounts, new sign-ups, usage, feedback, exams, versions, to-do lists.
    Reads through row level security, so only emails in sr_admins see anything. Updates are pushed live, with a 30 second refresh as a backup. */
 var CFG = window.SR_CONFIG || {};
@@ -41,14 +41,14 @@ async function load(){
     sb.from('sr_admin_todo').select('*').order('pos'),
     sb.rpc('sr_admin_traffic', { days:7 }),
     sb.from('sr_bill').select('day,usd,as_of'),
-    sb.from('sr_events').select('ts,who,feature,ok,surface').is('user_id', null).gte('ts', LAUNCH.toISOString()).order('ts', { ascending:true }).limit(5000)
+    sb.from('sr_events').select('ts,who,feature,ok,surface,user_id,cost').gte('ts', LAUNCH.toISOString()).order('ts', { ascending:true }).limit(10000)
   ]);
   var S = res[0].data, setup = !!res[0].error;
   if (setup){   // before the setup SQL runs: a light read of the latest usage only
     var ev = (await sb.from('sr_events').select('ts,user_id,email,who,feature,cost,ok,status').order('ts', { ascending:false }).limit(3000)).data || [];
     S = summarise(ev);
   }
-  D = { S:S, setup:setup, users:(res[1].data || []), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), anon:res[8].error ? [] : (res[8].data || []) };
+  D = { S:S, setup:setup, users:(res[1].data || []), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), launchEv:res[8].error ? [] : (res[8].data || []), anon:res[8].error ? [] : (res[8].data || []).filter(function(e){ return !e.user_id; }) };
   if (!VER) loadVersions();
   render(); FIRST = false;
 }
@@ -83,11 +83,11 @@ function render(){
   var realFb = openFb.filter(function(f){ return f.triage && ['real', 'likely'].indexOf(f.triage.verdict) >= 0; });
   var activeWeek = S.week_active || 0;
 
-  var h = (D.setup ? '<p class="bar">Setup is not finished. Run the HQ setup in Supabase to see full 30-day totals, the exam table and the to-do lists. Showing the latest 3,000 calls for now.</p>' : '') + launchHTML() + '<div class="kpis">'
+  var h = (D.setup ? '<p class="bar">Setup is not finished. Run the HQ setup in Supabase to see full 30-day totals, the exam table and the to-do lists. Showing the latest 3,000 calls for now.</p>' : '') + '<div class="kpis">'
     + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '', '', '#accounts') + kpi(newL.length, 'New since launch', new7.length + ' in the last 7 days', '', '#signups')
     + kpi(anonList().length, 'Free tries, no account', 'since launch', '', '#freetries')
     + kpi((S.today || {}).people || 0, 'Using it today', '', '', '#accounts') + kpi(activeWeek, 'Active this week', '', '', '#accounts')
-    + billKPI()
+    + launchCostKPI()
     + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '', 'feedback.html') + kpi(D.exams.length, 'Exams saved', S.fails24n ? S.fails24n + ' failed calls in 24 h' : '', S.fails24n > 20 ? 'r' : '', '#exams') + '</div>';
 
   /* live feed */
@@ -242,4 +242,14 @@ function anonHTML(){
   if (!L.length) return '<p class="muted">No free tries since launch yet.</p>';
   return '<table><thead><tr><th>Visitor</th><th>Where</th><th>Questions</th><th>Used</th><th>First seen</th><th>Last seen</th></tr></thead><tbody>' + L.map(function(x, i){
     return '<tr><td><b>Visitor ' + (L.length - i) + '</b><br><span class="muted sm">' + esc(String(x.who).slice(-6)) + '</span></td><td>' + Object.keys(x.surf).join(', ') + '</td><td>' + x.q + (x.fails ? ' <span class="tag r">' + x.fails + ' failed</span>' : '') + '</td><td class="sm">' + esc(Object.keys(x.feats).join(', ')) + '</td><td>' + ago(x.first) + '</td><td>' + ago(x.last) + '</td></tr>'; }).join('') + '</tbody></table>';
+}
+
+/* what everyone except the owner has cost since going live: summed from the token counts Anthropic returned on each call.
+   Left out: the signed-in owner, and accounts that no longer exist (deleted test accounts). */
+function launchCostKPI(){
+  var live = {}; D.users.forEach(function(u){ live[u.id] = 1; });
+  var ev = (D.launchEv || []).filter(function(e){ return !e.user_id || (e.user_id !== D.me.id && live[e.user_id]); });
+  var tot = ev.reduce(function(a, e){ return a + (+e.cost || 0); }, 0), people = {};
+  ev.forEach(function(e){ people[e.user_id || e.who] = 1; });
+  return kpi('$' + tot.toFixed(2), 'Cost since launch (USD)', ev.length + ' calls from ' + Object.keys(people).length + ' people, you left out', '', 'https://platform.claude.com/cost');
 }
