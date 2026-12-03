@@ -267,7 +267,7 @@ function launchCostKPI(){
 /* tabs across the top of HQ */
 function tabsHTML(){
   var open = (D.todo || []).filter(function(t){ return tst(t) !== 'done'; }).length, rep = D.fb.filter(function(f){ return ['open', 'looking'].indexOf(f.status || 'open') >= 0; }).length;
-  return '<nav class="hqtabs">' + [['users','Users'],['traffic','Traffic'],['cost','Cost'],['exams','Exams'],['reports','Reports' + (rep ? ' <span class="tag r">' + rep + '</span>' : '')],['todo','To-do' + (open ? ' <span class="tag">' + open + '</span>' : '')],['site','Versions and fixes']].map(function(t){ return '<button type="button" data-hqtab="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</nav>';
+  return '<nav class="hqtabs">' + [['users','Users'],['traffic','Traffic'],['cost','Cost'],['exams','Exams'],['reports','Reports' + (rep ? ' <span class="tag r">' + rep + '</span>' : '')],['site','Versions and fixes'],['todo','To-do' + (open ? ' <span class="tag">' + open + '</span>' : '')]].map(function(t){ return '<button type="button" data-hqtab="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</nav>';
 }
 document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-hqtab]'); if (!b) return; TAB = b.dataset.hqtab; render(); window.scrollTo(0, 0); });
 /* US dollars to Canadian: live rate, 1.37 if the rate service is down */
