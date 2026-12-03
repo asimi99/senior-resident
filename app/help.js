@@ -67,7 +67,10 @@ document.addEventListener('click', async function(ev){
   if (act === 'open-fb'){ HELP.kind = 'feedback'; openHelp('fb'); return; }
   else if (act === 'report'){ var c = cases[cur]; reportError((c && c.error) || { code:el.dataset.code || 'error', message:el.dataset.msg || '' }, el.dataset.where || 'case'); }
   else if (act === 'tab'){ keep(); HELP.tab = el.dataset.t; helpRender(); }
-  else if (act === 'kind'){ keep(); HELP.kind = el.dataset.k; helpRender(); }
+  else if (act === 'kind'){ keep(); HELP.kind = el.dataset.k;
+    var sg = el.closest('.seg'); if (sg) [].forEach.call(sg.querySelectorAll('[data-h="kind"]'), function(b){ b.setAttribute('aria-checked', String(b === el)); });
+    var ta = document.getElementById('hfb'); if (ta) ta.placeholder = HELP.kind === 'problem' ? 'What happened, and what did you expect?' : 'Tell us in your own words';
+    if (!sg || !ta) helpRender(); }
   else if (act === 'wantperson'){ HELP.esc = true; helpRender(); }
   else if (act === 'reset'){ HELP.sent = ''; HELP.esc = false; HELP.chat = []; HELP.note = ''; HELP.err = null; closeModal(); }
   else if (act === 'escalate' || act === 'sendfb'){
