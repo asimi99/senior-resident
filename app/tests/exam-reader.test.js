@@ -1,6 +1,6 @@
 const fs=require('fs'); const src=fs.readFileSync(require('path').join(__dirname,'..','exam.js'),'utf8');
 function grab(name){ const i=src.indexOf('function '+name+'('); let d=0,j=src.indexOf('{',i); for(let k=j;k<src.length;k++){ if(src[k]=='{')d++; else if(src[k]=='}'){d--; if(!d) return src.slice(i,k+1);} } }
-eval(['vqNums','optList','vqNorm','vqFull','vqTwin','vqWords','vqSame','vqSameQ','vqFrom','vqNumber','vqMissing','exClean','exStem'].map(grab).join('\n'));
+eval(['exKeyLines','vqNums','optList','vqNorm','vqFull','vqTwin','vqWords','vqSame','vqSameQ','vqFrom','vqNumber','vqMissing','exClean','exStem'].map(grab).join('\n'));
 const S=(n)=>'A '+(20+n)+'-year-old patient number '+n+' comes to the physician with a different complaint '+['cough','rash','pain','fever','fatigue','headache','vomiting','syncope'][n%8]+' word'+n+' alpha'+n+' beta'+n;
 const O=(n)=>['A) drug'+n+'a','B) drug'+n+'b','C) drug'+n+'c'];
 function page(p,n,extra){ return Object.assign({page:p,n:n,stem:S(n),opts:O(n),cont:false},extra||{}); }
@@ -55,4 +55,17 @@ it=[]; for(let p=1;p<=25;p++){ it.push(page(p,2*p-1)); it.push(page(p,2*p)); } i
   r=vqFrom(items,[]); console.log('one missing printed number is yellow', r.filter(function(q){return q.flag==='y';}).map(function(q){return q.n;}).join(','), r.length===6&&r.filter(function(q){return q.flag;}).length===1&&r[3].flag==='y'?'ok':'FAIL');
   items=[]; for(i=1;i<=6;i++) items.push({n:i,hn:i-1,page:i,stem:S(i),opts:O(i)});
   r=vqFrom(items,[]); console.log('header one behind is not flagged', r.filter(function(q){return q.flag;}).length===0&&r.length===6?'ok':'FAIL');
+})();
+
+(function(){
+  var items=[]; for(var i=1;i<=6;i++) items.push({n:i===4?5:i,hn:0,page:i,stem:S(i),opts:O(i)});
+  var r=vqFrom(items,[]); console.log('misread number rescued', r.map(function(q){return q.n;}).join(','), r.length===6&&r.map(function(q){return q.n;}).join(',')==='1,2,3,4,5,6'?'ok':'FAIL');
+  items=[]; for(i=1;i<=6;i++) items.push({n:0,hn:0,page:i,stem:S(i),opts:O(i)});
+  r=vqFrom(items,[]); console.log('no numbers anywhere is not flagged', r.length===6&&!r.some(function(q){return q.flag;})?'ok':'FAIL');
+  var st='A 62-year-old man is transferred to the intensive care unit for treatment of persistent hypoxia with laboratory studies shown.';
+  r=vqFrom([{n:0,hn:1,page:1,stem:S(1),opts:O(1)},{n:0,hn:2,page:2,stem:st,opts:[]},{n:0,hn:2,page:4,stem:'A chest x-ray is shown. Which of the following is the most appropriate next step in management?',opts:O(2)},{n:0,hn:3,page:5,stem:S(3),opts:O(3)}],[]);
+  console.log('stem, figure page, then choices', r.length, r.length===3&&r[1].opts.length===3?'ok':'FAIL');
+  var e={qs:[{n:5,stem:'x',opts:[{k:'A',t:'Chronic lead exposure'},{k:'B',t:'Congenital cytomegalovirus infection'}],ans:''},{n:6,stem:'y',opts:[{k:'A',t:'Cerebellar hematoma'},{k:'E',t:'Uncal herniation'}],ans:''},{n:2,stem:'z',opts:[{k:'A',t:'Central pontine myelinolysis'},{k:'B',t:'Stroke'}],ans:''},{n:29,stem:'w',opts:[{k:'A',t:'Volvulus'},{k:'D',t:'Pyloric stenosis'}],ans:''}]};
+  var h=exKeyLines(e,[{t:'    5.b'},{t:'6.e Uncal herniation'},{t:'2. Central'},{t:'29) Pyloric stenosis'}],0);
+  console.log('typed key lines', h, e.qs.map(function(q){return q.ans||'-';}).join(''), e.qs.map(function(q){return q.ans||'-';}).join('')==='BE-D'?'ok':'FAIL');
 })();
