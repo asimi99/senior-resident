@@ -78,7 +78,7 @@ function render(){
   var realFb = openFb.filter(function(f){ return f.triage && ['real', 'likely'].indexOf(f.triage.verdict) >= 0; });
   var activeWeek = S.week_active || 0;
 
-  var h = (D.setup ? '<p class="bar">Setup is not finished. Run the HQ setup in Supabase to see full 30-day totals, the exam table and the to-do lists. Showing the latest 3,000 calls for now.</p>' : '') + '<div class="kpis">'
+  var h = (D.setup ? '<p class="bar">Setup is not finished. Run the HQ setup in Supabase to see full 30-day totals, the exam table and the to-do lists. Showing the latest 3,000 calls for now.</p>' : '') + launchHTML() + '<div class="kpis">'
     + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '') + kpi(new7.length, 'New in 7 days')
     + kpi((S.today || {}).people || 0, 'Using it today') + kpi(activeWeek, 'Active this week')
     + kpi($m(spendToday), 'Estimated spend today', 'rough, from token counts') + kpi($m(spend30), 'Estimated spend, 30 days', 'real bill: Anthropic console')
@@ -154,12 +154,31 @@ function render(){
 }
 function kpi(v, l, sub, cls){ return '<div class="kpi' + (cls ? ' ' + cls : '') + '"><b>' + v + '</b><span>' + l + '</span>' + (sub ? '<em>' + esc(sub) + '</em>' : '') + '</div>'; }
 
-/* to-dos */
+/* to-dos: each has a status, who it is on, and a short note on where it stands */
 var LISTS = [['beta', 'Before the beta launch'], ['running', 'Running list']];
+var TST = { todo:'Not started', doing:'In progress', blocked:'Waiting on someone', done:'Done' };
+function tst(t){ return t.status || (t.done ? 'done' : 'todo'); }
+function launchHTML(){
+  if (!D.todo) return '';
+  var it = D.todo.filter(function(t){ return t.list === 'beta'; }); if (!it.length) return '';
+  var done = it.filter(function(t){ return tst(t) === 'done'; }).length, pct = Math.round(done / it.length * 100);
+  var left = it.filter(function(t){ return tst(t) !== 'done'; }).sort(function(a, b){ return a.pos - b.pos; });
+  var mine = left.filter(function(t){ return /asim/i.test(t.who || ''); }).length;
+  return '<section class="launch"><div class="lh"><h2>Ready to launch <small>' + done + ' of ' + it.length + ' done' + (mine ? ' · ' + mine + ' waiting on you' : '') + '</small></h2><b>' + pct + '%</b></div>'
+    + '<div class="lbar"><i style="width:' + pct + '%"></i></div>'
+    + (left.length ? '<ul class="left">' + left.map(function(t){ return '<li><span class="tag st-' + tst(t) + '">' + TST[tst(t)] + '</span>' + (t.who ? '<span class="tag">' + esc(t.who) + '</span>' : '') + '<span>' + esc(t.text) + (t.note ? '<em>' + esc(t.note) + '</em>' : '') + '</span></li>'; }).join('') + '</ul>' : '<p><b>Everything on the launch list is done.</b></p>') + '</section>';
+}
+function todoRow(t){
+  var st = tst(t);
+  return '<li class="' + (st === 'done' ? 'done' : '') + '"><input type="checkbox" data-tdc="' + t.id + '"' + (st === 'done' ? ' checked' : '') + ' aria-label="Done"><div class="tb"><span contenteditable="true" data-td="' + t.id + '">' + esc(t.text) + '</span>'
+    + ('status' in t ? '<div class="tm"><select data-tds="' + t.id + '" class="st-' + st + '">' + Object.keys(TST).map(function(k){ return '<option value="' + k + '"' + (k === st ? ' selected' : '') + '>' + TST[k] + '</option>'; }).join('') + '</select>'
+      + '<span contenteditable="true" class="who" data-tdw="' + t.id + '" data-ph="who">' + esc(t.who || '') + '</span><span contenteditable="true" class="note" data-tdn="' + t.id + '" data-ph="where it stands">' + esc(t.note || '') + '</span></div>' : '')
+    + '</div></li>';
+}
 function todoHTML(){
   return LISTS.map(function(L){
-    var it = D.todo.filter(function(t){ return t.list === L[0]; }), open = it.filter(function(t){ return !t.done; }), done = it.filter(function(t){ return t.done; });
-    return '<h3>' + L[1] + ' <small class="muted">' + open.length + ' open</small></h3><ul class="todo">' + open.concat(done.slice(-5)).map(function(t){ return '<li' + (t.done ? ' class="done"' : '') + '><input type="checkbox" data-tdc="' + t.id + '"' + (t.done ? ' checked' : '') + ' aria-label="Done"><span contenteditable="true" data-td="' + t.id + '">' + esc(t.text) + '</span></li>'; }).join('')
+    var it = D.todo.filter(function(t){ return t.list === L[0]; }).sort(function(a, b){ return a.pos - b.pos; }), open = it.filter(function(t){ return tst(t) !== 'done'; }), done = it.filter(function(t){ return tst(t) === 'done'; });
+    return '<h3>' + L[1] + ' <small class="muted">' + open.length + ' open · ' + done.length + ' done</small></h3><ul class="todo">' + open.concat(done.slice(-6)).map(todoRow).join('')
       + '<li class="add"><input type="text" placeholder="Add a task" data-add="' + L[0] + '"></li></ul>';
   }).join('');
 }
@@ -169,12 +188,14 @@ async function todoAdd(list, text){ var pos = Math.max.apply(null, [0].concat(D.
 function brief(r){ var t = r.triage || {}; return 'Look into this report from My Senior Resident (repo asimi99/senior-resident, site myseniorresident.com).\n\nReport #' + r.id + ', sent ' + r.ts + ', kind ' + r.kind + (r.meta && r.meta.code ? ', code ' + r.meta.code : '') + '\nWhat came in:\n' + (r.body || '(no text)') + '\n\nDetails sent with it:\n' + JSON.stringify(r.meta || {}, null, 1) + '\n' + (t.impression ? '\nFirst read: ' + t.impression + '\n' : '') + (t.checked ? 'Back-end check: ' + t.checked + '\n' : '') + (t.facts ? 'Raw facts:\n' + t.facts + '\n' : '') + (t.deep ? '\nEarlier deeper look:\n' + t.deep.text + '\n' : '') + '\nFind the cause in the code. If it is a real bug: fix it, add a regression test, add a row to app/fixlog.md, push, and tell me in plain words what was wrong and what changed. If it is not a bug, tell me why. Do not change the report status yourself.'; }
 main.addEventListener('click', function(e){ var cp = e.target.closest('[data-copy]'); if (cp){ var r = D.fb.filter(function(x){ return x.id === +cp.dataset.copy; })[0]; if (r) navigator.clipboard.writeText(brief(r)).then(function(){ cp.textContent = 'Copied'; setTimeout(function(){ cp.textContent = 'Copy for Claude'; }, 1800); }); return; } var t = e.target.closest('th[data-k]'); if (!t) return; var k = t.dataset.k; SORT = { k:k, d:SORT.k === k ? -SORT.d : (/^(name|provider|plan)$/.test(k) ? 1 : -1) }; render(); });
 main.addEventListener('input', function(e){ if (e.target.id === 'q'){ Q = e.target.value; render(); } });
-main.addEventListener('change', function(e){ var c = e.target.dataset.tdc; if (c){ var d = e.target.checked; todoSave(+c, { done:d, done_at:d ? new Date().toISOString() : null }).then(render); } });
+main.addEventListener('change', function(e){ var c = e.target.dataset.tdc, ts = e.target.dataset.tds;
+  if (c){ var d = e.target.checked, t = D.todo.filter(function(x){ return x.id === +c; })[0], p = { done:d, done_at:d ? new Date().toISOString() : null }; if (t && 'status' in t) p.status = d ? 'done' : 'todo'; todoSave(+c, p).then(render); }
+  if (ts){ var v = e.target.value; todoSave(+ts, { status:v, done:v === 'done', done_at:v === 'done' ? new Date().toISOString() : null }).then(render); } });
 main.addEventListener('keydown', function(e){
   if (e.target.dataset.add && e.key === 'Enter' && e.target.value.trim()){ todoAdd(e.target.dataset.add, e.target.value.trim()); }
-  if (e.target.dataset.td && e.key === 'Enter'){ e.preventDefault(); e.target.blur(); }
+  if ((e.target.dataset.td || e.target.dataset.tdw || e.target.dataset.tdn) && e.key === 'Enter'){ e.preventDefault(); e.target.blur(); }
 });
-main.addEventListener('focusout', function(e){ var id = e.target.dataset && e.target.dataset.td; if (!id) return; var t = D.todo.filter(function(x){ return x.id === +id; })[0], v = e.target.textContent.trim(); if (t && v !== t.text){ if (!v){ if (confirm('Remove this task?')) sb.from('sr_admin_todo').delete().eq('id', +id).then(function(){ D.todo = D.todo.filter(function(x){ return x.id !== +id; }); render(); }); else render(); } else todoSave(+id, { text:v }); } });
+main.addEventListener('focusout', function(e){ var ds = e.target.dataset || {}; if (ds.tdw || ds.tdn){ var k = ds.tdw ? 'who' : 'note', iid = +(ds.tdw || ds.tdn), tt = D.todo.filter(function(x){ return x.id === iid; })[0], vv = e.target.textContent.trim(); if (tt && vv !== (tt[k] || '')){ var pp = {}; pp[k] = vv; todoSave(iid, pp); } return; } var id = e.target.dataset && e.target.dataset.td; if (!id) return; var t = D.todo.filter(function(x){ return x.id === +id; })[0], v = e.target.textContent.trim(); if (t && v !== t.text){ if (!v){ if (confirm('Remove this task?')) sb.from('sr_admin_todo').delete().eq('id', +id).then(function(){ D.todo = D.todo.filter(function(x){ return x.id !== +id; }); render(); }); else render(); } else todoSave(+id, { text:v }); } });
 
 /* live: realtime pushes when it can, a 30 second refresh always. Never re-render while you are typing. */
 function busy(){ var a = document.activeElement; return a && (a.isContentEditable || (a.tagName === 'INPUT' && a.type === 'text')); }
