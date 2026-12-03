@@ -804,7 +804,7 @@ function exHomeHTML(){
   h += '</section>';
   if (exams.length){
     var own = exams.filter(function(e){ return !e.inc; }).sort(function(x, y){ return x.title.localeCompare(y.title, undefined, { numeric:true, sensitivity:'base' }); });
-    h += '<section class="panel"><h2>Your exams <span class="excount">' + own.length + '</span></h2><div class="exlist">' + (incE ? '<div class="exrow inc"><button type="button" class="exopen" data-ex="open" data-id="inc">' + XI.doc + '<span><b>Retest later</b><em>' + incE.qs.length + ' questions you missed, one at a time, until you get each one right</em></span></button><span class="exsc new">Tutor</span></div>' : '') + own.map(function(e){
+    h += '<section class="panel"><h2>Your exams <span class="excount">' + own.length + '</span></h2><div class="exlist">' + (incE ? '<div class="exrow inc"><button type="button" class="exopen" data-ex="open" data-id="inc">' + XI.doc + '<span><b>Retest later</b><em>' + incE.qs.length + ' question' + (incE.qs.length === 1 ? '' : 's') + ' you got wrong or want to redo</em></span></button><span class="exsc new">Tutor</span></div>' : '') + own.map(function(e){
       var a = e.attempts[0], sc = a && a.score && a.score.pct !== null ? a.score.pct + '%' : (a ? 'Done' : 'New');
       return '<div class="exrow"><button type="button" class="exopen" data-ex="open" data-id="' + e.id + '">' + XI.doc + '<span><b>' + esc(e.title) + '</b><em>' + e.qs.length + ' questions' + (e.key ? '' : ' · no answer key') + '</em></span></button><span class="exsc' + (a ? '' : ' new') + '">' + sc + '</span><button type="button" class="lnk" data-ex="del" data-id="' + e.id + '">Remove</button></div>';
     }).join('') + '</div></section>';
