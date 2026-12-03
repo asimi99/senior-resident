@@ -27,6 +27,7 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-03 | A typed key's lines such as "5.b" were missed when the key was read as pictures | The typed-line pass ran only when the key was read as text | The typed-line pass now runs after the picture pass too, before the coach is asked (`exKeyLines`) |
 | 2026-12-02 | Automatic exam reports never arrived | Reports were sent with a kind the feedback table refuses, so every one was rejected and sat on the student's device | Reports now use an accepted kind, and anything else is converted before sending. Reports waiting on a device are delivered on the next visit |
 | 2026-12-02 | A PDF that stops early (for example at question 49 of 50) looked like a reading fault | The file itself has no such question, but the notice said "missing" | New note on upload: "This file contains 49 questions. Question 50 was not found in it. Please confirm with your PDF." The student answers "Yes, that matches my file" or "No, report it". Both answers are recorded |
+| 2026-12-02 | Automatic reports would have counted as student feedback credit | The first fix sent them as "problem", a kind that earns extra daily questions | Automatic reports and count answers now use "error", which earns no credit |
 
 ## Coach
 

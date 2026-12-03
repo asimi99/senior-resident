@@ -420,7 +420,7 @@ function exGapNote(e, qs){
   var filled = qs.filter(function(q){ return q.ans && q.ai; }).map(function(q){ return q.n; }), open = qs.filter(function(q){ return !q.ans; }).map(function(q){ return q.n; });
   if (!filled.length && !open.length) return;
   var row = { title:e.title, filled:filled, open:open, cut:[] }; exGaps.push(row);
-  try { if (typeof sendTicket === 'function') sendTicket('problem', 'Exam answers not found in the answers PDF. Exam: ' + e.title + '. Worked out by the coach: ' + (filled.join(', ') || 'none') + '. Still blank: ' + (open.join(', ') || 'none') + '.', '', { code:'exam_key_gap', exam:e.title, filled:filled, open:open, auto:true }); } catch(z){}
+  try { if (typeof sendTicket === 'function') sendTicket('error', 'Exam answers not found in the answers PDF. Exam: ' + e.title + '. Worked out by the coach: ' + (filled.join(', ') || 'none') + '. Still blank: ' + (open.join(', ') || 'none') + '.', '', { code:'exam_key_gap', exam:e.title, filled:filled, open:open, auto:true }); } catch(z){}
   exGapShow();
 }
 /* red: something probably went wrong, check the PDF. yellow: probably right, look if it seems off */
@@ -434,7 +434,7 @@ function exFlags(e, keyed){
   });
   var red = e.qs.filter(function(q){ return q.flag === 'r'; }).map(function(q){ return q.n; }), yel = e.qs.filter(function(q){ return q.flag === 'y'; }).map(function(q){ return q.n; });
   var sig = red.join(',') + '|' + yel.join(',') + '|' + (e.missing || []).join(',');
-  if ((red.length + yel.length + (e.missing || []).length > 2 || (e.missing || []).length) && e.flagSig !== sig){ e.flagSig = sig; try { if (typeof sendTicket === 'function') sendTicket('problem', 'Exam flagged. ' + e.title + '. Red: ' + (red.join(', ') || 'none') + '. Yellow: ' + (yel.join(', ') || 'none') + '. Missing questions: ' + ((e.missing || []).join(', ') || 'none') + '.', '', { code:'exam_flagged', exam:e.title, red:red, yellow:yel, missing:e.missing || [], auto:true }); } catch(z){} }
+  if ((red.length + yel.length + (e.missing || []).length > 2 || (e.missing || []).length) && e.flagSig !== sig){ e.flagSig = sig; try { if (typeof sendTicket === 'function') sendTicket('error', 'Exam flagged. ' + e.title + '. Red: ' + (red.join(', ') || 'none') + '. Yellow: ' + (yel.join(', ') || 'none') + '. Missing questions: ' + ((e.missing || []).join(', ') || 'none') + '.', '', { code:'exam_flagged', exam:e.title, red:red, yellow:yel, missing:e.missing || [], auto:true }); } catch(z){} }
   return { red:red, yellow:yel };
 }
 function exFlagHTML(q){ return q.flag ? '<p class="nb-flag ' + (q.flag === 'r' ? 'r' : 'y') + '"><b>' + (q.flag === 'r' ? 'Check this against your PDF.' : 'Read with less certainty.') + '</b> ' + esc(q.flagWhy || '') + '</p>' : ''; }
@@ -443,7 +443,7 @@ function exCutNote(e){
   var cut = e.qs.filter(function(q){ return q.opts.length < 3 || q.opts.some(function(o, j){ return o.k !== String.fromCharCode(65 + j); }); }).map(function(q){ return q.n; });
   if (!cut.length || cut.length > 15) return;
   exGaps.push({ title:e.title, filled:[], open:[], cut:cut });
-  try { if (typeof sendTicket === 'function') sendTicket('problem', 'Exam questions with choices that look cut off. Exam: ' + e.title + '. Questions: ' + cut.join(', ') + '.', '', { code:'exam_opts_cut', exam:e.title, cut:cut, auto:true }); } catch(z){}
+  try { if (typeof sendTicket === 'function') sendTicket('error', 'Exam questions with choices that look cut off. Exam: ' + e.title + '. Questions: ' + cut.join(', ') + '.', '', { code:'exam_opts_cut', exam:e.title, cut:cut, auto:true }); } catch(z){}
   exGapShow();
 }
 /* the file itself holds fewer questions than its numbering says: tell the student plainly, and let them agree or say it is not so. Either answer is recorded. */
@@ -458,7 +458,7 @@ function exCountAns(id, ok, note){
   exCounts = exCounts.filter(function(x){ return x !== id; });
   if (e){
     e.cntAck = ok ? 'ok' : 'no'; saveExams();
-    try { if (typeof sendTicket === 'function') sendTicket(ok ? 'other' : 'problem', (ok ? 'Student confirmed the file is short. ' : 'Student says the question count is not right. ') + e.title + '. Read ' + e.qs.length + ' of ' + (e.expect || '?') + '. Not found: ' + (e.missing || []).join(', ') + '.' + (note ? ' Student wrote: ' + String(note).slice(0, 400) : ''), '', { code: ok ? 'exam_count_ok' : 'exam_count_wrong', exam:e.title, read:e.qs.length, expect:e.expect || 0, missing:e.missing || [] }); } catch(z){}
+    try { if (typeof sendTicket === 'function') sendTicket('error', (ok ? 'Student confirmed the file is short. ' : 'Student says the question count is not right. ') + e.title + '. Read ' + e.qs.length + ' of ' + (e.expect || '?') + '. Not found: ' + (e.missing || []).join(', ') + '.' + (note ? ' Student wrote: ' + String(note).slice(0, 400) : ''), '', { code: ok ? 'exam_count_ok' : 'exam_count_wrong', exam:e.title, read:e.qs.length, expect:e.expect || 0, missing:e.missing || [] }); } catch(z){}
   }
   exCountShow(); try { renderStage(); } catch(z){}
 }
@@ -483,7 +483,7 @@ function exGapShow(){
     + (c ? '<p>' + (c === 1 ? 'One question looks' : c + ' questions look') + ' like some answer choices were cut off at a page break.</p>' : '') + '<ul>'
     + exGaps.map(function(g){ var cu = g.cut || [], parts = []; if (g.filled.length) parts.push('Answer worked out: ' + g.filled.join(', ')); if (g.open.length) parts.push('Still blank: ' + g.open.join(', ')); if (cu.length) parts.push('Choices may be cut off: ' + cu.join(', ')); return '<li><b>' + esc(g.title) + '</b>. ' + parts.join('. ') + '</li>'; }).join('')
     + '</ul><div class="row"><button type="button" class="btn" id="exGapOk">Report and close</button></div></div>';
-  document.getElementById('exGapOk').onclick = function(){ var rows = exGaps.slice(); exGaps = []; exGapShow(); try { if (typeof sendTicket === 'function') sendTicket('problem', 'Student closed the missing-answers note. ' + rows.map(function(g){ return g.title + ' (' + g.filled.concat(g.open, g.cut || []).join(', ') + ')'; }).join('. '), '', { code:'exam_key_gap_ack' }); } catch(z){} };
+  document.getElementById('exGapOk').onclick = function(){ var rows = exGaps.slice(); exGaps = []; exGapShow(); try { if (typeof sendTicket === 'function') sendTicket('error', 'Student closed the missing-answers note. ' + rows.map(function(g){ return g.title + ' (' + g.filled.concat(g.open, g.cut || []).join(', ') + ')'; }).join('. '), '', { code:'exam_key_gap_ack' }); } catch(z){} };
 }
 async function answersFromPdf(e, file, quiet){
   if (!file || EX.busy) return;
