@@ -23,6 +23,8 @@ function spLoad(){
   SP = lsGet(spKey(), null);
   var m = SR.user && SR.user.user_metadata && SR.user.user_metadata.sr_plan;
   if (m && (!SP || (m.saved || 0) > (SP.saved || 0))){ SP = m; lsSet(spKey(), SP); }
+  /* a plan built before signing up comes along with the new account */
+  if (SR.user && !SP){ var an = lsGet('sr_plan_v2_anon', null); if (an){ SP = an; lsSet('sr_plan_v2_anon', null); spSave(); } }
 }
 function spSave(){
   if (SP) SP.saved = Date.now();
@@ -226,7 +228,6 @@ function spPreviewHTML(){
     + '<div class="row"><button type="button" class="btn" data-go="account">Sign in to build yours</button></div></section>';
 }
 function scheduleHTML(){
-  if (!SR.user){ if (!SPW || SPW.step !== 1) SPW = { step:1, o:{ week:[true,true,true,true,true,true,true], start:'' } }; return '<div class="spgate">' + spStep1HTML() + '</div>'; }
   if (SPW && SPW.cooking) return spCookHTML(SPW.cooking);
   if (SPW && SPW.step === 1) return spStep1HTML();
   if (SPW && SPW.step === 2) return spStep2HTML();
@@ -336,8 +337,3 @@ function spDrop(e){
 }
 document.addEventListener('pointerup', spDrop); document.addEventListener('pointercancel', spDrop);
 
-/* signed out: the real form is shown, and touching any part of it opens sign up */
-(function(){
-  function gate(e){ if (SR.user || !e.target.closest) return; if (!e.target.closest('.spgate')) return; e.preventDefault(); e.stopPropagation(); try { e.target.blur(); } catch(z){} authMode = 'up'; go('account'); }
-  ['pointerdown','focusin','keydown'].forEach(function(t){ document.addEventListener(t, gate, true); });
-})();
