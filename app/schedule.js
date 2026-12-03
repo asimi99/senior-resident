@@ -305,11 +305,16 @@ document.addEventListener('submit', function(e){
   if (!e.target || e.target.id !== 'spform') return;
   e.preventDefault();
   var o = spRead1(), er = document.getElementById('sperr');
-  if (!o.ex){ er.textContent = 'Pick the exam you are writing.'; return; }
-  if (SP_EXAMS[o.ex] && !o.subject){ er.textContent = 'Pick the subject.'; return; }
-  if (!o.exam){ er.textContent = 'Add your exam date.'; return; }
-  if (o.exam <= o.start){ er.textContent = 'The exam date has to be after the start date.'; return; }
-  if (!o.week.some(Boolean)){ er.textContent = 'Pick at least one day you can study.'; return; }
+  [].forEach.call(e.target.querySelectorAll('.spbad'), function(x){ x.classList.remove('spbad'); });
+  var bad = [], msg = [];
+  function mark(id, m){ var x = document.getElementById(id); if (x){ (x.closest('.spweek') || x).classList.add('spbad'); bad.push(x); } msg.push(m); }
+  var exSel = (document.getElementById('spEx') || {}).value;
+  if (!o.ex) mark(exSel === 'other' ? 'spExOther' : 'spEx', 'the exam');
+  if (o.ex && SP_EXAMS[o.ex] && !o.subject) mark(((document.getElementById('spSub') || {}).value === 'other') ? 'spSubOther' : 'spSub', 'the subject');
+  if (!o.exam) mark('spExam', 'your exam date');
+  else if (o.start && o.exam <= o.start){ mark('spExam', 'an exam date after the start date'); document.getElementById('spStart').classList.add('spbad'); }
+  if (!o.week.some(Boolean)){ var wk = document.querySelector('.spweek'); if (wk){ wk.classList.add('spbad'); bad.push(wk); } msg.push('at least one study day'); }
+  if (msg.length){ er.textContent = 'Still needed: ' + msg.join(', ') + '.'; try { bad[0].scrollIntoView({ block:'center', behavior:'smooth' }); if (bad[0].focus) bad[0].focus({ preventScroll:true }); } catch(z){} return; }
   SPW.o = o;
   spCook(['Reading the ' + (SP_SRC[o.ex] || 'exam') + (SP_SRC[o.ex] ? '' : ' outline'), (o.weak || []).length || (o.strong || []).length ? 'Weighing your strengths and weak spots' : 'Ranking topics by share of the exam', 'Lining up high yield first, low yield last'], function(){ SPW.recs = spRecommend(o); SPW.step = 2; });
 });
@@ -337,3 +342,6 @@ function spDrop(e){
 }
 document.addEventListener('pointerup', spDrop); document.addEventListener('pointercancel', spDrop);
 
+
+document.addEventListener('input', function(e){ var t = e.target; if (!t || !t.closest || !t.closest('#spform')) return; t.classList.remove('spbad'); var w = t.closest('.spweek'); if (w) w.classList.remove('spbad'); });
+document.addEventListener('change', function(e){ var t = e.target; if (!t || !t.closest || !t.closest('#spform')) return; t.classList.remove('spbad'); var w = t.closest('.spweek'); if (w) w.classList.remove('spbad'); });
