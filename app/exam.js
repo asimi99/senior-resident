@@ -787,7 +787,8 @@ function incBuild(){
   });
   var cur = exams.filter(function(x){ return x.inc; })[0];
   if (!qs.length){ if (cur){ exams = exams.filter(function(x){ return !x.inc; }); saveExams(); } return null; }
-  if (!cur){ cur = { id:'inc', inc:true, title:'All incorrects', ts:Date.now(), qs:[], key:'pdf', attempts:[] }; exams.push(cur); }
+  if (cur && cur.title !== 'Retest later') cur.title = 'Retest later';
+  if (!cur){ cur = { id:'inc', inc:true, title:'Retest later', ts:Date.now(), qs:[], key:'pdf', attempts:[] }; exams.push(cur); }
   if (!(EX.run && EX.id === 'inc')) cur.qs = qs;
   return cur;
 }
@@ -803,7 +804,7 @@ function exHomeHTML(){
   h += '</section>';
   if (exams.length){
     var own = exams.filter(function(e){ return !e.inc; }).sort(function(x, y){ return x.title.localeCompare(y.title, undefined, { numeric:true, sensitivity:'base' }); });
-    h += '<section class="panel"><h2>Your exams <span class="excount">' + own.length + '</span></h2><div class="exlist">' + (incE ? '<div class="exrow inc"><button type="button" class="exopen" data-ex="open" data-id="inc">' + XI.doc + '<span><b>All incorrects</b><em>' + incE.qs.length + ' questions you missed, one at a time, until you get each one right</em></span></button><span class="exsc new">Tutor</span></div>' : '') + own.map(function(e){
+    h += '<section class="panel"><h2>Your exams <span class="excount">' + own.length + '</span></h2><div class="exlist">' + (incE ? '<div class="exrow inc"><button type="button" class="exopen" data-ex="open" data-id="inc">' + XI.doc + '<span><b>Retest later</b><em>' + incE.qs.length + ' questions you missed, one at a time, until you get each one right</em></span></button><span class="exsc new">Tutor</span></div>' : '') + own.map(function(e){
       var a = e.attempts[0], sc = a && a.score && a.score.pct !== null ? a.score.pct + '%' : (a ? 'Done' : 'New');
       return '<div class="exrow"><button type="button" class="exopen" data-ex="open" data-id="' + e.id + '">' + XI.doc + '<span><b>' + esc(e.title) + '</b><em>' + e.qs.length + ' questions' + (e.key ? '' : ' · no answer key') + '</em></span></button><span class="exsc' + (a ? '' : ' new') + '">' + sc + '</span><button type="button" class="lnk" data-ex="del" data-id="' + e.id + '">Remove</button></div>';
     }).join('') + '</div></section>';
@@ -920,14 +921,14 @@ function nbHTML(e, rv){
       pane = nbExplain(e, q, p0, v2);
       var dcx = typeof exDrawerCase === 'function' ? exDrawerCase() : null; var dcxh = dcx ? exDrawerHTML(dcx) : '';
       if (q.ai) pane += '<p class="nb-ainote">This answer was not found in your answers PDF. Your senior resident worked it out. Check it against the PDF.</p>';
-      if (q.ans && !miss && !e.inc) pane += '<button type="button" class="nb-toinc' + ((e.toInc || {})[q.n] ? ' on' : '') + '" data-ex="toinc" aria-pressed="' + !!(e.toInc || {})[q.n] + '">' + ((e.toInc || {})[q.n] ? '&#10003; In All incorrects' : 'Add to All incorrects') + '</button>';
+      if (q.ans && !miss && !e.inc) pane += '<button type="button" class="nb-toinc' + ((e.toInc || {})[q.n] ? ' on' : '') + '" data-ex="toinc" aria-pressed="' + !!(e.toInc || {})[q.n] + '">' + ((e.toInc || {})[q.n] ? '&#10003; In Retest later' : 'Add to Retest later') + '</button>';
       pane += dcxh;
     }
   }
   var timer = rv ? 'Time used ' + exClock(a.secs || 0) : (r.limit ? exClock(r.limit - (Date.now() - r.start) / 1000) : exClock((Date.now() - r.start) / 1000));
   var h = '<div class="nbx' + (pane ? ' haspane' : '') + '" role="application" aria-label="Exam">'
     + '<div class="nb-head"><div><div>Item ' + (i + 1) + ' of ' + N + '</div>' + (rv ? (flags[q.n] ? '<span class="nb-mk">Marked</span>' : '') : '<label><input type="checkbox" data-ex="flag"' + (flags[q.n] ? ' checked' : '') + '> Mark</label>') + '</div>'
-    + '<div class="ttl"><b>' + esc(e.title) + '</b><span>' + (rv ? 'Review' : inc ? 'All incorrects' : r.mode === 'timed' ? 'Timed' : 'Tutor') + '</span></div>'
+    + '<div class="ttl"><b>' + esc(e.title) + '</b><span>' + (rv ? 'Review' : inc ? 'Retest later' : r.mode === 'timed' ? 'Timed' : 'Tutor') + '</span></div>'
     + '<div class="r"><div class="nb-tr">' + (!rv && !inc ? '<button type="button" class="nb-gear" data-ex="gear" aria-label="Exam settings" aria-expanded="' + !!EX.gear + '"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>' : '') + '<div class="nb-timer' + (!rv && r.limit && r.limit - (Date.now() - r.start) / 1000 < 300 ? ' low' : '') + '" id="exTimer">' + timer + '</div></div>' + (!rv && r.limit ? '<div class="nb-tl">Time remaining</div>' : '') + '</div></div>'
     + (!rv && !inc && EX.gear ? '<div class="nb-menu" role="menu"><b>Mode</b><div class="nb-seg"><button type="button" data-ex="tmode" data-m="timed" aria-pressed="' + (r.mode === 'timed') + '">Timed</button><button type="button" data-ex="tmode" data-m="tutor" aria-pressed="' + (r.mode === 'tutor') + '">Tutor</button></div><p>' + (r.mode === 'tutor' ? 'Each answer is checked when you submit it.' : 'Answers are checked when you end the exam.') + '</p><b>Time</b><button type="button" class="nb-mi" data-ex="treset">Reset the clock</button>' + (r.limit ? '<button type="button" class="nb-mi" data-ex="tadd">Add 5 minutes</button>' : '') + '</div>' : '')
     + '<div class="nb-body"><nav class="nb-nav" aria-label="Questions">' + nav + '</nav><div class="nb-q" id="nbQ">' + body + '</div>' + (pane ? '<aside class="nb-rp">' + pane + '</aside>' : '') + (EX.labs ? '<aside class="nb-labs" aria-label="Laboratory values"><div class="nb-labh"><b>Lab Values</b><button type="button" class="nb-labx" data-ex="labs" aria-label="Close lab values">&#10005;</button></div><div class="nb-labwrap">' + (window.NB_LABS || '') + '</div></aside>' : '') + '</div>'
