@@ -3,6 +3,7 @@
   var u = null;
   try { var raw = localStorage.getItem('sb-ldvuigiqzloupwpfucfh-auth-token'); if (raw){ var j = JSON.parse(raw); if (j && j.refresh_token && j.user) u = j.user; } } catch(e){}
   if (!u) return;
+  document.documentElement.classList.add('signed-in');
   var m = u.user_metadata || {}, nm = String(m.full_name || m.name || u.email || '').trim();
   var ini = nm.split(/[\s@]+/).filter(Boolean).slice(0, 2).map(function(w){ return w[0].toUpperCase(); }).join('') || 'Me';
   function run(){
