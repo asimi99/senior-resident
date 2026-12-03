@@ -420,7 +420,7 @@ function exGapNote(e, qs){
   var filled = qs.filter(function(q){ return q.ans && q.ai; }).map(function(q){ return q.n; }), open = qs.filter(function(q){ return !q.ans; }).map(function(q){ return q.n; });
   if (!filled.length && !open.length) return;
   var row = { title:e.title, filled:filled, open:open, cut:[] }; exGaps.push(row);
-  try { if (typeof sendTicket === 'function') sendTicket('bug', 'Exam answers not found in the answers PDF. Exam: ' + e.title + '. Worked out by the coach: ' + (filled.join(', ') || 'none') + '. Still blank: ' + (open.join(', ') || 'none') + '.', '', { code:'exam_key_gap', exam:e.title, filled:filled, open:open, auto:true }); } catch(z){}
+  try { if (typeof sendTicket === 'function') sendTicket('problem', 'Exam answers not found in the answers PDF. Exam: ' + e.title + '. Worked out by the coach: ' + (filled.join(', ') || 'none') + '. Still blank: ' + (open.join(', ') || 'none') + '.', '', { code:'exam_key_gap', exam:e.title, filled:filled, open:open, auto:true }); } catch(z){}
   exGapShow();
 }
 /* red: something probably went wrong, check the PDF. yellow: probably right, look if it seems off */
@@ -434,7 +434,7 @@ function exFlags(e, keyed){
   });
   var red = e.qs.filter(function(q){ return q.flag === 'r'; }).map(function(q){ return q.n; }), yel = e.qs.filter(function(q){ return q.flag === 'y'; }).map(function(q){ return q.n; });
   var sig = red.join(',') + '|' + yel.join(',') + '|' + (e.missing || []).join(',');
-  if ((red.length + yel.length + (e.missing || []).length > 2 || (e.missing || []).length) && e.flagSig !== sig){ e.flagSig = sig; try { if (typeof sendTicket === 'function') sendTicket('bug', 'Exam flagged. ' + e.title + '. Red: ' + (red.join(', ') || 'none') + '. Yellow: ' + (yel.join(', ') || 'none') + '. Missing questions: ' + ((e.missing || []).join(', ') || 'none') + '.', '', { code:'exam_flagged', exam:e.title, red:red, yellow:yel, missing:e.missing || [], auto:true }); } catch(z){} }
+  if ((red.length + yel.length + (e.missing || []).length > 2 || (e.missing || []).length) && e.flagSig !== sig){ e.flagSig = sig; try { if (typeof sendTicket === 'function') sendTicket('problem', 'Exam flagged. ' + e.title + '. Red: ' + (red.join(', ') || 'none') + '. Yellow: ' + (yel.join(', ') || 'none') + '. Missing questions: ' + ((e.missing || []).join(', ') || 'none') + '.', '', { code:'exam_flagged', exam:e.title, red:red, yellow:yel, missing:e.missing || [], auto:true }); } catch(z){} }
   return { red:red, yellow:yel };
 }
 function exFlagHTML(q){ return q.flag ? '<p class="nb-flag ' + (q.flag === 'r' ? 'r' : 'y') + '"><b>' + (q.flag === 'r' ? 'Check this against your PDF.' : 'Read with less certainty.') + '</b> ' + esc(q.flagWhy || '') + '</p>' : ''; }
@@ -443,8 +443,36 @@ function exCutNote(e){
   var cut = e.qs.filter(function(q){ return q.opts.length < 3 || q.opts.some(function(o, j){ return o.k !== String.fromCharCode(65 + j); }); }).map(function(q){ return q.n; });
   if (!cut.length || cut.length > 15) return;
   exGaps.push({ title:e.title, filled:[], open:[], cut:cut });
-  try { if (typeof sendTicket === 'function') sendTicket('bug', 'Exam questions with choices that look cut off. Exam: ' + e.title + '. Questions: ' + cut.join(', ') + '.', '', { code:'exam_opts_cut', exam:e.title, cut:cut, auto:true }); } catch(z){}
+  try { if (typeof sendTicket === 'function') sendTicket('problem', 'Exam questions with choices that look cut off. Exam: ' + e.title + '. Questions: ' + cut.join(', ') + '.', '', { code:'exam_opts_cut', exam:e.title, cut:cut, auto:true }); } catch(z){}
   exGapShow();
+}
+/* the file itself holds fewer questions than its numbering says: tell the student plainly, and let them agree or say it is not so. Either answer is recorded. */
+var exCounts = [];
+function exCountText(e){ var m = e.missing || [], n = e.qs.length; return 'This file contains ' + n + ' question' + (n === 1 ? '' : 's') + '. Question' + (m.length === 1 ? ' ' : 's ') + m.join(', ') + (m.length === 1 ? ' was' : ' were') + ' not found in it.'; }
+function exCountNote(e){
+  if (!e || !(e.missing || []).length || e.cntAck || exCounts.indexOf(e.id) >= 0) return;
+  exCounts.push(e.id); exCountShow();
+}
+function exCountAns(id, ok, note){
+  var e = exams.filter(function(x){ return x.id === id; })[0];
+  exCounts = exCounts.filter(function(x){ return x !== id; });
+  if (e){
+    e.cntAck = ok ? 'ok' : 'no'; saveExams();
+    try { if (typeof sendTicket === 'function') sendTicket(ok ? 'other' : 'problem', (ok ? 'Student confirmed the file is short. ' : 'Student says the question count is not right. ') + e.title + '. Read ' + e.qs.length + ' of ' + (e.expect || '?') + '. Not found: ' + (e.missing || []).join(', ') + '.' + (note ? ' Student wrote: ' + String(note).slice(0, 400) : ''), '', { code: ok ? 'exam_count_ok' : 'exam_count_wrong', exam:e.title, read:e.qs.length, expect:e.expect || 0, missing:e.missing || [] }); } catch(z){}
+  }
+  exCountShow(); try { renderStage(); } catch(z){}
+}
+function exCountShow(){
+  var el = document.getElementById('exCnt');
+  exCounts = exCounts.filter(function(id){ return exams.some(function(x){ return x.id === id && (x.missing || []).length && !x.cntAck; }); });
+  if (!exCounts.length){ if (el) el.remove(); return; }
+  var e = exams.filter(function(x){ return x.id === exCounts[0]; })[0];
+  if (!el){ el = document.createElement('div'); el.id = 'exCnt'; el.className = 'modal exgap'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el); }
+  el.innerHTML = '<div class="sheet"><h2>A quick note about ' + esc(e.title) + '</h2><p>' + esc(exCountText(e)) + ' Please confirm with your PDF.</p>'
+    + '<p class="excnt-more" id="exCntMore" hidden><label for="exCntTxt">What does your file show? (optional)</label><textarea id="exCntTxt" rows="2" maxlength="400"></textarea></p>'
+    + '<div class="row"><button type="button" class="btn" id="exCntYes">Yes, that matches my file</button><button type="button" class="btn ghost" id="exCntNo">No, report it</button></div></div>';
+  document.getElementById('exCntYes').onclick = function(){ exCountAns(e.id, true); };
+  document.getElementById('exCntNo').onclick = function(){ var m = document.getElementById('exCntMore'); if (m.hidden){ m.hidden = false; this.textContent = 'Send report'; document.getElementById('exCntTxt').focus(); return; } exCountAns(e.id, false, document.getElementById('exCntTxt').value); };
 }
 function exGapShow(){
   var el = document.getElementById('exGap'); if (!exGaps.length){ if (el) el.remove(); return; }
@@ -455,7 +483,7 @@ function exGapShow(){
     + (c ? '<p>' + (c === 1 ? 'One question looks' : c + ' questions look') + ' like some answer choices were cut off at a page break.</p>' : '') + '<ul>'
     + exGaps.map(function(g){ var cu = g.cut || [], parts = []; if (g.filled.length) parts.push('Answer worked out: ' + g.filled.join(', ')); if (g.open.length) parts.push('Still blank: ' + g.open.join(', ')); if (cu.length) parts.push('Choices may be cut off: ' + cu.join(', ')); return '<li><b>' + esc(g.title) + '</b>. ' + parts.join('. ') + '</li>'; }).join('')
     + '</ul><div class="row"><button type="button" class="btn" id="exGapOk">Report and close</button></div></div>';
-  document.getElementById('exGapOk').onclick = function(){ var rows = exGaps.slice(); exGaps = []; exGapShow(); try { if (typeof sendTicket === 'function') sendTicket('bug', 'Student closed the missing-answers note. ' + rows.map(function(g){ return g.title + ' (' + g.filled.concat(g.open, g.cut || []).join(', ') + ')'; }).join('. '), '', { code:'exam_key_gap_ack' }); } catch(z){} };
+  document.getElementById('exGapOk').onclick = function(){ var rows = exGaps.slice(); exGaps = []; exGapShow(); try { if (typeof sendTicket === 'function') sendTicket('problem', 'Student closed the missing-answers note. ' + rows.map(function(g){ return g.title + ' (' + g.filled.concat(g.open, g.cut || []).join(', ') + ')'; }).join('. '), '', { code:'exam_key_gap_ack' }); } catch(z){} };
 }
 async function answersFromPdf(e, file, quiet){
   if (!file || EX.busy) return;
@@ -526,7 +554,7 @@ async function exQueue(files){
       }
     }
     else { e = exams.find(function(x){ return exStem(x.title) === it.stem; }) || null; if (!e){ it.st = 'No questions PDF with this name'; continue; } }
-    it.n = e.qs.length; it.exp = e.expect || 0; if ((e.missing || []).length) it.err = 'Missing question' + (e.missing.length === 1 ? ' ' : 's ') + e.missing.join(', ');
+    it.n = e.qs.length; it.exp = e.expect || 0; if ((e.missing || []).length) it.err = 'File contains ' + e.qs.length + ' questions. Not found: ' + e.missing.join(', ');
     if (it.a){ it.st = 'Reading the answers'; renderStage(); EX.msg = ''; await answersFromPdf(e, it.a, true); it.keyed = e.qs.filter(function(q){ return q.ans; }).length; if (EX.msg){ it.err = (it.err ? it.err + '. ' : '') + EX.msg; EX.msg = ''; } else if (it.keyed < it.n) it.err = (it.err ? it.err + '. ' : '') + (it.n - it.keyed) + ' without an answer'; }
     it.st = 'Done'; renderStage();
   }
@@ -550,7 +578,7 @@ async function exRefill(e){
     add.forEach(function(q){ q.opts.sort(function(a, b){ return a.k < b.k ? -1 : 1; }); if (!e.qs.some(function(x){ return x.n === q.n; })) e.qs.push(q); });
     e.qs.sort(function(x, y){ return x.n - y.n; }); e.missing = vqMissing(e.qs, e.expect || 0);
     try { await exLimit(60000, cropFigs(buf.slice(0), add)); } catch(x){}
-    saveExams(); EX.msg = e.missing.length ? 'Still missing ' + e.missing.join(', ') + '. Those pages may be cut off in the PDF.' : '';
+    if (!e.missing.length) delete e.cntAck; saveExams(); EX.msg = e.missing.length ? 'Still not found: ' + e.missing.join(', ') + '. The file may not contain ' + (e.missing.length === 1 ? 'it' : 'them') + '.' : '';
   } catch(err){ EX.msg = err && err.code === 'nofile' ? 'The PDF is not saved on this device. Add it again from the computer you used.' : 'That did not work. Try again in a minute.'; }
   EX.busy = ''; renderStage();
 }
@@ -622,6 +650,7 @@ async function examFromPdf(file, quiet){
     exams.unshift(e); exams = exams.slice(0, 60); saveExams();
     idbPut(e.id, keep); made = e;
     if (viaScan) exCutNote(e);
+    exCountNote(e);
     exFlags(e, false); saveExams();
     if (!quiet){ EX.id = e.id; EX.screen = 'start'; } EX.busy = ''; EX.msg = '';
   } catch(err){ EX.busy = ''; EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Try this PDF again tomorrow.' : 'That file could not be read as a PDF.'; }
@@ -763,7 +792,7 @@ function exStartHTML(e){
     + (e.locked ? '<div class="fb warn"><b>Free trial</b>This exam has the first ' + e.qs.length + ' of ' + (e.qs.length + e.locked) + ' questions. The other ' + e.locked + ' unlock on the PGY3 tier after your trial. Add the PDF again then.</div>' : '')
     + '<p class="muted">' + e.qs.length + ' questions' + (e.pages ? ' from ' + e.pages + ' pages' : '') + '. ' + (keyed === e.qs.length ? 'Answer key found.' : keyed ? 'Answer key found for ' + keyed + ' of them.' : 'No answer key in this PDF.') + (e.key === 'ai' ? ' Some answers were keyed by My Senior Resident, not the publisher.' : '') + '</p>';
   if (e.inc) return h + '<p class="muted">One question at a time. A wrong pick gets crossed out and you try again, so you cannot move on until you reach the answer. Your first answer from the original exam is shown beside each one.</p><div class="row"><button type="button" class="btn" data-ex="start">Start</button>' + (a ? '<button type="button" class="btn ghost" data-ex="results">Last result</button>' : '') + '</div></section>';
-  if ((e.missing || []).length && !e.inc) h += '<div class="fb warn"><b>' + e.qs.length + ' of ' + e.expect + ' questions read</b>Missing question' + (e.missing.length === 1 ? ' ' : 's ') + e.missing.join(', ') + '. ' + (EX.busy === 'read' ? '<span id="exMsg">' + esc(EX.msg || '') + '</span>' : '<button type="button" class="lnk" data-ex="refill">Read them again</button>') + '</div>';
+  if ((e.missing || []).length && !e.inc) h += '<div class="fb warn"><b>' + esc(exCountText(e)) + '</b>' + (e.cntAck === 'ok' ? 'You confirmed this matches your file. ' : e.cntAck === 'no' ? 'You reported this. Thank you. ' : 'Please confirm with your PDF. <button type="button" class="lnk" data-ex="cnt">Confirm or report</button> ') + (EX.busy === 'read' ? '<span id="exMsg">' + esc(EX.msg || '') + '</span>' : '<button type="button" class="lnk" data-ex="refill">Read the file again</button>') + '</div>';
   if (p) h += '<div class="fb note"><b>Paused</b>Item ' + (p.i + 1) + ' of ' + e.qs.length + ', ' + Object.keys(p.answers || {}).length + ' answered' + (p.limit ? ', ' + exClock(p.limit - p.used) + ' left' : '') + '.</div><div class="row"><button type="button" class="btn" data-ex="resume">Resume</button><button type="button" class="btn ghost" data-ex="start">Start over</button></div></section>';
   if (p) return h;
   if (keyed < e.qs.length) h += (EX.busy === 'ans' ? waitHTML(EX.msg || 'Reading the answers').replace('<span>', '<span id="exMsg">') : '<label class="drop sm" id="exAnsDrop"><strong>Add the answers PDF</strong><span class="muted sm">If the answers came as a separate file, add it here. The key and explanations are matched to each question.</span><input type="file" id="exAnsFile" accept="application/pdf"></label>') + (EX.msg && EX.busy !== 'ans' ? '<p class="er">' + esc(EX.msg) + '</p>' : '');
@@ -948,6 +977,7 @@ stage.addEventListener('click', function(ev){
   else if (act === 'qclear'){ EX.done = null; }
   else if (act === 'toinc' && e && e.qs[EX.rev]){ var tq = e.qs[EX.rev]; e.toInc = e.toInc || {}; if (e.toInc[tq.n]) delete e.toInc[tq.n]; else e.toInc[tq.n] = 1; saveExams(); }
   else if (act === 'refill'){ exRefill(e); return; }
+  else if (act === 'cnt'){ if (e){ delete e.cntAck; exCountNote(e); } return; }
   else if (act === 'labs'){ var lw = document.querySelector('.nb-labs .nb-labwrap'); EX.labScroll = lw ? lw.scrollTop : (EX.labScroll || 0); EX.labs = !EX.labs; }
   else if (act === 'gear'){ EX.gear = !EX.gear; }
   else if (act === 'treset' && r){ var keepI = r.i; r.start = Date.now(); r.asked = false; EX.gear = false; exSnap(); }
