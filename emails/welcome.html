@@ -3,10 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<style>:root{color-scheme:light only;supported-color-schemes:light only;}
+@media (prefers-color-scheme: dark){ body,.bg{background:#f3f7fc !important;} .card{background:#ffffff !important;} }
+u + .body .card{background:#ffffff !important;}</style>
 <title>Welcome to My Senior Resident</title>
 </head>
-<body style="margin:0;padding:0;background:#f3f7fc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#14263d;-webkit-font-smoothing:antialiased;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f7fc;padding:40px 12px;">
+<body class="body" style="margin:0;padding:0;background:#f3f7fc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#14263d;-webkit-font-smoothing:antialiased;">
+<table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f7fc;background-image:linear-gradient(#f3f7fc,#f3f7fc);padding:40px 12px;">
 <tr><td align="center">
 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
@@ -18,7 +23,7 @@
 </td></tr>
 </table>
 
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #dde8f5;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="card" style="max-width:560px;background:#ffffff;background-image:linear-gradient(#ffffff,#ffffff);border-radius:14px;overflow:hidden;border:1px solid #dde8f5;">
 
 <tr><td style="height:5px;background:#3d7fc0;background-image:linear-gradient(90deg,#14263d,#3d7fc0,#4a8bd0);font-size:0;line-height:0;">&nbsp;</td></tr>
 
