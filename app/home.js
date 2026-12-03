@@ -94,7 +94,7 @@ function homeHTML(){
 
   } else if (pg === 'support'){
   h += '<section class="hm-sec hm-first" id="setup"><h2>Get started</h2><p class="hm-sub">Two steps, about two minutes. Or start on the web right now.</p>' + setupCardsHTML() + '<a class="sp-web" href="../app/#try"><span class="sp-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span><b>Or skip the install and try it on the web</b><small>Paste a question or a screenshot. Exam Builder and your study plan live there too.</small></span></a>' + '</section>'
-    + '<section class="hm-sec" id="contact"><div class="sp-contact"><span>Questions?</span><a class="btn ghost" href="../app/#help">Send us a message</a></div></section>';
+    ;
   } else if (pg === 'pricing' && C.BETA){
   var later = function(p){ return '<div class="pr"><s class="was">$' + p + '</s> Free</div><p class="later">$' + p + '/month after beta testing</p>'; };
   h += '<section class="hm-sec hm-first" id="plans"><h2>Free during beta</h2><p class="hm-sub">Every tester gets Chief, our top plan, free while we test. No card needed. Prices in ' + esc(C.CURRENCY) + ' start after the beta.</p>'
