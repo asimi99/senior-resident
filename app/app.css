@@ -1112,3 +1112,5 @@ input[type=date]{cursor:pointer}
 .nbx:has(#exdpane) [data-ex="sccoach"]{display:none}
 .sitools{display:inline-flex;align-items:center}a.tt,a.ib{text-decoration:none}.sitools .tooltabs{border-left:0}
 .ak-mine{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 10px}.ak-mine button{min-width:34px;height:32px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface);font:600 13px var(--font);cursor:pointer;color:var(--fg)}.ak-mine button.on{background:#fdecec;border-color:#c0392b;color:#8a1c12}
+.row.eq2{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:440px;margin-left:auto;margin-right:auto}.row.eq2 .btn{width:100%;justify-content:center;white-space:normal;min-height:46px}
+.row.eq2{align-items:stretch}.row.eq2 .btn{height:auto;align-self:stretch;margin:0;font-size:15px;padding:10px 12px}

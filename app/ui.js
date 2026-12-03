@@ -238,7 +238,7 @@ function nextFirst(){ var t = new Date(new Date().toLocaleString('en-US', { time
 var MIDNIGHT = 'midnight Winnipeg time';
 function paywallHTML(){
   if (!SR.user) return '<div class="paywall vac">'+MOON+'<h2>Your senior resident went home</h2><p class="muted">That was your free try. Make a free account to get your own resident.</p>'
-    + '<div class="row c">'+vacCTA()+'<button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></div>';
+    + '<div class="row c'+(SR.user?'':' eq2')+'">'+vacCTA()+'<button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></div>';
   var beta = CFG.BETA && !billingLive(), paid = !beta && (plan.name==='pro' || plan.name==='chief');
   var head = vacMonth() ? '<h2>Your senior resident is off until '+nextFirst()+'</h2>' : '<h2>Your senior resident went home for the night</h2>';
   var body;
