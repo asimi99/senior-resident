@@ -257,6 +257,7 @@ function attTag(){ return onVacation() ? '<span class="off">gone home</span>' : 
 function optKey(o, k){ var m = String(o.t||'').match(/^\s*([A-J])[.)]\s+/); return m ? m[1] : String.fromCharCode(65 + k); }
 function optText(o){ return String(o.t||'').replace(/^\s*[A-J][.)]\s+/, ''); }
 function cardHTML(c){
+  if (c.held && !c.steps.length) return '<div class="held"><b>Ready when you are</b><p class="muted">Your senior read this question. Start when you want to work through it.</p><button type="button" class="btn" data-act="coachheld">Coach this question</button></div>';
   var st=c.st, i=st.i, s=c.steps[i], h='';
   if (!s){
     if (c.error && c.error.code==='rate_limited') return paywallHTML();
@@ -538,7 +539,7 @@ function renderStage(){
   if (cur===-1 || !cases[cur]){ cur = -1; stage.innerHTML = uploadHTML(); return; }
   var c = cases[cur]; c.revealShown = false;
   /* a question that has nothing yet and is not being built gets built, quietly, instead of showing an error */
-  if (!c.steps.length && !c.generating && !c.queued && !c.error && !c.stopped && (c.auto||0) < 2 && (c.text || c.files.length)){ c.auto = (c.auto||0) + 1; gen(c); return; }
+  if (!c.held && !c.steps.length && !c.generating && !c.queued && !c.error && !c.stopped && (c.auto||0) < 2 && (c.text || c.files.length)){ c.auto = (c.auto||0) + 1; gen(c); return; }
   var keep = document.getElementById('chatTxt'), val = keep ? keep.value : '';
   /* hold the page where it is: re-rendering swaps the images, and for a moment the page is too short to keep its scroll */
   var y = window.scrollY, hgt = stage.offsetHeight; stage.style.minHeight = hgt + 'px';
@@ -711,6 +712,7 @@ stage.addEventListener('click', async function(e){
     if (!proGate()) return;
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([pearlsCSV()], { type:'text/csv' })); a.download = 'senior-resident-pearls.csv'; document.body.appendChild(a); a.click(); a.remove(); return;
   }
+  if (act==='coachheld'){ var hc = cases[cur]; if (hc){ hc.held = false; gen(hc); } return; }
   if (act==='start'){
     var groups = groupFiles(up), text = up.text.trim(), lvl = LEVEL;
     up = { files:[], text:'', mode:up.mode, groups:'' };
@@ -806,7 +808,14 @@ window.addEventListener('message', async function(e){
   }
   var files = (d.images||[]).slice(0, 4).map(function(b){ return { blob:b, url:URL.createObjectURL(b) }; });
   var c = newCase({ qid:d.qid||'', num:String(d.num||''), struck:struck, src:d.src||'', key:String(d.key||'').slice(0,300), mine:String(d.mine||'').slice(0,300), files:files, text:d.text||'' });
+  /* auto-read costs nothing until someone actually works a question:
+     the background copy never asks the AI, and in the panel a new question waits for a click if the last one was never touched */
+  if (BG){ if (window.parent !== window) window.parent.postMessage({ type:'sr-done', qid:c.qid||'', ok:false }, '*'); return; }
+  var prevX = null; for (var pi = cases.length - 1; pi >= 0; pi--){ if (cases[pi].fromExt){ prevX = cases[pi]; break; } }
+  c.fromExt = true;
+  if (prevX && prevX.steps.length && !Object.keys(prevX.st.first || {}).length && !Object.keys(prevX.st.sel || {}).length) c.held = true;
   cases.push(c); view = 'coach'; cur = cases.length-1; renderAll(); window.scrollTo({top:0});
+  if (c.held){ try { srTrack('held', 'Waited for a click (last question untouched)'); } catch (z) {} return; }
   await gen(c);
 });
 
