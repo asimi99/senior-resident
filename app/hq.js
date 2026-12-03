@@ -39,14 +39,15 @@ async function load(){
     sb.rpc('sr_admin_exams'),
     sb.from('sr_profiles').select('user_id,plan,current_period_end'),
     sb.from('sr_admin_todo').select('*').order('pos'),
-    sb.rpc('sr_admin_traffic', { days:7 })
+    sb.rpc('sr_admin_traffic', { days:7 }),
+    sb.from('sr_bill').select('day,usd,as_of')
   ]);
   var S = res[0].data, setup = !!res[0].error;
   if (setup){   // before the setup SQL runs: a light read of the latest usage only
     var ev = (await sb.from('sr_events').select('ts,user_id,email,who,feature,cost,ok,status').order('ts', { ascending:false }).limit(3000)).data || [];
     S = summarise(ev);
   }
-  D = { S:S, setup:setup, users:(res[1].data || []), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data };
+  D = { S:S, setup:setup, users:(res[1].data || []), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []) };
   if (!VER) loadVersions();
   render(); FIRST = false;
 }
@@ -84,7 +85,7 @@ function render(){
   var h = (D.setup ? '<p class="bar">Setup is not finished. Run the HQ setup in Supabase to see full 30-day totals, the exam table and the to-do lists. Showing the latest 3,000 calls for now.</p>' : '') + launchHTML() + '<div class="kpis">'
     + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '', '', '#accounts') + kpi(newL.length, 'New since launch', new7.length + ' in the last 7 days', '', '#signups')
     + kpi((S.today || {}).people || 0, 'Using it today', '', '', '#accounts') + kpi(activeWeek, 'Active this week', '', '', '#accounts')
-    + kpi('Open', 'Real spend', 'Anthropic billing page', '', 'https://platform.claude.com/cost')
+    + billKPI()
     + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '', 'feedback.html') + kpi(D.exams.length, 'Exams saved', S.fails24n ? S.fails24n + ' failed calls in 24 h' : '', S.fails24n > 20 ? 'r' : '', '#exams') + '</div>';
 
   /* live feed */
@@ -213,3 +214,12 @@ setInterval(function(){ VER = null; }, 10 * 60000);
 document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') load(); });
 document.getElementById('reload').onclick = function(){ VER = null; load(); };
 load().then(goLive);
+
+/* Anthropic bill since launch: real daily totals from the Anthropic console (UTC days), kept in sr_bill */
+function billKPI(){
+  var rows = (D.bill || []).filter(function(r){ return r.day >= '2026-12-03'; });
+  if (!rows.length) return kpi('Open', 'Anthropic bill', 'Anthropic billing page', '', 'https://platform.claude.com/cost');
+  var tot = rows.reduce(function(a, r){ return a + (+r.usd || 0); }, 0), asOf = rows.reduce(function(a, r){ return r.as_of > a ? r.as_of : a; }, '');
+  var when = asOf ? new Date(asOf).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '';
+  return kpi('$' + tot.toFixed(2), 'Anthropic bill since launch (USD)', 'As of ' + when + ', from the console', '', 'https://platform.claude.com/cost');
+}
