@@ -794,7 +794,7 @@ function incBuild(){
 }
 function exHomeHTML(){
   var h = '', incE = SR.user ? incBuild() : null;
-  if (!SR.user) return '<section class="panel hero"><h2>Turn a PDF of practice questions into an exam</h2><p class="muted">Drop in a PDF, sit it timed or in tutor mode, then review every miss with your senior. Sign in to use exam mode.</p><div class="row"><button type="button" class="btn" data-go="account">Sign in</button></div></section>';
+  if (!SR.user) return '<section class="panel hero"><h2>Turn a PDF of practice questions into a real exam</h2><p class="muted">Drop in a practice exam PDF and it opens in a portal that looks and feels like the real test: the same layout, timer, question list, highlighting, cross-outs and lab values. Sit it timed or in tutor mode, then review every miss with your senior. Sign in to use exam mode.</p><div class="row"><button type="button" class="btn" data-go="account">Sign in</button></div></section>';
   h += '<section class="panel hero"><h2>Turn a PDF of practice questions into an exam</h2><p class="muted">Sit it timed or in tutor mode. Then review every miss with your senior. Your exams and scores are saved to your account.</p>';
   var dropH = '<label class="drop" id="exDrop"><strong>Drop your PDFs here, or choose files</strong><span class="muted sm">Questions and answers together is fine. So is several exams at once.</span><input type="file" id="exFile" accept="application/pdf" multiple></label>';
   if (EX.queue) h += exQueueHTML() + dropH.replace('Drop your PDFs here, or choose files', 'Add more PDFs');

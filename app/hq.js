@@ -1,5 +1,5 @@
 /* launch: new-user counts start here. Accounts made before stay listed. */
-var ADMIN_IDS = {}, TAB = 'home', TODO_HTML = '', SITE_HTML = '', FX = 1.37;
+var ADMIN_IDS = {}, TAB = 'users', TODO_HTML = '', SITE_HTML = '', FX = 1.37;
 var LAUNCH = new Date('2026-12-03T17:25:00Z');   // went live 11:25 a.m. Winnipeg
 /* Admin HQ. One live page: accounts, new sign-ups, usage, feedback, exams, versions, to-do lists.
    Reads through row level security, so only emails in sr_admins see anything. Updates are pushed live, with a 30 second refresh as a backup. */
@@ -88,12 +88,13 @@ function render(){
   var realFb = openFb.filter(function(f){ return f.triage && ['real', 'likely'].indexOf(f.triage.verdict) >= 0; });
   var activeWeek = S.week_active || 0;
 
-  var h = (D.setup ? '<p class="bar">Setup is not finished. Run the HQ setup in Supabase to see full 30-day totals, the exam table and the to-do lists. Showing the latest 3,000 calls for now.</p>' : '') + '<div class="kpis">'
+  var P = { users:'', cost:'', reports:'', exams:'', traffic:'' };
+  var h = (D.setup ? '<p class="bar">Setup is not finished. Run the HQ setup in Supabase to see full 30-day totals, the exam table and the to-do lists.</p>' : '') + '<div class="kpis">'
     + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '', '', '#accounts') + kpi(newL.length, 'New since launch', new7.length + ' in the last 7 days', '', '#signups')
     + kpi(anonList().length, 'Free tries, no account', 'since launch', '', '#freetries')
     + kpi((S.today || {}).people || 0, 'Using it today', '', '', '#accounts') + kpi(activeWeek, 'Active this week', '', '', '#accounts')
-    + launchCostKPI() + startCostKPI()
-    + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '', 'feedback.html') + kpi(D.exams.filter(function(x){ return !ADMIN_IDS[x.user_id]; }).length, 'Exams saved', '', '', '#exams') + '</div>';
+    + '</div>'; P.cost = '<div class="kpis">' + launchCostKPI() + startCostKPI() + '</div>';
+  P.reports = '<div class="kpis">' + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '', 'feedback.html') + '</div>'; P.exams = '<div class="kpis">' + kpi(D.exams.filter(function(x){ return !ADMIN_IDS[x.user_id]; }).length, 'Exams saved', '', '', '#exams') + '</div>';
 
   /* live feed */
   var feed = [];
@@ -117,16 +118,16 @@ function render(){
   TODO_HTML = '<section><h2>To-do <small>edits save instantly</small></h2>' + (D.todo ? todoHTML() : '<p class="muted">To-do lists are not set up yet. ' + esc(D.todoErr || '') + '</p>') + '</section>';
 
   /* new users */
-  h += '<div class="two"><section id="signups"><h2>New sign-ups <small>last 7 days</small></h2>' + (new7.length ? '<table><tbody>' + new7.map(function(u){ var a = acc[u.id]; return '<tr class="go" data-uid="' + esc(u.id) + '"><td>' + liveDot(a) + '<b>' + esc(u.name || '') + '</b><br><span class="muted sm">' + esc(u.email) + '</span></td><td>' + esc(u.provider || '') + '</td><td>' + when(u.created_at) + '</td><td class="n">' + (a.calls ? a.calls + ' AI replies · ' + a.exams + ' exams' : '<span class="muted">not used yet</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No new sign-ups this week.</p>') + '</section>';
+  h += '<section id="signups"><h2>New sign-ups <small>last 7 days</small></h2>' + (new7.length ? '<table><tbody>' + new7.map(function(u){ var a = acc[u.id]; return '<tr class="go" data-uid="' + esc(u.id) + '"><td>' + liveDot(a) + '<b>' + esc(u.name || '') + '</b><br><span class="muted sm">' + esc(u.email) + '</span></td><td>' + esc(u.provider || '') + '</td><td>' + when(u.created_at) + '</td><td class="n">' + (a.calls ? a.calls + ' AI replies · ' + a.exams + ' exams' : '<span class="muted">not used yet</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No new sign-ups this week.</p>') + '</section>';
 
   /* feedback */
-  h += '<section id="reports"><h2>Reports waiting on you <small><a href="feedback.html">open the Feedback portal</a></small></h2>' + (openFb.length ? openFb.slice(0, 10).map(function(f){ var t = f.triage; return '<div class="fi"><span class="tag' + (t && ['real', 'likely'].indexOf(t.verdict) >= 0 ? ' r' : '') + '">' + esc(t ? ({ real:'Looks real', likely:'Probably real', unsure:'Unsure', not:'Probably not', expected:'As intended' })[t.verdict] || t.verdict : 'No first read') + '</span><span class="ft"><b>' + esc((acc[f.user_id] || {}).name || (acc[f.user_id] || {}).email || f.email || 'Signed-out visitor') + ':</b> ' + esc((t && t.summary) || String(f.body || '').slice(0, 140)) + '<span class="racts"><button type="button" class="lnk" data-copy="' + f.id + '">Copy for Claude</button><a href="feedback.html#r=' + f.id + '&go=1">Look into it</a><a href="feedback.html#r=' + f.id + '">Open</a></span></span><span class="muted sm">' + ago(f.ts) + '</span></div>'; }).join('') : '<p class="muted">Nothing waiting.</p>') + '</section></div>';
+  P.reports += '<section id="reports"><h2>Reports waiting on you <small><a href="feedback.html">open the Feedback portal</a></small></h2>' + (openFb.length ? openFb.slice(0, 10).map(function(f){ var t = f.triage; return '<div class="fi"><span class="tag' + (t && ['real', 'likely'].indexOf(t.verdict) >= 0 ? ' r' : '') + '">' + esc(t ? ({ real:'Looks real', likely:'Probably real', unsure:'Unsure', not:'Probably not', expected:'As intended' })[t.verdict] || t.verdict : 'No first read') + '</span><span class="ft"><b>' + esc((acc[f.user_id] || {}).name || (acc[f.user_id] || {}).email || f.email || 'Signed-out visitor') + ':</b> ' + esc((t && t.summary) || String(f.body || '').slice(0, 140)) + '<span class="racts"><button type="button" class="lnk" data-copy="' + f.id + '">Copy for Claude</button><a href="feedback.html#r=' + f.id + '&go=1">Look into it</a><a href="feedback.html#r=' + f.id + '">Open</a></span></span><span class="muted sm">' + ago(f.ts) + '</span></div>'; }).join('') : '<p class="muted">Nothing waiting.</p>') + '</section>';
 
   /* spend and features */
   var dk = []; for (var j = 29; j >= 0; j--) dk.push(fDay.format(new Date(Date.now() - j * 86400000)));
   var mx = Math.max.apply(null, [1].concat(dk.map(function(k){ return +(byDay[k] || {}).people || 0; })));
   var fk = Object.keys(feats).sort(function(a, b){ return feats[b].n - feats[a].n; }), fm = Math.max.apply(null, [1].concat(fk.map(function(k){ return feats[k].n; })));
-  h += '<div class="two"><section id="spend"><h2>People per day <small>last 30 days, hover for numbers</small></h2><div class="bars">' + dk.map(function(k){ var d = byDay[k] || { cost:0, people:0, calls:0 }; return '<i style="height:' + Math.max(1, (+d.people || 0) / mx * 100) + '%" data-t="' + k + ': ' + (d.people || 0) + ' people, ' + (d.calls || 0) + ' AI replies"></i>'; }).join('') + '</div><div class="axis"><span>' + dk[0] + '</span><span>today</span></div></section>'
+  P.cost += '<div class="two"><section id="spend"><h2>People per day <small>last 30 days, hover for numbers</small></h2><div class="bars">' + dk.map(function(k){ var d = byDay[k] || { cost:0, people:0, calls:0 }; return '<i style="height:' + Math.max(1, (+d.people || 0) / mx * 100) + '%" data-t="' + k + ': ' + (d.people || 0) + ' people, ' + (d.calls || 0) + ' AI replies"></i>'; }).join('') + '</div><div class="axis"><span>' + dk[0] + '</span><span>today</span></div></section>'
     + '<section><h2>What people use <small>30 days, by number of AI replies</small></h2>' + (fk.length ? fk.map(function(k){ return '<div class="hbar"><span>' + esc(FEAT[k] || k) + '</span><i style="width:' + Math.max(2, feats[k].n / fm * 100) + '%"></i><em>' + feats[k].n + '</em></div>'; }).join('') : '<p class="muted">No usage yet.</p>') + '</section></div>';
 
   /* traffic */
@@ -135,7 +136,7 @@ function render(){
     var tt = T.totals || {}, fu = T.funnel || {}, pct = function(a, b){ return b ? Math.round(a / b * 100) + '%' : '-'; };
     var lbl = { site:'Website', app:'Web app', ext:'Extension' };
     var tab = function(rows, cols){ return rows && rows.length ? '<table><thead><tr>' + cols.map(function(c){ return '<th' + (c[2] ? ' class="n"' : '') + '>' + c[1] + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function(r){ return '<tr>' + cols.map(function(c){ var v = r[c[0]]; if (c[0] === 'surface') v = lbl[v] || v; return '<td' + (c[2] ? ' class="n"' : '') + '>' + esc(v == null ? '' : v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Nothing yet.</p>'; };
-    h += '<section><h2>Traffic <small>last 7 days · anonymous usage only</small></h2><div class="kpis">'
+    P.traffic += '<section><h2>Traffic <small>last 7 days · anonymous usage only</small></h2><div class="kpis">'
       + kpi(tt.live || 0, 'On the site right now') + kpi(tt.today || 0, 'Visitors today') + kpi(tt.visitors || 0, 'Visitors this week', (tt.new || 0) + ' first-time') + kpi(tt.views || 0, 'Pages viewed', (tt.clicks || 0) + ' clicks')
       + '</div><div class="funnel">' + [['Saw the website', fu.site], ['Clicked something there', fu.clicked, pct(fu.clicked, fu.site)], ['Opened the app or extension', fu.app], ['Signed in', fu.signed, pct(fu.signed, fu.app)]].map(function(x){ return '<div><b>' + (x[1] || 0) + '</b><span>' + x[0] + (x[2] ? ' · ' + x[2] : '') + '</span></div>'; }).join('<i>›</i>') + '</div>'
       + '<div class="two"><div><h3>First thing people click</h3>' + tab(T.first, [['surface','Where'],['page','Page'],['target','First click'],['n','Times',1],['secs','Seconds in',1]]) + '</div>'
@@ -143,7 +144,7 @@ function render(){
       + '<div class="two"><div><h3>Pages and screens</h3>' + tab(T.pages, [['surface','Where'],['page','Page'],['visitors','People',1],['views','Views',1],['secs','Avg seconds',1],['scroll','Scrolled %',1]]) + '</div>'
       + '<div><h3>Where they came from</h3>' + tab(T.refs, [['source','Source'],['visitors','People',1]]) + '<h3>Devices</h3>' + tab(T.devices, [['dev','Device'],['os','System'],['br','Browser'],['visitors','People',1]]) + '<h3>By surface</h3>' + tab(T.surfaces, [['surface','Where'],['visitors','People',1],['views','Views',1]])
       + ((T.errors || []).length ? '<h3>App errors</h3>' + tab(T.errors, [['surface','Where'],['target','Error'],['src','File'],['n','Times',1]]) : '') + '</div></div></section>';
-  } else h += '<section><h2>Traffic</h2><p class="muted">Traffic tracking is not set up yet.</p></section>';
+  } else P.traffic += '<section><h2>Traffic</h2><p class="muted">Traffic tracking is not set up yet.</p></section>';
 
   /* accounts */
   var cols = [['name','Name'],['provider','Sign-in'],['plan','Plan'],['joined','Signed up'],['last','Last active'],['q','Coached',1],['reads','Exam reads',1],['exams','Exams',1],['fb','Reports',1],['fails','Failed',1]];
@@ -155,7 +156,7 @@ function render(){
   /* exams across accounts */
   var ex = D.exams.map(function(x){ return { who:ADMIN_IDS[x.user_id] ? 'Me' : (acc[x.user_id] || {}).name || (acc[x.user_id] || {}).email || '', title:x.title, n:x.n, exp:x.expect, miss:x.missing, ans:x.answered, red:x.red, yel:x.yellow, tries:x.attempts, ts:x.updated_at }; });
   var exBad = ex.filter(function(e){ return e.miss || e.red || e.yel || e.ans < e.n; }).length;
-  h += '<section id="exams"><h2>Exams saved <small>' + ex.length + ' across all accounts · ' + exBad + ' with something to check</small></h2><div class="scroll"><table><thead><tr><th>Account</th><th>Exam</th><th class="n">Questions</th><th class="n">Answers</th><th class="n">Not in file</th><th class="n">Red</th><th class="n">Yellow</th><th class="n">Attempts</th><th>Saved</th></tr></thead><tbody>'
+  P.exams += '<section id="exams"><h2>Exams saved <small>' + ex.length + ' across all accounts · ' + exBad + ' with something to check</small></h2><div class="scroll"><table><thead><tr><th>Account</th><th>Exam</th><th class="n">Questions</th><th class="n">Answers</th><th class="n">Not in file</th><th class="n">Red</th><th class="n">Yellow</th><th class="n">Attempts</th><th>Saved</th></tr></thead><tbody>'
     + ex.map(function(e){ var bad = e.miss || e.red || e.yel || e.ans < e.n; return '<tr' + (bad ? ' class="flag"' : '') + '><td>' + esc(e.who) + '</td><td>' + esc(e.title) + '</td><td class="n">' + e.n + (e.exp && e.exp !== e.n ? ' / ' + e.exp : '') + '</td><td class="n">' + e.ans + '</td><td class="n">' + (e.miss || '') + '</td><td class="n">' + (e.red || '') + '</td><td class="n">' + (e.yel || '') + '</td><td class="n">' + (e.tries || '') + '</td><td>' + ago(e.ts) + '</td></tr>'; }).join('') + '</tbody></table></div></section>';
 
   /* versions */
@@ -165,7 +166,8 @@ function render(){
     + '<section><h2>Fix log <small>' + V.fixes.length + ' bugs fixed so far</small></h2>' + V.fixes.slice().reverse().slice(0, 14).map(function(f){ return '<div class="fi"><span class="tag">' + esc(f.area.replace('Exam Builder', 'Exam')) + '</span><span class="ft"><b>' + esc(f.what) + '.</b> ' + esc(f.fix) + '</span><span class="muted sm">' + esc(f.date.slice(5)) + '</span></div>'; }).join('') + '</section></div>';
 
   var qf = document.activeElement && document.activeElement.id === 'q', tf = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.td;
-  main.innerHTML = tabsHTML() + (TAB === 'todo' ? TODO_HTML : TAB === 'site' ? SITE_HTML : h);
+  P.users = h;
+  main.innerHTML = tabsHTML() + (TAB === 'todo' ? TODO_HTML : TAB === 'site' ? SITE_HTML : (P[TAB] || P.users));
   if (qf){ var q = document.getElementById('q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   document.getElementById('stamp').textContent = (LIVE === 'live' ? '● Live' : LIVE === 'poll' ? '● Refreshing every 30 s' : '○ Connecting') + ' · updated ' + fTime.format(D.at);
   document.getElementById('stamp').className = 'stamp ' + LIVE;
@@ -264,8 +266,8 @@ function launchCostKPI(){
 
 /* tabs across the top of HQ */
 function tabsHTML(){
-  var open = (D.todo || []).filter(function(t){ return tst(t) !== 'done'; }).length;
-  return '<nav class="hqtabs">' + [['home','Overview'],['todo','To-do' + (open ? ' <span class="tag">' + open + '</span>' : '')],['site','Versions and fixes']].map(function(t){ return '<button type="button" data-hqtab="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</nav>';
+  var open = (D.todo || []).filter(function(t){ return tst(t) !== 'done'; }).length, rep = D.fb.filter(function(f){ return ['open', 'looking'].indexOf(f.status || 'open') >= 0; }).length;
+  return '<nav class="hqtabs">' + [['users','Users'],['traffic','Traffic'],['cost','Cost'],['exams','Exams'],['reports','Reports' + (rep ? ' <span class="tag r">' + rep + '</span>' : '')],['todo','To-do' + (open ? ' <span class="tag">' + open + '</span>' : '')],['site','Versions and fixes']].map(function(t){ return '<button type="button" data-hqtab="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</nav>';
 }
 document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-hqtab]'); if (!b) return; TAB = b.dataset.hqtab; render(); window.scrollTo(0, 0); });
 /* US dollars to Canadian: live rate, 1.37 if the rate service is down */
