@@ -33,7 +33,7 @@ async function ensureOffscreen(){
   await chrome.offscreen.createDocument({ url: 'offscreen.html', reasons: ['IFRAME_SCRIPTING'], justification: 'Prepares the coaching for the question on screen so it is ready when the panel opens.' });
 }
 async function closeOffscreen(){ try { if (await chrome.offscreen.hasDocument()) await chrome.offscreen.closeDocument(); } catch(e){} }
-async function autoOn(){ try { var r = await chrome.storage.local.get({ auto: false }); return r.auto === true; } catch(e){ return false; } }
+async function autoOn(){ try { var r = await chrome.storage.local.get({ auto: true }); return r.auto !== false; } catch(e){ return true; } }
 async function inject(tabId){
   try {
     await chrome.scripting.insertCSS({ target: { tabId: tabId }, files: ['content.css'] });
@@ -142,6 +142,7 @@ async function selfUpdate(){
   } catch(e){}
 }
 chrome.runtime.onInstalled.addListener(async function(){
+  try { var mg = await chrome.storage.local.get({ autoOn131: false }); if (!mg.autoOn131) await chrome.storage.local.set({ auto: true, autoOn131: true }); } catch(e){}
   var pats = await syncSites(); if (!pats.length) return;
   chrome.tabs.query({ url: pats }, function(tabs){ (tabs || []).forEach(function(t){ inject(t.id); }); });
 });
