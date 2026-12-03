@@ -36,4 +36,5 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 
 | Date | What went wrong | Cause | Fix |
 |---|---|---|---|
+| 2026-12-02 | After hitting the daily limit, the coach retried the same question tens of thousands of times in two hours (39,075 refused requests from one account) | Every finished attempt re-ran the "plan loaded" check, and during the free beta every account counts as paid, so a refused question was sent again straight away, forever | A refused question is retried only when the plan actually changes, and only once |
 | 2026-12-02 | "[object Object]" shown above the steps | Exam Builder added a function named `stemHTML`, which replaced the coach's function of the same name | Renamed to `exStemHTML`. Rule: every function in `exam.js` starts with `ex`, `vq` or `nb` |
