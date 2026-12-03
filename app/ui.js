@@ -437,7 +437,7 @@ async function sha256hex(t){ var b = await crypto.subtle.digest('SHA-256', new T
 var ssoApple = null;
 async function appleOn(){
   if (ssoApple !== null) return ssoApple;
-  try { var r = await fetch(CFG.SUPABASE_URL + '/auth/v1/settings', { headers:{ apikey:CFG.SUPABASE_ANON_KEY } }), j = await r.json(); ssoApple = !!(j && j.external && j.external.apple); } catch(e){ ssoApple = false; }
+  try { var r = await fetch(CFG.SUPABASE_URL + '/auth/v1/settings', { headers:{ apikey:CFG.SUPABASE_ANON_KEY } }), j = await r.json(); ssoApple = !!(j && j.external && j.external.apple); lsSet('sr_apple', ssoApple); } catch(e){ ssoApple = false; }
   return ssoApple;
 }
 var SSO_G = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.900a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.900 3.2-4.800 3.2-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.300 1.1-3.700 1.1-2.9 0-5.3-1.900-6.2-4.500H2.1v2.800A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.800 14.200a6.600 6.600 0 0 1 0-4.400V7H2.100a11 11 0 0 0 0 10z"/><path fill="#EA4335" d="M12 5.300c1.600 0 3.100.6 4.200 1.700l3.200-3.200A11 11 0 0 0 2.100 7l3.700 2.800C6.700 7.200 9.100 5.300 12 5.300z"/></svg>', SSO_A = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M16.4 12.700c0-2.300 1.900-3.400 2-3.500-1.100-1.600-2.800-1.800-3.400-1.800-1.400-.1-2.800.9-3.500.9-.7 0-1.800-.8-3-.8-1.500 0-3 .9-3.800 2.300-1.600 2.800-.4 7 1.200 9.300.8 1.100 1.700 2.400 2.900 2.300 1.200 0 1.600-.7 3-.7s1.800.7 3 .7c1.200 0 2-1.100 2.800-2.200.9-1.300 1.200-2.500 1.300-2.600-.1 0-2.500-1-2.500-3.900zM14.100 5.900c.6-.8 1.100-1.900.9-2.900-.9 0-2 .6-2.700 1.400-.6.7-1.100 1.800-1 2.800 1 .1 2.100-.5 2.800-1.300z"/></svg>';
@@ -445,9 +445,10 @@ async function mountGoogle(){
   var box = document.getElementById('gis'); if (!box) return;
   var inExt = EMBED && window.parent !== window;
   var h = CFG.GOOGLE_CLIENT_ID ? '<div class="sso-g"><button type="button" class="sso" data-act="' + (inExt ? 'goext' : 'goauth') + '">' + SSO_G + '<span>Continue with Google</span></button><div class="sso-over" id="gisOver"></div></div>' : '';
-  h += '<button type="button" class="sso apple" data-act="appleauth" id="ssoApple" hidden>' + SSO_A + '<span>Continue with Apple</span></button>';
+  var showApple = !inExt && (CFG.APPLE_SIGNIN !== false) && lsGet('sr_apple', true) !== false;   // shown at once with Google, then hidden only if the server says Apple is off
+  h += '<button type="button" class="sso apple" data-act="appleauth" id="ssoApple"' + (showApple ? '' : ' hidden') + '>' + SSO_A + '<span>Continue with Apple</span></button>';
   box.innerHTML = h;
-  if (!inExt) appleOn().then(function(on){ var b = document.getElementById('ssoApple'); if (b && on) b.hidden = false; });
+  if (!inExt) appleOn().then(function(on){ var b = document.getElementById('ssoApple'); if (b) b.hidden = !on; });
   if (inExt || !CFG.GOOGLE_CLIENT_ID) return;   // inside the extension, Google's own button cannot run, so the extension opens the Google window itself
   try {
     await gsi();
@@ -790,7 +791,28 @@ window.addEventListener('message', async function(e){
 if (EMBED) document.documentElement.classList.add('embed');
 restore();
 var wasUser = null;
-SR.onAuth(function(){ if (SR.recovery && SR.user) view = 'account'; else if (SR.user && !wasUser && view==='account') view = 'coach'; wasUser = SR.user; loadPlan(); renderAll(); });
+/* every account needs a first and last name. Google usually gives one, Apple sometimes does not, and older accounts may have none */
+function needName(){ var u = SR.user; if (!u) return false; var m = u.user_metadata || {}; return String(m.full_name || m.name || '').trim().split(/\s+/).length < 2; }
+function nameGate(){
+  var el = document.getElementById('nameGate');
+  if (!needName()){ if (el) el.remove(); return; }
+  if (el) return;
+  el = document.createElement('div'); el.id = 'nameGate'; el.className = 'modal exgap'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  var m = SR.user.user_metadata || {};
+  el.innerHTML = '<form class="sheet" id="nameForm"><h2>What is your name?</h2><p>Your first and last name, so your account and any reports you send are linked to you.</p>'
+    + '<input id="ngName" autocomplete="name" placeholder="First and last name" value="' + esc(m.full_name || m.name || '') + '" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #c9cfda;border-radius:8px;font:inherit;margin-bottom:8px">'
+    + '<p class="er" id="ngErr"></p><div class="row"><button type="submit" class="btn">Save</button></div></form>';
+  document.body.appendChild(el);
+  document.getElementById('nameForm').onsubmit = async function(e){
+    e.preventDefault(); var v = document.getElementById('ngName').value.trim().replace(/\s+/g, ' '), er = document.getElementById('ngErr');
+    if (v.split(' ').length < 2){ er.textContent = 'Please enter your first and last name.'; return; }
+    var r = await SR.sb.auth.updateUser({ data:{ full_name:v, name:v } });
+    if (r.error){ er.textContent = 'Could not save that. Try again.'; return; }
+    if (r.data && r.data.user) SR.user = r.data.user; el.remove(); renderAll();
+  };
+  setTimeout(function(){ var i = document.getElementById('ngName'); if (i) i.focus(); }, 50);
+}
+SR.onAuth(function(){ setTimeout(nameGate, 400); if (SR.recovery && SR.user) view = 'account'; else if (SR.user && !wasUser && view==='account') view = 'coach'; wasUser = SR.user; loadPlan(); renderAll(); });
 renderAll();
 if (EMBED && window.parent !== window) window.parent.postMessage({ type:'sr-ready' }, '*');
 if (/[?&]paid=1/.test(location.search)){
