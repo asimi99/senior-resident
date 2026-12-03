@@ -44,7 +44,8 @@ async function load(){
     sb.from('sr_admin_todo').select('*').order('pos'),
     sb.rpc('sr_admin_traffic', { days:7 }),
     sb.from('sr_bill').select('day,usd,as_of'),
-    sb.from('sr_events').select('ts,who,feature,ok,surface,user_id,cost').gte('ts', BILL_AT).order('ts', { ascending:true }).limit(10000)
+    sb.from('sr_events').select('ts,who,feature,ok,surface,user_id,cost').gte('ts', BILL_AT),
+    sb.from('sr_hits').select('ts,vid,target').eq('ev', 'nokey').gte('ts', LAUNCH.toISOString()).limit(5000).order('ts', { ascending:true }).limit(10000)
   ]);
   var S = res[0].data, setup = !!res[0].error;
   if (setup){   // before the setup SQL runs: a light read of the latest usage only
@@ -56,7 +57,7 @@ async function load(){
   var hid = {}; try { (JSON.parse(localStorage.getItem('hq_hidden') || '[]')).forEach(function(x){ hid[String(x).toLowerCase()] = 1; }); } catch (z) {}
   var allU = (res[1].data || []).filter(function(u){ return !hid[u.id] && !hid[String(u.email || '').toLowerCase()]; }), admIds = {}; allU.forEach(function(u){ if (adm[String(u.email || '').toLowerCase()]) admIds[u.id] = 1; });
   ADMIN_IDS = admIds;
-  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []), launchEv:(res[8].data || []).filter(function(e){ return new Date(e.ts) >= LAUNCH; }), anon:(res[8].data || []).filter(function(e){ return !e.user_id && new Date(e.ts) >= LAUNCH; }) };
+  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []), launchEv:(res[8].data || []).filter(function(e){ return new Date(e.ts) >= LAUNCH; }), nokey:res[9] && !res[9].error ? (res[9].data || []) : [], anon:(res[8].data || []).filter(function(e){ return !e.user_id && new Date(e.ts) >= LAUNCH; }) };
   if (!VER) loadVersions();
   render(); FIRST = false;
 }
@@ -97,7 +98,7 @@ function render(){
     + kpi(anonList().length, 'Free tries, no account', 'since launch', '', '#freetries')
     + kpi((S.today || {}).people || 0, 'Using it today', '', '', '#accounts') + kpi(activeWeek, 'Active this week', '', '', '#accounts')
     + '</div>'; P.cost = '<div class="kpis">' + launchCostKPI() + startCostKPI() + '</div>';
-  P.reports = '<div class="kpis">' + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '', 'feedback.html') + '</div>'; P.exams = '<div class="kpis">' + kpi(D.exams.filter(function(x){ return !ADMIN_IDS[x.user_id]; }).length, 'Exams saved', '', '', '#exams') + '</div>';
+  P.reports = '<div class="kpis">' + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '', 'feedback.html') + '</div>'; P.exams = '<div class="kpis">' + kpi(D.exams.filter(function(x){ return !ADMIN_IDS[x.user_id]; }).length, 'Exams saved', '', '', '#exams') + noKeyKPIs() + '</div>';
 
   /* live feed */
   var feed = [];
@@ -321,3 +322,9 @@ document.addEventListener('click', function(e){
   showPerson({ uid:el.dataset.uid || '', who:el.dataset.who || '', at:el.dataset.at || '' });
 });
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape'){ var m = document.getElementById('hqpanel'); if (m) m.classList.remove('on'); } });
+
+/* people who added only the questions PDF and were reminded to add the answers PDF, and what they chose */
+function noKeyKPIs(){
+  var rows = D.nokey || [], ppl = function(re){ var o = {}; rows.forEach(function(r){ if (re.test(r.target || '')) o[r.vid] = 1; }); return Object.keys(o).length; };
+  return kpi(ppl(/^Reminded/), 'Reminded to add the answers PDF', '', '', '#exams') + kpi(ppl(/^Chose to add/), 'Added the answers after the reminder', '', '', '#exams') + kpi(ppl(/^(Chose senior|Started without)/), 'Went on without the answers PDF', '', '', '#exams');
+}
