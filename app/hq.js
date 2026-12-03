@@ -1,5 +1,5 @@
 /* launch: new-user counts start here. Accounts made before stay listed. */
-var ADMIN_IDS = {}, TAB = 'users', TODO_HTML = '', SITE_HTML = '', FX = 1.37;
+var HIDDEN = {}, ADMIN_IDS = {}, TAB = 'users', TODO_HTML = '', SITE_HTML = '', FX = 1.37;
 var LAUNCH = new Date('2026-12-03T17:25:00Z');
 /* running total: everything on the Anthropic console from day 1 up to BILL_AT (US dollars), plus every AI reply logged since */
 var BILL_USD = 66.35, BILL_AT = '2026-12-03T16:09:00Z';   // went live 11:25 a.m. Winnipeg
@@ -61,9 +61,10 @@ async function load(){
   /* admin accounts (the owner's own sign-ins) are not users: left out of every count, list and cost */
   var adm = {}; (ad.data || []).forEach(function(a){ adm[String(a.email || '').toLowerCase()] = 1; });
   var hid = {}; try { (JSON.parse(localStorage.getItem('hq_hidden') || '[]')).forEach(function(x){ hid[String(x).toLowerCase()] = 1; }); } catch (z) {}
+  HIDDEN = hid;
   var allU = (res[1].data || []).filter(function(u){ return !hid[u.id] && !hid[String(u.email || '').toLowerCase()]; }), admIds = {}; allU.forEach(function(u){ if (adm[String(u.email || '').toLowerCase()]) admIds[u.id] = 1; });
   ADMIN_IDS = admIds;
-  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []), launchEv:(res[8].data || []).filter(function(e){ return new Date(e.ts) >= LAUNCH; }), emails:res[12] && !res[12].error ? (res[12].data || []) : null, hist:res[13] && !res[13].error ? (res[13].data || []) : [], ankiEv:res[14] && !res[14].error ? (res[14].data || []) : [], cases:res[15] && !res[15].error ? (res[15].data || []) : [], extEv:res[10] && !res[10].error ? (res[10].data || []) : [], extHits:res[11] && !res[11].error ? (res[11].data || []) : [], nokey:res[9] && !res[9].error ? (res[9].data || []) : [], anon:(res[8].data || []).filter(function(e){ return !e.user_id && new Date(e.ts) >= LAUNCH; }) };
+  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []).filter(function(e){ return !hid[e.who]; }), launchEv:(res[8].data || []).filter(function(e){ return !hid[e.who] && new Date(e.ts) >= LAUNCH; }), emails:res[12] && !res[12].error ? (res[12].data || []) : null, hist:res[13] && !res[13].error ? (res[13].data || []) : [], ankiEv:res[14] && !res[14].error ? (res[14].data || []) : [], cases:res[15] && !res[15].error ? (res[15].data || []) : [], extEv:res[10] && !res[10].error ? (res[10].data || []).filter(function(e){ return !hid[e.who]; }) : [], extHits:res[11] && !res[11].error ? (res[11].data || []) : [], nokey:res[9] && !res[9].error ? (res[9].data || []) : [], anon:(res[8].data || []).filter(function(e){ return !hid[e.who] && !e.user_id && new Date(e.ts) >= LAUNCH; }) };
   if (!VER) loadVersions();
   render(); FIRST = false;
 }
@@ -115,7 +116,8 @@ function render(){
   D.exams.slice(0, 60).forEach(function(x){ var a = ADMIN_IDS[x.user_id] ? { name:'Me' } : (acc[x.user_id] || {}); feed.push({ uid:x.user_id, ts:x.updated_at, t:'exam', h:'<b>' + esc(a.name || a.email || 'Someone') + '</b> saved <i>' + esc(x.title) + '</i> (' + x.n + ' questions)' }); });
   /* 429 = someone used up their allowance (a free try or the daily limit). Not a bug: shown as "Hit the limit". Anything else is a real error and becomes an automatic ticket. */
   var whoAt = {}; (D.allEv || []).forEach(function(x){ whoAt[x.ts] = x.who; });
-  fails24.slice(0, 40).forEach(function(e){ if (!e.who) e.who = whoAt[e.ts] || ''; var a = ADMIN_IDS[e.user_id] ? { name:'Me' } : (acc[e.user_id] || {}), who = a.name || e.email || (e.user_id ? 'A student' : 'A visitor without an account');
+  fails24 = fails24.filter(function(e){ if (!e.who) e.who = whoAt[e.ts] || ''; return !HIDDEN[e.who]; });
+  fails24.slice(0, 40).forEach(function(e){ var a = ADMIN_IDS[e.user_id] ? { name:'Me' } : (acc[e.user_id] || {}), who = a.name || e.email || (e.user_id ? 'A student' : 'A visitor without an account');
     if (+e.status === 429) feed.push({ uid:e.user_id, who:e.who, at:e.ts, ts:e.ts, t:'limit', h:'<b>' + esc(who) + '</b> ' + (e.user_id ? 'hit the daily limit on ' : 'used up the free try and wanted more on ') + esc(FEAT[e.feature] || e.feature) });
     else feed.push({ uid:e.user_id, who:e.who, at:e.ts, ts:e.ts, t:'fail', h:'<b>' + esc(who) + '</b>: ' + esc(FEAT[e.feature] || e.feature) + ' broke. A ticket was opened in Feedback' }); });
   anonList().forEach(function(x){ feed.push({ who:x.who, ts:x.first, t:'free', h:'<b>Someone</b> tried it free on the ' + (x.surf.Extension ? 'extension' : 'web') + (x.q ? ', ' + x.q + ' question' + (x.q > 1 ? 's' : '') + ' so far' : '') }); });
@@ -325,7 +327,7 @@ async function showPerson(o){
   function win(ts){ var i = coachTs.indexOf(ts), end = i >= 0 && i + 1 < coachTs.length ? coachTs[i + 1] : '9999'; return [ts, end]; }
   function att(e){ var w = win(e.ts), h0 = H.filter(function(x){ return x.ts >= w[0] && x.ts < w[1]; })[0], ak = asc.filter(function(x){ return x.ok && (x.feature === 'anki' || x.feature === 'occlusion') && x.ts >= w[0] && x.ts < w[1]; }).length;
     return { h:h0, anki:ak }; }
-  var h = '<h2>' + esc(title) + '</h2>' + (u ? '<p class="muted">' + esc(u.email || '') + ' · ' + esc(u.provider || 'email') + ' · signed up ' + ago(u.created_at) + '</p>' : o.who ? '<p class="muted">No account. Device ' + esc(String(o.who).slice(-6)) + '</p>' : '');
+  var h = '<h2>' + esc(title) + '</h2>' + (u ? '<p class="muted">' + esc(u.email || '') + ' · ' + esc(u.provider || 'email') + ' · signed up ' + ago(u.created_at) + '</p>' : o.who ? '<p class="muted">No account. Device ' + esc(String(o.who).slice(-6)) + ' <button type="button" class="hb sm" data-me="' + esc(o.who) + '">This was me, hide it</button></p>' : '');
   if (o.at){ var hit = ev.filter(function(e){ return e.ts === o.at; })[0]; if (hit){ var w = stWord(hit); h += '<div class="pnbox ' + (hit.ok ? '' : +hit.status === 429 ? 'warn' : 'bad') + '"><b>' + esc(w[0]) + '</b><p>' + esc(w[1]) + '</p><p class="muted sm">' + esc(FEAT[hit.feature] || hit.feature) + ' · ' + (hit.surface === 'ext' ? 'Chrome extension' : 'web app') + ' · ' + new Date(hit.ts).toLocaleString('en-CA') + (hit.status ? ' · code ' + esc(hit.status) : '') + '</p></div>'; } }
   var ok = ev.filter(function(e){ return e.ok; }), bad = ev.filter(function(e){ return !e.ok; });
   if (ev.length){ var fs = ev[ev.length - 1].ts, ls = ev[0].ts, fl = function(t){ return new Date(t).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }); }; h += '<p class="muted">Started ' + fl(fs) + ' · last active ' + ago(ls) + (Date.now() - new Date(ls) < 10 * 60000 ? ' <i class="live"></i>' : '') + (ev.some(function(e){ return e.surface === 'ext'; }) ? ' · uses the extension' : '') + (ev.some(function(e){ return e.surface !== 'ext'; }) ? ' · uses the website' : '') + '</p>'; }
@@ -411,4 +413,11 @@ document.addEventListener('click', function(e){
   else lines.push('No steps clicked. The question was read and coached but never worked through.');
   lines.push(d.k ? d.k + ' Anki card' + (d.k > 1 ? 's' : '') + ' made' : 'No Anki cards made');
   var row = document.createElement('tr'); row.className = 'pndet'; row.innerHTML = '<td colspan="6">' + lines.join('<br>') + '</td>'; tr.after(row);
+});
+
+document.addEventListener('click', function(e){
+  var b = e.target.closest && e.target.closest('[data-me]'); if (!b) return;
+  var L = []; try { L = JSON.parse(localStorage.getItem('hq_hidden') || '[]'); } catch (z) {}
+  if (L.indexOf(b.dataset.me) < 0) L.push(b.dataset.me); localStorage.setItem('hq_hidden', JSON.stringify(L));
+  var m = document.getElementById('hqpanel'); if (m) m.classList.remove('on'); load();
 });
