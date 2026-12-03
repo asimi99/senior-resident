@@ -1,4 +1,5 @@
 /* launch: new-user counts start here. Accounts made before stay listed. */
+var ADMIN_IDS = {};
 var LAUNCH = new Date('2026-12-03T17:25:00Z');   // went live 11:25 a.m. Winnipeg
 /* Admin HQ. One live page: accounts, new sign-ups, usage, feedback, exams, versions, to-do lists.
    Reads through row level security, so only emails in sr_admins see anything. Updates are pushed live, with a 30 second refresh as a backup. */
@@ -30,7 +31,7 @@ async function load(){
   if (FIRST) main.innerHTML = '<p class="msg">Loading</p>';
   var s = (await sb.auth.getSession()).data.session;
   if (!s){ main.innerHTML = '<p class="msg">Sign in to the app with your admin account in this browser, then come back.<br><a href="./#signin">Sign in</a></p>'; return; }
-  var ad = await sb.from('sr_admins').select('email').limit(1);
+  var ad = await sb.from('sr_admins').select('email');
   if (ad.error || !ad.data || !ad.data.length){ main.innerHTML = '<p class="msg">' + esc(s.user.email) + ' is not set up as an admin.</p>'; return; }
   var res = await Promise.all([
     sb.rpc('sr_admin_summary', { days:30 }),
@@ -48,7 +49,11 @@ async function load(){
     var ev = (await sb.from('sr_events').select('ts,user_id,email,who,feature,cost,ok,status').order('ts', { ascending:false }).limit(3000)).data || [];
     S = summarise(ev);
   }
-  D = { S:S, setup:setup, users:(res[1].data || []), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), launchEv:res[8].error ? [] : (res[8].data || []), anon:res[8].error ? [] : (res[8].data || []).filter(function(e){ return !e.user_id; }) };
+  /* admin accounts (the owner's own sign-ins) are not users: left out of every count, list and cost */
+  var adm = {}; (ad.data || []).forEach(function(a){ adm[String(a.email || '').toLowerCase()] = 1; });
+  var allU = res[1].data || [], admIds = {}; allU.forEach(function(u){ if (adm[String(u.email || '').toLowerCase()]) admIds[u.id] = 1; });
+  ADMIN_IDS = admIds;
+  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), launchEv:res[8].error ? [] : (res[8].data || []), anon:res[8].error ? [] : (res[8].data || []).filter(function(e){ return !e.user_id; }) };
   if (!VER) loadVersions();
   render(); FIRST = false;
 }
@@ -248,7 +253,7 @@ function anonHTML(){
    Left out: the signed-in owner, and accounts that no longer exist (deleted test accounts). */
 function launchCostKPI(){
   var live = {}; D.users.forEach(function(u){ live[u.id] = 1; });
-  var ev = (D.launchEv || []).filter(function(e){ return !e.user_id || (e.user_id !== D.me.id && live[e.user_id]); });
+  var ev = (D.launchEv || []).filter(function(e){ return !e.user_id || (e.user_id !== D.me.id && !ADMIN_IDS[e.user_id] && live[e.user_id]); });
   var tot = ev.reduce(function(a, e){ return a + (+e.cost || 0); }, 0), people = {};
   ev.forEach(function(e){ people[e.user_id || e.who] = 1; });
   return kpi('$' + tot.toFixed(2), 'Cost since launch (USD)', ev.length + ' calls from ' + Object.keys(people).length + ' people, you left out', '', 'https://platform.claude.com/cost');
