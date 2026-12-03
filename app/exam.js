@@ -309,7 +309,8 @@ function vqNumber(qs){
     var pick = 0, am = list[i2].amb, run = 1;
     for (var r1 = i2 - 1; r1 >= 0 && !keep[r1]; r1--) run++;
     for (var r2 = i2 + 1; r2 < L && !keep[r2]; r2++) run++;
-    var sure = hi === Infinity ? true : run === hi - lo - 1;   // as many unnumbered questions as open numbers: only one way to number them
+    var loK = 0; for (var a4 = i2 - 1; a4 >= 0; a4--) if (keep[a4]){ loK = list[a4].n; break; }
+    var sure = hi === Infinity ? true : run === hi - loK - 1;   // as many unnumbered questions as open numbers: only one way to number them
 
     if (am){ [am.n + 1, am.n - 1].forEach(function(c){ if (!pick && c > lo && c < hi && c > 0 && !used[c]) pick = c; }); }
     else for (var c = lo + 1; c < hi; c++) if (!used[c]){ pick = c; break; }
