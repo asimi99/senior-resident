@@ -12,7 +12,7 @@
     if (ln){
       [].slice.call(ln.querySelectorAll('a[href="app/#signup"], a[href="app/#signin"], a[href="app/#try"]')).forEach(function(a){ a.remove(); });
       var frag = document.createElement('span'); frag.className = 'sitools';
-      frag.innerHTML = '<nav class="tooltabs" aria-label="Tools">' + tools.map(function(t){ return '<a class="tt" ' + (t[1] === 'Coach' ? 'data-go="new" ' : '') + 'href="' + t[0] + '">' + t[2] + '<span>' + t[1] + '</span></a>'; }).join('') + '</nav>'
+      frag.innerHTML = '<nav class="tooltabs" aria-label="Tools">' + tools.map(function(t){ return '<a class="tt" title="' + t[1] + '" aria-label="' + t[1] + '" ' + (t[1] === 'Coach' ? 'data-go="new" ' : '') + 'href="' + t[0] + '">' + t[2] + '<span>' + t[1] + '</span></a>'; }).join('') + '</nav>'
         + '<a class="ib av t-chief" href="app/#account" aria-label="Your account" title="' + nm.replace(/"/g, '') + '">' + ini + '</a>';
       ln.insertBefore(frag, ln.firstChild);
     }

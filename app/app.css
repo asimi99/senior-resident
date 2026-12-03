@@ -1118,3 +1118,4 @@ input[type=date]{cursor:pointer}
 .ak-boxh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;font-size:14px}
 .ak-boxh b,.ak-boxh .lnk{white-space:nowrap}
 .sso.busy{opacity:.85;cursor:progress}.sso.busy svg{animation:ssospin 1s linear infinite}@keyframes ssospin{to{transform:rotate(360deg)}}
+@media (max-width:1320px){.sitools .tt span{display:none!important}.sitools .tt{padding:8px 10px!important}.sitools .tooltabs{gap:5px}}
