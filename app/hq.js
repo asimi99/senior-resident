@@ -12,7 +12,17 @@ var fShort = new Intl.DateTimeFormat('en-CA', { timeZone:TZ, month:'short', day:
 var fTime = new Intl.DateTimeFormat('en-CA', { timeZone:TZ, hour:'numeric', minute:'2-digit' });
 function ago(ts){ if (!ts) return 'never'; var m = (Date.now() - new Date(ts)) / 60000; return m < 1 ? 'just now' : m < 60 ? Math.round(m) + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; }
 function when(ts){ return fDay.format(new Date(ts)) === fDay.format(new Date()) ? fTime.format(new Date(ts)) : fShort.format(new Date(ts)) + ', ' + fTime.format(new Date(ts)); }
-async function all(q, cap){ var out = [], from = 0; for (;;){ var r = await q().range(from, from + 999); if (r.error) throw r.error; out = out.concat(r.data); if (r.data.length < 1000 || out.length >= (cap || 50000)) break; from += 1000; } return out; }
+function summarise(ev){
+  var u = {}, d = {}, f = {}, today = fDay.format(new Date()), tw = {}, tc = 0, wk = {}, sp = 0, fails = [];
+  ev.forEach(function(e){ var dk = fDay.format(new Date(e.ts)), c = +e.cost || 0;
+    if (e.user_id){ var a = u[e.user_id] = u[e.user_id] || { id:e.user_id, cost:0, calls:0, q:0, reads:0, fails:0, limits:0, today:0, last:null }; if (!a.last || e.ts > a.last) a.last = e.ts; if (Date.now() - new Date(e.ts) < 7 * 864e5) wk[e.user_id] = 1;
+      if (!e.ok){ a.fails++; if (e.status === 429) a.limits++; } else { a.cost += c; a.calls++; if (e.feature === 'coach') a.q++; if (e.feature === 'exam_read') a.reads++; if (dk === today) a.today += c; } }
+    if (!e.ok){ if (Date.now() - new Date(e.ts) < 864e5) fails.push(e); return; }
+    sp += c; if (dk === today){ tc += c; tw[e.who] = 1; }
+    var x = d[dk] = d[dk] || { day:dk, cost:0, people:{}, calls:0 }; x.cost += c; x.people[e.who] = 1; x.calls++;
+    var y = f[e.feature] = f[e.feature] || { feature:e.feature, n:0, cost:0 }; y.n++; y.cost += c; });
+  return { users:Object.values(u), days:Object.values(d).map(function(x){ x.people = Object.keys(x.people).length; return x; }), feats:Object.values(f), today:{ cost:tc, people:Object.keys(tw).length }, week_active:Object.keys(wk).length, spend:sp, fails24:fails.slice(0, 40), fails24n:fails.length, partial:true };
+}
 
 async function load(){
   if (FIRST) main.innerHTML = '<p class="msg">Loading</p>';
@@ -20,18 +30,20 @@ async function load(){
   if (!s){ main.innerHTML = '<p class="msg">Sign in to the app with your admin account in this browser, then come back.<br><a href="./#signin">Sign in</a></p>'; return; }
   var ad = await sb.from('sr_admins').select('email').limit(1);
   if (ad.error || !ad.data || !ad.data.length){ main.innerHTML = '<p class="msg">' + esc(s.user.email) + ' is not set up as an admin.</p>'; return; }
-  var since = new Date(Date.now() - 30 * 86400000).toISOString();
-  try {
-    var res = await Promise.all([
-      all(function(){ return sb.from('sr_events').select('ts,user_id,email,name,plan,who,feature,surface,cost,ok,status').gte('ts', since).order('ts', { ascending:false }); }),
-      sb.rpc('sr_admin_users'),
-      sb.from('sr_feedback').select('id,ts,user_id,kind,body,email,meta,status,triage').order('ts', { ascending:false }).limit(500),
-      sb.rpc('sr_admin_exams'),
-      sb.from('sr_profiles').select('user_id,plan,current_period_end'),
-      sb.from('sr_admin_todo').select('*').order('pos')
-    ]);
-  } catch(e){ main.innerHTML = '<p class="msg">Could not load: ' + esc(e.message || e) + '</p>'; return; }
-  D = { ev:res[0], users:(res[1].data || []), fb:(res[2].data || []), exams:(res[3].data || []), exErr:res[3].error && res[3].error.message, prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), todoErr:res[5].error && res[5].error.message, me:s.user, at:new Date() };
+  var res = await Promise.all([
+    sb.rpc('sr_admin_summary', { days:30 }),
+    sb.rpc('sr_admin_users'),
+    sb.from('sr_feedback').select('id,ts,user_id,kind,body,email,meta,status,triage').order('ts', { ascending:false }).limit(500),
+    sb.rpc('sr_admin_exams'),
+    sb.from('sr_profiles').select('user_id,plan,current_period_end'),
+    sb.from('sr_admin_todo').select('*').order('pos')
+  ]);
+  var S = res[0].data, setup = !!res[0].error;
+  if (setup){   // before the setup SQL runs: a light read of the latest usage only
+    var ev = (await sb.from('sr_events').select('ts,user_id,email,who,feature,cost,ok,status').order('ts', { ascending:false }).limit(3000)).data || [];
+    S = summarise(ev);
+  }
+  D = { S:S, setup:setup, users:(res[1].data || []), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date() };
   if (!VER) loadVersions();
   render(); FIRST = false;
 }
@@ -49,33 +61,27 @@ async function loadVersions(){
 
 function render(){
   if (!D) return;
-  var ev = D.ev, ok = ev.filter(function(e){ return e.ok; }), today = fDay.format(new Date()), wk = Date.now() - 7 * 86400000;
+  var S = D.S || {}, today = fDay.format(new Date()), wk = Date.now() - 7 * 86400000;
   var plans = {}; D.prof.forEach(function(p){ plans[p.user_id] = p.plan; });
   var acc = {};
-  D.users.forEach(function(u){ acc[u.id] = { id:u.id, email:u.email, name:u.name, provider:u.provider, joined:u.created_at, signin:u.last_sign_in_at, plan:plans[u.id] || 'beta', cost:0, today:0, q:0, reads:0, calls:0, fails:0, limits:0, last:null, exams:0, fb:0, ext:0, web:0 }; });
-  var spendToday = 0, spend30 = 0, whoToday = {}, byDay = {}, feats = {}, fails24 = [], dayN = Date.now() - 86400000;
-  ev.forEach(function(e){
-    var a = e.user_id && acc[e.user_id]; var dk = fDay.format(new Date(e.ts)), c = +e.cost || 0;
-    if (a && (!a.last || e.ts > a.last)) a.last = e.ts;
-    if (!e.ok){ if (a){ a.fails++; if (e.status === 429) a.limits++; } if (new Date(e.ts) > dayN) fails24.push(e); return; }
-    spend30 += c; if (dk === today){ spendToday += c; whoToday[e.who] = 1; if (a) a.today += c; }
-    var d = byDay[dk] = byDay[dk] || { cost:0, who:{}, n:0 }; d.cost += c; d.who[e.who] = 1; d.n++;
-    var f = feats[e.feature] = feats[e.feature] || { n:0, cost:0 }; f.n++; f.cost += c;
-    if (a){ a.cost += c; a.calls++; if (e.feature === 'coach') a.q++; if (e.feature === 'exam_read') a.reads++; if (e.surface === 'ext') a.ext++; else a.web++; }
-  });
+  D.users.forEach(function(u){ acc[u.id] = { id:u.id, email:u.email, name:u.name, provider:u.provider, joined:u.created_at, signin:u.last_sign_in_at, plan:plans[u.id] || 'beta', cost:0, today:0, q:0, reads:0, calls:0, fails:0, limits:0, last:null, exams:0, fb:0 }; });
+  (S.users || []).forEach(function(x){ var a = acc[x.id]; if (!a) return; a.cost = +x.cost || 0; a.today = +x.today || 0; a.q = +x.q || 0; a.reads = +x.reads || 0; a.calls = +x.calls || 0; a.fails = +x.fails || 0; a.limits = +x.limits || 0; a.last = x.last; });
+  var byDay = {}; (S.days || []).forEach(function(x){ byDay[x.day] = x; });
+  var feats = {}; (S.feats || []).forEach(function(x){ feats[x.feature] = { n:+x.n, cost:+x.cost || 0 }; });
+  var fails24 = S.fails24 || [], spendToday = (S.today || {}).cost || 0, spend30 = S.spend || 0;
   D.exams.forEach(function(x){ if (acc[x.user_id]) acc[x.user_id].exams++; });
   D.fb.forEach(function(f){ if (f.user_id && acc[f.user_id]) acc[f.user_id].fb++; });
   var rows = Object.keys(acc).map(function(k){ return acc[k]; });
   var newToday = D.users.filter(function(u){ return fDay.format(new Date(u.created_at)) === today; }), new7 = D.users.filter(function(u){ return new Date(u.created_at) > wk; });
   var openFb = D.fb.filter(function(f){ return ['open', 'looking'].indexOf(f.status || 'open') >= 0; });
   var realFb = openFb.filter(function(f){ return f.triage && ['real', 'likely'].indexOf(f.triage.verdict) >= 0; });
-  var activeWeek = rows.filter(function(a){ return a.last && new Date(a.last) > wk; }).length;
+  var activeWeek = S.week_active || 0;
 
-  var h = '<div class="kpis">'
+  var h = (D.setup ? '<p class="bar">Setup is not finished. Run the HQ setup in Supabase to see full 30-day totals, the exam table and the to-do lists. Showing the latest 3,000 calls for now.</p>' : '') + '<div class="kpis">'
     + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '') + kpi(new7.length, 'New in 7 days')
-    + kpi(Object.keys(whoToday).length, 'Using it today') + kpi(activeWeek, 'Active this week')
+    + kpi((S.today || {}).people || 0, 'Using it today') + kpi(activeWeek, 'Active this week')
     + kpi($m(spendToday), 'Spent today') + kpi($m(spend30), 'Spent in 30 days')
-    + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '') + kpi(D.exams.length, 'Exams saved', fails24.length ? fails24.length + ' failed calls in 24 h' : '', fails24.length > 20 ? 'r' : '') + '</div>';
+    + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '') + kpi(D.exams.length, 'Exams saved', S.fails24n ? S.fails24n + ' failed calls in 24 h' : '', S.fails24n > 20 ? 'r' : '') + '</div>';
 
   /* live feed */
   var feed = [];
@@ -99,9 +105,9 @@ function render(){
 
   /* spend and features */
   var dk = []; for (var j = 29; j >= 0; j--) dk.push(fDay.format(new Date(Date.now() - j * 86400000)));
-  var mx = Math.max.apply(null, [0.01].concat(dk.map(function(k){ return (byDay[k] || {}).cost || 0; })));
+  var mx = Math.max.apply(null, [0.01].concat(dk.map(function(k){ return +(byDay[k] || {}).cost || 0; })));
   var fk = Object.keys(feats).sort(function(a, b){ return feats[b].n - feats[a].n; }), fm = Math.max.apply(null, [1].concat(fk.map(function(k){ return feats[k].n; })));
-  h += '<div class="two"><section><h2>Spend and people per day <small>last 30 days, hover for numbers</small></h2><div class="bars">' + dk.map(function(k){ var d = byDay[k] || { cost:0, who:{}, n:0 }; return '<i style="height:' + Math.max(1, d.cost / mx * 100) + '%" data-t="' + k + ': ' + $m(d.cost) + ', ' + Object.keys(d.who).length + ' people, ' + d.n + ' calls"></i>'; }).join('') + '</div><div class="axis"><span>' + dk[0] + '</span><span>today</span></div></section>'
+  h += '<div class="two"><section><h2>Spend and people per day <small>last 30 days, hover for numbers</small></h2><div class="bars">' + dk.map(function(k){ var d = byDay[k] || { cost:0, people:0, calls:0 }; return '<i style="height:' + Math.max(1, (+d.cost || 0) / mx * 100) + '%" data-t="' + k + ': ' + $m(+d.cost || 0) + ', ' + (d.people || 0) + ' people, ' + (d.calls || 0) + ' calls"></i>'; }).join('') + '</div><div class="axis"><span>' + dk[0] + '</span><span>today</span></div></section>'
     + '<section><h2>What people use <small>30 days, by number of calls</small></h2>' + (fk.length ? fk.map(function(k){ return '<div class="hbar"><span>' + esc(FEAT[k] || k) + '</span><i style="width:' + Math.max(2, feats[k].n / fm * 100) + '%"></i><em>' + feats[k].n + ' · ' + $m(feats[k].cost) + '</em></div>'; }).join('') : '<p class="muted">No usage yet.</p>') + '</section></div>';
 
   /* accounts */
