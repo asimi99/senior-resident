@@ -870,8 +870,8 @@ function nbOpts(e, q, o){
 function nbExplain(e, q, picked, verdict){
   var h = verdict || '';
   h += whyHTML(q, picked);
-  var missed = q.ans && picked !== q.ans, pg = q.page && !q.src;
-  if (missed || pg) h += '<div class="row">' + (missed ? '<button type="button" class="btn ghost sm" data-ex="coach">Coach me through it</button>' : '') + (pg ? '<button type="button" class="btn ghost sm" data-ex="page">Original page</button>' : '') + '</div>';
+  var missed = q.ans && picked !== q.ans;
+  if (missed) h += '<div class="row"><button type="button" class="btn ghost sm" data-ex="coach">Coach me through it</button></div>';
   return h;
 }
 function nbVerdict(cls, title, body){ return '<div class="nb-verdict ' + cls + '"><b>' + title + '</b>' + (body ? ' ' + body : '') + '</div>'; }
