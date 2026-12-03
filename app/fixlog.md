@@ -59,3 +59,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-03 | Exam Builder: when only the questions PDF is added, a popup asks for the answers PDF (on open and again at Start). Reminders counted in HQ. |
 | 2026-12-03 | Extension 1.0.35: question pictures are copied from the page or cropped from a screenshot when the site blocks them. If the stem mentions a picture that still cannot be read, the panel asks for a screenshot before coaching. |
 | 2026-12-03 | No-account visitors: 3 questions a day on up to 3 days, then sign up. Server cap per network raised to 40 so a shared hospital or campus network does not block people. |
+| 2026-12-03 | After the 3rd and 10th finished question, a short skippable star rating and comment box under the explanation. Ratings land in Feedback. |
