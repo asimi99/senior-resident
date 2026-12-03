@@ -9,6 +9,7 @@ function helpMeta(){
 function hq(){ return lsGet('sr_fbq', []) || []; }
 async function pushTicket(row){
   if (!SR.sb) throw new Error('offline');
+  if (['idea','problem','other','error','escalation'].indexOf(row.kind) < 0) row.kind = 'problem';   // the table only takes these kinds; anything else was being refused and never arrived
   var r = await SR.sb.from('sr_feedback').insert(row); if (r.error) throw r.error;
 }
 async function sendTicket(kind, body, email, extra){
