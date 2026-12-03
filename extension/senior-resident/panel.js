@@ -24,6 +24,7 @@
   beep.addEventListener('change', function(){ chrome.storage.local.set({ beep: beep.checked }); });
   function say(t){ msg.textContent = t || ''; msg.title = t || ''; toCoach({ type: 'sr-status', text: t || '' }); }
   function toCoach(d){ if (ready) coach.contentWindow.postMessage(d, ORIGIN); else queue.push(d); }
+  toCoach({ type: 'sr-ext', v: chrome.runtime.getManifest().version, apple: true });
   function blob(u){ var p = u.split(','), mime = (p[0].match(/:(.*?);/) || [])[1] || 'image/png', b = atob(p[1]), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], { type: mime }); }
   function doGrab(manual, reread){
     say('Reading the question');
@@ -53,6 +54,14 @@
         .then(function(r){ return r.ok ? r.json() : { error: 'http ' + r.status }; })
         .then(function(j){ toCoach({ type: 'sr-anki-res', id: d.id, result: j.result, error: j.error || null }); })
         .catch(function(){ toCoach({ type: 'sr-anki-res', id: d.id, error: 'offline' }); });
+    }
+    if (d.type === 'sr-apple'){
+      var ard = chrome.identity.getRedirectURL();
+      var aurl = 'https://ldvuigiqzloupwpfucfh.supabase.co/auth/v1/authorize?provider=apple&redirect_to=' + encodeURIComponent(ard);
+      chrome.identity.launchWebAuthFlow({ url: aurl, interactive: true }, function(back){
+        var err = chrome.runtime.lastError, at = back && back.match(/[#&]access_token=([^&]+)/), rt = back && back.match(/[#&]refresh_token=([^&]+)/);
+        toCoach({ type: 'sr-apple-token', at: at ? decodeURIComponent(at[1]) : '', rt: rt ? decodeURIComponent(rt[1]) : '', cancelled: !!(err && /cancel|closed|did not approve/i.test(err.message || '')), redirect: ard });
+      });
     }
     if (d.type === 'sr-google' && d.clientId && /^[\w.-]+$/.test(d.clientId) && /^[0-9a-f]{64}$/.test(d.nonce || '')){
       var redirect = chrome.identity.getRedirectURL();

@@ -448,8 +448,8 @@ async function mountGoogle(){
   var box = document.getElementById('gis'); if (!box) return;
   var inExt = EMBED && window.parent !== window;
   var h = CFG.GOOGLE_CLIENT_ID ? '<div class="sso-g"><button type="button" class="sso" data-act="' + (inExt ? 'goext' : 'goauth') + '">' + SSO_G + '<span>Continue with Google</span></button><div class="sso-over" id="gisOver"></div></div>' : '';
-  var showApple = !inExt && CFG.APPLE_SIGNIN === true && lsGet('sr_apple', true) !== false;   // APPLE_SIGNIN in config.js: turn on only once Apple sign-in is fully set up in Supabase   // shown at once with Google, then hidden only if the server says Apple is off
-  h += '<button type="button" class="sso apple" data-act="appleauth" id="ssoApple"' + (showApple ? '' : ' hidden') + '>' + SSO_A + '<span>Continue with Apple</span></button>';
+  var showApple = (!inExt || window.EXT_APPLE) && CFG.APPLE_SIGNIN === true && lsGet('sr_apple', true) !== false;   // APPLE_SIGNIN in config.js: turn on only once Apple sign-in is fully set up in Supabase   // shown at once with Google, then hidden only if the server says Apple is off
+  h += '<button type="button" class="sso apple" data-act="' + (inExt ? 'appleext' : 'appleauth') + '" id="ssoApple"' + (showApple ? '' : ' hidden') + '>' + SSO_A + '<span>Continue with Apple</span></button>';
   box.innerHTML = h;
   if (!inExt && CFG.APPLE_SIGNIN === true) appleOn().then(function(on){ var b = document.getElementById('ssoApple'); if (b) b.hidden = !on; });
   if (inExt || !CFG.GOOGLE_CLIENT_ID) return;   // inside the extension, Google's own button cannot run, so the extension opens the Google window itself
@@ -692,6 +692,7 @@ stage.addEventListener('click', async function(e){
     window.__gRaw = gr; el.disabled = true; var ge = document.getElementById('auerr'); if (ge) ge.textContent = '';
     window.parent.postMessage({ type:'sr-google', clientId:CFG.GOOGLE_CLIENT_ID, nonce:await sha256hex(gr) }, '*'); return;
   }
+  if (act==='appleext'){ el.disabled = true; var ae = document.getElementById('auerr'); if (ae) ae.textContent = ''; window.parent.postMessage({ type:'sr-apple' }, '*'); return; }
   if (act==='appleauth'){ SR.sb.auth.signInWithOAuth({ provider:'apple', options:{ redirectTo: location.href.split('#')[0] } }); return; }
   if (act==='goauth'){ SR.sb.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: location.href.split('#')[0] } }); return; }
   if (act==='copypearls'){ try { await navigator.clipboard.writeText(pearlsText()); el.textContent = 'Copied'; } catch(x){ el.textContent = 'Copy blocked'; } return; }
@@ -756,6 +757,14 @@ function fromExt(o){ return /^chrome-extension:\/\/[a-p]{32}$/.test(o); }
 window.addEventListener('message', async function(e){
   if (!EMBED || !fromExt(e.origin)) return;
   var d = e.data || {};
+  if (d.type==='sr-ext'){ window.EXT_APPLE = !!d.apple; var sa = document.getElementById('ssoApple'); if (sa && CFG.APPLE_SIGNIN === true) sa.hidden = !window.EXT_APPLE; return; }
+  if (d.type==='sr-apple-token'){
+    var ab = stage.querySelector('[data-act="appleext"]'), aer = document.getElementById('auerr'); if (ab) ab.disabled = false;
+    if (!d.at || !d.rt){ if (aer) aer.textContent = d.cancelled ? '' : 'Apple sign in did not go through. Sign in with email for now.'; return; }
+    var ar2 = await SR.sb.auth.setSession({ access_token:String(d.at), refresh_token:String(d.rt) });
+    if (ar2.error && aer) aer.textContent = 'Apple sign in did not go through. Sign in with email for now.';
+    return;
+  }
   if (d.type==='sr-google-token'){
     var gb = stage.querySelector('[data-act="goext"]'), ger = document.getElementById('auerr'); if (gb) gb.disabled = false;
     if (!d.token){ if (ger) ger.textContent = d.cancelled ? '' : 'Google sign in did not go through. Sign in with email for now.' + (d.redirect ? ' Setup: authorize ' + d.redirect + ' as a redirect URI for the Google sign-in client.' : ''); return; }

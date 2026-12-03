@@ -1095,3 +1095,4 @@ html.nbon .helpfab{display:none}
 #spform .spbad{border-color:#c0392b!important;box-shadow:0 0 0 2px rgba(192,57,43,.18)!important;background:#fdf3f2}#spform .spweek.spbad{border:1.5px solid #c0392b;border-radius:12px;padding:6px;background:#fdf3f2}#sperr{color:#c0392b}
 input[type=date]{cursor:pointer}
 .sptbl tr.k-examday td{background:#1f3a64;color:#fff;font-weight:700;border-bottom:0}.sptbl tr.k-examday td:first-child{border-radius:10px 0 0 10px}.sptbl tr.k-examday td:last-child{border-radius:0 10px 10px 0}
+.seg button{transition:background-color .15s ease,color .15s ease}
