@@ -59,3 +59,32 @@ begin
   from public.sr_exams e order by e.updated_at desc;
 end $$;
 grant execute on function public.sr_admin_exams() to authenticated;
+
+-- usage totals worked out in the database (the usage log is tens of thousands of rows a month)
+create or replace function public.sr_admin_summary(days int default 30)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare since timestamptz := now() - make_interval(days => days); tz text := 'America/Winnipeg'; today date := (now() at time zone tz)::date; out jsonb;
+begin
+  if not public.sr_is_admin() then return null; end if;
+  select jsonb_build_object(
+    'users', coalesce((select jsonb_agg(u) from (
+      select user_id as id, sum(cost) filter (where ok) as cost, count(*) filter (where ok) as calls,
+        count(*) filter (where ok and feature = 'coach') as q, count(*) filter (where ok and feature = 'exam_read') as reads,
+        count(*) filter (where not ok) as fails, count(*) filter (where not ok and status = 429) as limits,
+        sum(cost) filter (where ok and (ts at time zone tz)::date = today) as today, max(ts) as last
+      from sr_events where ts >= since and user_id is not null group by user_id) u), '[]'::jsonb),
+    'days', coalesce((select jsonb_agg(d) from (
+      select (ts at time zone tz)::date as day, sum(cost) filter (where ok) as cost, count(distinct who) filter (where ok) as people, count(*) filter (where ok) as calls
+      from sr_events where ts >= since group by 1 order by 1) d), '[]'::jsonb),
+    'feats', coalesce((select jsonb_agg(f) from (
+      select feature, count(*) as n, sum(cost) as cost from sr_events where ts >= since and ok group by feature order by 2 desc) f), '[]'::jsonb),
+    'today', (select jsonb_build_object('cost', coalesce(sum(cost), 0), 'people', count(distinct who)) from sr_events where ok and ts >= now() - interval '2 days' and (ts at time zone tz)::date = today),
+    'week_active', (select count(distinct user_id) from sr_events where ts >= now() - interval '7 days' and user_id is not null),
+    'spend', (select coalesce(sum(cost), 0) from sr_events where ok and ts >= since),
+    'fails24', coalesce((select jsonb_agg(x) from (select ts, user_id, email, feature, status from sr_events where not ok and ts >= now() - interval '1 day' order by ts desc limit 40) x), '[]'::jsonb),
+    'fails24n', (select count(*) from sr_events where not ok and ts >= now() - interval '1 day')
+  ) into out;
+  return out;
+end $$;
+grant execute on function public.sr_admin_summary(int) to authenticated;
+create index if not exists sr_events_ts on public.sr_events (ts);
