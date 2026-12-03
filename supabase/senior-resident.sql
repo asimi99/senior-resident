@@ -12,7 +12,7 @@ create or replace function public.bump_usage(k text) returns int
 language plpgsql security definer set search_path = public as $$
 declare c int;
 begin
-  insert into public.usage(key, day, n) values (k, current_date, 1)
+  insert into public.usage(key, day, n) values (k, (now() at time zone 'America/Winnipeg')::date, 1)   -- days start at midnight Winnipeg time
   on conflict (key, day) do update set n = public.usage.n + 1
   returning n into c;
   return c;

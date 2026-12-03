@@ -63,7 +63,7 @@ function renderTop(){
   if (EMBED){
     topEl.innerHTML = '<a class="brand" href="#" data-go="coach">'+IC.logo+'<span>My Senior Resident</span></a><span class="spacer"></span>' + pillHTML()
       + '<nav class="nav" aria-label="Sections"><button type="button" class="ib'+(view==='review'?' on':'')+'" data-go="review" title="Your progress" aria-label="Your progress">'+IC.chart+'</button>'
-      + '<button type="button" class="ib" data-h="open" title="Help and feedback" aria-label="Help and feedback">'+HELP_IC+'</button>'
+      + '<button type="button" class="ib" data-h="open" title="Feedback" aria-label="Feedback">'+HELP_IC+'</button>'
       + '<button type="button" class="ib'+(view==='account'?' on':'')+(u?' av t-'+tierKey():'')+'" data-go="account" title="Account" aria-label="Account">'+(u?ini:IC.user)+'</button></nav>';
     return;
   }
@@ -233,19 +233,22 @@ function vacCTA(sm){
   return '<button type="button" class="'+b+'" data-act="upgrade">Bring them back</button>';
 }
 var MOON = '<svg class="moon" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+/* limits reset at midnight Winnipeg time, and on the first of the next month */
+function nextFirst(){ var t = new Date(new Date().toLocaleString('en-US', { timeZone:'America/Winnipeg' })); return new Date(t.getFullYear(), t.getMonth() + 1, 1).toLocaleDateString('en-CA', { month:'long', day:'numeric' }); }
+var MIDNIGHT = 'midnight Winnipeg time';
 function paywallHTML(){
   if (!SR.user) return '<div class="paywall vac">'+MOON+'<h2>Your senior resident went home</h2><p class="muted">That was your free try. Make a free account to get your own resident.</p>'
     + '<div class="row c">'+vacCTA()+'<button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></div>';
   var beta = CFG.BETA && !billingLive(), paid = !beta && (plan.name==='pro' || plan.name==='chief');
-  var head = vacMonth() ? '<h2>Your senior resident is off until the 1st</h2>' : '<h2>Your senior resident went home for the night</h2>';
+  var head = vacMonth() ? '<h2>Your senior resident is off until '+nextFirst()+'</h2>' : '<h2>Your senior resident went home for the night</h2>';
   var body;
   if (vacMonth()) body = beta ? 'That was this month\'s beta questions.' + (((plan.bonus||0) < (CFG.BETA_MAX_BONUS||35)) ? ' Send feedback on what works and what does not, and you get more this month and each day.' : ' Thanks for testing.') : 'Back on the 1st with a fresh month.';
-  else if (beta) body = 'Back at midnight.' + (((plan.bonus||0) < (CFG.BETA_MAX_BONUS||35)) ? ' Send feedback and they come back in early, with '+(CFG.BETA_PER_FEEDBACK||5)+' more a day.' : '');
-  else body = paid ? 'Back at midnight.' : 'Back at midnight. Resident keeps them on up to '+(CFG.PRO_DAILY||40)+' a day.';
+  else if (beta) body = 'Back at '+MIDNIGHT+'.' + (((plan.bonus||0) < (CFG.BETA_MAX_BONUS||35)) ? ' Send feedback and they come back in early, with '+(CFG.BETA_PER_FEEDBACK||5)+' more a day.' : '');
+  else body = paid ? 'Back at '+MIDNIGHT+'.' : 'Back at '+MIDNIGHT+'. Resident keeps them on up to '+(CFG.PRO_DAILY||40)+' a day.';
   return '<div class="paywall vac">'+MOON+head+'<p class="muted">'+body+'</p><div class="row c">'+vacCTA()+'<button type="button" class="btn ghost" data-act="retry">Try again</button></div></div>';
 }
 function attVacHTML(){
-  var when = !SR.user ? ' Sign up to page them.' : (vacMonth() ? ' Back on the 1st.' : ' Back at midnight.');
+  var when = !SR.user ? ' Sign up to page them.' : (vacMonth() ? ' Back on '+nextFirst()+'.' : ' Back at '+MIDNIGHT+'.');
   return '<div class="attvac"><p><b>Gone home.</b>'+when+'</p>'+vacCTA(true)+'</div>';
 }
 function attTag(){ return onVacation() ? '<span class="off">gone home</span>' : '<span>on call</span>'; }
