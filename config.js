@@ -9,6 +9,7 @@ window.SR_CONFIG = {
      To start charging: deploy supabase/functions, run supabase/senior-resident.sql, the live
      Payment Links below are only used once BILLING_LIVE is true. */
   BILLING_LIVE: false,
+  APPLE_SIGNIN: true,   // Sign in with Apple (Services ID com.myseniorresident.web, key MF94L2RLXN, secret renews before June 1 2027)
   BETA: true,           // free beta: site and app show beta copy, no prices. Set false when paid plans launch.
   BETA_DAILY: 5,        // beta questions a day before any feedback (the server's BETA_DAILY secret is what counts)
   BETA_PER_FEEDBACK: 5, // extra questions a day for each feedback note of 40+ characters
