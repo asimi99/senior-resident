@@ -19,7 +19,7 @@ function money(n){ return '$' + n; }
 /* ---------- top bar ---------- */
 function pillHTML(){
   if (SR.user && (plan.name==='pro' || plan.name==='chief')) return '';   // paid members see their tier in the account menu and account page, not the top bar
-  if (SR.ready && !SR.user && !EMBED) return guestOut() ? '<button type="button" class="pill out" data-acct="signup">Create free account</button>' : '<button type="button" class="pill beta" data-acct="signup">1 free try</button>';
+  if (SR.ready && !SR.user && !EMBED) return guestOut() ? '<button type="button" class="pill out" data-acct="signup">Create free account</button>' : '';
   if (!billingLive()) return EMBED ? '' : '<button type="button" class="pill beta" data-go="plan">'+(CFG.BETA?'Free beta':'Early access')+'</button>';
   if (plan.name==='pro' || plan.name==='chief') return '';
   var left = Math.max(0, plan.limit - plan.used);
@@ -237,7 +237,7 @@ var MOON = '<svg class="moon" viewBox="0 0 24 24" width="30" height="30" fill="n
 function nextFirst(){ var t = new Date(new Date().toLocaleString('en-US', { timeZone:'America/Winnipeg' })); return new Date(t.getFullYear(), t.getMonth() + 1, 1).toLocaleDateString('en-CA', { month:'long', day:'numeric' }); }
 var MIDNIGHT = 'midnight Winnipeg time';
 function paywallHTML(){
-  if (!SR.user) return '<div class="paywall vac">'+MOON+'<h2>Your senior resident went home</h2><p class="muted">That was your free try. Make a free account to get your own resident.</p>'
+  if (!SR.user) return '<div class="paywall vac">'+MOON+'<h2>Your senior resident went home</h2><p class="muted">Make a free account to keep going with your own resident.</p>'
     + '<div class="row c'+(SR.user?'':' eq2')+'">'+vacCTA()+'<button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></div>';
   var beta = CFG.BETA && !billingLive(), paid = !beta && (plan.name==='pro' || plan.name==='chief');
   var head = vacMonth() ? '<h2>Your senior resident is off until '+nextFirst()+'</h2>' : '<h2>Your senior resident went home for the night</h2>';

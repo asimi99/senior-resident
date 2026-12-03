@@ -44,14 +44,13 @@ function spChips(name, list, on){
   return '<div class="spchips">' + list.map(function(t){ return '<label class="spday"><input type="checkbox" data-' + name + '="' + esc(t) + '"' + (on.indexOf(t) >= 0 ? ' checked' : '') + '><span>' + esc(t) + '</span></label>'; }).join('') + '</div>';
 }
 function spStep1HTML(){
-  var o = SPW.o, exams = Object.keys(SP_EXAMS), isOtherEx = o.ex && exams.indexOf(o.ex) < 0;
+  var o = SPW.o;
   var subj = SP_EXAMS[o.ex] ? Object.keys(SP_EXAMS[o.ex]) : [], isOtherSub = o.subject && subj.indexOf(o.subject) < 0;
   var dn = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], tl = spTopics(o).map(function(t){ return t[0]; });
   var h = spStepsHTML(1) + '<section class="panel sp"><h2>Build your study plan</h2><form id="spform" class="spf">';
-  h += '<div class="sp2"><label>Which exam are you writing?<select id="spEx"><option value="">Choose one</option>' + exams.map(function(e){ return '<option' + (o.ex === e ? ' selected' : '') + '>' + esc(e) + '</option>'; }).join('') + '<option value="other"' + (isOtherEx ? ' selected' : '') + '>Other</option></select></label>';
+  h += '<div class="sp2"><label>Which exam are you writing?<input id="spEx" class="inp" value="' + esc(o.exRaw || o.ex || '') + '" placeholder="For example, IM shelf, Step 2 CK or MCCQE Part I"></label>';
   h += subj.length > 1 ? '<label>Which subject?<select id="spSub"><option value="">Choose one</option>' + subj.map(function(s){ return '<option' + (o.subject === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '<option value="other"' + (isOtherSub ? ' selected' : '') + '>Other</option></select></label>' : '<span></span>';
   h += '</div>';
-  h += '<label id="spExOtherL"' + (isOtherEx ? '' : ' hidden') + '>Name of the exam<input id="spExOther" class="inp" value="' + esc(isOtherEx ? o.ex : '') + '" placeholder="For example, the Royal College exam"></label>';
   h += '<label id="spSubOtherL"' + (isOtherSub ? '' : ' hidden') + '>Subject in your own words<input id="spSubOther" class="inp" value="' + esc(isOtherSub ? o.subject : '') + '"></label>';
   h += '<div class="sp2"><label>Question bank<input id="spBank" class="inp" value="' + esc(o.bank || '') + '"></label><span></span></div>';
   h += '<div class="sp2"><label>Study start date<input id="spStart" class="inp" type="date" value="' + esc(o.start || '') + '"></label><label>Exam date<input id="spExam" class="inp" type="date" value="' + esc(o.exam || '') + '"></label></div>';
@@ -70,14 +69,14 @@ function spStep1HTML(){
 }
 function spRead1(){
   function v(id){ var e = document.getElementById(id); return e ? e.value : ''; }
-  var exSel = v('spEx'), ex = exSel === 'other' ? v('spExOther').trim() : exSel;
+  var exRaw = v('spEx').trim(), ex = spMatchExam(exRaw) || exRaw, exSel = ex;
   var subs = SP_EXAMS[ex] ? Object.keys(SP_EXAMS[ex]) : [], subSel = v('spSub');
   var sub = subs.length === 1 ? subs[0] : (subSel === 'other' ? v('spSubOther').trim() : subSel);
   var week = [0,1,2,3,4,5,6].map(function(i){ var c = document.querySelector('[data-wd="' + i + '"]'); return !!(c && c.checked); });
   function chips(n){ return Array.prototype.slice.call(document.querySelectorAll('[data-' + n + ']:checked')).map(function(c){ return c.getAttribute('data-' + n); }); }
   var mode = (document.querySelector('input[name="spMode"]:checked') || {}).value || '';
   var f = v('spF'), r = v('spR');
-  return Object.assign({}, SPW.o, { ex:ex, exSel:exSel, subject:sub, subSel:subSel, bank:v('spBank').trim(), start:v('spStart') || spIso(new Date()), exam:v('spExam'), forms:f === '' ? null : Math.max(0, +f), review:r === '' ? null : Math.max(0, +r), week:week, strong:chips('st'), weak:chips('wk'), swNote:v('spSW').trim(), mode:mode, modeNote:v('spModeOther').trim() });
+  return Object.assign({}, SPW.o, { ex:ex, exRaw:exRaw, exSel:exSel, subject:sub, subSel:subSel, bank:v('spBank').trim(), start:v('spStart') || spIso(new Date()), exam:v('spExam'), forms:f === '' ? null : Math.max(0, +f), review:r === '' ? null : Math.max(0, +r), week:week, strong:chips('st'), weak:chips('wk'), swNote:v('spSW').trim(), mode:mode, modeNote:v('spModeOther').trim() });
 }
 
 /* ---------- step 2: recommendations ---------- */
@@ -293,11 +292,11 @@ document.addEventListener('change', function(e){
   var id = e.target && e.target.id;
   if (!SPW || SPW.step !== 1) return;
   if (id === 'spEx' || id === 'spSub'){
-    var d = spRead1();
-    if (id === 'spEx'){ d.subject = ''; d.subSel = ''; d.strong = []; d.weak = []; var subs = SP_EXAMS[d.ex] ? Object.keys(SP_EXAMS[d.ex]) : []; if (subs.length === 1) d.subject = subs[0]; }
+    var prevEx = SPW.o.ex, d = spRead1();
+    if (id === 'spEx' && d.ex === prevEx && !(SP_EXAMS[d.ex] && spMatchSub(d.ex, d.exRaw) && spMatchSub(d.ex, d.exRaw) !== d.subject)){ SPW.o = d; return; }
+    if (id === 'spEx'){ d.subject = spMatchSub(d.ex, d.exRaw); d.subSel = d.subject; d.strong = []; d.weak = []; var subs = SP_EXAMS[d.ex] ? Object.keys(SP_EXAMS[d.ex]) : []; if (subs.length === 1) d.subject = subs[0]; }
     else { d.strong = []; d.weak = []; }
     SPW.o = d; SPW.recs = null; renderStage();
-    if (d.exSel === 'other'){ var x = document.getElementById('spEx'); if (x) x.value = 'other'; document.getElementById('spExOtherL').hidden = false; }
     if (d.subSel === 'other'){ var y = document.getElementById('spSub'); if (y) y.value = 'other'; document.getElementById('spSubOtherL').hidden = false; }
   }
   if (e.target.name === 'spMode'){ var l = document.getElementById('spModeOtherL'); if (l) l.hidden = e.target.value !== 'other'; }
@@ -309,8 +308,7 @@ document.addEventListener('submit', function(e){
   [].forEach.call(e.target.querySelectorAll('.spbad'), function(x){ x.classList.remove('spbad'); });
   var bad = [], msg = [];
   function mark(id, m){ var x = document.getElementById(id); if (x){ (x.closest('.spweek') || x).classList.add('spbad'); bad.push(x); } msg.push(m); }
-  var exSel = (document.getElementById('spEx') || {}).value;
-  if (!o.ex) mark(exSel === 'other' ? 'spExOther' : 'spEx', 'the exam');
+  if (!o.ex) mark('spEx', 'the exam');
   if (o.ex && SP_EXAMS[o.ex] && !o.subject) mark(((document.getElementById('spSub') || {}).value === 'other') ? 'spSubOther' : 'spSub', 'the subject');
   if (!o.exam) mark('spExam', 'your exam date');
   else if (o.start && o.exam <= o.start){ mark('spExam', 'an exam date after the start date'); document.getElementById('spStart').classList.add('spbad'); }
@@ -348,3 +346,20 @@ document.addEventListener('input', function(e){ var t = e.target; if (!t || !t.c
 document.addEventListener('change', function(e){ var t = e.target; if (!t || !t.closest || !t.closest('#spform')) return; t.classList.remove('spbad'); var w = t.closest('.spweek'); if (w) w.classList.remove('spbad'); });
 /* a click anywhere in a date box opens the calendar, not just on the icon */
 document.addEventListener('click', function(e){ var t = e.target; if (t && t.tagName === 'INPUT' && t.type === 'date' && typeof t.showPicker === 'function'){ try { t.showPicker(); } catch(z){} } });
+
+/* the exam is typed in the student's own words; known exams are recognized so the topic weights still apply */
+function spMatchExam(t){
+  var x = String(t || '').toLowerCase(); if (!x) return '';
+  if (/mccqe|\bmcc\b|lmcc|qe ?1|qe ?i\b/.test(x)) return 'MCCQE Part I';
+  if (/step ?2|\bck\b/.test(x)) return 'USMLE Step 2 CK';
+  if (/step ?1/.test(x)) return 'USMLE Step 1';
+  if (/shelf|nbme|clerkship|\b(im|ob|obgyn|ob\/gyn|peds|psych|fm|surg)\b|internal|surgery|pediatric|paediatric|obstet|gyn|psychiatr|family/.test(x)) return 'NBME shelf';
+  return '';
+}
+function spMatchSub(ex, t){
+  if (ex !== 'NBME shelf') return '';
+  var x = String(t || '').toLowerCase();
+  var map = [['Internal Medicine', /\bim\b|internal|medicine/], ['Surgery', /surg/], ['Pediatrics', /peds|pediatric|paediatric/], ['Obstetrics and Gynecology', /\bob|gyn|obstet/], ['Psychiatry', /psych/], ['Family Medicine', /\bfm\b|family/]];
+  for (var i = 0; i < map.length; i++) if (map[i][1].test(x)) return map[i][0];
+  return '';
+}
