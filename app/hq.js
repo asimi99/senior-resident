@@ -133,6 +133,7 @@ function render(){
   var dk = []; for (var j = 29; j >= 0; j--) dk.push(fDay.format(new Date(Date.now() - j * 86400000)));
   var mx = Math.max.apply(null, [1].concat(dk.map(function(k){ return +(byDay[k] || {}).people || 0; })));
   var fk = Object.keys(feats).sort(function(a, b){ return feats[b].n - feats[a].n; }), fm = Math.max.apply(null, [1].concat(fk.map(function(k){ return feats[k].n; })));
+  P.cost += costPeopleHTML(rows);
   P.cost += '<div class="two"><section id="spend"><h2>People per day <small>last 30 days, hover for numbers</small></h2><div class="bars">' + dk.map(function(k){ var d = byDay[k] || { cost:0, people:0, calls:0 }; return '<i style="height:' + Math.max(1, (+d.people || 0) / mx * 100) + '%" data-t="' + k + ': ' + (d.people || 0) + ' people, ' + (d.calls || 0) + ' AI replies"></i>'; }).join('') + '</div><div class="axis"><span>' + dk[0] + '</span><span>today</span></div></section>'
     + '<section><h2>What people use <small>30 days, by number of AI replies</small></h2>' + (fk.length ? fk.map(function(k){ return '<div class="hbar"><span>' + esc(FEAT[k] || k) + '</span><i style="width:' + Math.max(2, feats[k].n / fm * 100) + '%"></i><em>' + feats[k].n + '</em></div>'; }).join('') : '<p class="muted">No usage yet.</p>') + '</section></div>';
 
@@ -349,4 +350,16 @@ function extHTML(){
     var u = x.uid ? (D.users.filter(function(z){ return z.id === x.uid; })[0] || {}) : null, nm = u ? (u.name || u.email || 'A student') : 'Visitor without an account';
     return '<tr class="go" ' + (x.uid ? 'data-uid="' + esc(x.uid) + '"' : 'data-who="' + esc(x.who) + '"') + '><td>' + liveDot({ last:x.last }) + '<b>' + esc(nm) + '</b>' + (u && u.email ? '<br><span class="muted sm">' + esc(u.email) + '</span>' : '') + '</td><td>' + x.q + '</td><td>' + x.rep + '</td><td>' + (x.lim || '') + '</td><td>' + (x.err ? '<span class="tag r">' + x.err + '</span>' : '') + '</td><td>' + ago(x.first) + '</td><td>' + ago(x.last) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Nobody has used the extension yet.</p>') + '</section>';
   return h;
+}
+
+/* who costs the most: every account plus visitors without one, last 30 days, highest first. Click a row for details. */
+function costPeopleHTML(rows){
+  var L = rows.filter(function(a){ return !ADMIN_IDS[a.id] && (a.cost || a.calls); }).map(function(a){ return { uid:a.id, name:a.name || a.email || 'A student', email:a.email || '', q:a.q || 0, rep:a.calls || 0, cost:a.cost || 0, last:a.last }; });
+  anonList().forEach(function(x){ var c = (D.anon || []).filter(function(e){ return e.who === x.who; }).reduce(function(t, e){ return t + (+e.cost || 0); }, 0); if (c) L.push({ who:x.who, name:'Visitor without an account', email:'', q:x.q, rep:x.calls, cost:c, last:x.last }); });
+  L.sort(function(a, b){ return b.cost - a.cost; });
+  var tot = L.reduce(function(t, x){ return t + x.cost; }, 0);
+  return '<section><h2>Cost per person <small>last 30 days, highest first, click a row for details</small></h2>' + (L.length ? '<table><thead><tr><th>Person</th><th>Questions</th><th>AI replies</th><th>Cost</th><th>Share</th><th>Last active</th><th></th></tr></thead><tbody>' + L.map(function(x){
+    var pct = tot ? Math.round(x.cost / tot * 100) : 0;
+    return '<tr class="go" ' + (x.uid ? 'data-uid="' + esc(x.uid) + '"' : 'data-who="' + esc(x.who) + '"') + '><td>' + liveDot({ last:x.last }) + '<b>' + esc(x.name) + '</b>' + (x.email ? '<br><span class="muted sm">' + esc(x.email) + '</span>' : '') + '</td><td>' + x.q + '</td><td>' + x.rep + '</td><td><b>CA$' + (x.cost * FX).toFixed(2) + '</b></td><td><div class="share"><i style="width:' + pct + '%"></i></div><span class="muted sm">' + pct + '%</span></td><td>' + ago(x.last) + '</td><td>'
+      + (x.email ? '<a class="hb sm" href="mailto:' + esc(x.email) + '?subject=' + encodeURIComponent('Your senior resident') + '&body=' + encodeURIComponent('Hey ' + String(x.name).split(' ')[0] + ',\n\nI saw you have been using My Senior Resident a lot, thank you! Would you be up for telling me what is working and what is not? As a thank you, ') + '">Email</a>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No usage yet.</p>') + '</section>';
 }
