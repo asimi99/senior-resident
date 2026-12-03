@@ -764,7 +764,7 @@ function coachFromExam(e, q){
     var tag = e.id + ':' + q.n, ix = cases.findIndex(function(x){ return x.exq === tag; });
     if (ix < 0){
       var opt = q.ans ? q.opts.filter(function(o){ return o.k === q.ans; })[0] : null;
-      var nc = newCase({ src:e.title, num:String(q.n), title:'Question ' + q.n, exq:tag, key:opt ? q.ans + '. ' + opt.t : '', text:q.stem + '\n\nAnswer choices:\n' + q.opts.map(function(o){ return o.k + '. ' + o.t; }).join('\n') });
+      var nc = newCase({ src:e.title, num:String(q.n), title:'Question ' + q.n, exq:tag, struck:exCrossed(e, q), key:opt ? q.ans + '. ' + opt.t : '', text:q.stem + '\n\nAnswer choices:\n' + q.opts.map(function(o){ return o.k + '. ' + o.t; }).join('\n') });
       cases.push(nc); ix = cases.length - 1; cur = ix; EX.drawer = nc.id; EX.dscroll = 1; renderStage(); gen(nc); return;
     }
     cur = ix; EX.drawer = cases[ix].id; EX.dscroll = 1; renderStage(); return;
@@ -863,7 +863,7 @@ function nbOpts(e, q, o){
       if (isDead && k !== q.ans && k !== o.picked && k !== o.first) cls.push('wrong');
     } else if (o.first === k) tag += '<span class="tag prev">First answer</span>';
     if (o.live && k === o.picked) cls.push('sel');
-    h += '<li class="' + cls.join(' ') + '"' + (o.live && !isDead && k !== o.first ? ' data-ex="pick" data-k="' + k + '"' : '') + '><input type="radio" tabindex="-1" name="nbopt"' + (k === o.picked ? ' checked' : '') + (o.live ? '' : ' disabled') + '><span class="L">' + k + ')</span><span class="T">' + esc(x.t).replace(/ \| /g, '<i class="osep"></i>') + '</span>' + tag + (o.live && !isDead && k !== o.first ? '<button type="button" class="x" title="Cross out (or right-click)" data-ex="strike" data-k="' + k + '">&#10005;</button>' : '') + '</li>';
+    h += '<li class="' + cls.join(' ') + '"' + (o.live && !isDead && k !== o.first ? ' data-ex="pick" data-k="' + k + '"' : (o.xo && !isDead ? ' data-xok="' + k + '"' : '')) + '><input type="radio" tabindex="-1" name="nbopt"' + (k === o.picked ? ' checked' : '') + (o.live ? '' : ' disabled') + '><span class="L">' + k + ')</span><span class="T">' + esc(x.t).replace(/ \| /g, '<i class="osep"></i>') + '</span>' + tag + ((o.live || (o.xo && k !== q.ans)) && !isDead && k !== o.first ? '<button type="button" class="x" title="Cross out (or right-click)" data-ex="strike" data-k="' + k + '">&#10005;</button>' : '') + '</li>';
   });
   return h + '</ul>';
 }
@@ -912,7 +912,7 @@ function nbHTML(e, rv){
       var dch = typeof exDrawerCase === 'function' ? exDrawerCase() : null; if (dch) pane = exDrawerHTML(dch);
     } else {
       var shownPick = sec && sec.pick ? sec.pick : p0;
-      body += nbOpts(e, q, { picked:shownPick, reveal:true, cross:(a.cross || {})[q.n], dead:[], first:sec && sec.pick ? p0 : '', live:false });
+      body += nbOpts(e, q, { picked:shownPick, reveal:true, cross:(a.cross || {})[q.n], dead:[], first:sec && sec.pick ? p0 : '', live:false, xo:miss });
       var v2 = !q.ans ? nbVerdict('note', 'No key.', 'This PDF has no answer for this question.')
         : !miss ? nbVerdict('ok', 'Correct.', 'You picked ' + esc(p0) + '.')
         : sec ? (sec.skip ? nbVerdict('bad', 'Answer shown.', 'It is ' + esc(q.ans) + '.') : sec.coach ? nbVerdict('ok', 'Worked out with your senior resident.', 'The answer is ' + esc(q.ans) + '.') : sec.ok ? nbVerdict('two', 'Got it on the second try.', 'Now say which clue you read past the first time.') : nbVerdict('bad', 'Missed twice.', 'The answer is ' + esc(q.ans) + '. This one needs your senior.'))
@@ -991,8 +991,9 @@ stage.addEventListener('change', function(ev){ if (ev.target.id === 'exFile'){ i
 stage.addEventListener('drop', function(ev){ if (ev.target.closest('#exDrop')){ ev.preventDefault(); if (ev.dataTransfer.files.length && proGate()) exQueue(ev.dataTransfer.files); } else if (ev.target.closest('#exAnsDrop')){ ev.preventDefault(); var e1 = exGet(), f1 = ev.dataTransfer.files[0]; if (e1 && f1 && proGate()) answersFromPdf(e1, f1); } });
 ['dragover','dragenter'].forEach(function(n){ stage.addEventListener(n, function(ev){ var d = ev.target.closest('#exDrop, #exAnsDrop'); if (d){ ev.preventDefault(); d.classList.add('over'); } }); });
 stage.addEventListener('contextmenu', function(ev){
+  if (view === 'exam' && !EX.run && EX.screen === 'review'){ var ro = ev.target.closest('[data-ex="pick"], [data-xok]'); if (!ro) return; ev.preventDefault(); var re = exGet(), rq = re && re.qs[EX.rev], ra = re && re.attempts[0]; if (!rq || !ra) return; var rk = ro.dataset.k || ro.dataset.xok; ra.cross = ra.cross || {}; var rc = ra.cross[rq.n] = ra.cross[rq.n] || {}; rc[rk] = !rc[rk]; saveExams(); var rkp = nbKeep(); exCrossSync(re, rq, rc); renderStage(); nbRestore(rkp); return; }
   var o = ev.target.closest('[data-ex="pick"]'); if (!o || view !== 'exam' || !EX.run) return;
-  ev.preventDefault(); var kp = nbKeep(), e = exGet(), q = e.qs[EX.run.i], c = EX.run.cross[q.n] = EX.run.cross[q.n] || {}; c[o.dataset.k] = !c[o.dataset.k]; renderStage(); nbRestore(kp);
+  ev.preventDefault(); var kp = nbKeep(), e = exGet(), q = e.qs[EX.run.i], c = EX.run.cross[q.n] = EX.run.cross[q.n] || {}; c[o.dataset.k] = !c[o.dataset.k]; exCrossSync(e, q, c); renderStage(); nbRestore(kp);
 });
 function nbKeep(){ var qn = document.getElementById('nbQ'), lw = document.querySelector('.nb-labs .nb-labwrap'); return { i:EX.run ? EX.run.i : EX.rev, t:qn ? qn.scrollTop : 0, s:EX.screen, lab:lw ? lw.scrollTop : 0 }; }
 function nbRestore(k){ var lw = document.querySelector('.nb-labs .nb-labwrap'); if (lw && k.lab) lw.scrollTop = k.lab; var qn = document.getElementById('nbQ'); if (qn && k.s === EX.screen && k.i === (EX.run ? EX.run.i : EX.rev)) qn.scrollTop = k.t; }
@@ -1018,9 +1019,10 @@ stage.addEventListener('click', function(ev){
   else if (act === 'tmode' && r && r.mode !== 'inc'){ var md2 = el.dataset.m === 'tutor' ? 'tutor' : 'timed'; if (md2 !== r.mode){ r.mode = md2; EX.mode = md2; r.limit = md2 === 'timed' ? e.qs.length * 90 + (r.extra || 0) * 60 : 0; r.asked = false; exSnap(); } EX.gear = false; }
   else if (act === 'toresults'){ EX.screen = 'results'; EX.rev = -1; }
   else if ((act === 'revnext' || act === 'revprev') && e){ EX.rev = Math.max(0, Math.min(e.qs.length - 1, EX.rev + (act === 'revnext' ? 1 : -1))); EX.pick2 = ''; }
-  else if (!r && e && e.attempts[0] && (act === 'pick' || act === 'sccheck' || act === 'scskip' || act === 'scnext' || act === 'sccoach')){
+  else if (!r && e && e.attempts[0] && (act === 'pick' || act === 'sccheck' || act === 'scskip' || act === 'scnext' || act === 'sccoach' || act === 'strike')){
     var a0 = e.attempts[0], qv = e.qs[EX.rev]; a0.second = a0.second || {};
     if (act === 'sccoach'){ if (qv) coachFromExam(e, qv); return; }
+    if (act === 'strike' && qv){ a0.cross = a0.cross || {}; var cr = a0.cross[qv.n] = a0.cross[qv.n] || {}; cr[el.dataset.k] = !cr[el.dataset.k]; saveExams(); exCrossSync(e, qv, cr); }
     if (act === 'scnext'){ var ni = exNextRetry(e, a0, EX.rev); EX.pick2 = ''; if (ni >= 0){ EX.rev = ni; EX.screen = 'review'; if (!onVacation() && !e.inc){ coachFromExam(e, e.qs[ni]); return; } } }
     else if (qv && act === 'pick'){ EX.pick2 = EX.pick2 === el.dataset.k ? '' : el.dataset.k; }
     else if (qv && act === 'sccheck' && EX.pick2){ a0.second[qv.n] = { pick:EX.pick2, ok:EX.pick2 === qv.ans }; EX.pick2 = ''; saveExams(); }
@@ -1042,7 +1044,7 @@ stage.addEventListener('click', function(ev){
       else if (r.sc && q.ans && pk && pk !== q.ans && !r.first[q.n]){ r.first[q.n] = pk; delete r.answers[q.n]; }
       else { if (r.first[q.n]) r.second[q.n] = { pick:pk, ok:pk === q.ans }; r.shown[q.n] = true; }
     }
-    else if (act === 'strike'){ var cz = r.cross[q.n] = r.cross[q.n] || {}; cz[el.dataset.k] = !cz[el.dataset.k]; }
+    else if (act === 'strike'){ var cz = r.cross[q.n] = r.cross[q.n] || {}; cz[el.dataset.k] = !cz[el.dataset.k]; exCrossSync(e, q, cz); }
     else if (act === 'revmodal'){ nbReviewModal(); return; }
     else if (act === 'endask'){ nbEndAsk(); return; }
     else if (act === 'pause'){ exPause(); return; }
@@ -1129,3 +1131,11 @@ function exDrawerHTML(c){
 document.addEventListener('click', function(ev){ var b = ev.target.closest && ev.target.closest('[data-exd]'); if (!b) return; EX.drawer = null; renderStage(); });
 
 function exToast(t){ var d = document.getElementById('exToast'); if (!d){ d = document.createElement('div'); d.id = 'exToast'; d.className = 'extoast'; document.body.appendChild(d); } d.textContent = t; d.hidden = false; clearTimeout(exToast.t); exToast.t = setTimeout(function(){ d.hidden = true; }, 5000); }
+
+/* cross-outs on an exam question feed the coach on that question: it offers to narrow its steps */
+function exCrossed(e, q){ var a = EX.run || e.attempts[0] || {}, cr = (a.cross || {})[q.n] || {}; return q.opts.filter(function(o){ return cr[o.k]; }).map(function(o){ return o.k + '. ' + o.t; }); }
+function exCrossSync(e, q, cr){
+  var c = cases.filter(function(x){ return x.exq === e.id + ':' + q.n; })[0]; if (!c) return;
+  var ns = q.opts.filter(function(o){ return cr[o.k]; }).map(function(o){ return o.k + '. ' + o.t; }), sig = ns.join('|');
+  c.live = ns; c.pending = (sig === (c.struck || []).join('|') || sig === c.skipped) ? null : ns;
+}
