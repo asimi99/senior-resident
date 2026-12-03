@@ -34,6 +34,9 @@ tr.flag td{background:#fff7e6}.tag{display:inline-block;font-size:11px;font-weig
 .msg{max-width:520px;margin:80px auto;text-align:center;color:var(--muted)}.msg a{color:var(--b2)}
 .fb{border-bottom:1px solid #edf1f6;padding:8px 0}.fb b{font-weight:600}.fb p{margin:2px 0 0;white-space:pre-wrap}
 .muted{color:var(--muted)}
+.hqtabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:-4px 0 2px;overflow-x:auto}
+.hqtabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:10px 14px;font-weight:600;color:var(--muted);white-space:nowrap}
+.hqtabs button.on{color:var(--brand);border-bottom-color:var(--b2)}.hqtabs .tag{margin-left:4px}
 @media(max-width:600px){header{padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));flex-wrap:wrap;gap:8px}header h1{font-size:16px}
 main{padding:12px 10px 40px;gap:12px}section{padding:12px 12px;border-radius:12px}.kpi{padding:10px 12px}.kpi b{font-size:20px}
 .hbar{grid-template-columns:90px 1fr 60px;gap:6px}.heat{min-width:560px}table{font-size:12px}th,td{padding:6px 6px}}
@@ -70,6 +73,6 @@ a.kpi.go{text-decoration:none;color:inherit;display:block;transition:border-colo
 <main id="main"><p class="msg">Loading</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="../config.js?v=27"></script>
-<script src="hq.js?v=14"></script>
+<script src="hq.js?v=15"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /* launch: new-user counts start here. Accounts made before stay listed. */
-var ADMIN_IDS = {};
+var ADMIN_IDS = {}, TAB = 'home', TODO_HTML = '', SITE_HTML = '', FX = 1.37;
 var LAUNCH = new Date('2026-12-03T17:25:00Z');   // went live 11:25 a.m. Winnipeg
 /* Admin HQ. One live page: accounts, new sign-ups, usage, feedback, exams, versions, to-do lists.
    Reads through row level security, so only emails in sr_admins see anything. Updates are pushed live, with a 30 second refresh as a backup. */
@@ -108,10 +108,10 @@ function render(){
   h += '<div class="two"><section><h2>Live feed <small>newest first</small></h2><div class="feed">' + (feed.length ? feed.map(function(f){ return '<div class="fi' + (lastSeen && f.ts > lastSeen ? ' new' : '') + '"><span class="tag t-' + f.t + '">' + tl[f.t] + '</span><span class="ft">' + f.h + '</span><span class="muted sm">' + ago(f.ts) + '</span></div>'; }).join('') : '<p class="muted">Nothing yet.</p>') + '</div></section>';
 
   /* to-dos */
-  h += '<section><h2>To-do <small>edits save instantly</small></h2>' + (D.todo ? todoHTML() : '<p class="muted">To-do lists are not set up yet. ' + esc(D.todoErr || '') + '</p>') + '</section></div>';
+  h += '<section id="freetries"><h2>Free tries without an account <small>since launch, one row per device, no personal info</small></h2>' + anonHTML() + '</section>' + '</div>';
 
   /* free tries */
-  h += '<section id="freetries"><h2>Free tries without an account <small>since launch, one row per device, no personal info</small></h2>' + anonHTML() + '</section>';
+  TODO_HTML = '<section><h2>To-do <small>edits save instantly</small></h2>' + (D.todo ? todoHTML() : '<p class="muted">To-do lists are not set up yet. ' + esc(D.todoErr || '') + '</p>') + '</section>';
 
   /* new users */
   h += '<div class="two"><section id="signups"><h2>New sign-ups <small>last 7 days</small></h2>' + (new7.length ? '<table><tbody>' + new7.map(function(u){ var a = acc[u.id]; return '<tr><td><b>' + esc(u.name || '') + '</b><br><span class="muted sm">' + esc(u.email) + '</span></td><td>' + esc(u.provider || '') + '</td><td>' + when(u.created_at) + '</td><td class="n">' + (a.calls ? a.calls + ' calls · ' + a.exams + ' exams' : '<span class="muted">not used yet</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No new sign-ups this week.</p>') + '</section>';
@@ -157,12 +157,12 @@ function render(){
 
   /* versions */
   var V = VER || { files:{}, fixes:[], commits:[] };
-  h += '<div class="two"><section><h2>Versions live now</h2><div class="vers">' + (V.ext ? '<div><b>' + esc(V.ext) + '</b><span>Chrome extension</span></div>' : '') + Object.keys(V.files).map(function(k){ return '<div><b>v' + esc(V.files[k]) + '</b><span>' + esc(k) + '</span></div>'; }).join('') + '</div>'
+  SITE_HTML = '<div class="two"><section><h2>Versions live now</h2><div class="vers">' + (V.ext ? '<div><b>' + esc(V.ext) + '</b><span>Chrome extension</span></div>' : '') + Object.keys(V.files).map(function(k){ return '<div><b>v' + esc(V.files[k]) + '</b><span>' + esc(k) + '</span></div>'; }).join('') + '</div>'
     + (V.commits.length ? '<h3>Latest changes</h3>' + V.commits.map(function(c){ return '<div class="fi"><span class="muted sm mono">' + c.sha + '</span><span class="ft">' + esc(c.msg) + '</span><span class="muted sm">' + ago(c.ts) + '</span></div>'; }).join('') : '') + '</section>'
     + '<section><h2>Fix log <small>' + V.fixes.length + ' bugs fixed so far</small></h2>' + V.fixes.slice().reverse().slice(0, 14).map(function(f){ return '<div class="fi"><span class="tag">' + esc(f.area.replace('Exam Builder', 'Exam')) + '</span><span class="ft"><b>' + esc(f.what) + '.</b> ' + esc(f.fix) + '</span><span class="muted sm">' + esc(f.date.slice(5)) + '</span></div>'; }).join('') + '</section></div>';
 
   var qf = document.activeElement && document.activeElement.id === 'q', tf = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.td;
-  main.innerHTML = h;
+  main.innerHTML = tabsHTML() + (TAB === 'todo' ? TODO_HTML : TAB === 'site' ? SITE_HTML : h);
   if (qf){ var q = document.getElementById('q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   document.getElementById('stamp').textContent = (LIVE === 'live' ? '● Live' : LIVE === 'poll' ? '● Refreshing every 30 s' : '○ Connecting') + ' · updated ' + fTime.format(D.at);
   document.getElementById('stamp').className = 'stamp ' + LIVE;
@@ -256,5 +256,14 @@ function launchCostKPI(){
   var ev = (D.launchEv || []).filter(function(e){ return !e.user_id || (e.user_id !== D.me.id && !ADMIN_IDS[e.user_id] && live[e.user_id]); });
   var tot = ev.reduce(function(a, e){ return a + (+e.cost || 0); }, 0), people = {};
   ev.forEach(function(e){ people[e.user_id || e.who] = 1; });
-  return kpi('$' + tot.toFixed(2), 'Cost since launch (USD)', ev.length + ' calls from ' + Object.keys(people).length + ' people, you left out', '', 'https://platform.claude.com/cost');
+  return kpi('CA$' + (tot * FX).toFixed(2), 'Cost since launch', ev.length + ' calls from ' + Object.keys(people).length + ' people, you left out', '', 'https://platform.claude.com/cost');
 }
+
+/* tabs across the top of HQ */
+function tabsHTML(){
+  var open = (D.todo || []).filter(function(t){ return tst(t) !== 'done'; }).length;
+  return '<nav class="hqtabs">' + [['home','Overview'],['todo','To-do' + (open ? ' <span class="tag">' + open + '</span>' : '')],['site','Versions and fixes']].map(function(t){ return '<button type="button" data-hqtab="' + t[0] + '" class="' + (TAB === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</nav>';
+}
+document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-hqtab]'); if (!b) return; TAB = b.dataset.hqtab; render(); window.scrollTo(0, 0); });
+/* US dollars to Canadian: live rate, 1.37 if the rate service is down */
+fetch('https://open.er-api.com/v6/latest/USD').then(function(r){ return r.json(); }).then(function(j){ var r = j && j.rates && +j.rates.CAD; if (r > 1 && r < 2){ FX = r; if (D) render(); } }).catch(function(){});
