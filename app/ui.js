@@ -512,16 +512,25 @@ async function buy(period){
 /* ---------- render ---------- */
 function progress(c){
   renderTabs();
-  if (cases[cur]!==c || view!=='coach') return;
+  if (cases[cur]!==c) return;
+  if (view==='exam' && window.EX && EX.drawer===c.id){ renderStage(); return; }
+  if (view!=='coach') return;
   if (!c.steps[c.st.i] || (c.reveal && c.st.solved && !c.revealShown)) renderStage(); else renderBar(c);
 }
 function renderStage(){
   renderTabs();
+  if (view!=='exam') document.body.classList.remove('drawer-on');
   var hm = typeof showHome === 'function' && showHome(); document.body.classList.toggle('home', !!hm);
   if (hm){ stage.innerHTML = homeHTML(); return; }
   if (view==='schedule' && !EMBED){ stage.innerHTML = scheduleHTML(); return; }
   if (view==='review'){ stage.innerHTML = reviewHTML(); return; }
-  if (view==='exam'){ stage.innerHTML = examHTML(); return; }
+  if (view==='exam'){
+    var dc = typeof exDrawerCase === 'function' ? exDrawerCase() : null, odb = document.querySelector('.exdrawer .exdb'), dy = odb ? odb.scrollTop : 0, nk = dc && typeof nbKeep === 'function' ? nbKeep() : null;
+    stage.innerHTML = examHTML() + (dc ? exDrawerHTML(dc) : ''); document.body.classList.toggle('drawer-on', !!dc);
+    if (nk && typeof nbRestore === 'function') nbRestore(nk);
+    var ndb = document.querySelector('.exdrawer .exdb'); if (ndb && dy) ndb.scrollTop = dy;
+    return;
+  }
   if (view==='account'){ stage.innerHTML = accountHTML(); mountGoogle(); return; }
   if (cur===-1 || !cases[cur]){ cur = -1; stage.innerHTML = uploadHTML(); return; }
   var c = cases[cur]; c.revealShown = false;

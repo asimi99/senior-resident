@@ -757,7 +757,17 @@ setInterval(function(){
   }
   if (el){ el.textContent = r.limit ? exClock(r.limit - used) : exClock(used); el.classList.toggle('low', !!r.limit && r.limit - used < 300); }
 }, 1000);
+/* in review, the coach opens as a panel along the bottom of the exam instead of leaving it */
 function coachFromExam(e, q){
+  if (!EX.run && EX.screen === 'review'){
+    var tag = e.id + ':' + q.n, ix = cases.findIndex(function(x){ return x.exq === tag; });
+    if (ix < 0){
+      var opt = q.ans ? q.opts.filter(function(o){ return o.k === q.ans; })[0] : null;
+      var nc = newCase({ src:e.title, num:String(q.n), title:'Question ' + q.n, exq:tag, key:opt ? q.ans + '. ' + opt.t : '', text:q.stem + '\n\nAnswer choices:\n' + q.opts.map(function(o){ return o.k + '. ' + o.t; }).join('\n') });
+      cases.push(nc); ix = cases.length - 1; cur = ix; EX.drawer = nc.id; renderStage(); gen(nc); return;
+    }
+    cur = ix; EX.drawer = cases[ix].id; renderStage(); return;
+  }
   var c = newCase({ src:e.title, num:String(q.n), text:q.stem + '\n\nAnswer choices:\n' + q.opts.map(function(o){ return o.k + '. ' + o.t; }).join('\n') });
   cases.push(c); view = 'coach'; cur = cases.length - 1; renderAll(); window.scrollTo({ top:0 }); gen(c);
 }
@@ -1099,3 +1109,14 @@ document.addEventListener('click', function(ev){
 })();
 
 if (location.hash==='#exam'){ history.replaceState(null, '', location.pathname + location.search); go('exam'); }
+
+function exDrawerCase(){
+  if (!EX.drawer || EX.run || EX.screen !== 'review') return null;
+  var e = exGet(), q = e && e.qs[EX.rev]; if (!q) return null;
+  var c = cases.filter(function(x){ return x.id === EX.drawer; })[0];
+  return c && c.exq === e.id + ':' + q.n ? c : null;
+}
+function exDrawerHTML(c){
+  return '<div class="exdrawer" role="dialog" aria-label="My Senior Resident"><div class="exdh"><b>My Senior Resident</b><span>Question ' + esc(c.num || '') + '</span><span class="spacer"></span><button type="button" class="exdx" data-exd="close" aria-label="Close">&#10005;</button></div><div class="exdb">' + caseHTML(c) + '</div></div>';
+}
+document.addEventListener('click', function(ev){ var b = ev.target.closest && ev.target.closest('[data-exd]'); if (!b) return; EX.drawer = null; renderStage(); });
