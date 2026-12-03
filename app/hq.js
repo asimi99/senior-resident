@@ -40,14 +40,15 @@ async function load(){
     sb.from('sr_profiles').select('user_id,plan,current_period_end'),
     sb.from('sr_admin_todo').select('*').order('pos'),
     sb.rpc('sr_admin_traffic', { days:7 }),
-    sb.from('sr_bill').select('day,usd,as_of')
+    sb.from('sr_bill').select('day,usd,as_of'),
+    sb.from('sr_events').select('ts,who,feature,ok,surface').is('user_id', null).gte('ts', LAUNCH.toISOString()).order('ts', { ascending:true }).limit(5000)
   ]);
   var S = res[0].data, setup = !!res[0].error;
   if (setup){   // before the setup SQL runs: a light read of the latest usage only
     var ev = (await sb.from('sr_events').select('ts,user_id,email,who,feature,cost,ok,status').order('ts', { ascending:false }).limit(3000)).data || [];
     S = summarise(ev);
   }
-  D = { S:S, setup:setup, users:(res[1].data || []), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []) };
+  D = { S:S, setup:setup, users:(res[1].data || []), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), anon:res[8].error ? [] : (res[8].data || []) };
   if (!VER) loadVersions();
   render(); FIRST = false;
 }
@@ -84,6 +85,7 @@ function render(){
 
   var h = (D.setup ? '<p class="bar">Setup is not finished. Run the HQ setup in Supabase to see full 30-day totals, the exam table and the to-do lists. Showing the latest 3,000 calls for now.</p>' : '') + launchHTML() + '<div class="kpis">'
     + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '', '', '#accounts') + kpi(newL.length, 'New since launch', new7.length + ' in the last 7 days', '', '#signups')
+    + kpi(anonList().length, 'Free tries, no account', 'since launch', '', '#freetries')
     + kpi((S.today || {}).people || 0, 'Using it today', '', '', '#accounts') + kpi(activeWeek, 'Active this week', '', '', '#accounts')
     + billKPI()
     + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '', 'feedback.html') + kpi(D.exams.length, 'Exams saved', S.fails24n ? S.fails24n + ' failed calls in 24 h' : '', S.fails24n > 20 ? 'r' : '', '#exams') + '</div>';
@@ -94,13 +96,17 @@ function render(){
   D.fb.slice(0, 60).forEach(function(f){ var a = acc[f.user_id] || {}; feed.push({ ts:f.ts, t:'fb', h:'<b>' + esc(a.name || f.email || 'Someone') + '</b> ' + (f.meta && f.meta.auto ? 'triggered a flag' : 'sent a report') + ': ' + esc((f.triage && f.triage.summary) || String(f.body || '').slice(0, 110)) }); });
   D.exams.slice(0, 60).forEach(function(x){ var a = acc[x.user_id] || {}; feed.push({ ts:x.updated_at, t:'exam', h:'<b>' + esc(a.name || a.email || 'Someone') + '</b> saved <i>' + esc(x.title) + '</i> (' + x.n + ' questions)' }); });
   fails24.slice(0, 40).forEach(function(e){ var a = acc[e.user_id] || {}; feed.push({ ts:e.ts, t:'fail', h:esc(a.name || e.email || 'Signed-out visitor') + ': ' + esc(FEAT[e.feature] || e.feature) + ' failed (' + esc(e.status || '?') + ')' }); });
+  anonList().forEach(function(x){ feed.push({ ts:x.first, t:'free', h:'<b>Someone</b> tried it free on the ' + (x.surf.Extension ? 'extension' : 'web') + (x.q ? ', ' + x.q + ' question' + (x.q > 1 ? 's' : '') + ' so far' : '') }); });
   feed.sort(function(a, b){ return a.ts < b.ts ? 1 : -1; }); feed = feed.slice(0, 40);
   var lastSeen = SEEN; SEEN = feed.length ? feed[0].ts : SEEN;
-  var tl = { signup:'Sign-up', fb:'Report', exam:'Exam', fail:'Failed call' };
+  var tl = { signup:'Sign-up', fb:'Report', exam:'Exam', fail:'Failed call', free:'Free try' };
   h += '<div class="two"><section><h2>Live feed <small>newest first</small></h2><div class="feed">' + (feed.length ? feed.map(function(f){ return '<div class="fi' + (lastSeen && f.ts > lastSeen ? ' new' : '') + '"><span class="tag t-' + f.t + '">' + tl[f.t] + '</span><span class="ft">' + f.h + '</span><span class="muted sm">' + ago(f.ts) + '</span></div>'; }).join('') : '<p class="muted">Nothing yet.</p>') + '</div></section>';
 
   /* to-dos */
   h += '<section><h2>To-do <small>edits save instantly</small></h2>' + (D.todo ? todoHTML() : '<p class="muted">To-do lists are not set up yet. ' + esc(D.todoErr || '') + '</p>') + '</section></div>';
+
+  /* free tries */
+  h += '<section id="freetries"><h2>Free tries without an account <small>since launch, one row per device, no personal info</small></h2>' + anonHTML() + '</section>';
 
   /* new users */
   h += '<div class="two"><section id="signups"><h2>New sign-ups <small>last 7 days</small></h2>' + (new7.length ? '<table><tbody>' + new7.map(function(u){ var a = acc[u.id]; return '<tr><td><b>' + esc(u.name || '') + '</b><br><span class="muted sm">' + esc(u.email) + '</span></td><td>' + esc(u.provider || '') + '</td><td>' + when(u.created_at) + '</td><td class="n">' + (a.calls ? a.calls + ' calls · ' + a.exams + ' exams' : '<span class="muted">not used yet</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No new sign-ups this week.</p>') + '</section>';
@@ -222,4 +228,18 @@ function billKPI(){
   var tot = rows.reduce(function(a, r){ return a + (+r.usd || 0); }, 0), asOf = rows.reduce(function(a, r){ return r.as_of > a ? r.as_of : a; }, '');
   var when = asOf ? new Date(asOf).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '';
   return kpi('$' + tot.toFixed(2), 'Anthropic bill since launch (USD)', 'As of ' + when + ', from the console', '', 'https://platform.claude.com/cost');
+}
+
+/* free tries without an account, since launch: one row per device */
+function anonList(){
+  var g = {};
+  (D.anon || []).forEach(function(e){ var x = g[e.who] = g[e.who] || { who:e.who, first:e.ts, last:e.ts, q:0, calls:0, fails:0, surf:{}, feats:{} };
+    x.last = e.ts; x.calls++; if (!e.ok) x.fails++; else if (e.feature === 'coach') x.q++; x.surf[e.surface === 'ext' ? 'Extension' : 'Web'] = 1; x.feats[FEAT[e.feature] || e.feature] = 1; });
+  return Object.keys(g).map(function(k){ return g[k]; }).sort(function(a, b){ return a.last < b.last ? 1 : -1; });
+}
+function anonHTML(){
+  var L = anonList();
+  if (!L.length) return '<p class="muted">No free tries since launch yet.</p>';
+  return '<table><thead><tr><th>Visitor</th><th>Where</th><th>Questions</th><th>Used</th><th>First seen</th><th>Last seen</th></tr></thead><tbody>' + L.map(function(x, i){
+    return '<tr><td><b>Visitor ' + (L.length - i) + '</b><br><span class="muted sm">' + esc(String(x.who).slice(-6)) + '</span></td><td>' + Object.keys(x.surf).join(', ') + '</td><td>' + x.q + (x.fails ? ' <span class="tag r">' + x.fails + ' failed</span>' : '') + '</td><td class="sm">' + esc(Object.keys(x.feats).join(', ')) + '</td><td>' + ago(x.first) + '</td><td>' + ago(x.last) + '</td></tr>'; }).join('') + '</tbody></table>';
 }
