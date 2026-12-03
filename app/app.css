@@ -1146,3 +1146,10 @@ html.is-phone .hm-desk{display:none}html.is-phone .hm-phone{display:block}
   html.signed-in .sitools .ib.av{width:36px;height:36px;margin:0 2px;font-size:13px}
   html.signed-in .top .mnav{width:38px;height:38px}
 }
+/* lab values: three columns like the official sheet */
+.nb-labs{width:460px}
+.nb-lab3{table-layout:fixed}.nb-lab3 th.lh{position:sticky;top:0;background:#fff;font-size:11px;font-weight:700;color:#5d6675;text-transform:none;padding:6px 5px;border-bottom:1px solid #ccc;z-index:1}
+.nb-lab3 td:first-child,.nb-labs .nb-lab3 td:first-child{width:36%}.nb-lab3 td.v{white-space:normal}.nb-lab3 td.si{color:#3b4b60}
+.nb-lab3 tr.ls th{padding:12px 5px 4px;font-size:12px;letter-spacing:.04em;border-bottom:1px solid #ccc;text-align:left}
+.nb-lab3 tr.lss th{padding:8px 5px 2px;font-size:12px;font-weight:600;font-style:italic;color:#14263d;border:0;text-align:left}
+.nb-lab3 tbody tr:not(.ls):not(.lss):nth-child(even) td{background:#f6f8fb}
