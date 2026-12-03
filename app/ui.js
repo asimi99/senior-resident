@@ -228,7 +228,7 @@ function vacMonth(){ return plan.period==='month'; }
 function vacCTA(sm){
   var b = 'btn' + (sm ? ' sm' : '');
   if (!SR.user) return '<button type="button" class="'+b+'" data-acct="signup">Get paired with a resident</button>';
-  if (CFG.BETA && !billingLive()) return (!vacMonth() && (plan.bonus||0) < (CFG.BETA_MAX_BONUS||35)) ? '<button type="button" class="'+b+'" data-h="open-fb">Call them back in</button>' : '';
+  if (CFG.BETA && !billingLive()) return ((plan.bonus||0) < (CFG.BETA_MAX_BONUS||35)) ? '<button type="button" class="'+b+'" data-h="open-fb">Send feedback for more questions</button>' : '';
   if (plan.name==='pro' || plan.name==='chief') return '';
   return '<button type="button" class="'+b+'" data-act="upgrade">Bring them back</button>';
 }
@@ -239,7 +239,7 @@ function paywallHTML(){
   var beta = CFG.BETA && !billingLive(), paid = !beta && (plan.name==='pro' || plan.name==='chief');
   var head = vacMonth() ? '<h2>Your senior resident is off until the 1st</h2>' : '<h2>Your senior resident went home for the night</h2>';
   var body;
-  if (vacMonth()) body = beta ? 'That was this month\'s beta questions. Thanks for testing.' : 'Back on the 1st with a fresh month.';
+  if (vacMonth()) body = beta ? 'That was this month\'s beta questions.' + (((plan.bonus||0) < (CFG.BETA_MAX_BONUS||35)) ? ' Send feedback on what works and what does not, and you get more this month and each day.' : ' Thanks for testing.') : 'Back on the 1st with a fresh month.';
   else if (beta) body = 'Back at midnight.' + (((plan.bonus||0) < (CFG.BETA_MAX_BONUS||35)) ? ' Send feedback and they come back in early, with '+(CFG.BETA_PER_FEEDBACK||5)+' more a day.' : '');
   else body = paid ? 'Back at midnight.' : 'Back at midnight. Resident keeps them on up to '+(CFG.PRO_DAILY||40)+' a day.';
   return '<div class="paywall vac">'+MOON+head+'<p class="muted">'+body+'</p><div class="row c">'+vacCTA()+'</div></div>';

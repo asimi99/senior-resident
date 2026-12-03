@@ -155,11 +155,11 @@ Deno.serve(async (req) => {
   const qLimit = (!userId || throwaway) ? ANON_DAILY : beta ? BETA_DAILY + bonus : !LIVE ? EARLY_DAILY : (plan === "chief" ? CHIEF_DAILY : plan === "pro" ? PRO_DAILY : FREE_DAILY);
   const isRead = feature === "exam_read" || feature === "exam_answers";
   let owner = false;
-  if (isRead && email) {
+  if (email) {   // admins are never limited
     const { data: ad } = await admin.from("sr_admins").select("email").ilike("email", email).maybeSingle();
     owner = !!ad;
   }
-  const limit = isQuestion ? qLimit : isRead ? ((!userId || throwaway) ? 0 : owner ? 100000 : EXAM_DAILY) : qLimit * 12;
+  const limit = owner ? 100000 : isQuestion ? qLimit : isRead ? ((!userId || throwaway) ? 0 : EXAM_DAILY) : qLimit * 12;
   const { data: n, error } = await admin.rpc("bump_usage", { k: (isQuestion ? "srq:" : isRead ? "srx:" : "sra:") + who });
   if (error) return fail(500, "usage");
   const meter: Record<string, string> = { "x-sr-used": String(n), "x-sr-limit": String(limit), "x-sr-plan": LIVE ? plan : "pro", "x-sr-period": "day", ...(beta ? { "x-sr-beta": "1", "x-sr-bonus": String(bonus) } : {}) };
@@ -171,12 +171,12 @@ Deno.serve(async (req) => {
     const { data: dn, error: de } = await admin.rpc("bump_usage", { k: "srq:d:" + await sha(dev) });
     if (!de && (dn as number) > qLimit){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", { ...meter, "x-sr-used": String(dn) }); }
   }
-  if (isQuestion && (LIVE || beta) && userId && !throwaway) {
+  if (isQuestion && (LIVE || beta) && userId && !throwaway && !owner) {
     // monthly allowance, so no account can cost more than it pays
     const first = new Date(); first.setUTCDate(1);
     const { data: rows } = await admin.from("usage").select("n").eq("key", "srq:" + who).gte("day", first.toISOString().slice(0, 10));
     const month = (rows ?? []).reduce((a: number, r: any) => a + (r.n ?? 0), 0);
-    const cap = beta ? BETA_MONTHLY : plan === "chief" ? CHIEF_MONTHLY : plan === "pro" ? PRO_MONTHLY : FREE_MONTHLY;
+    const cap = beta ? BETA_MONTHLY + bonus * 15 : plan === "chief" ? CHIEF_MONTHLY : plan === "pro" ? PRO_MONTHLY : FREE_MONTHLY;
     if (month > cap){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", { ...meter, "x-sr-used": String(month), "x-sr-limit": String(cap), "x-sr-period": "month" }); }
   }
 
