@@ -6,3 +6,9 @@ body{display:flex;flex-direction:column}
 .auto{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap;font-weight:600}
 .auto input{accent-color:#1a5fb4;margin:0}
 @media (prefers-color-scheme:dark){html,body{background:#0c1420;color:#e8eef7}.bar{background:#141f2f;border-color:#27384e;color:#9aabc0}}
+
+#setup{position:fixed;left:10px;right:10px;top:10px;z-index:5;background:#fff;border:1px solid #c9dcf2;border-left:4px solid #1a5fb4;border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(11,42,91,.18);font:13.5px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#14263d}
+#setup ol{margin:8px 0 10px;padding-left:20px}#setup li{margin:3px 0}
+#setup .srow{display:flex;gap:6px;flex-wrap:wrap}#setup button{border:0;border-radius:8px;padding:7px 12px;font:600 13px system-ui,sans-serif;background:#14263d;color:#fff;cursor:pointer}
+#setup button.ghost{background:#eef4fc;color:#14263d}#setup[hidden]{display:none}
+@media (prefers-color-scheme:dark){#setup{background:#141f2f;color:#e8eef7;border-color:#27384e}#setup button.ghost{background:#27384e;color:#e8eef7}}

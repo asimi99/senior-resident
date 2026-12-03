@@ -75,6 +75,7 @@ chrome.runtime.onMessage.addListener(function(m, sender, reply){
     return true;
   }
   if (m.t === 'close'){ closePanel(sender.tab && sender.tab.windowId); return; }
+  if (m.t === 'reload-tab'){ chrome.tabs.query({ active: true, lastFocusedWindow: true }, function(t){ if (t && t[0]) chrome.tabs.reload(t[0].id); }); return; }
   if (m.t === 'struck'){ if (panelPort) panelPort.postMessage({ t: 'struck', struck: m.struck || [] }); return; }
   if (m.t === 'newq'){
     if (panelPort) Promise.all([autoOn(), siteMode((sender.tab && sender.tab.url) || '')]).then(function(r){ if (r[0] && r[1] === 'auto' && panelPort) panelPort.postMessage({ t: 'newq', qid: m.qid }); });
@@ -130,7 +131,7 @@ function toggle(tab, grab){
   openPanel(tab.windowId).catch(function(){});
   chrome.tabs.sendMessage(tab.id, { t: 'ping' }).catch(function(){ inject(tab.id); });
   var pat = sitePattern(tab.url || '');
-  if (pat) chrome.permissions.request({ origins: [pat] }, function(){ void chrome.runtime.lastError; });   // already granted: no prompt. Must run inside the click, so no await before it.
+  if (pat) chrome.permissions.request({ origins: [pat] }, function(ok){ void chrome.runtime.lastError; if (ok){ syncSites().then(function(){ inject(tab.id); }); } chrome.runtime.sendMessage({ t: 'site-perm', ok: !!ok }).catch(function(){}); });   // already granted: no prompt. Must run inside the click, so no await before it.
 }
 chrome.action.onClicked.addListener(function(tab){ toggle(tab, false); });
 

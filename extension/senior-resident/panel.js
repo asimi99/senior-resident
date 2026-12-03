@@ -29,12 +29,20 @@
   function doGrab(manual, reread){
     say('Reading the question');
     chrome.runtime.sendMessage({ t: 'grab', manual: !!manual }, function(q){
-      if (chrome.runtime.lastError || !q){ say('Could not reach the page. Refresh it once.'); return; }
+      if (chrome.runtime.lastError || !q){ say('Could not reach the page. Refresh it once.'); showSetup(true); return; }
       if (q.err){ say(manual ? q.err : ''); return; }
       msg.textContent = (q.src || 'Question') + (q.num ? ' · Q' + q.num : '') + (q.qid && !/^h/.test(q.qid) ? ' · ID ' + q.qid : '') + (q.shot ? ' · from a screenshot' : '');
+      if (!setup.hidden){ setup.hidden = true; chrome.storage.local.set({ setupSeen: true }); }
       toCoach({ type: 'sr-question', qid: q.qid, num: q.num || '', struck: q.struck || [], reread: !!reread, src: q.src, key: q.key || '', mine: q.mine || '', text: q.text, images: (q.images || []).map(blob) });
     });
   }
+  /* getting started: shown the first time, and whenever the page cannot be read yet */
+  var setup = document.getElementById('setup');
+  function showSetup(stuck){ document.getElementById('setupT').textContent = stuck ? 'Can\u2019t see your question yet' : 'Getting started'; setup.hidden = false; }
+  chrome.storage.local.get({ setupSeen: false }, function(r){ if (!r.setupSeen) showSetup(false); });
+  document.getElementById('setupOk').addEventListener('click', function(){ setup.hidden = true; chrome.storage.local.set({ setupSeen: true }); });
+  document.getElementById('setupReload').addEventListener('click', function(){ chrome.runtime.sendMessage({ t: 'reload-tab' }); say('Refreshing the page'); setTimeout(function(){ doGrab(false); }, 2500); });
+  chrome.runtime.onMessage.addListener(function(m){ if (m && m.t === 'site-perm' && m.ok){ setTimeout(function(){ doGrab(false); }, 800); } });
   setTimeout(function(){ doGrab(false); }, 300);
   function onPort(m){
     if (m.t === 'close') window.close();
