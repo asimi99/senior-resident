@@ -519,6 +519,7 @@ function progress(c){
 }
 function renderStage(){
   renderTabs();
+  if (!EMBED) srHist();
   if (view!=='exam') document.body.classList.remove('drawer-on');
   var hm = typeof showHome === 'function' && showHome(); document.body.classList.toggle('home', !!hm);
   if (hm){ stage.innerHTML = homeHTML(); return; }
@@ -573,7 +574,6 @@ function go(v){
   if (v==='new'){ view = 'coach'; cur = -1; }
   else if (v==='plan'){ if (billingLive() && plan.name!=='pro'){ openModal(pricingHTML()); return; } view = 'account'; }
   else view = v;
-  if (!EMBED){ var hv = { home:'', how:'#how', pricing:'#pricing', schedule:'#plan', coach:'#coach', exam:'#exam', review:'#stats' }[view]; if (hv !== undefined) history.replaceState(null, '', location.pathname + location.search + hv); }
   renderAll(); window.scrollTo({ top:0 });
 }
 
@@ -842,3 +842,22 @@ if (/[?&]paid=1/.test(location.search)){
   (function poll(n){ setTimeout(async function(){ await loadPlan(); renderAll(); if (plan.name==='free' && n < 15) poll(n + 1); }, 2000); })(0);
 }
 if (location.hash==='#pro'){ history.replaceState(null, '', location.pathname + location.search); openModal(pricingHTML()); }
+
+/* browser Back and Forward move between the app's screens (exam list, an exam, its results and review) instead of leaving the app */
+var SR_HV = { home:'', how:'#how', pricing:'#pricing', schedule:'#plan', coach:'#coach', exam:'#exam', review:'#stats', account:'#account' };
+function srSig(){ var ex = view === 'exam' && window.EX ? { id:EX.id || '', s:EX.screen || '', run:!!EX.run } : null; return { sig:view + (ex ? '|' + ex.id + '|' + ex.s + '|' + (ex.run ? 1 : 0) : ''), v:view, ex:ex }; }
+function srHist(){
+  try {
+    var st = srSig(), h = history.state; if (h && h.sr === st.sig) return;
+    var url = location.pathname + location.search + (SR_HV[view] !== undefined ? SR_HV[view] : location.hash);
+    var data = { sr:st.sig, v:st.v, ex:st.ex };
+    if (!h || !h.sr) history.replaceState(data, '', url); else history.pushState(data, '', url);
+  } catch(e){}
+}
+window.addEventListener('popstate', function(ev){
+  var s = ev.state; if (!s || !s.sr || EMBED) return;
+  if (window.EX && EX.run && !(s.ex && s.ex.run)){ var c0 = srSig(); try { history.pushState({ sr:c0.sig, v:c0.v, ex:c0.ex }, '', location.pathname + location.search + '#exam'); } catch(e){} if (typeof flashMsg === 'function') flashMsg('Use Pause or End Exam to leave the exam.'); return; }
+  view = s.v;
+  if (s.ex && window.EX){ EX.id = s.ex.id; EX.screen = s.ex.s; if (!s.ex.run) EX.run = null; EX.drawer = null; }
+  renderAll(); window.scrollTo(0, 0);
+});
