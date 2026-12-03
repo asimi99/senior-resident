@@ -59,7 +59,7 @@
   }
   async function ticket(email){
     var row = { kind:'escalation', body:S.chat.map(function(m){ return (m.role === 'user' ? 'USER: ' : 'HELPER: ') + m.content; }).join('\n\n').slice(0, 6000), email:email.slice(0, 200), meta:{ where:'site', page:location.pathname, ua:navigator.userAgent.slice(0, 160) } };
-    try { var r = await fetch(C.SUPABASE_URL + '/rest/v1/sr_feedback', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:C.SUPABASE_ANON_KEY, Authorization:'Bearer ' + C.SUPABASE_ANON_KEY, Prefer:'return=minimal' }, body:JSON.stringify(row) }); if (!r.ok) throw 0; return true; }
+    try { var r = await fetch(C.SUPABASE_URL + '/rest/'+'v1/sr_feedback', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:C.SUPABASE_ANON_KEY, Authorization:'Bearer ' + C.SUPABASE_ANON_KEY, Prefer:'return=minimal' }, body:JSON.stringify(row) }); if (!r.ok) throw 0; return true; }
     catch(e){ try { var q = JSON.parse(localStorage.getItem('sr_fbq') || '[]'); q.push(row); localStorage.setItem('sr_fbq', JSON.stringify(q.slice(-20))); } catch(x){} return false; }
   }
   root.addEventListener('click', async function(ev){

@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /rest/
+Disallow: /app/
+Disallow: /supabase/
+Disallow: /extension/
+
+Sitemap: https://myseniorresident.com/sitemap.xml

@@ -54,7 +54,7 @@ if(!/^\S+@\S+\.\S+$/.test(m)){err.textContent='Please add an email so we can rep
 if(b.length<3){err.textContent='Please write a message.';return;}
 var kind=t==='problem'?'problem':t==='idea'?'idea':'other';
 btn.disabled=true;err.textContent='';
-try{var C=window.SR_CONFIG||window.CFG||{};var url=(C.SUPABASE_URL)+'/rest/v1/sr_feedback',k=C.SUPABASE_ANON_KEY;
+try{var C=window.SR_CONFIG||window.CFG||{};var url=(C.SUPABASE_URL)+'/rest/'+'v1/sr_feedback',k=C.SUPABASE_ANON_KEY;
 var r=await fetch(url,{method:'POST',headers:{apikey:k,Authorization:'Bearer '+k,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({kind:kind,body:b,email:m,meta:{where:'website',type:t,name:n,page:location.pathname}})});
 if(!r.ok)throw new Error(r.status);f.reset();f.hidden=true;done.hidden=false;}
 catch(x){err.textContent='That did not send. Please try again in a moment.';}
