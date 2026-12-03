@@ -117,6 +117,8 @@ function ankiIOHTML(){
 function ankiHTML(c){
   var n = ANKI.queue.length, h = '<div class="anki"><div class="ak-row">';
   h += '<button type="button" class="ak-ic' + (c.ankiOpen ? ' on' : '') + '" data-anki="' + (c.ankiOpen ? 'close' : 'open') + '" data-tip="' + (c.ankiDone ? 'Card added. Add another' : 'Make an Anki card') + '" aria-label="Make an Anki card">' + IC_ANKI + (c.ankiDone ? '<em>✓</em>' : '') + '</button>';
+  if (c.ankiBusy && !c.ankiOpen) h += '<span class="ak-going"><i></i>Adding to Anki</span>';
+  ankiPrefetch(c);
   h += '<button type="button" class="ibs' + (ANKI.cfg ? ' on' : '') + '" data-anki="cfg" data-tip="Card settings" aria-label="Card settings">' + IC_GEAR + '</button>';
   if (n) h += '<span class="spacer"></span><span class="muted sm">' + n + ' waiting</span><button type="button" class="lnk" data-anki="export">Export for Anki</button>';
   h += '</div>';
@@ -146,23 +148,51 @@ function srcHTML(c, useQid){
   if (r.pearl) h += '<div class="qok"><div class="qt">Why the answer is right</div>' + esc(r.pearl) + '</div>';
   return h === '<div class="qm">' ? '' : h + '</div>';
 }
+/* the explanation on the question bank page, read through the side panel. Cards are built only from it and the question itself. */
+var explWait = {}, explSeq = 0;
+function ankiExpl(c){
+  if (c.explTxt || c.explNo) return Promise.resolve(c.explTxt || '');
+  return new Promise(function(res){
+    if (!EMBED || window.parent === window) return res('');
+    var id = ++explSeq; explWait[id] = function(t){ c.explTxt = t || ''; res(c.explTxt); };
+    window.parent.postMessage({ type:'sr-expl', id:id }, '*');
+    setTimeout(function(){ if (explWait[id]){ delete explWait[id]; c.explNo = 1; res(''); } }, 1200);   // an older extension never answers: stop asking
+  });
+}
+window.addEventListener('message', function(e){ if (!EMBED || !fromExt(e.origin)) return; var d = e.data || {}; if (d.type === 'sr-expl-res' && explWait[d.id]){ var f = explWait[d.id]; delete explWait[d.id]; f(d.text); } });
+async function ankiDraft(c, ask, type){
+  var r = c.reveal || {}, expl = await ankiExpl(c);
+  var shape = type === 'cloze'
+    ? 'Write ONE fact-table cloze note like a shelf exam deck. A short topic title, then 2 to 6 table rows. Each row is a short label (Cause, Presentation, Key finding, Next step, Treatment, Look-alike, Cutoff) and a detail. Only include a row when the material below states that fact: leave a row out rather than fill it from general knowledge. In every detail hide the high-yield words with a cloze. Each row gets its own cloze number in order (row 1 uses {{c1::...}}, row 2 uses {{c2::...}}). Two values that belong together share one number. For a list, number the items (1), (2) and give every item the same cloze number. Never put "or" inside a cloze. Wrap the one or two highest-yield clozes in **double asterisks** like **{{c2::...}}**. Keep each detail under 20 words. Extra is one short line: the pearl or the trap from the material.\nOutput only JSON: {"title":"...","rows":[["Label","detail with {{c1::cloze}}"]],"extra":"...","topic":"one or two words"}'
+    : 'Write ONE question-and-answer card. The front is ONE short line naming the decision, ending in a question. The verdict is one short line with the rule or cutoff. Watch is one short line: the trap, the look-alike, or the clue that flips it. Wrap the most important words in **double asterisks**.\nOutput only JSON: {"front":"...","verdict":"...","watch":"...","topic":"one or two words"}';
+  var prompt = 'Write an Anki card for a medical student who just did this exam question.\n\nSOURCE MATERIAL (the only facts you may use):\n'
+    + 'Question as shown:\n' + String(c.text || '').slice(0, 5000) + '\n' + ctxText(c)
+    + (expl ? '\n\nThe question bank explanation for this question:\n' + expl.slice(0, 8000) : '')
+    + '\nCorrect answer: ' + (r.headline || c.key || '') + (r.pearl ? '\nPearl: ' + r.pearl : '') + (r.trap ? '\nTrap: ' + r.trap : '')
+    + '\n\nThe student wants the card to cover: ' + (ask || 'the main teaching point of this question')
+    + '\n\nRules: every fact on the card must come from the source material above' + (expl ? ', mostly from the explanation' : '') + '. Do not add facts, numbers, drugs, diagnoses or associations that are not stated there, even if they are true. If the material does not support what the student asked for, cover the closest point it does support. Reword in your own short phrases, never copy whole sentences. Never a full patient vignette. Plain text apart from the bold marks and cloze marks. No em dashes or semicolons. ' + SPELL[REGION] + '\n' + shape;
+  var out = await sample(prompt, { modelTier:'quick', feat:'anki' }), m = out.text.match(/\{[\s\S]*\}/);
+  var card = JSON.parse(m ? m[0] : out.text);
+  if (type === 'cloze' ? !(card.rows && card.rows.length && /\{\{c\d+::/.test(JSON.stringify(card.rows))) : !(card.front && card.verdict)) throw 0;
+  return card;
+}
+/* the default card is drafted in the background once the question is solved, so "Make card" is near instant */
+function ankiPrefetch(c){
+  if (c.ankiPre || !c.reveal || !(c.st && c.st.solved) || !(ANKI.sent || ANKI.queue.length || ANKI.status === 'on')) return;
+  var type = ANKI.type; c.ankiPre = { type:type, p:ankiDraft(c, '', type).catch(function(){ return null; }) };
+}
 async function ankiMake(c){
   var t = document.getElementById('ankiTxt'); c.ankiTxt = t ? t.value : (c.ankiTxt || '');
-  c.ankiBusy = true; c.ankiMsg = ''; renderStage();
-  var r = c.reveal || {}, ask = (c.ankiTxt || '').trim(), type = ANKI.type;
-  var shape = type === 'cloze'
-    ? 'Write ONE fact-table cloze note like a shelf exam deck. A short topic title, then 3 to 6 table rows. Each row is a short label (Cause, Presentation, Key finding, Next step, Treatment, Look-alike, Cutoff) and a detail. In every detail hide the high-yield words with a cloze. Each row gets its own cloze number in order (row 1 uses {{c1::...}}, row 2 uses {{c2::...}}). Two values that belong together share one number. For a list, number the items (1), (2) and give every item the same cloze number. Never put "or" inside a cloze. Wrap the one or two highest-yield clozes in **double asterisks** like **{{c2::...}}**. Keep each detail under 20 words. Extra is one short line: the pearl or the trap.\nOutput only JSON: {"title":"...","rows":[["label","detail"]],"extra":"...","topic":"one or two words"}'
-    : 'Write ONE question-and-answer card. The front is ONE short line naming the decision, ending in a question. The verdict is one short line with the rule or cutoff. Watch is one short line: the trap, the look-alike, or the clue that flips it. Wrap the most important words in **double asterisks**.\nOutput only JSON: {"front":"...","verdict":"...","watch":"...","topic":"one or two words"}';
-  var prompt = 'Write an Anki card for a medical student who just did this exam question.\n'
-    + ctxText(c) + '\nCorrect answer and diagnosis: ' + (r.headline || '') + '\nPearl: ' + (r.pearl || '') + (r.trap ? '\nTrap: ' + r.trap : '')
-    + '\n\nThe student wants the card to cover: ' + (ask || 'the pearl')
-    + '\n\nRules: your own words only, never copy the question or its explanation. Never a full patient vignette. Plain text apart from the bold marks and cloze marks. No em dashes or semicolons. ' + SPELL[REGION] + '\n' + shape;
-  var card;
+  var ask = (c.ankiTxt || '').trim(), type = ANKI.type;
+  /* the box closes at once and the card finishes in the background. The tick only shows once Anki has it. */
+  c.ankiBusy = true; c.ankiMsg = ''; c.ankiOpen = false; c.ankiTxt = ''; renderStage();
+  var card = null;
   try {
-    var out = await sample(prompt, { modelTier:'quick', feat:'anki' }), m = out.text.match(/\{[\s\S]*\}/);
-    card = JSON.parse(m ? m[0] : out.text);
-    if (type === 'cloze' ? !(card.rows && card.rows.length && /\{\{c\d+::/.test(JSON.stringify(card.rows))) : !(card.front && card.verdict)) throw 0;
-  } catch(e){ c.ankiBusy = false; c.ankiMsg = 'Could not write the card. Try again.'; renderStage(); return; }
+    if (!ask && c.ankiPre && c.ankiPre.type === type) card = await c.ankiPre.p;
+    if (!card) card = await ankiDraft(c, ask, type);
+  } catch(e){ card = null; }
+  c.ankiPre = null;
+  if (!card){ c.ankiBusy = false; c.ankiOpen = true; c.ankiTxt = ask; c.ankiMsg = 'Could not write the card. Try again.'; renderStage(); return; }
   var useQid = c.qid && !/^h/.test(c.qid) && ANKI.qid && isPro();
   var tags = ['SeniorResident'];
   if (card.topic) tags.push('SR::' + String(card.topic).replace(/[^\w-]+/g, '_'));
@@ -178,13 +208,13 @@ async function ankiMake(c){
     if (!me){
       await ankiCall('createDeck', { deck: ANKI_DECK });
       var a = await ankiCall('addNote', { note: { deckName: ANKI_DECK, modelName: SR_MODELS[type].modelName, fields: fields, tags: tags, options: { allowDuplicate: false } } });
-      if (!a.error){ ANKI.sent++; ankiSave(); c.ankiBusy = false; c.ankiOpen = false; c.ankiDone = true; c.ankiTxt = ''; c.ankiMsg = ''; renderStage(); return; }
-      if (/duplicate/i.test(a.error)){ c.ankiBusy = false; c.ankiMsg = 'That card is already in Anki.'; renderStage(); return; }
+      if (!a.error){ ANKI.sent++; ankiSave(); c.ankiBusy = false; c.ankiDone = true; c.ankiMsg = ''; renderStage(); return; }
+      if (/duplicate/i.test(a.error)){ c.ankiBusy = false; c.ankiOpen = true; c.ankiMsg = 'That card is already in Anki.'; renderStage(); return; }
       if (a.error !== 'offline') c.ankiMsg = 'Anki said: ' + a.error + '. The card is saved for export instead.';
     } else if (me !== 'offline') c.ankiMsg = 'Anki said: ' + me + '. The card is saved for export instead.';
   }
   ANKI.queue.push(note); ankiSave();
-  c.ankiBusy = false; c.ankiOpen = !!c.ankiMsg; c.ankiDone = true; c.ankiTxt = '';
+  c.ankiBusy = false; c.ankiOpen = !!c.ankiMsg; c.ankiDone = true;
   renderStage();
 }
 

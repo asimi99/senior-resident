@@ -86,6 +86,14 @@ chrome.runtime.onMessage.addListener(function(m, sender, reply){
     bgBusy = ''; bgReady = m.ok ? m.qid : ''; notifyTabs({ t: 'bg', state: m.ok ? 'ready' : 'idle', qid: m.qid });
     return;
   }
+  if (m.t === 'expl'){
+    chrome.tabs.query({ active: true, lastFocusedWindow: true }, async function(tabs){
+      var tab = (tabs || [])[0]; if (!tab){ reply({ text: '' }); return; }
+      if (await siteMode(tab.url || '') === 'off'){ reply({ text: '' }); return; }
+      try { reply(await chrome.tabs.sendMessage(tab.id, { t: 'expl' }) || { text: '' }); } catch(e){ reply({ text: '' }); }
+    });
+    return true;
+  }
   if (m.t === 'grab'){
     chrome.tabs.query({ active: true, lastFocusedWindow: true }, async function(tabs){
       var tab = (tabs || [])[0];

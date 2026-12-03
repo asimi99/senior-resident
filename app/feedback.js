@@ -19,7 +19,10 @@ async function load(){
   if (ad.error || !ad.data || !ad.data.length){ main.innerHTML = '<p class="msg">' + esc(s.user.email) + ' is not set up as an admin.</p>'; return; }
   var r = await sb.from('sr_feedback').select('*').order('ts', { ascending:false }).limit(1000);
   if (r.error){ main.innerHTML = '<p class="msg">Could not read reports: ' + esc(r.error.message) + '</p>'; return; }
-  ROWS = r.data || []; render(); triageAll();
+  ROWS = r.data || [];
+  var hm = location.hash.match(/r=(\d+)/); if (hm){ OPEN[+hm[1]] = true; F.status = 'all'; }
+  render(); triageAll();
+  if (hm && /go=1/.test(location.hash)) deepLook(+hm[1]);
 }
 
 /* ---------- first read ---------- */
@@ -88,19 +91,58 @@ async function triageAll(force){
   BUSY = 0; render();
 }
 
-/* ---------- admin actions: always by hand ---------- */
-async function setStatus(id, st){
-  var r = ROWS.filter(function(x){ return x.id === id; })[0]; if (!r) return;
-  var u = await sb.from('sr_feedback').update({ status:st, reviewed_at:new Date().toISOString() }).eq('id', id).select('id');
-  if (u.error || !u.data || !u.data.length){ alertBar('Could not save. ' + (u.error ? u.error.message : 'The portal update rule may not be installed yet.')); return; }
-  r.status = st; r.reviewed_at = new Date().toISOString(); render();
+/* ---------- admin actions: always by hand, and every change can be undone ---------- */
+async function saveRow(r, patch, label){
+  var hist = ((r.triage && r.triage.hist) || []).slice(-30);
+  hist.push({ at:new Date().toISOString(), status:r.status || 'open', note:r.admin_note || '', what:label });
+  var tri = Object.assign({}, r.triage || {}, { hist:hist });
+  var u = await sb.from('sr_feedback').update(Object.assign({ triage:tri, reviewed_at:new Date().toISOString() }, patch)).eq('id', r.id).select('id');
+  if (u.error || !u.data || !u.data.length){ alertBar('Could not save. ' + (u.error ? u.error.message : '')); return false; }
+  Object.assign(r, patch); r.triage = tri; r.reviewed_at = new Date().toISOString();
+  UNDO = { id:r.id, what:label }; render(); return true;
 }
-async function setNote(id, note){
-  var r = ROWS.filter(function(x){ return x.id === id; })[0]; if (!r || r.admin_note === note) return;
-  var u = await sb.from('sr_feedback').update({ admin_note:note }).eq('id', id).select('id');
-  if (!u.error && u.data && u.data.length) r.admin_note = note; else alertBar('Could not save the note.');
+var UNDO = null;
+async function setStatus(id, st){ var r = byId(id); if (!r || (r.status || 'open') === st) return; await saveRow(r, { status:st }, 'Status set to ' + (STAT[st] || st)); }
+async function setNote(id, note){ var r = byId(id); if (!r || (r.admin_note || '') === note) return; await saveRow(r, { admin_note:note }, 'Note edited'); }
+async function undo(id){
+  var r = byId(id), hist = r && r.triage && r.triage.hist; if (!hist || !hist.length) return;
+  var last = hist[hist.length - 1], tri = Object.assign({}, r.triage, { hist:hist.slice(0, -1) });
+  var u = await sb.from('sr_feedback').update({ status:last.status, admin_note:last.note, triage:tri }).eq('id', id).select('id');
+  if (u.error || !u.data || !u.data.length){ alertBar('Could not undo. ' + (u.error ? u.error.message : '')); return; }
+  r.status = last.status; r.admin_note = last.note; r.triage = tri; UNDO = null; render();
 }
+function byId(id){ return ROWS.filter(function(x){ return x.id === +id; })[0]; }
 function alertBar(t){ var b = document.getElementById('bar'); if (b){ b.textContent = t; b.hidden = false; } }
+
+/* hand a report to Claude: a ready-to-paste brief, or a deeper look right here */
+function claudeBrief(r){
+  var t = r.triage || {};
+  return 'Look into this report from My Senior Resident (repo asimi99/senior-resident, site myseniorresident.com).\n\n'
+    + 'Report #' + r.id + ', sent ' + r.ts + ', kind ' + r.kind + (r.meta && r.meta.code ? ', code ' + r.meta.code : '') + '\n'
+    + 'What came in:\n' + (r.body || '(no text)') + '\n\nDetails sent with it:\n' + JSON.stringify(r.meta || {}, null, 1) + '\n'
+    + (t.impression ? '\nFirst read: ' + t.impression + '\n' : '') + (t.checked ? 'Back-end check: ' + t.checked + '\n' : '') + (t.facts ? 'Raw facts:\n' + t.facts + '\n' : '') + (t.deep ? '\nEarlier deeper look:\n' + t.deep.text + '\n' : '')
+    + (r.admin_note ? '\nMy notes: ' + r.admin_note + '\n' : '')
+    + '\nFind the cause in the code. If it is a real bug: fix it, add a regression test, add a row to app/fixlog.md, push, and tell me in plain words what was wrong and what changed. If it is not a bug, tell me why. Do not change the report status yourself.';
+}
+async function copyBrief(id, btn){ var r = byId(id); if (!r) return; try { await navigator.clipboard.writeText(claudeBrief(r)); if (btn){ btn.textContent = 'Copied'; setTimeout(function(){ btn.textContent = 'Copy for Claude'; }, 1800); } } catch(e){ alertBar('Could not copy. Select the text in "Details" instead.'); } }
+var SRCFILE = { exam_reading:'exam.js', exam_answers:'exam.js', exam_count:'exam.js', coach:'core.js', sign_in:'ui.js', billing:'ui.js', extension:'help.js', site:'help.js' };
+async function deepLook(id){
+  var r = byId(id); if (!r || r.deepBusy) return; r.deepBusy = true; OPEN[id] = true; render();
+  try {
+    if (!r.triage) await triage(r);
+    var t = r.triage || {}, file = SRCFILE[t.category] || '', code = '';
+    if (file){ try { code = (await (await fetch('./' + file + '?nc=' + Date.now(), { cache:'no-store' })).text()).slice(0, 120000); } catch(e){} }
+    var prompt = 'You are debugging a web app called My Senior Resident from one report. Work out the most likely cause and the fix. Be concrete and plain. Do not invent code that is not shown.\n\n'
+      + 'REPORT\n' + (r.body || '') + '\nDetails: ' + JSON.stringify(r.meta || {}).slice(0, 2000) + '\nBack-end facts:\n' + (t.facts || 'none') + '\nFirst read: ' + (t.impression || '') + '\n'
+      + (code ? '\nSOURCE OF ' + file + ' (live version):\n' + code : '')
+      + '\n\nAnswer in plain English, under 250 words, with these headings on their own lines: Verdict (real bug, not a bug, or cannot tell), What is happening, Where in the code (function names), Suggested fix, How to confirm it is fixed.';
+    var txt = await ask(prompt);
+    t.deep = { text:txt.trim(), at:new Date().toISOString(), file:file };
+    await sb.from('sr_feedback').update({ triage:t }).eq('id', r.id);
+    r.triage = t;
+  } catch(e){ alertBar('The deeper look failed: ' + (e.message || e)); }
+  r.deepBusy = false; render();
+}
 
 /* ---------- view ---------- */
 function cat(r){ return (r.triage && r.triage.category) || (r.triage ? 'other' : 'pending'); }
@@ -125,7 +167,8 @@ function chips(key, labels, getter){
 function render(){
   var list = shown(), openN = ROWS.filter(function(r){ return ['open', 'looking'].indexOf(r.status || 'open') >= 0; }).length;
   var realN = ROWS.filter(function(r){ return ['open', 'looking'].indexOf(r.status || 'open') >= 0 && ['real', 'likely'].indexOf(verdict(r)) >= 0; }).length;
-  var h = '<p id="bar" class="bar" hidden></p><div class="kpis"><div class="kpi"><b>' + ROWS.length + '</b><span>All reports</span></div><div class="kpi"><b>' + openN + '</b><span>Waiting on you</span></div><div class="kpi"><b>' + realN + '</b><span>Waiting, and look real</span></div><div class="kpi"><b>' + (BUSY ? BUSY : ROWS.filter(function(r){ return !r.triage; }).length) + '</b><span>' + (BUSY ? 'Being read now' : 'Without a first read') + '</span></div></div>';
+  var ur = UNDO && byId(UNDO.id);
+  var h = (ur ? '<p class="undo">' + esc(UNDO.what) + ' on “' + esc(((ur.triage && ur.triage.summary) || ur.body || '').slice(0, 60)) + '”. <button class="lnk" data-undo="' + ur.id + '">Undo</button></p>' : '') + '<p id="bar" class="bar" hidden></p><div class="kpis"><div class="kpi"><b>' + ROWS.length + '</b><span>All reports</span></div><div class="kpi"><b>' + openN + '</b><span>Waiting on you</span></div><div class="kpi"><b>' + realN + '</b><span>Waiting, and look real</span></div><div class="kpi"><b>' + (BUSY ? BUSY : ROWS.filter(function(r){ return !r.triage; }).length) + '</b><span>' + (BUSY ? 'Being read now' : 'Without a first read') + '</span></div></div>';
   h += '<section class="filters"><div class="frow"><span>Status</span><button class="chip' + (F.status === 'open' ? ' on' : '') + '" data-f="status" data-v="open">Waiting on you</button><button class="chip' + (F.status === 'all' ? ' on' : '') + '" data-f="status" data-v="all">Everything</button>'
     + Object.keys(STAT).filter(function(k){ return k !== 'open'; }).map(function(k){ return '<button class="chip' + (F.status === k ? ' on' : '') + '" data-f="status" data-v="' + k + '">' + STAT[k] + '</button>'; }).join('') + '</div>'
     + '<div class="frow"><span>Area</span>' + chips('cat', CATS, cat) + '</div><div class="frow"><span>First read</span>' + chips('verdict', VERD, verdict) + '</div>'
@@ -145,9 +188,10 @@ function row(r){
     + '<details><summary>Details sent with it</summary><pre>' + esc(JSON.stringify(r.meta || {}, null, 1)) + '</pre></details></div>';
   h += '<div class="col"><h3>First read</h3>' + (t ? '<p>' + esc(t.impression) + '</p>' + (t.checked ? '<p><b>Back-end check.</b> ' + esc(t.checked) + '</p>' : '') + (t.next ? '<p><b>Look at first.</b> ' + esc(t.next) + '</p>' : '')
     + (t.facts ? '<details><summary>Raw facts checked</summary><pre>' + esc(t.facts) + '</pre></details>' : '') : '<p class="muted">' + esc(r.triageErr || 'Not read yet.') + '</p>')
-    + '<p><button class="lnk" data-redo="' + r.id + '">Read it again</button></p></div>';
+    + (t && t.deep ? '<h3>Deeper look</h3><p class="pre">' + esc(t.deep.text) + '</p>' : '')
+    + '<p class="acts"><button class="chip" data-deep="' + r.id + '">' + (r.deepBusy ? 'Looking into it…' : t && t.deep ? 'Look again' : 'Look into it') + '</button><button class="chip" data-copy="' + r.id + '">Copy for Claude</button><button class="lnk" data-redo="' + r.id + '">Redo first read</button></p></div>';
   h += '<div class="col"><h3>Your call</h3><div class="stat">' + Object.keys(STAT).map(function(k){ return '<button class="chip' + (st === k ? ' on' : '') + '" data-st="' + k + '" data-id="' + r.id + '">' + STAT[k] + '</button>'; }).join('') + '</div>'
-    + '<textarea data-note="' + r.id + '" rows="3" placeholder="Your notes">' + esc(r.admin_note || '') + '</textarea>' + (r.reviewed_at ? '<p class="muted sm">Last changed ' + esc(fmt.format(new Date(r.reviewed_at))) + '</p>' : '') + '</div></div>';
+    + '<textarea data-note="' + r.id + '" rows="3" placeholder="Your notes">' + esc(r.admin_note || '') + '</textarea>' + (r.triage && r.triage.hist && r.triage.hist.length ? '<p><button class="lnk" data-undo="' + r.id + '">Undo: ' + esc(r.triage.hist[r.triage.hist.length - 1].what || 'last change') + '</button></p>' : '') + (r.reviewed_at ? '<p class="muted sm">Last changed ' + esc(fmt.format(new Date(r.reviewed_at))) + '</p>' : '') + '</div></div>';
   return h + '</article>';
 }
 main.addEventListener('click', function(e){
@@ -156,6 +200,9 @@ main.addEventListener('click', function(e){
   else if (b.dataset.open){ OPEN[b.dataset.open] = !OPEN[b.dataset.open]; render(); }
   else if (b.dataset.st){ setStatus(+b.dataset.id, b.dataset.st); }
   else if (b.dataset.redo){ var id = +b.dataset.redo; triageAll(id); }
+  else if (b.dataset.undo){ undo(+b.dataset.undo); }
+  else if (b.dataset.copy){ copyBrief(+b.dataset.copy, b); }
+  else if (b.dataset.deep){ deepLook(+b.dataset.deep); }
 });
 main.addEventListener('input', function(e){ if (e.target.id === 'q'){ F.q = e.target.value; render(); } });
 main.addEventListener('change', function(e){ if (e.target.dataset.note) setNote(+e.target.dataset.note, e.target.value); });
