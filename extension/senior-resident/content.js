@@ -97,13 +97,55 @@
     var b = questionBlock(); if (!b) return '';
     var t = clean(b.innerText); return t.length > 120 ? hash(t.slice(0, 400)) : '';
   }
+  /* pictures in the question. Each one is fetched as a file; if the site blocks that, it is copied from the page,
+     and if that is blocked too its spot on screen is kept so a screenshot can be cropped to it. */
+  var MISS = [];
+  function picEls(el){
+    var out = [], seen = new Set(), roots = el ? [el] : [];
+    if (el && el.parentElement) roots.push(el.parentElement);
+    roots.forEach(function(r){ r.querySelectorAll('img, canvas, svg image, [style*="background-image"]').forEach(function(x){ if (!seen.has(x) && visible(x)){ seen.add(x); out.push(x); } }); });
+    return out;
+  }
   async function images(el){
-    var list = [], imgs = el ? Array.prototype.slice.call(el.querySelectorAll('img')) : [];
-    for (var i = 0; i < imgs.length && list.length < 4; i++){
-      var im = imgs[i]; if ((im.naturalWidth || im.width) < 80 || (im.naturalHeight || im.height) < 60) continue;
-      try { var b = await (await fetch(im.currentSrc || im.src, { credentials: 'include' })).blob(); if (/^image\//.test(b.type)) list.push(b); } catch(e){}
+    var list = []; MISS = [];
+    var els = picEls(el);
+    for (var i = 0; i < els.length && list.length < 4; i++){
+      var im = els[i], r = im.getBoundingClientRect();
+      if (r.width < 80 || r.height < 60) continue;
+      var got = null;
+      if (im.tagName === 'IMG'){
+        try { var b = await (await fetch(im.currentSrc || im.src, { credentials: 'include' })).blob(); if (/^image\//.test(b.type)) got = b; } catch(e){}
+        if (!got){ try { var cv = document.createElement('canvas'); cv.width = im.naturalWidth || r.width; cv.height = im.naturalHeight || r.height; cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); got = await new Promise(function(res){ cv.toBlob(res, 'image/png'); }); } catch(e){ got = null; } }
+      } else if (im.tagName === 'CANVAS'){
+        try { got = await new Promise(function(res){ im.toBlob(res, 'image/png'); }); } catch(e){ got = null; }
+      }
+      if (got) list.push(got); else MISS.push(im);
     }
     return list;
+  }
+  /* the stem talks about a picture but none could be read: screenshot the screen and crop to the pictures, or to the question */
+  var PIC_WORDS = /\b(image|images|photo|photograph|picture|figure|exhibit|x-?ray|radiograph|ultrasound image|ecg|ekg|electrocardiogram|peripheral (blood )?smear|biopsy (specimen|is shown)|histolog\w*|micrograph|fundus|dermatoscop\w*|(is|are) shown (below|here|in the))\b/i;
+  async function shotOf(els){
+    try {
+      els[0].scrollIntoView({ block: 'center' }); await new Promise(function(r){ setTimeout(r, 250); });
+      var url = await chrome.runtime.sendMessage({ t: 'shot' }); if (!url) return [];
+      var img = new Image(); await new Promise(function(r){ img.onload = r; img.onerror = r; img.src = url; });
+      var k = img.width / innerWidth, out = [];
+      for (var i = 0; i < els.length && out.length < 3; i++){
+        var r = els[i].getBoundingClientRect(); if (r.width < 40 || r.height < 40) continue;
+        var cv = document.createElement('canvas'); cv.width = Math.round(r.width * k); cv.height = Math.round(Math.min(r.height, innerHeight) * k);
+        cv.getContext('2d').drawImage(img, Math.max(0, r.left * k), Math.max(0, r.top * k), cv.width, cv.height, 0, 0, cv.width, cv.height);
+        var b = await new Promise(function(res){ cv.toBlob(res, 'image/png'); }); if (b) out.push(b);
+      }
+      return out;
+    } catch(e){ return []; }
+  }
+  async function withPics(q, el){
+    if (!q) return q;
+    if (MISS.length){ var s = await shotOf(MISS); if (s.length){ q.images = q.images.concat(s); q.shot = true; } }
+    else if (!q.images.length && PIC_WORDS.test(q.text) && el){ var s2 = await shotOf([el]); if (s2.length){ q.images = s2; q.shot = true; } }
+    if (!q.images.length && PIC_WORDS.test(q.text)) q.needPic = true;
+    return q;
   }
   /* the explanation shown after answering, for Anki cards built only from it */
   function explanation(){
@@ -118,10 +160,10 @@
     if (sel.length > 80) return { qid: hash(sel.slice(0, 400)), src: SRC, text: sel.slice(0, 12000), images: [] };
     if (IS_UW){
       var el = uwStem();
-      if (el){ var ch = radioChoices(); return { qid: uwQid(), src: SRC, key: bankKey(), mine: bankMine(), text: clean(el.innerText) + (ch.length ? '\n\nAnswer choices:\n' + ch.join('\n') : ''), images: await images(el) }; }
+      if (el){ var ch = radioChoices(); return await withPics({ qid: uwQid(), src: SRC, key: bankKey(), mine: bankMine(), text: clean(el.innerText) + (ch.length ? '\n\nAnswer choices:\n' + ch.join('\n') : ''), images: await images(el) }, el); }
     }
     var b = questionBlock();
-    if (b){ var t = clean(b.innerText); if (t.length > 120) return { qid: hash(t.slice(0, 400)), src: SRC, key: bankKey(), mine: bankMine(), text: t.slice(0, 12000), images: await images(b) }; }
+    if (b){ var t = clean(b.innerText); if (t.length > 120) return await withPics({ qid: hash(t.slice(0, 400)), src: SRC, key: bankKey(), mine: bankMine(), text: t.slice(0, 12000), images: await images(b) }, b); }
     return null;
   }
   function dataUrl(b){ return new Promise(function(res){ var r = new FileReader(); r.onload = function(){ res(r.result); }; r.readAsDataURL(b); }); }
@@ -135,7 +177,7 @@
       if (OFF){ reply({ text: '', src: SRC }); return; }
       grab().then(async function(q){
         if (!q){ reply({ text: '', src: SRC }); return; }
-        reply({ qid: q.qid, num: itemNo(), struck: struckChoices(), src: q.src, text: q.text, images: await Promise.all(q.images.map(dataUrl)) });
+        reply({ qid: q.qid, num: itemNo(), struck: struckChoices(), src: q.src, text: q.text, shot: !!q.shot, needPic: !!q.needPic, images: await Promise.all(q.images.slice(0, 5).map(dataUrl)) });
       }, function(){ reply({ text: '', src: SRC }); });
       return true;
     }

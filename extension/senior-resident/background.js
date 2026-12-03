@@ -75,6 +75,7 @@ chrome.runtime.onMessage.addListener(function(m, sender, reply){
     return true;
   }
   if (m.t === 'close'){ closePanel(sender.tab && sender.tab.windowId); return; }
+  if (m.t === 'shot'){ var wid = sender.tab && sender.tab.windowId; chrome.tabs.captureVisibleTab(wid, { format: 'png' }).then(function(u){ reply(u); }, function(){ reply(''); }); return true; }
   if (m.t === 'reload-tab'){ chrome.tabs.query({ active: true, lastFocusedWindow: true }, function(t){ if (t && t[0]) chrome.tabs.reload(t[0].id); }); return; }
   if (m.t === 'struck'){ if (panelPort) panelPort.postMessage({ t: 'struck', struck: m.struck || [] }); return; }
   if (m.t === 'newq'){

@@ -57,3 +57,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-03 | Home hero: phones get Send to my computer (emails install and web app links), computers get Add to Chrome. |
 | 2026-12-03 | Exam Lab Values panel now shows conventional and SI units side by side, laid out like the official reference sheet. |
 | 2026-12-03 | Exam Builder: when only the questions PDF is added, a popup asks for the answers PDF (on open and again at Start). Reminders counted in HQ. |
+| 2026-12-03 | Extension 1.0.35: question pictures are copied from the page or cropped from a screenshot when the site blocks them. If the stem mentions a picture that still cannot be read, the panel asks for a screenshot before coaching. |

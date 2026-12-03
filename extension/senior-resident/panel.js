@@ -33,6 +33,7 @@
       if (q.err){ say(manual ? q.err : ''); return; }
       msg.textContent = (q.src || 'Question') + (q.num ? ' · Q' + q.num : '') + (q.qid && !/^h/.test(q.qid) ? ' · ID ' + q.qid : '') + (q.shot ? ' · from a screenshot' : '');
       if (!setup.hidden){ setup.hidden = true; chrome.storage.local.set({ setupSeen: true }); }
+      if (q.needPic && !(q.images || []).length){ askPic(q, reread); return; }
       toCoach({ type: 'sr-question', qid: q.qid, num: q.num || '', struck: q.struck || [], reread: !!reread, src: q.src, key: q.key || '', mine: q.mine || '', text: q.text, images: (q.images || []).map(blob) });
     });
   }
@@ -43,6 +44,17 @@
   document.getElementById('setupOk').addEventListener('click', function(){ setup.hidden = true; chrome.storage.local.set({ setupSeen: true }); });
   document.getElementById('setupReload').addEventListener('click', function(){ chrome.runtime.sendMessage({ t: 'reload-tab' }); say('Refreshing the page'); setTimeout(function(){ doGrab(false); }, 2500); });
   chrome.runtime.onMessage.addListener(function(m){ if (m && m.t === 'site-perm' && m.ok){ setTimeout(function(){ doGrab(false); }, 800); } });
+  /* the stem mentions a picture that could not be read: the student adds it before coaching starts */
+  var pic = document.getElementById('pic'), picQ = null, picRe = false;
+  function sendQ(q, imgs){ pic.hidden = true; picQ = null; toCoach({ type: 'sr-question', qid: q.qid, num: q.num || '', struck: q.struck || [], reread: !!picRe, src: q.src, key: q.key || '', mine: q.mine || '', text: q.text, images: imgs }); }
+  function askPic(q, reread){ picQ = q; picRe = reread; pic.hidden = false; say('Add the picture to continue'); }
+  function picFiles(files){ if (!picQ) return; var imgs = [].filter.call(files || [], function(f){ return /^image\//.test(f.type); }).slice(0, 4); if (imgs.length){ msg.textContent = (picQ.src || 'Question') + ' · with your picture'; sendQ(picQ, imgs); } }
+  document.getElementById('picFile').addEventListener('change', function(e){ picFiles(e.target.files); e.target.value = ''; });
+  document.getElementById('picSkip').addEventListener('click', function(){ if (picQ) sendQ(picQ, []); });
+  document.addEventListener('paste', function(e){ if (picQ && e.clipboardData) picFiles(e.clipboardData.files); });
+  var pd = document.getElementById('picDrop');
+  ['dragover', 'dragenter'].forEach(function(n){ pd.addEventListener(n, function(e){ e.preventDefault(); }); });
+  pd.addEventListener('drop', function(e){ e.preventDefault(); picFiles(e.dataTransfer.files); });
   setTimeout(function(){ doGrab(false); }, 300);
   function onPort(m){
     if (m.t === 'close') window.close();
