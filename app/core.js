@@ -126,6 +126,8 @@ var BILLING_TEST = !CFG.BILLING_LIVE && !!lsGet('sr_billing_test', false);
 /* until the live Stripe links are pasted into config.js, checkout uses the test links */
 if (BILLING_TEST || !CFG.BILLING_LIVE || !CFG.STRIPE_LINK){ CFG.STRIPE_LINK = CFG.STRIPE_TEST_LINK; CFG.STRIPE_LINK_CHIEF = CFG.STRIPE_TEST_LINK_CHIEF; }
 function billingLive(){ return !!CFG.BILLING_LIVE || BILLING_TEST; }
+/* free beta: every signed-in account gets the Chief plan and all its features. Turn off with BETA_CHIEF:false in config.js */
+function betaChief(){ if (CFG.BETA && CFG.BETA_CHIEF !== false && !billingLive() && SR.user && plan.name !== 'chief'){ plan.name = 'chief'; plan.trial = false; plan.beta = true; } }
 function isPro(){ return !billingLive() || plan.name==='pro' || plan.name==='chief'; }
 /* signed out: one coached question to try it, then a free account */
 function guestOut(){ return !!SR.ready && !SR.user && !!lsGet('sr_tried', false); }
@@ -141,6 +143,7 @@ async function loadPlan(){
       if (r.data && ['pro','chief','trial'].indexOf(r.data.plan) >= 0 && (!r.data.current_period_end || new Date(r.data.current_period_end) > new Date())){ plan.name = r.data.plan==='chief' ? 'chief' : 'pro'; plan.trial = r.data.plan==='trial'; plan.until = r.data.current_period_end; }
     } catch(e){}
   }
+  betaChief();
   planLoaded = true;
   if (window.onPlan) window.onPlan();
 }
@@ -203,7 +206,7 @@ async function sample(input, o){
     break;
   }
   var hu = res.headers.get('x-sr-used'), hl = res.headers.get('x-sr-limit'), hp = res.headers.get('x-sr-plan');
-  if (hp){ plan.name = hp==='pro' ? 'pro' : 'free'; }
+  if (hp){ plan.name = hp==='chief' ? 'chief' : hp==='pro' ? 'pro' : 'free'; betaChief(); }
   if (hu!=null && hl!=null && body.kind==='coach'){ plan.metered = true; plan.used = +hu; plan.limit = +hl; plan.period = res.headers.get('x-sr-period') || 'day'; plan.beta = res.headers.get('x-sr-beta')==='1'; plan.bonus = +(res.headers.get('x-sr-bonus')||0); lsSet('sr_used', { day:today(), n:plan.used }); if (window.onPlan) window.onPlan(); }
   if (!res.ok){
     var m = ''; try { m = await res.text(); } catch(e){}
@@ -557,7 +560,7 @@ function restore(){
     if (document.hidden || Date.now() - last < 60000) return; last = Date.now();
     fetch('index.html?b=' + Date.now(), { cache:'no-store' }).then(function(r){ return r.text(); }).then(function(t){
       var m = t.match(/core\.js\?v=(\d+)/); if (!m || +m[1] <= +mine[1]) return;
-      var busy = (window.EX && (EX.run || EX.busy)) || (typeof cases !== 'undefined' && cases.some(function(c){ return c.generating; }));
+      var busy = (window.EX && (EX.run || EX.busy || (EX.queue && EX.queue.some && EX.queue.some(function(q){ return /^(Waiting|Reading)/.test(String(q.st || '')); })))) || (typeof cases !== 'undefined' && cases.some(function(c){ return c.generating; }));
       if (!busy) location.reload();
     }).catch(function(){});
   }
