@@ -844,7 +844,7 @@ function nameGate(){
   };
   setTimeout(function(){ var i = document.getElementById('ngName'); if (i) i.focus(); }, 50);
 }
-SR.onAuth(function(){ setTimeout(nameGate, 400); if (SR.recovery && SR.user) view = 'account'; else if (SR.user && !wasUser && view==='account') view = 'coach'; wasUser = SR.user; loadPlan(); renderAll(); });
+SR.onAuth(function(){ setTimeout(nameGate, 400); setTimeout(signedOutBar, 600); if (SR.recovery && SR.user) view = 'account'; else if (SR.user && !wasUser && view==='account') view = 'coach'; wasUser = SR.user; loadPlan(); renderAll(); });
 renderAll();
 if (EMBED && window.parent !== window) window.parent.postMessage({ type:'sr-ready' }, '*');
 if (/[?&]paid=1/.test(location.search)){
@@ -898,3 +898,15 @@ document.addEventListener('click', function(e){
   try { srTrack('nudge', b.dataset.nudge === 'send' ? 'Rated ' + c.nudgeR : 'Skipped'); } catch (z) {}
   renderStage();
 });
+
+/* this browser was signed in before and is now signed out (an expired session, or the extension lost it):
+   say so plainly, so their questions keep going to their own account instead of counting as a visitor */
+function signedOutBar(){
+  var el = document.getElementById('soBar'), was = ''; try { was = localStorage.getItem('sr_owner') || ''; } catch (z) {}
+  if (SR.user || !SR.ready || !was || BG){ if (el) el.remove(); return; }
+  if (el) return;
+  el = document.createElement('div'); el.id = 'soBar';
+  el.innerHTML = '<span><b>You are signed out.</b> Sign back in so your questions stay in your account.</span><button type="button" class="btn sm" data-acct="signin">Sign in</button>';
+  document.body.insertBefore(el, document.body.firstChild);
+  try { srPopup('Signed out notice'); } catch (z) {}
+}
