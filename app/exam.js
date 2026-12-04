@@ -696,11 +696,29 @@ async function aiKey(e, only, quiet){
         if (v.opts && typeof v.opts === 'object'){ q.whyo = q.whyo || {}; Object.keys(v.opts).forEach(function(k){ var K = k.toUpperCase().charAt(0); if (K !== q.ans && !q.whyo[K] && q.opts.some(function(x){ return x.k === K; })) q.whyo[K] = String(v.opts[k]).slice(0, 300); }); }
         if (!q.whyo) q.whyo = {};
       });
+      await aiKeyCheck(part.filter(function(q){ return q.ai && !q.aiChecked; }));
     } catch(err){ if (err && err.code === 'rate_limited') break; }
     saveExams(); if (quiet && view === 'exam' && EX.screen === 'results' && !document.querySelector('.exstem mark')) renderStage();
   }
   if (!e.key && e.qs.some(function(q){ return q.ai; })) e.key = 'ai';
   saveExams(); if (!quiet) EX.busy = ''; EX.writing = false; if (view === 'exam') renderStage();
+}
+/* answers the senior wrote (no answer sheet): Sonnet answers each one again on its own, without seeing the first answer.
+   If the two agree the answer stands. If not, a third look weighs both and decides, and its explanation replaces the first. */
+async function aiKeyCheck(list){
+  if (!list.length) return;
+  var qtext = function(q){ return q.n + '. ' + q.stem + '\n' + q.opts.map(function(o){ return o.k + '. ' + o.t; }).join('\n'); };
+  var r1 = await sample('Answer each multiple-choice question below. Think it through carefully, then output only one JSON object mapping the question number to the single best answer letter, like {"3":"C"}. No other text.\n\n' + list.map(qtext).join('\n\n'), { modelTier:'default', feat:'exam_explain' });
+  var m1 = r1.text.match(/\{[\s\S]*\}/), o1 = m1 ? JSON.parse(m1[0]) : {};
+  var split = [];
+  list.forEach(function(q){ var a2 = String(o1[q.n] || '').toUpperCase().charAt(0); if (a2 === q.ans){ q.aiChecked = 'agree'; } else if (q.opts.some(function(x){ return x.k === a2; })){ q.aiAlt = a2; split.push(q); } });
+  if (!split.length) return;
+  var r2 = await sample('Two careful readers disagreed on each question below. Weigh both answers against the stem, then decide the single best answer. Output only one JSON object mapping the question number to {"a":"B","why":"2 or 3 plain sentences naming the concept and the deciding clue"}. No other text.\n\n'
+    + split.map(function(q){ return qtext(q) + '\nProposed: ' + q.ans + ' or ' + q.aiAlt; }).join('\n\n'), { modelTier:'default', feat:'exam_explain' });
+  var m2 = r2.text.match(/\{[\s\S]*\}/), o2 = m2 ? JSON.parse(m2[0]) : {};
+  split.forEach(function(q){ var v = o2[q.n] || {}, a = String(v.a || '').toUpperCase().charAt(0);
+    if (q.opts.some(function(x){ return x.k === a; })){ if (a !== q.ans){ q.ans = a; q.whyo = {}; } if (v.why) q.why = String(v.why).slice(0, 900); }
+    q.aiChecked = 'reviewed'; delete q.aiAlt; });
 }
 function whyHTML(q, picked){
   if (!q.why && !(q.whyo && Object.keys(q.whyo).length)) return EX.writing ? '<div class="fb note"><b>Explanation</b>Writing the explanation for this one.</div>' : '';
@@ -957,7 +975,7 @@ function exResultsHTML(e){
   var h = '<div class="qhead"><button type="button" class="lnk" data-ex="home">All exams</button><span class="spacer"></span><button type="button" class="lnk" data-ex="restart">Sit it again</button></div>';
   h += '<section class="panel exres"><div class="ring" style="--p:' + (s.pct === null ? 0 : s.pct) + '"><b>' + (s.pct === null ? '-' : s.pct + '%') + '</b></div><div><h2>' + esc(e.title) + '</h2><p class="muted">' + (s.pct === null ? 'No answer key, so there is no score.' : s.ok + ' of ' + s.keyed + ' correct') + ' · ' + exClock(a.secs) + (blank ? ' · ' + blank + ' left blank' : '') + '</p>'
     + (a.sc && tried.length ? '<p class="scline"><b>' + (s.ok + won) + ' of ' + s.keyed + '</b> after second chance. ' + won + ' of ' + tried.length + ' misses recovered.</p>' : '')
-    + (e.key === 'ai' ? '<p class="muted sm">Some answers were keyed by My Senior Resident, not the publisher.</p>' : '') + '</div></section>';
+    + (e.key === 'ai' ? '<p class="muted sm">* Some answers were written by your senior because no answer sheet was added. Each one was checked twice, but My Senior Resident can\u2019t guarantee the accuracy of answers that weren\u2019t provided with the exam.</p>' : '') + '</div></section>';
   h += '<section class="panel"><h2>Review</h2>'
     + (missed.length && !e.inc ? '<button type="button" class="sctog' + (a.sc ? ' on' : '') + '" role="switch" aria-checked="' + !!a.sc + '" data-ex="sc"><i></i><span><b>Second chance</b><em>Missed questions keep the answer hidden, so you get one more try before it is shown. Your score keeps your first answer.</em></span></button>' : '')
     + '<div class="row exacts"><button type="button" class="btn" data-ex="rev" data-i="0">Review exam</button></div>'
