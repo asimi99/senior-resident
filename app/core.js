@@ -516,6 +516,7 @@ function streak(){
   return n;
 }
 function saveDone(c){
+  SR.solvedNow = SR.solvedNow || {}; SR.solvedNow[c.id] = 1;
   if (c.saved) return; c.saved = true;
   var clean = true, dk = today(), a = stats.acc[dk] = stats.acc[dk] || { n:0, ok:0, q:0, c:0 };
   c.steps.forEach(function(s, i){
