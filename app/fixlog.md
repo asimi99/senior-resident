@@ -61,3 +61,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-03 | No-account visitors: 3 questions a day on up to 3 days, then sign up. Server cap per network raised to 40 so a shared hospital or campus network does not block people. |
 | 2026-12-03 | After the 3rd and 10th finished question, a short skippable star rating and comment box under the explanation. Ratings land in Feedback. |
 | 2026-12-03 | Auto-read no longer costs anything on its own: the background copy never asks the AI, and in the panel a new question waits for a Coach this question click when the last one was never worked. |
+| 2026-12-04 | Exam Builder: when PDFs come in without answers (including several at once), a popup asks for the answers PDFs right after reading, and the exam list says No answers yet in orange. |
