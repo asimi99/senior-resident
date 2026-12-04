@@ -52,7 +52,8 @@ async function load(){
     sb.from('stemcoach_history').select('*').limit(10000),
     sb.from('sr_events').select('user_id,who,feature').in('feature', ['anki', 'occlusion']).eq('ok', true).gte('ts', new Date(Date.now() - 30 * 864e5).toISOString()).limit(10000),
     sb.from('sr_hits').select('vid,meta').eq('ev', 'case_done').gte('ts', LAUNCH.toISOString()).limit(10000),
-    sb.from('sr_hits').select('ts,vid,surface').gte('ts', LAUNCH.toISOString()).limit(50000).order('ts', { ascending:true }).limit(10000)
+    sb.from('sr_hits').select('ts,vid,surface').gte('ts', LAUNCH.toISOString()).limit(50000),
+    sb.from('sr_hits').select('vid,surface').gte('ts', new Date(Date.now() - 150000).toISOString()).limit(5000).order('ts', { ascending:true }).limit(10000)
   ]);
   var S = res[0].data, setup = !!res[0].error;
   if (setup){   // before the setup SQL runs: a light read of the latest usage only
@@ -65,7 +66,7 @@ async function load(){
   HIDDEN = hid;
   var allU = (res[1].data || []).filter(function(u){ return !hid[u.id] && !hid[String(u.email || '').toLowerCase()]; }), admIds = {}; allU.forEach(function(u){ if (adm[String(u.email || '').toLowerCase()]) admIds[u.id] = 1; });
   ADMIN_IDS = admIds;
-  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []).filter(function(e){ return !hid[e.who]; }), launchEv:(res[8].data || []).filter(function(e){ return !hid[e.who] && new Date(e.ts) >= LAUNCH; }), surfHits:res[16] && !res[16].error ? (res[16].data || []) : [], emails:res[12] && !res[12].error ? (res[12].data || []) : null, hist:res[13] && !res[13].error ? (res[13].data || []) : [], ankiEv:res[14] && !res[14].error ? (res[14].data || []) : [], cases:res[15] && !res[15].error ? (res[15].data || []) : [], extEv:res[10] && !res[10].error ? (res[10].data || []).filter(function(e){ return !hid[e.who]; }) : [], extHits:res[11] && !res[11].error ? (res[11].data || []) : [], nokey:res[9] && !res[9].error ? (res[9].data || []) : [], anon:(res[8].data || []).filter(function(e){ return !hid[e.who] && !e.user_id && new Date(e.ts) >= LAUNCH; }) };
+  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []).filter(function(e){ return !hid[e.who]; }), launchEv:(res[8].data || []).filter(function(e){ return !hid[e.who] && new Date(e.ts) >= LAUNCH; }), surfHits:res[16] && !res[16].error ? (res[16].data || []) : [], liveHits:res[17] && !res[17].error ? (res[17].data || []) : [], emails:res[12] && !res[12].error ? (res[12].data || []) : null, hist:res[13] && !res[13].error ? (res[13].data || []) : [], ankiEv:res[14] && !res[14].error ? (res[14].data || []) : [], cases:res[15] && !res[15].error ? (res[15].data || []) : [], extEv:res[10] && !res[10].error ? (res[10].data || []).filter(function(e){ return !hid[e.who]; }) : [], extHits:res[11] && !res[11].error ? (res[11].data || []) : [], nokey:res[9] && !res[9].error ? (res[9].data || []) : [], anon:(res[8].data || []).filter(function(e){ return !hid[e.who] && !e.user_id && new Date(e.ts) >= LAUNCH; }) };
   if (!VER) loadVersions();
   render(); FIRST = false;
 }
@@ -428,11 +429,12 @@ document.addEventListener('click', function(e){
 function surfHTML(){
   var H = D.surfHits || [], today = fDay.format(new Date()), wk = Date.now() - 7 * 864e5;
   var S = { site:['Website', 'People who visited the site'], app:['Web app', 'People who opened the app in a browser'], ext:['Extension', 'People who opened the Chrome extension'] };
-  var out = {}; Object.keys(S).forEach(function(k){ out[k] = { t:{}, w:{}, a:{} }; });
+  var out = {}; Object.keys(S).forEach(function(k){ out[k] = { l:{}, t:{}, w:{}, a:{} }; });
+  (D.liveHits || []).forEach(function(r){ if (out[r.surface]) out[r.surface].l[r.vid] = 1; });
   H.forEach(function(r){ var o = out[r.surface]; if (!o) return; o.a[r.vid] = 1; var d = new Date(r.ts); if (d >= wk) o.w[r.vid] = 1; if (fDay.format(d) === today) o.t[r.vid] = 1; });
   var ai = {}; (D.launchEv || []).forEach(function(e){ var k = e.surface === 'ext' ? 'ext' : 'app'; ai[k] = ai[k] || {}; ai[k][e.user_id || e.who] = 1; });
   var n = function(o){ return Object.keys(o).length; };
-  return '<section><h2>Website, web app and extension <small>people, counted once each</small></h2><div class="surf">' + Object.keys(S).map(function(k){ var o = out[k];
+  return '<section><h2>Website, web app and extension <small>right now means the page was open in the last 2 minutes</small></h2><div class="surf">' + Object.keys(S).map(function(k){ var o = out[k];
     return '<div class="sf"><h3>' + S[k][0] + '</h3><p class="muted sm">' + S[k][1] + '</p><div class="sfn"><div><b>' + n(o.t) + '</b><span>Today</span></div><div><b>' + n(o.w) + '</b><span>Last 7 days</span></div><div><b>' + n(o.a) + '</b><span>Since launch</span></div></div>'
       + (k !== 'site' ? '<p class="sm">' + n(ai[k] || {}) + ' used the AI since launch</p>' : '') + '</div>'; }).join('') + '</div></section>';
 }

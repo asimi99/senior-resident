@@ -9,6 +9,7 @@
   function ss(k, v){ try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch(e){ return null; } }
   var fresh = !ls('sr_vid'), vid = ls('sr_vid') || rid(); ls('sr_vid', vid);
   var last = +ls('sr_vlast') || 0, sid = ss('sr_sid'); if (!sid || Date.now() - last > 30 * 60000){ sid = rid(); ss('sr_sid', sid); } ls('sr_vlast', Date.now());
+  if (/[?&]bg=1/.test(location.search)) return;   // the extension's hidden background copy is not a person
   var embed = /[?&]embed=1/.test(location.search), app = /\/app\//.test(location.pathname);
   var surface = embed ? 'ext' : app ? 'app' : 'site';
   var ua = navigator.userAgent, dev = /iPad|Tablet/i.test(ua) ? 'tablet' : /Mobi|iPhone|Android/i.test(ua) ? 'phone' : 'desktop';
@@ -52,6 +53,7 @@
   var popSeen = {};
   window.srPopup = function(name, meta){ name = String(name || '').slice(0, 80); if (!name || popSeen[name]) return; popSeen[name] = 1; push('popup', name, meta ? { meta:meta } : null); setTimeout(function(){ flush(); }, 300); };
   setInterval(function(){ flush(); }, 8000);
+  setInterval(function(){ if (document.visibilityState === 'visible') push('beat'); }, 60000);   // live count: still here with the page open
   addEventListener('pagehide', function(){ push('leave', lastPage, { secs:Math.round(active / 1000), scroll:maxScroll }); flush(true); });
   document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'hidden') flush(true); });
 })();
