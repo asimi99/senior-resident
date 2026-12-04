@@ -89,7 +89,7 @@ u + .body .card{background:#ffffff !important;}</style>
 </html>
 $html$;
 begin
-  if to_email is null or to_email = '' or to_email like '%@privaterelay.appleid.com' then return null; end if;
+  if to_email is null or to_email = '' then return null; end if;
   select decrypted_secret into k from vault.decrypted_secrets where name = 'resend_api_key' limit 1;
   if k is null then return null; end if;
   nm := replace(replace(replace(nm, '&', '&amp;'), '<', '&lt;'), '>', '&gt;');
