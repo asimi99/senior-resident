@@ -1163,3 +1163,5 @@ html.is-phone .hm-desk{display:none}html.is-phone .hm-phone{display:block}
 .held{padding:14px 0 6px;text-align:center}.held p{margin:10px 0 0}
 .heldgo{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:16px 18px;border:0;border-radius:14px;background:linear-gradient(135deg,#1f3a5f,#2f6aa3);color:#fff;font:700 17px/1.2 inherit;cursor:pointer;box-shadow:0 8px 22px rgba(31,58,95,.28);transition:transform .12s,box-shadow .12s}
 .heldgo:hover{transform:translateY(-1px);box-shadow:0 12px 26px rgba(31,58,95,.34)}.heldgo:active{transform:translateY(1px)}
+
+.exnokey{color:#b4561a;font-weight:600}

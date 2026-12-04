@@ -571,6 +571,15 @@ async function exQueue(files){
     it.st = 'Done'; renderStage();
   }
   EX.qi = -1; EX.done = items; EX.queue = null; renderStage();
+  /* questions came in without answers: ask for the answers PDF straight away, not only when the exam is opened */
+  var noKey = items.map(function(it0){ return exams.find(function(x){ return exStem(x.title) === it0.stem; }); }).filter(function(x){ return x && !x.inc && !x.qs.some(function(q){ return q.ans; }); });
+  if (noKey.length){ EX.id = noKey[0].id; noKey.forEach(function(x){ x.noKeyAsked = true; }); saveExams(); setTimeout(function(){ exNoKeyList(noKey); }, 300); }
+}
+function exNoKeyList(list){
+  try { srPopup('Answers PDF reminder after upload'); srTrack('nokey', 'Reminded to add the answers PDF', { n:list.length }); } catch (z) {}
+  nbModal('<h3>Add the answers PDF' + (list.length > 1 ? 's' : '') + '</h3><p>' + (list.length > 1 ? 'These have the questions but no answers: <b>' + list.map(function(x){ return esc(x.title); }).join('</b>, <b>') + '</b>.' : '<b>' + esc(list[0].title) + '</b> has the questions but no answers.') + ' Add the answers PDF so every question gets graded and explained. Drop it in with the same name and it matches up on its own.</p>'
+    + '<div class="row"><button type="button" class="btn" data-nbm="addansdrop">Add the answers PDF' + (list.length > 1 ? 's' : '') + '</button><button type="button" class="btn ghost" data-nbm="aikey">My senior writes the key</button></div>'
+    + '<div class="row"><button type="button" class="btn ghost sm" data-nbm="close">Not now</button></div>');
 }
 function exQueueHTML(){
   var list = EX.queue || EX.done; if (!list) return '';
@@ -806,7 +815,7 @@ function exHomeHTML(){
     var own = exams.filter(function(e){ return !e.inc; }).sort(function(x, y){ return x.title.localeCompare(y.title, undefined, { numeric:true, sensitivity:'base' }); });
     h += '<section class="panel"><h2>Your exams <span class="excount">' + own.length + '</span></h2><div class="exlist">' + (incE ? '<div class="exrow inc"><button type="button" class="exopen" data-ex="open" data-id="inc">' + XI.doc + '<span><b>Retest later</b><em>' + incE.qs.length + ' question' + (incE.qs.length === 1 ? '' : 's') + ' you got wrong or want to redo</em></span></button><span class="exsc new">Tutor</span></div>' : '') + own.map(function(e){
       var a = e.attempts[0], sc = a && a.score && a.score.pct !== null ? a.score.pct + '%' : (a ? 'Done' : 'New');
-      return '<div class="exrow"><button type="button" class="exopen" data-ex="open" data-id="' + e.id + '">' + XI.doc + '<span><b>' + esc(e.title) + '</b><em>' + e.qs.length + ' questions' + (e.key ? '' : ' · no answer key') + '</em></span></button><span class="exsc' + (a ? '' : ' new') + '">' + sc + '</span><button type="button" class="lnk" data-ex="del" data-id="' + e.id + '">Remove</button></div>';
+      return '<div class="exrow"><button type="button" class="exopen" data-ex="open" data-id="' + e.id + '">' + XI.doc + '<span><b>' + esc(e.title) + '</b><em>' + e.qs.length + ' questions' + (e.key || e.qs.some(function(q){ return q.ans; }) ? '' : ' · <span class="exnokey">No answers yet, add the answers PDF</span>') + '</em></span></button><span class="exsc' + (a ? '' : ' new') + '">' + sc + '</span><button type="button" class="lnk" data-ex="del" data-id="' + e.id + '">Remove</button></div>';
     }).join('') + '</div></section>';
   }
   return h;
@@ -986,6 +995,7 @@ document.addEventListener('click', function(ev){
   var m = b.dataset.nbm; closeModal();
   if (m === 'goto' && EX.run){ EX.run.i = +b.dataset.i; renderStage(); }
   else if (m === 'end') exFinish();
+  else if (m === 'addansdrop'){ try { srTrack('nokey', 'Chose to add the answers PDF'); } catch (z) {} var fd = document.getElementById('exFile'); if (fd) fd.click(); }
   else if (m === 'addans'){ try { srTrack('nokey', 'Chose to add the answers PDF'); } catch (z) {} var f = document.getElementById('exAnsFile'); if (f) f.click(); }
   else if (m === 'aikey'){ try { srTrack('nokey', 'Chose senior writes the key'); } catch (z) {} var e1 = exGet(); if (e1 && proGate()) aiKey(e1); }
   else if (m === 'nokeygo'){ try { srTrack('nokey', 'Started without answers'); } catch (z) {} EX.noKeyGo = true; exStart(); }
