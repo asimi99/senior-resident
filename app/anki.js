@@ -190,10 +190,12 @@ async function ankiDraft(c, ask, type){
 }
 /* the default card is drafted in the background once the question is solved, so "Make card" is near instant */
 function ankiPrefetch(c){
+  if (!SR.user || !(SR.solvedNow && SR.solvedNow[c.id])) return;   // only for a signed-in student, on a question finished in this sitting (never for old questions reloaded from history)
   if (c.ankiPre || !c.reveal || !(c.st && c.st.solved) || !(ANKI.sent || ANKI.queue.length || ANKI.status === 'on')) return;
   var type = ANKI.type; c.ankiPre = { type:type, p:ankiDraft(c, '', type).catch(function(){ return null; }) };
 }
 async function ankiMake(c){
+  if (!SR.user){ try { srPopup('Anki needs an account'); } catch (z) {} c.ankiMsg = 'Make a free account to turn questions into Anki cards. It takes a few seconds.'; renderStage(); setTimeout(function(){ try { authMode = 'up'; go('account'); } catch (z) {} }, 900); return; }
   var t = document.getElementById('ankiTxt'); c.ankiTxt = t ? t.value : (c.ankiTxt || '');
   var ask = (c.ankiTxt || '').trim(), type = ANKI.type;
   /* the box closes at once and the card finishes in the background. The tick only shows once Anki has it. */

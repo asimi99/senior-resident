@@ -149,6 +149,8 @@ Deno.serve(async (req) => {
 
   // allowance: a new question counts once. Follow-ups, checks and retries share a generous side bucket.
   const isQuestion = body.kind === "coach";
+  // Anki cards are an account feature: a visitor without an account cannot run up cards for free
+  if (!userId && (String(body.feat) === "anki" || String(body.feat) === "occlusion")) return json({ error: "signup_required" }, 403);
   const beta = !LIVE && BETA && !!userId && !throwaway;
   let bonus = 0;
   if (beta) {
