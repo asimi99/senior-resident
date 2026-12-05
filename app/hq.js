@@ -306,7 +306,7 @@ function liveDot(a){ return a && (onNow(a.id) || (a.last && Date.now() - new Dat
 /* who has the app open: page rows carry the account id, and an open page sends one every minute */
 /* a page opened before the tracker named its account still counts: its browser id was tied to the account by any later row */
 function vidUser(){ if (D._vu) return D._vu; var m = {}; (D.seenHits || []).forEach(function(r){ if (r.vid && r.meta && r.meta.u && !m[r.vid]) m[r.vid] = r.meta.u; }); return (D._vu = m); }
-function liveOf(id){ var vu = vidUser(), hit = null; (D.liveHits || []).forEach(function(r){ var u = (r.meta && r.meta.u) || vu[r.vid]; if (u === id && (!hit || (r.meta && r.meta.d))) hit = r; }); return hit; }
+function liveOf(id){ if (!id) return null; var vu = vidUser(), hit = null; (D.liveHits || []).forEach(function(r){ var u = (r.meta && r.meta.u) || vu[r.vid]; if (u === id && (!hit || (r.meta && r.meta.d))) hit = r; }); return hit; }
 function onNow(id){ return !!liveOf(id); }
 function seenOf(id){ var w = '', t = ''; (D.seenHits || []).some(function(r){ if (r.meta && r.meta.u === id){ t = r.ts; w = r.surface; return true; } }); return { ts:t, surf:w }; }
 var EFILT = 'all';
