@@ -77,8 +77,17 @@ function snapAnkiHTML(c){
 
 /* open straight from a link: app/#snap or app/#sample */
 (function(){
-  var h = location.hash.slice(1); if (h !== 'snap' && h !== 'sample') return;
+  var h = location.hash.slice(1); if (h !== 'snap' && h !== 'sample' && h !== 'handoff') return;
   history.replaceState(null, '', location.pathname + location.search);
-  var go2 = function(){ if (h === 'snap') snapOpen(); else snapSample(); };
+  var go2 = function(){
+    if (h === 'snap') snapOpen();
+    else if (h === 'sample') snapSample();
+    else {   // a screenshot pasted on the homepage
+      var r = indexedDB.open('sr_handoff', 1);
+      r.onupgradeneeded = function(){ r.result.createObjectStore('f'); };
+      r.onsuccess = function(){ var st = r.result.transaction('f', 'readwrite').objectStore('f'), g = st.get('img');
+        g.onsuccess = function(){ var f = g.result; st.delete('img'); if (f) snapStart({ files:[new File([f], 'question.png', { type:f.type || 'image/png' })] }); }; };
+    }
+  };
   if (document.readyState === 'complete') setTimeout(go2, 300); else addEventListener('load', function(){ setTimeout(go2, 300); });
 })();
