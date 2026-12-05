@@ -140,11 +140,28 @@
       return out;
     } catch(e){ return []; }
   }
+  /* A picture is missing only when the page points to one: a link or button to an exhibit, an image box that did not load,
+     or the stem saying something is shown. A finding written out in words ("Chest x-ray demonstrates an opacity") is not a picture. */
+  var MEDIA = /\b(image|images|photo|photograph|picture|figure|exhibit|x-?ray|radiograph|ct|mri|ultrasound|ecg|ekg|electrocardiogram|smear|micrograph|fundus|slide|media)\b/i;
+  var SHOWN = /\b(is|are) shown\b|\bshown (below|above|here|in the)\b|\b(see|view|refer to) (the )?(image|exhibit|figure|picture|photograph)\b|\b(following|accompanying) (image|exhibit|figure|picture|photograph|radiograph|ecg|ekg)\b/i;
+  function picLinks(el){
+    if (!el) return 0; var n = 0;
+    el.querySelectorAll('a,button,[role=link],[role=button],[onclick],u,span,em,strong').forEach(function(x){
+      var t = (x.innerText || '').trim(); if (!t || t.length > 60 || !MEDIA.test(t)) return;
+      if (x.closest('label,[role=radio]')) return;   // an answer choice that names a test is not a link to a picture
+      var cs = getComputedStyle(x), bg = cs.backgroundColor, clear = !bg || bg === 'transparent' || /rgba\(.*,\s*0\)$/.test(bg);
+      if (!clear || /highlight|mark/i.test(x.className || '')) return;   // the student's own highlights are not links
+      var link = /^(A|BUTTON)$/.test(x.tagName) || x.getAttribute('role') || x.hasAttribute('onclick') || /underline/.test(cs.textDecorationLine) || (cs.cursor === 'pointer' && x.children.length === 0);
+      if (link) n++;
+    });
+    return n;
+  }
+  function picNeeded(q, el){ return !!(picLinks(el) || SHOWN.test(q.text)); }
   async function withPics(q, el){
     if (!q) return q;
     if (MISS.length){ var s = await shotOf(MISS); if (s.length){ q.images = q.images.concat(s); q.shot = true; } }
-    else if (!q.images.length && PIC_WORDS.test(q.text) && el){ var s2 = await shotOf([el]); if (s2.length){ q.images = s2; q.shot = true; } }
-    if (!q.images.length && PIC_WORDS.test(q.text)) q.needPic = true;
+    else if (!q.images.length && el && picNeeded(q, el)){ var s2 = await shotOf([el]); if (s2.length){ q.images = s2; q.shot = true; } }
+    if (!q.images.length && picNeeded(q, el)) q.needPic = true;
     return q;
   }
   /* the explanation shown after answering, for Anki cards built only from it */

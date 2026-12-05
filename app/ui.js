@@ -792,7 +792,10 @@ window.addEventListener('message', async function(e){
     sc0.pending = (sig === (sc0.struck||[]).join('|') || sig === sc0.skipped) ? null : ns;
     if (!sc0.generating) renderStage(); return;
   }
-  if (d.type==='sr-status'){ statusMsg = String(d.text||''); if (view==='coach' && cur===-1) renderStage(); return; }
+  if (d.type==='sr-status'){ statusMsg = String(d.text||'');
+    /* the panel is asking for a picture of a NEW question: never leave the previous question's steps showing under it */
+    if (/^Add the picture/.test(statusMsg) && view==='coach' && cur!==-1){ cur = -1; renderAll(); return; }
+    if (view==='coach' && cur===-1) renderStage(); return; }
   if (d.type!=='sr-question') return;
   statusMsg = '';
   var struck = (Array.isArray(d.struck) ? d.struck : []).slice(0, 8).map(function(x){ return String(x).slice(0, 200); });
