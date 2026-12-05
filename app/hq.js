@@ -53,8 +53,8 @@ async function load(){
     sb.from('sr_events').select('user_id,who,feature').in('feature', ['anki', 'occlusion']).eq('ok', true).gte('ts', new Date(Date.now() - 30 * 864e5).toISOString()).limit(10000),
     sb.from('sr_hits').select('vid,meta').eq('ev', 'case_done').gte('ts', LAUNCH.toISOString()).limit(10000),
     sb.from('sr_hits').select('ts,vid,surface').gte('ts', LAUNCH.toISOString()).limit(50000),
-    sb.from('sr_hits').select('vid,surface,meta').gte('ts', new Date(Date.now() - 150000).toISOString()).limit(5000),
-    sb.from('sr_hits').select('ts,surface,meta').not('meta->u', 'is', null).gte('ts', new Date(Date.now() - 14 * 864e5).toISOString()).order('ts', { ascending:false }).limit(20000).order('ts', { ascending:true }).limit(10000)
+    sb.from('sr_hits').select('vid,surface,meta').gte('ts', new Date(Date.now() - 150000).toISOString()).order('ts', { ascending:false }).limit(5000),
+    sb.from('sr_hits').select('ts,vid,surface,meta').not('meta->u', 'is', null).gte('ts', new Date(Date.now() - 14 * 864e5).toISOString()).order('ts', { ascending:false }).limit(20000).order('ts', { ascending:true }).limit(10000)
   ]);
   var S = res[0].data, setup = !!res[0].error;
   if (setup){   // before the setup SQL runs: a light read of the latest usage only
@@ -304,13 +304,16 @@ function startCostKPI(){
 /* green dot: this account got an AI reply in the last 10 minutes, so they are using it right now */
 function liveDot(a){ return a && (onNow(a.id) || (a.last && Date.now() - new Date(a.last) < 3 * 60000)) ? '<i class="live" title="Using it right now"></i>' : ''; }
 /* who has the app open: page rows carry the account id, and an open page sends one every minute */
-function onNow(id){ return (D.liveHits || []).some(function(r){ return r.meta && r.meta.u === id; }); }
+/* a page opened before the tracker named its account still counts: its browser id was tied to the account by any later row */
+function vidUser(){ if (D._vu) return D._vu; var m = {}; (D.seenHits || []).forEach(function(r){ if (r.vid && r.meta && r.meta.u && !m[r.vid]) m[r.vid] = r.meta.u; }); return (D._vu = m); }
+function liveOf(id){ var vu = vidUser(), hit = null; (D.liveHits || []).forEach(function(r){ var u = (r.meta && r.meta.u) || vu[r.vid]; if (u === id && (!hit || (r.meta && r.meta.d))) hit = r; }); return hit; }
+function onNow(id){ return !!liveOf(id); }
 function seenOf(id){ var w = '', t = ''; (D.seenHits || []).some(function(r){ if (r.meta && r.meta.u === id){ t = r.ts; w = r.surface; return true; } }); return { ts:t, surf:w }; }
 var EFILT = 'all';
 var SURF = { app:'web app', ext:'extension', site:'website' };
 function everyoneHTML(rows){
   var L = rows.map(function(a){ var s = seenOf(a.id), last = [s.ts, a.last, a.signin].filter(Boolean).sort().pop() || '', now = onNow(a.id) || (a.last && Date.now() - new Date(a.last) < 3 * 60000);
-    var where = ''; (D.liveHits || []).some(function(r){ if (r.meta && r.meta.u === a.id){ where = SURF[r.surface] || r.surface; return true; } });
+    var lh = liveOf(a.id), where = lh ? ((lh.meta && lh.meta.d) || SURF[lh.surface] || lh.surface) : '';
     return { a:a, now:now, last:last, where:where || SURF[s.surf] || '' }; });
   L.sort(function(x, y){ return (y.now - x.now) || (x.last < y.last ? 1 : x.last > y.last ? -1 : 0); });
   var nOn = L.filter(function(x){ return x.now; }).length, day = Date.now() - 864e5, wk = Date.now() - 7 * 864e5;

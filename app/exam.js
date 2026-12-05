@@ -1259,3 +1259,21 @@ function exCase(e, q, picked){
   c.key = opt(q.ans); c.reveal = { headline:opt(q.ans) }; c.mine = picked ? opt(picked) : ''; c.explTxt = expl; c.explNo = expl ? 0 : 1;
   return c;
 }
+
+/* what the student is doing right now, sent with the page's once-a-minute signal so HQ can show it */
+window.srDoing = function(){
+  try {
+    if (typeof view === 'undefined') return '';
+    if (view === 'exam'){
+      var e = exGet(), t = e ? ' (' + String(e.title || '').slice(0, 30) + ')' : '';
+      if (EX.screen === 'run' && EX.run){ var mode = EX.run.mode === 'tutor' ? 'Tutor' : EX.run.mode === 'inc' ? 'Retest' : 'Timed'; return mode + ' exam, question ' + ((EX.run.i || 0) + 1) + ' of ' + (e ? e.qs.length : '?') + t; }
+      if (EX.screen === 'review') return 'Reviewing an exam, question ' + ((EX.rev || 0) + 1) + t;
+      if (EX.screen === 'results') return 'Exam results' + t;
+      if (EX.screen === 'start') return 'About to start an exam' + t;
+      if (EX.busy || EX.queue) return 'Uploading an exam';
+      return 'Exam Builder';
+    }
+    if (view === 'coach') return cur >= 0 && cases[cur] ? 'Stem Coach, on a question' : 'Stem Coach';
+    return String(view);
+  } catch (z) { return ''; }
+};
