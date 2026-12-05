@@ -46,7 +46,7 @@ async function load(){
     sb.from('sr_bill').select('day,usd,as_of'),
     sb.from('sr_events').select('ts,who,feature,ok,surface,user_id,cost').gte('ts', BILL_AT),
     sb.from('sr_hits').select('ts,vid,target').eq('ev', 'nokey').gte('ts', LAUNCH.toISOString()).limit(5000),
-    sb.from('sr_events').select('ts,who,user_id,feature,ok,status,cost').eq('surface', 'ext').gte('ts', new Date(Date.now() - 30 * 864e5).toISOString()).order('ts', { ascending:false }).limit(10000),
+    sb.from('sr_events').select('ts,who,user_id,feature,ok,status,cost').eq('surface', 'ext').gte('ts', LAUNCH.toISOString()).order('ts', { ascending:false }).limit(10000),
     sb.from('sr_hits').select('ts,vid,ev').eq('surface', 'ext').gte('ts', LAUNCH.toISOString()).limit(20000),
     sb.rpc('sr_admin_emails'),
     sb.from('stemcoach_history').select('*').limit(10000),
@@ -393,7 +393,7 @@ function extHTML(){
   var qs = since.reduce(function(a, x){ return a + x.q; }, 0), today = fDay.format(new Date()), tq = ev.filter(function(e){ return e.ok && e.feature === 'coach' && fDay.format(new Date(e.ts)) === today; }).length;
   var h = '<div class="kpis">' + kpi(since.length, 'People using the extension', 'since launch') + kpi(now.length, 'Using it right now') + kpi(Object.keys(opens).length, 'Opened the panel', 'since launch, includes people who only looked')
     + kpi(signed + ' / ' + (since.length - signed), 'Signed in / no account') + kpi(qs, 'Questions coached on it', 'since launch') + kpi(tq, 'Questions today') + kpi('CA$' + (since.reduce(function(a, x){ return a + x.cost; }, 0) * FX).toFixed(2), 'Extension cost since launch') + '</div>';
-  h += '<section><h2>People on the extension <small>last 30 days, click a row for details</small></h2>' + (P.length ? '<table><thead><tr><th>Who</th><th>Questions</th><th>AI replies</th><th>Hit the limit</th><th>Errors</th><th>Last used</th><th>First used</th></tr></thead><tbody>' + P.map(function(x){
+  h += '<section><h2>People on the extension <small>everyone since launch, green means on it right now, click a row for details</small></h2>' + (P.length ? '<table><thead><tr><th>Who</th><th>Questions</th><th>AI replies</th><th>Hit the limit</th><th>Errors</th><th>Last used</th><th>First used</th></tr></thead><tbody>' + P.map(function(x){
     var u = x.uid ? (D.users.filter(function(z){ return z.id === x.uid; })[0] || {}) : null, nm = u ? (u.name || u.email || 'A student') : 'Visitor without an account';
     return '<tr class="go" ' + (x.uid ? 'data-uid="' + esc(x.uid) + '"' : 'data-who="' + esc(x.who) + '"') + '><td>' + liveDot({ last:x.last }) + '<b>' + esc(nm) + '</b>' + (u && u.email ? '<br><span class="muted sm">' + esc(u.email) + '</span>' : '') + '</td><td>' + x.q + '</td><td>' + x.rep + '</td><td>' + (x.lim || '') + '</td><td>' + (x.err ? '<span class="tag r">' + x.err + '</span>' : '') + '</td><td>' + ago(x.last) + '</td><td>' + ago(x.first) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Nobody has used the extension yet.</p>') + '</section>';
   return h;
