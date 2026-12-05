@@ -1226,3 +1226,5 @@ html.snapping,html.snapping body{overflow:hidden}
 
 .nb-akmsg{font-size:14px;margin:6px 0 0;color:var(--muted)}.nb-akmsg.bad{color:var(--bad,#b3362b)}
 .nb-toinc[data-tip]:hover::after,.nb-toinc[data-tip]:focus-visible::after{white-space:normal;width:300px;line-height:1.4;top:auto;bottom:calc(100% + 8px);pointer-events:none}
+
+.nb-anki{margin-top:12px}

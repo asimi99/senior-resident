@@ -42,7 +42,14 @@ var TYPES = [['cloze','Fact table','A table with one blank per row, highest yiel
 /* AnkiConnect only answers on this computer (127.0.0.1:8765). Only the Chrome extension can reach it, so the web app asks the side panel to call it. */
 function ankiCall(action, params){
   return new Promise(function(res){
-    if (!EMBED || window.parent === window) return res({ error:'offline' });
+    if (!EMBED || window.parent === window){   // the website talks to the AnkiConnect add-on on this computer directly
+      var ctl = new AbortController(), wait0 = action === 'requestPermission' ? 60000 : action === 'storeMediaFile' ? 20000 : 6000;
+      setTimeout(function(){ ctl.abort(); }, wait0);
+      fetch('http://127.0.0.1:8765', { method:'POST', body:JSON.stringify({ action:action, version:6, params:params || {} }), signal:ctl.signal })
+        .then(function(r){ return r.json(); }).then(function(j){ res({ result:j.result, error:j.error || null }); })
+        .catch(function(){ res({ error: action === 'requestPermission' ? 'timeout' : 'offline' }); });
+      return;
+    }
     var id = ++ankiSeq; ankiWait[id] = res;
     window.parent.postMessage({ type:'sr-anki', id:id, action:action, params:params || {} }, '*');
     var wait = action === 'requestPermission' ? 60000 : action === 'storeMediaFile' ? 20000 : 6000;
@@ -55,9 +62,10 @@ window.addEventListener('message', function(e){
   if (d.type === 'sr-anki-res' && ankiWait[d.id]){ var r = ankiWait[d.id]; delete ankiWait[d.id]; r({ result:d.result, error:d.error || null }); }
 });
 async function ankiCheck(){
-  if (!EMBED){ ANKI.status = 'off'; return; }
   ANKI.status = 'checking';
   var r = await ankiCall('version');
+  /* the website is refused until Anki has allowed it once */
+  if (!EMBED && r.error === 'offline'){ var p0 = await ankiCall('requestPermission'); if (!p0.error && p0.result && p0.result.permission === 'granted') r = await ankiCall('version'); }
   ANKI.status = !r.error ? 'on' : (r.error === 'offline' ? 'off' : 'needs');
 }
 async function ankiAllow(){
@@ -90,8 +98,8 @@ function ankiStatusHTML(){
   if (s === 'asking') return '<p class="ak-st"><i></i>Click Yes in the Anki window that just opened.</p>';
   if (s === 'needs') return '<p class="ak-st warn"><i></i>Anki is open but has not allowed My Senior Resident yet. <button type="button" class="lnk" data-anki="allow">Allow it</button></p>';
   var io = ANKI.mode === 'img';
-  return '<p class="ak-st off"><i></i>' + (EMBED ? (io ? 'Image cards go straight into Anki, so open Anki first.' : 'Anki is not open on this computer, so cards are saved for export.') : (io ? 'Image cards need the Chrome extension with Anki open.' : 'Cards are saved here for export. To send them straight to Anki, use the Chrome extension.')) + '</p>'
-    + (EMBED ? '<details class="ak-how"><summary>Send cards straight to Anki</summary><ol><li>In desktop Anki, go to Tools, Add-ons, Get Add-ons.</li><li>Paste the code <b>2055492159</b> (the free card-import add-on) and restart Anki.</li><li>Keep Anki open while you study, then press <button type="button" class="lnk" data-anki="recheck">Check again</button> and click Yes when Anki asks.</li></ol></details>' : '');
+  return '<p class="ak-st off"><i></i>' + (io ? 'Image cards go straight into Anki, so open Anki first.' : 'Anki is not open on this computer, so cards are saved for export.') + '</p>'
+    + (true ? '<details class="ak-how"><summary>Send cards straight to Anki</summary><ol><li>In desktop Anki, go to Tools, Add-ons, Get Add-ons.</li><li>Paste the code <b>2055492159</b> (the free card-import add-on) and restart Anki.</li><li>Keep Anki open while you study, then press <button type="button" class="lnk" data-anki="recheck">Check again</button> and click Yes when Anki asks.</li></ol></details>' : '');
 }
 function ankiCfgHTML(c){
   var h = '<div class="ak-cfg"><b class="ak-lab">Card style</b>';
@@ -348,16 +356,16 @@ function ankiDownload(f){
 }
 stage.addEventListener('click', function(e){
   var el = e.target.closest('[data-anki]'); if (!el) return;
-  var c = cases[cur], k = el.dataset.anki;
+  var c = (typeof view !== 'undefined' && view === 'exam' && window.EX_ANKI_C) ? EX_ANKI_C : cases[cur], k = el.dataset.anki;
   if (k === 'qid'){ ANKI.qid = el.checked; lsSet('sr_anki_qid', ANKI.qid); return; }
-  if (k === 'type'){ var tx3 = document.getElementById('ankiTxt'); if (tx3) c.ankiTxt = tx3.value; if (el.value === 'io'){ ANKI.mode = 'img'; c.ankiOpen = true; ANKI.cfg = false; } else { ioKeep(); ANKI.mode = 'q'; ANKI.type = el.value; lsSet('sr_anki_type', ANKI.type); } renderStage(); return; }
+  if (k === 'type'){ var tx3 = document.getElementById('ankiTxt'); if (tx3 && c) c.ankiTxt = tx3.value; if (el.value === 'io'){ ANKI.mode = 'img'; c.ankiOpen = true; ANKI.cfg = false; } else { ioKeep(); ANKI.mode = 'q'; ANKI.type = el.value; lsSet('sr_anki_type', ANKI.type); } renderStage(); return; }
   if (k === 'cfg'){ ANKI.cfg = !ANKI.cfg; renderStage(); return; }
   if (k === 'export'){ if (!ANKI.queue.length) return; ANKI.last = ankiFile(ANKI.queue); ankiDownload(ANKI.last); ANKI.queue = []; ankiSave(); renderStage(); return; }
   if (k === 'again'){ if (ANKI.last) ankiDownload(ANKI.last); return; }
   if (k === 'allow'){ ankiAllow(); return; }
   if (k === 'recheck'){ ankiCheck().then(renderStage); renderStage(); return; }
   if (!c) return;
-  if (k === 'open'){ if (!proGate()) return; c.ankiOpen = true; c.ankiMsg = ''; if (!c.mine && EMBED){ c.explTxt = ''; c.explNo = 0; ankiExpl(c); } renderStage(); var t = document.getElementById('ankiTxt'); if (t) t.focus({ preventScroll:true }); if (ANKI.status !== 'on') ankiCheck().then(function(){ if (c.ankiOpen) renderStage(); }); return; }
+  if (k === 'open'){ if (!proGate()) return; c.ankiOpen = true; c.ankiMsg = ''; if (!c.mine && EMBED && !c.exam){ c.explTxt = ''; c.explNo = 0; ankiExpl(c); } renderStage(); var t = document.getElementById('ankiTxt'); if (t) t.focus({ preventScroll:true }); if (ANKI.status !== 'on') ankiCheck().then(function(){ if (c.ankiOpen) renderStage(); }); return; }
   if (k === 'close'){ var tx = document.getElementById('ankiTxt'); c.ankiTxt = tx ? tx.value : ''; c.ankiOpen = false; renderStage(); return; }
   if (k === 'mine'){ var tx2 = document.getElementById('ankiTxt'); c.ankiTxt = tx2 ? tx2.value : c.ankiTxt; c.mine = c.mine === el.dataset.v ? '' : el.dataset.v; c.ankiPre = null; renderStage(); persist(); return; }
   if (k === 'make'){ if (!c.ankiBusy) ankiMake(c); return; }
