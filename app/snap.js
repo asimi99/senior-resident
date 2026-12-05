@@ -22,7 +22,7 @@ function snapHTML(){
     + '<p class="snap-tip" id="snapTip">Fit the whole question and every answer choice inside the frame.</p>'
     + '<div class="snap-bot"><label class="snap-alt">Upload a photo<input type="file" id="snapFile" accept="image/*"></label>'
     + '<button type="button" class="snap-shot" data-snap="shoot" aria-label="Take the photo"><i></i></button>'
-    + '<button type="button" class="snap-alt" data-snap="sample">Use our sample</button></div></div>';
+    + '<span></span></div></div>';
 }
 async function snapOpen(){
   if (SNAP.on) return; SNAP.on = true;
