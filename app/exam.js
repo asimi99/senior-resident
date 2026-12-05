@@ -911,7 +911,10 @@ function nbExplain(e, q, picked, verdict){
   var h = verdict || '';
   h += whyHTML(q, picked);
   var missed = q.ans && picked !== q.ans;
-  if (missed) h += '<div class="row"><button type="button" class="btn ghost sm" data-ex="coach">Coach me through it</button></div>';
+  var ak = q.ans ? exAnkiHTML(e, q) : '';
+  if (missed || ak) h += '<div class="row">' + (missed ? '<button type="button" class="btn ghost sm" data-ex="coach">Coach me through it</button>' : '') + ak + '</div>';
+  var st = EXAK[exAnkiKey(e, q)];
+  if (st && st.msg) h += '<p class="nb-akmsg' + (st.st === 'err' ? ' bad' : '') + '">' + esc(st.msg) + (st.st === 'queued' && ANKI.queue.length ? ' <button type="button" class="lnk" data-anki="export">Download ' + ANKI.queue.length + ' card' + (ANKI.queue.length === 1 ? '' : 's') + ' for Anki</button>' : '') + '</p>';
   return h;
 }
 function nbVerdict(cls, title, body){ return '<div class="nb-verdict ' + cls + '"><b>' + title + '</b>' + (body ? ' ' + body : '') + '</div>'; }
@@ -1055,6 +1058,7 @@ function nbRestore(k){ var lw = document.querySelector('.nb-labs .nb-labwrap'); 
 stage.addEventListener('click', function(ev){
   var el = ev.target.closest('[data-ex]'); if (!el || view !== 'exam') return;
   var act = el.dataset.ex, e = exGet(), r = EX.run;
+  if (act === 'anki'){ var qa = e && e.qs[EX.screen === 'review' ? EX.rev : (EX.run || {}).i]; if (qa) exAnki(e, qa); return; }
   var keep = nbKeep();
   if (act !== 'gear' && act !== 'tmode' && act !== 'treset' && act !== 'tadd') EX.gear = false;
   if (act === 'open'){ EX.id = el.dataset.id; if (EX.id === 'inc') incBuild(); EX.screen = exGet() && exGet().attempts.length ? 'results' : 'start'; EX.rev = -1; EX.msg = ''; }
@@ -1205,3 +1209,29 @@ SR.onAuth(function(){ if (SR.user && exams.length) saveExams(); });
 
 /* each exam gets a short key so the server can count exams (10 per account), not pages */
 function exKeyOf(stem){ var h = 0, t = String(stem || 'exam'); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return 'k' + (h >>> 0).toString(36); }
+
+/* exam review: turn a question into an Anki card, built from the question, its answer and its explanation */
+var EXAK = {};
+function exAnkiKey(e, q){ return (e.id || e.title) + ':' + q.n; }
+function exAnkiHTML(e, q){
+  var st = EXAK[exAnkiKey(e, q)] || {};
+  if (st.st === 'busy') return '<button type="button" class="btn ghost sm" disabled>Making the card</button>';
+  if (st.st === 'done' || st.st === 'queued') return '<button type="button" class="btn ghost sm" disabled>&#10003; Card made</button>';
+  return '<button type="button" class="btn ghost sm" data-ex="anki">Add to Anki</button>';
+}
+async function exAnki(e, q){
+  var key = exAnkiKey(e, q), a = (e.attempts || [])[0] || {}, r = EX.screen === 'run' ? EX.run : null;
+  var picked = (r && r.answers ? r.answers[q.n] : '') || ((a.second || {})[q.n] || {}).pick || (a.answers || {})[q.n] || '';
+  if (!SR.user && guestCardsOut()){ EXAK[key] = { st:'err', msg:'That is your 5 free Anki cards. Make a free account to keep making them.' }; try { srPopup('Exam Anki: free cards used'); } catch (z) {} renderStage(); return; }
+  EXAK[key] = { st:'busy' }; renderStage();
+  var opt = function(k){ var o = q.opts.filter(function(x){ return x.k === k; })[0]; return o ? k + '. ' + o.t : k; };
+  var expl = (q.why ? 'Why ' + q.ans + ' is right: ' + q.why : '') + (q.whyo ? '\n' + Object.keys(q.whyo).map(function(k){ return 'Why not ' + k + ': ' + q.whyo[k]; }).join('\n') : '');
+  var c = { id:'ex' + key, qid:'', src:e.title || 'Practice exam', text:q.stem + '\n\n' + q.opts.map(function(o){ return o.k + '. ' + o.t; }).join('\n'), meta:{}, key:opt(q.ans), mine:picked ? opt(picked) : '', reveal:{ headline:opt(q.ans) }, explTxt:expl, explNo:expl ? 0 : 1 };
+  try {
+    var card = await ankiDraft(c, '', ANKI.type);
+    var res = await ankiDeliver(c, card, ANKI.type);
+    EXAK[key] = res.dup ? { st:'done', msg:res.msg } : res.sent ? { st:'done', msg:'Added to your Anki deck.' } : { st:'queued', msg:res.msg || 'Card saved.' };
+    try { srTrack('exam_anki', res.sent ? 'sent' : 'saved'); } catch (z) {}
+  } catch (err) { EXAK[key] = { st:'err', msg:'Could not make the card. Try again.' }; }
+  renderStage();
+}
