@@ -54,6 +54,7 @@ async function load(){
     sb.from('sr_hits').select('vid,meta').eq('ev', 'case_done').gte('ts', LAUNCH.toISOString()).limit(10000),
     sb.from('sr_hits').select('ts,vid,surface').gte('ts', LAUNCH.toISOString()).limit(50000),
     sb.from('sr_hits').select('vid,surface,meta').gte('ts', new Date(Date.now() - 150000).toISOString()).order('ts', { ascending:false }).limit(5000),
+    sb.from('sr_exams').select('user_id,updated_at').gte('updated_at', new Date(Date.now() - 14 * 864e5).toISOString()).limit(2000),
     sb.from('sr_hits').select('ts,vid,surface,meta').not('meta->u', 'is', null).gte('ts', new Date(Date.now() - 14 * 864e5).toISOString()).order('ts', { ascending:false }).limit(20000).order('ts', { ascending:true }).limit(10000)
   ]);
   var S = res[0].data, setup = !!res[0].error;
@@ -67,7 +68,7 @@ async function load(){
   HIDDEN = hid;
   var allU = (res[1].data || []).filter(function(u){ return !hid[u.id] && !hid[String(u.email || '').toLowerCase()]; }), admIds = {}; allU.forEach(function(u){ if (adm[String(u.email || '').toLowerCase()]) admIds[u.id] = 1; });
   ADMIN_IDS = admIds;
-  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []).filter(function(e){ return !hid[e.who]; }), launchEv:(res[8].data || []).filter(function(e){ return !hid[e.who] && new Date(e.ts) >= LAUNCH; }), surfHits:res[16] && !res[16].error ? (res[16].data || []) : [], liveHits:res[17] && !res[17].error ? (res[17].data || []) : [], seenHits:res[18] && !res[18].error ? (res[18].data || []) : [], emails:res[12] && !res[12].error ? (res[12].data || []) : null, hist:res[13] && !res[13].error ? (res[13].data || []) : [], ankiEv:res[14] && !res[14].error ? (res[14].data || []) : [], cases:res[15] && !res[15].error ? (res[15].data || []) : [], extEv:res[10] && !res[10].error ? (res[10].data || []).filter(function(e){ return !hid[e.who]; }) : [], extHits:res[11] && !res[11].error ? (res[11].data || []) : [], nokey:res[9] && !res[9].error ? (res[9].data || []) : [], anon:(res[8].data || []).filter(function(e){ return !hid[e.who] && !e.user_id && new Date(e.ts) >= LAUNCH; }) };
+  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []).filter(function(e){ return !hid[e.who]; }), launchEv:(res[8].data || []).filter(function(e){ return !hid[e.who] && new Date(e.ts) >= LAUNCH; }), surfHits:res[16] && !res[16].error ? (res[16].data || []) : [], liveHits:res[17] && !res[17].error ? (res[17].data || []) : [], exSaves:res[18] && !res[18].error ? (res[18].data || []) : [], seenHits:res[19] && !res[19].error ? (res[19].data || []) : [], emails:res[12] && !res[12].error ? (res[12].data || []) : null, hist:res[13] && !res[13].error ? (res[13].data || []) : [], ankiEv:res[14] && !res[14].error ? (res[14].data || []) : [], cases:res[15] && !res[15].error ? (res[15].data || []) : [], extEv:res[10] && !res[10].error ? (res[10].data || []).filter(function(e){ return !hid[e.who]; }) : [], extHits:res[11] && !res[11].error ? (res[11].data || []) : [], nokey:res[9] && !res[9].error ? (res[9].data || []) : [], anon:(res[8].data || []).filter(function(e){ return !hid[e.who] && !e.user_id && new Date(e.ts) >= LAUNCH; }) };
   if (!VER) loadVersions();
   render(); FIRST = false;
 }
@@ -307,13 +308,16 @@ function liveDot(a){ return a && (onNow(a.id) || (a.last && Date.now() - new Dat
 /* a page opened before the tracker named its account still counts: its browser id was tied to the account by any later row */
 function vidUser(){ if (D._vu) return D._vu; var m = {}; (D.seenHits || []).forEach(function(r){ if (r.vid && r.meta && r.meta.u && !m[r.vid]) m[r.vid] = r.meta.u; }); return (D._vu = m); }
 function liveOf(id){ if (!id) return null; var vu = vidUser(), hit = null; (D.liveHits || []).forEach(function(r){ var u = (r.meta && r.meta.u) || vu[r.vid]; if (u === id && (!hit || (r.meta && r.meta.d))) hit = r; }); return hit; }
-function onNow(id){ return !!liveOf(id); }
+/* saving exam progress is activity too, even from a page opened before the tracker named its account */
+function exSaveAt(id){ var t = ''; (D.exSaves || []).forEach(function(r){ if (r.user_id === id && r.updated_at > t) t = r.updated_at; }); return t; }
+function savingNow(id){ var t = id && exSaveAt(id); return !!t && Date.now() - new Date(t) < 4 * 60000; }
+function onNow(id){ return !!liveOf(id) || savingNow(id); }
 function seenOf(id){ var w = '', t = ''; (D.seenHits || []).some(function(r){ if (r.meta && r.meta.u === id){ t = r.ts; w = r.surface; return true; } }); return { ts:t, surf:w }; }
 var EFILT = 'all';
 var SURF = { app:'web app', ext:'extension', site:'website' };
 function everyoneHTML(rows){
-  var L = rows.map(function(a){ var s = seenOf(a.id), last = [s.ts, a.last, a.signin].filter(Boolean).sort().pop() || '', now = onNow(a.id) || (a.last && Date.now() - new Date(a.last) < 3 * 60000);
-    var lh = liveOf(a.id), where = lh ? ((lh.meta && lh.meta.d) || SURF[lh.surface] || lh.surface) : '';
+  var L = rows.map(function(a){ var s = seenOf(a.id), last = [s.ts, a.last, a.signin, exSaveAt(a.id)].filter(Boolean).sort().pop() || '', now = onNow(a.id) || (a.last && Date.now() - new Date(a.last) < 3 * 60000);
+    var lh = liveOf(a.id), where = lh ? ((lh.meta && lh.meta.d) || SURF[lh.surface] || lh.surface) : savingNow(a.id) ? 'in an exam' : '';
     return { a:a, now:now, last:last, where:where || SURF[s.surf] || '' }; });
   L.sort(function(x, y){ return (y.now - x.now) || (x.last < y.last ? 1 : x.last > y.last ? -1 : 0); });
   var nOn = L.filter(function(x){ return x.now; }).length, day = Date.now() - 864e5, wk = Date.now() - 7 * 864e5;
