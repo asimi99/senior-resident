@@ -19,7 +19,7 @@ async function exPush(){
   exams.forEach(function(e){ if (e.inc) return; ids[e.id] = 1; var s = JSON.stringify(e); if (exSynced[e.id] !== s){ e.mod = Date.now(); s = JSON.stringify(e); rows.push({ user_id:uid, id:e.id, data:e, updated_at:new Date().toISOString() }); exSynced[e.id] = s; } });
   var gone = Object.keys(exSynced).filter(function(id){ return !ids[id]; });
   try {
-    for (var i = 0; i < rows.length; i++){ var r = await SR.sb.from('sr_exams').upsert(rows[i]); if (r.error){ delete exSynced[rows[i].id]; } else { var ok1 = exams.filter(function(x){ return x.id === rows[i].id; })[0]; if (ok1) ok1.sv = 1; } }
+    for (var i = 0; i < rows.length; i++){ var r = await SR.sb.from('sr_exams').upsert(rows[i]); if (r.error){ delete exSynced[rows[i].id]; try { srTrack('exam_sync_fail', String(r.error.message || r.error.code || '').slice(0, 70)); } catch (z) {} } else { var ok1 = exams.filter(function(x){ return x.id === rows[i].id; })[0]; if (ok1) ok1.sv = 1; } }
     if (gone.length){ await SR.sb.from('sr_exams').delete().eq('user_id', uid).in('id', gone); gone.forEach(function(id){ delete exSynced[id]; }); }
   } catch(e){}
 }
@@ -30,7 +30,8 @@ async function exPull(){
     if (r.error){ return; }
     var mine = {}, there = {}; exams.forEach(function(e){ mine[e.id] = e; }); (r.data || []).forEach(function(row){ there[row.id] = 1; });
     /* an exam this device already sent to the account but the account no longer has was removed elsewhere: drop it here too */
-    exams = exams.filter(function(e){ return e.inc || !(e.sv || e.mod) || there[e.id]; });
+    /* only an exam the account confirmed it stored (sv) can count as removed elsewhere. One that never reached the account stays. */
+    exams = exams.filter(function(e){ return e.inc || !e.sv || there[e.id]; });
     (r.data || []).forEach(function(row){
       var d = row.data, l = mine[row.id]; d.sv = 1; exSynced[row.id] = JSON.stringify(d);
       if (!l){ exams.push(d); return; }
