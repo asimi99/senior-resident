@@ -238,8 +238,8 @@ var MOON = '<svg class="moon" viewBox="0 0 24 24" width="30" height="30" fill="n
 function nextFirst(){ var t = new Date(new Date().toLocaleString('en-US', { timeZone:'America/Winnipeg' })); return new Date(t.getFullYear(), t.getMonth() + 1, 1).toLocaleDateString('en-CA', { month:'long', day:'numeric' }); }
 var MIDNIGHT = 'midnight Winnipeg time';
 function paywallHTML(){
-  try { srPopup(!SR.user ? (guestDaysUp() ? 'Sign-up wall: free days used' : 'Sign-up wall: 3 for today') : (vacMonth() ? 'Monthly limit reached' : 'Daily limit reached')); } catch (z) {}
-  if (!SR.user) return '<div class="paywall vac">'+MOON+(guestDaysUp() ? '<h2>Your 3 free days are up</h2><p class="muted">Make a free account to keep going with your own resident. It takes a few seconds and stays free during the beta.</p>' : '<h2>That is 3 for today</h2><p class="muted">Your senior resident is back tomorrow, or make a free account to keep going right now.</p>')
+  try { srPopup(!SR.user ? 'Sign-up wall: 10 free questions used' : (vacMonth() ? 'Monthly limit reached' : 'Daily limit reached')); } catch (z) {}
+  if (!SR.user) return '<div class="paywall vac">'+MOON+'<h2>That is your 10 free questions</h2><p class="muted">Make a free account to keep going. Your resident, your exams and your Anki cards stay saved. It takes a few seconds and stays free during the beta.</p>'
     + '<div class="row c'+(SR.user?'':' eq2')+'">'+vacCTA()+'<button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></div>';
   var beta = CFG.BETA && !billingLive(), paid = !beta && (plan.name==='pro' || plan.name==='chief');
   var head = vacMonth() ? '<h2>Your senior resident is off until '+nextFirst()+'</h2>' : '<h2>Your senior resident went home for the night</h2>';
@@ -879,6 +879,8 @@ function ssoDone(el){ var sp = el.querySelector('span'); if (sp && el.dataset.or
 
 /* after the 3rd and the 10th finished question: a short, skippable "how is it going" card under the explanation */
 function nudgeHTML(c){
+  if (SR.ready && !SR.user){ var gt = guestState().t; if (gt >= GUEST_NUDGE && gt < GUEST_FREE){ if (!c.guestNudged){ c.guestNudged = 1; try { srPopup('Guest nudge: ' + guestLeft() + ' free left'); } catch (z) {} }
+    return '<div class="nudge gnudge"><b>' + guestLeft() + ' free question' + (guestLeft() === 1 ? '' : 's') + ' left</b><p class="muted sm">Make a free account so your progress and your cards do not disappear.</p><div class="row"><button type="button" class="btn sm" data-acct="signup">Sign up free</button></div></div>'; } }
   var ask = lsGet('sr_nudge', {}) || {}, n = (stats && stats.done) || 0;
   var m = c.nudgeM || (n >= 10 && !ask.m10 ? 'm10' : n >= 3 && !ask.m3 ? 'm3' : '');
   if (!m || c.nudgeDone) return c.nudgeDone === 'sent' ? '<div class="nudge sent">Thanks, that really helps.</div>' : '';

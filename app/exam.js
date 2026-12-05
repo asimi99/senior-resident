@@ -6,6 +6,7 @@ try { if (localStorage.getItem('sr_second') === '0') EX.sc = false; } catch(e){}
 /* exams live in three places: memory, this device (light copy in localStorage, full copy in IndexedDB), and the account */
 function exLight(){ return exams.map(function(e){ return Object.assign({}, e, { qs:e.qs.map(function(q){ if (!q.img) return q; var c = Object.assign({}, q); delete c.img; return c; }) }); }); }
 function saveExams(){
+  if (SR.ready && !SR.user) return;   // signed out: kept only until the page closes
   if (!lsSet('sr_exams_v1', exams)) lsSet('sr_exams_v1', exLight());
   try { idbPut('__exams', JSON.parse(JSON.stringify(exams))); } catch(e){}
   exSyncSoon();
@@ -206,7 +207,7 @@ async function visionRead(buf, prompt, label, only){
           a.forEach(function(o){ o.page = p; if (Array.isArray(o.fig) && o.fig.length === 4){ var b = pb.box, f = o.fig.map(Number); o.fig = [b[0] + f[0] * (b[2] - b[0]), b[1] + f[1] * (b[3] - b[1]), b[0] + f[2] * (b[2] - b[0]), b[1] + f[3] * (b[3] - b[1])].map(function(v){ return Math.round(v * 1000) / 1000; }); } });
           return a;
         }
-      } catch(e){ if (e && (e.code === 'rate_limited' || e.code === 'session_expired' || e.code === 'pro_only')){ stop = e; break; } }
+      } catch(e){ if (e && (e.code === 'rate_limited' || e.code === 'session_expired' || e.code === 'pro_only' || e.code === 'signup_required')){ stop = e; break; } }
       await nap(1500 + t * 4000);
     }
     return null;
@@ -538,6 +539,11 @@ window.addEventListener('beforeunload', function(e){
 async function exQueue(files){
   files = Array.prototype.filter.call(files || [], function(f){ return /\.pdf$/i.test(f.name) || f.type === 'application/pdf'; });
   if (!files.length || (EX.busy && !EX.queue)) return;
+  if (!SR.user){
+    if (guestExamOut()){ exSignupModal('That was your free exam', 'Make a free account to add more practice exam PDFs. It takes a few seconds and stays free during the beta.'); return; }
+    var stem0 = exStem(files[0].name); files = files.filter(function(f){ return exStem(f.name) === stem0; }).slice(0, 2);   // one exam: its questions PDF and its answers PDF
+    guestBump('ex'); try { srPopup('Guest used the free exam'); } catch (z) {}
+  }
   var by = {}, order = [];
   files.forEach(function(f){ var k = exStem(f.name); if (!by[k]){ by[k] = { stem:k, name:'', q:null, a:null, st:'Waiting' }; order.push(k); } if (exIsAns(f.name)) by[k].a = f; else { by[k].q = f; by[k].name = exClean(f.name); } });
   var items = order.map(function(k){ var it = by[k]; if (!it.name) it.name = exClean(it.a ? it.a.name : k); return it; });
@@ -571,6 +577,7 @@ async function exQueue(files){
     it.st = 'Done'; renderStage();
   }
   EX.qi = -1; EX.done = items; EX.queue = null; renderStage();
+  if (!SR.user && items.some(function(it){ return it.st === 'Done'; })) setTimeout(function(){ exSignupModal('Your exam is ready', 'You are not signed in, so your progress will not be saved after this attempt. Sign up now to save your exam and your results for later.'); }, 400);
   /* questions came in without answers: ask for the answers PDF straight away, not only when the exam is opened */
   var noKey = items.map(function(it0){ return exams.find(function(x){ return exStem(x.title) === it0.stem; }); }).filter(function(x){ return x && !x.inc && !x.qs.some(function(q){ return q.ans; }); });
   if (noKey.length){ EX.id = noKey[0].id; noKey.forEach(function(x){ x.noKeyAsked = true; }); saveExams(); setTimeout(function(){ exNoKeyList(noKey); }, 300); }
@@ -821,12 +828,13 @@ function incBuild(){
 }
 function exHomeHTML(){
   var h = '', incE = SR.user ? incBuild() : null;
-  if (!SR.user) return '<section class="panel hero"><h2>Turn a PDF of practice questions into a real exam</h2><p class="muted">Drop in a practice exam PDF and it opens in a portal that looks and feels like the real test: the same layout, timer, question list, highlighting, cross-outs and lab values. Sit it timed or in tutor mode, then review every miss with your senior. Sign in to use exam mode.</p><div class="row"><button type="button" class="btn" data-go="account">Sign in</button></div></section>';
+  if (!SR.user && guestExamOut() && !exams.filter(function(x){ return !x.inc; }).length && !EX.queue) return '<section class="panel hero"><h2>That was your free exam</h2><p class="muted">Make a free account to add more practice exam PDFs. Your exams, scores and Anki cards stay saved. It takes a few seconds and stays free during the beta.</p><div class="row"><button type="button" class="btn" data-acct="signup">Sign up free</button><button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></section>';
+  if (!SR.user) h += exGuestBar();
   h += '<section class="panel hero"><h2>Turn a PDF of practice questions into an exam</h2><p class="muted">Sit it timed or in tutor mode. Then review every miss with your senior. Your exams and scores are saved to your account.</p>';
   var dropH = '<label class="drop" id="exDrop"><strong>Drop your PDFs here, or choose files</strong><span class="muted sm">Questions and answers together is fine. So is several exams at once.</span><input type="file" id="exFile" accept="application/pdf" multiple></label>';
   if (EX.queue) h += exQueueHTML() + dropH.replace('Drop your PDFs here, or choose files', 'Add more PDFs');
   else if (EX.busy === 'read') h += waitHTML(EX.msg || 'Reading the PDF').replace('<span>', '<span id="exMsg">');
-  else h += (EX.done ? exQueueHTML() : '') + dropH
+  else h += (EX.done ? exQueueHTML() : '') + (!SR.user && guestExamOut() ? '<div class="fb note"><b>That was your free exam</b>Make a free account to add more. <button type="button" class="lnk" data-acct="signup">Sign up free</button></div>' : dropH)
     + (EX.msg ? '<p class="er">' + esc(EX.msg) + ' <button type="button" class="lnk" data-h="report" data-code="exam_pdf" data-where="exam" data-msg="' + esc(EX.msg) + '">Report this</button></p>' : '');
   h += '</section>';
   if (exams.length){
@@ -841,6 +849,7 @@ function exHomeHTML(){
 function exStartHTML(e){
   var a = e.attempts[0], keyed = e.qs.filter(function(q){ return q.ans; }).length, p = e.paused;
   var h = '<div class="qhead"><button type="button" class="lnk" data-ex="home">All exams</button></div><section class="panel"><h2>' + esc(e.title) + '</h2>'
+    + (!SR.user ? exGuestBar() : '')
     + (e.locked ? '<div class="fb warn"><b>Free trial</b>This exam has the first ' + e.qs.length + ' of ' + (e.qs.length + e.locked) + ' questions. The other ' + e.locked + ' unlock on the PGY3 tier after your trial. Add the PDF again then.</div>' : '')
     + '<p class="muted">' + e.qs.length + ' questions' + (e.pages ? ' from ' + e.pages + ' pages' : '') + '. ' + (keyed === e.qs.length ? 'Answer key found.' : keyed ? 'Answer key found for ' + keyed + ' of them.' : 'No answer key in this PDF.') + (e.key === 'ai' ? ' Some answers were keyed by My Senior Resident, not the publisher.' : '') + '</p>';
   if (e.inc) return h + '<p class="muted">One question at a time. A wrong pick gets crossed out and you try again, so you cannot move on until you reach the answer. Your first answer from the original exam is shown beside each one.</p><div class="row"><button type="button" class="btn" data-ex="start">Start</button>' + (a ? '<button type="button" class="btn ghost" data-ex="results">Last result</button>' : '') + '</div></section>';
@@ -1183,3 +1192,11 @@ function exCrossSync(e, q, cr){
   var ns = q.opts.filter(function(o){ return cr[o.k]; }).map(function(o){ return o.k + '. ' + o.t; }), sig = ns.join('|');
   c.live = ns; c.pending = (sig === (c.struck || []).join('|') || sig === c.skipped) ? null : ns;
 }
+
+/* signed out: exams work once, and are not kept after this attempt */
+function exGuestBar(){ return '<div class="fb warn"><b>Not signed in</b>Your progress will not be saved after this attempt. Sign up now to save your progress for later. <button type="button" class="lnk" data-acct="signup">Sign up free</button></div>'; }
+function exSignupModal(head, body){
+  try { srPopup('Exam sign-up prompt: ' + head); } catch (z) {}
+  nbModal('<h3>' + esc(head) + '</h3><p>' + esc(body) + '</p><div class="row"><button type="button" class="btn" data-acct="signup" data-nbm="close">Sign up free</button><button type="button" class="btn ghost" data-nbm="close">Not now</button></div>');
+}
+SR.onAuth(function(){ if (SR.user && exams.length) saveExams(); });

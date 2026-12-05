@@ -139,14 +139,18 @@ function billingLive(){ return !!CFG.BILLING_LIVE || BILLING_TEST; }
 function betaChief(){ if (CFG.BETA && CFG.BETA_CHIEF !== false && !billingLive() && SR.user && plan.name !== 'chief'){ plan.name = 'chief'; plan.trial = false; plan.beta = true; } }
 function isPro(){ return !billingLive() || plan.name==='pro' || plan.name==='chief'; }
 /* signed out: one coached question to try it, then a free account */
-/* no account: 3 questions a day, on up to 3 different days, then sign up */
-var GUEST_DAILY = 3, GUEST_DAYS = 3;
-function guestState(){ var g = lsGet('sr_guest', null) || { days:[], day:'', n:0 }; if (g.day !== today()){ g.day = today(); g.n = 0; } return g; }
-function guestDaysUp(){ var g = guestState(); return g.days.length >= GUEST_DAYS && g.days.indexOf(today()) < 0; }
-function guestOut(){ if (!SR.ready || SR.user) return false; var g = guestState(); return guestDaysUp() || g.n >= GUEST_DAILY; }
-/* the server counts and enforces each plan's daily allowance. The browser only stops a signed-out visitor after the free try. */
+/* no account: 10 free questions in total (any pace), 1 free exam and 5 free Anki cards, then a free account */
+var GUEST_FREE = 10, GUEST_NUDGE = 7, GUEST_EXAMS = 1, GUEST_CARDS = 5;
+function guestState(){ var g = lsGet('sr_guest', null) || {}; if (g.t == null){ g.t = Math.max(0, (g.days || []).length - 1) * 3 + (g.n || 0); } g.ex = g.ex || 0; g.cards = g.cards || 0; return g; }
+function guestLeft(){ return Math.max(0, GUEST_FREE - guestState().t); }
+function guestDaysUp(){ return false; }
+function guestOut(){ if (!SR.ready || SR.user) return false; return guestState().t >= GUEST_FREE; }
+function guestExamOut(){ return !!SR.ready && !SR.user && guestState().ex >= GUEST_EXAMS; }
+function guestCardsOut(){ return !!SR.ready && !SR.user && guestState().cards >= GUEST_CARDS; }
+function guestBump(k){ if (!SR.ready || SR.user) return; var g = guestState(); g[k] = (g[k] || 0) + 1; lsSet('sr_guest', g); }
+/* the server counts and enforces each plan's daily allowance. The browser only stops a signed-out visitor after the free questions. */
 function canStart(){ return !guestOut(); }
-function bumpLocal(){ if (SR.ready && !SR.user){ var g = guestState(); g.n++; if (g.days.indexOf(today()) < 0) g.days.push(today()); lsSet('sr_guest', g); } plan.used++; lsSet('sr_used', { day:today(), n:plan.used }); }
+function bumpLocal(){ guestBump('t'); plan.used++; lsSet('sr_used', { day:today(), n:plan.used }); }
 var planLoaded = false;
 async function loadPlan(){
   plan.name = 'free'; plan.until = null; plan.trial = false;
@@ -223,6 +227,8 @@ async function sample(input, o){
   if (hu!=null && hl!=null && body.kind==='coach'){ plan.metered = true; plan.used = +hu; plan.limit = +hl; plan.period = res.headers.get('x-sr-period') || 'day'; plan.beta = res.headers.get('x-sr-beta')==='1'; plan.bonus = +(res.headers.get('x-sr-bonus')||0); lsSet('sr_used', { day:today(), n:plan.used }); if (window.onPlan) window.onPlan(); }
   if (!res.ok){
     var m = ''; try { m = await res.text(); } catch(e){}
+    if (!SR.user && res.headers.get('x-sr-period') === 'total'){ var gs = guestState(); if (body.kind === 'coach') gs.t = GUEST_FREE; else if (/^exam/.test(body.feat)) gs.ex = GUEST_EXAMS; else if (body.feat === 'anki') gs.cards = GUEST_CARDS; lsSet('sr_guest', gs); }
+    if (res.status === 403 && /signup_required/.test(m)) throw { code:'signup_required', message:m };
     throw { code: res.status===429 ? 'rate_limited' : (res.status===402 ? 'pro_only' : (res.status===401||res.status===403 ? 'session_expired' : 'upstream_error')), message:m };
   }
   var out;
@@ -314,6 +320,7 @@ function errCopy(e){
     rate_limited:'Your senior resident went home for the night. Back at midnight Winnipeg time.',
     pro_only:'That is part of Pro.',
     session_expired:'Your sign-in expired. Sign in again and retry.',
+    signup_required:'That is the free part done. Make a free account to keep going. It takes a few seconds.',
     upstream_error:'My Senior Resident could not be reached. Try again in a moment.',
     cut_off:'The connection dropped before the steps finished.',
     image_rejected:'One of the images could not be read. Try a different screenshot.',

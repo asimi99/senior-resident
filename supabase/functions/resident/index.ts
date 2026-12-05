@@ -12,6 +12,9 @@ const LIVE = (Deno.env.get("BILLING_LIVE") ?? "") === "true";
 const FREE_DAILY = Number(Deno.env.get("FREE_DAILY") ?? 3);
 const FREE_MONTHLY = Number(Deno.env.get("FREE_MONTHLY") ?? 30);
 const ANON_DAILY = Number(Deno.env.get("ANON_DAILY") ?? 3);   // signed out, per browser or extension install, each day
+const ANON_FREE = Number(Deno.env.get("ANON_FREE") ?? 10);   // signed out: free questions per browser or extension install, in total
+const ANON_EXAM_CALLS = Number(Deno.env.get("ANON_EXAM_CALLS") ?? 150);   // signed out: one free exam (questions and answers) is about 50 to 100 reads
+const ANON_CARD_CALLS = Number(Deno.env.get("ANON_CARD_CALLS") ?? 8);   // signed out: 5 free Anki cards, plus a few retries
 const ANON_NET = Number(Deno.env.get("ANON_NET") ?? 40);   // signed out, per network each day: a hospital or campus shares one address
 const PRO_DAILY = Number(Deno.env.get("PRO_DAILY") ?? 40);
 const PRO_MONTHLY = Number(Deno.env.get("PRO_MONTHLY") ?? 400);
@@ -149,8 +152,8 @@ Deno.serve(async (req) => {
 
   // allowance: a new question counts once. Follow-ups, checks and retries share a generous side bucket.
   const isQuestion = body.kind === "coach";
-  // Anki cards are an account feature: a visitor without an account cannot run up cards for free
-  if (!userId && (String(body.feat) === "anki" || String(body.feat) === "occlusion")) return fail(403, "signup_required");
+  // image occlusion stays an account feature. Plain Anki cards get a few free per install (counted below).
+  if (!userId && String(body.feat) === "occlusion") return fail(403, "signup_required");
   const beta = !LIVE && BETA && !!userId && !throwaway;
   let bonus = 0;
   if (beta) {
@@ -165,7 +168,7 @@ Deno.serve(async (req) => {
     const { data: ad } = await admin.from("sr_admins").select("email").ilike("email", email).maybeSingle();
     owner = !!ad;
   }
-  const limit = owner ? 100000 : isQuestion ? ((!userId || throwaway) ? ANON_NET : qLimit) : isRead ? ((!userId || throwaway) ? 0 : EXAM_DAILY) : qLimit * 12;
+  const limit = owner ? 100000 : isQuestion ? ((!userId || throwaway) ? ANON_NET : qLimit) : isRead ? ((!userId || throwaway) ? ANON_NET * 10 : EXAM_DAILY) : (!userId || throwaway) ? ANON_NET * 12 : qLimit * 12;
   const { data: n, error } = await admin.rpc("bump_usage", { k: (isQuestion ? "srq:" : isRead ? "srx:" : "sra:") + who });
   if (error) return fail(500, "usage");
   const meter: Record<string, string> = { "x-sr-used": String(n), "x-sr-limit": String(limit), "x-sr-plan": LIVE ? plan : "pro", "x-sr-period": "day", ...(beta ? { "x-sr-beta": "1", "x-sr-bonus": String(bonus) } : {}) };
@@ -173,9 +176,21 @@ Deno.serve(async (req) => {
   if ((n as number) > limit){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", meter); }
   // one free allowance per browser or extension install, however many free accounts sign in on it
   const dev = typeof body.dev === "string" ? body.dev.slice(0, 64) : "";
-  if (isQuestion && dev && (!userId || throwaway || (LIVE && plan === "free"))) {
+  if (isQuestion && dev && userId && !throwaway && LIVE && plan === "free") {
     const { data: dn, error: de } = await admin.rpc("bump_usage", { k: "srq:d:" + await sha(dev) });
     if (!de && (dn as number) > qLimit){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", { ...meter, "x-sr-used": String(dn) }); }
+  }
+  // signed out: a set number of free questions, one free exam and a few Anki cards per install, in total (not per day)
+  if (!userId || throwaway) {
+    const isCard = feature === "anki";
+    if (!dev && (isRead || isCard)) return fail(403, "signup_required");
+    if (dev && (isQuestion || isRead || isCard)) {
+      const dk = (isQuestion ? "srq:d:" : isRead ? "srx:d:" : "srk:d:") + await sha(dev), cap = isQuestion ? ANON_FREE : isRead ? ANON_EXAM_CALLS : ANON_CARD_CALLS;
+      const { error: de } = await admin.rpc("bump_usage", { k: dk });
+      const { data: rows } = await admin.from("usage").select("n").eq("key", dk);
+      const total = (rows ?? []).reduce((a: number, r: any) => a + (r.n ?? 0), 0);
+      if (!de && total > cap){ logRow({ ok: false, status: 429, plan: planName }); return fail(isQuestion ? 429 : 403, isQuestion ? "limit" : "signup_required", { ...meter, "x-sr-used": String(total), "x-sr-limit": String(cap), "x-sr-period": "total" }); }
+    }
   }
   if (isQuestion && (LIVE || beta) && userId && !throwaway && !owner) {
     // monthly allowance, so no account can cost more than it pays

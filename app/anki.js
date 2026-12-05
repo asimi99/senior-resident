@@ -195,7 +195,7 @@ function ankiPrefetch(c){
   var type = ANKI.type; c.ankiPre = { type:type, p:ankiDraft(c, '', type).catch(function(){ return null; }) };
 }
 async function ankiMake(c){
-  if (!SR.user){ try { srPopup('Anki needs an account'); } catch (z) {} c.ankiMsg = 'Make a free account to turn questions into Anki cards. It takes a few seconds.'; renderStage(); setTimeout(function(){ try { authMode = 'up'; go('account'); } catch (z) {} }, 900); return; }
+  if (!SR.user && guestCardsOut()){ try { srPopup('Anki sign-up wall: 5 free cards used'); } catch (z) {} c.ankiMsg = 'That is your 5 free Anki cards. Make a free account to keep making them. It takes a few seconds.'; renderStage(); setTimeout(function(){ try { authMode = 'up'; go('account'); } catch (z) {} }, 900); return; }
   var t = document.getElementById('ankiTxt'); c.ankiTxt = t ? t.value : (c.ankiTxt || '');
   var ask = (c.ankiTxt || '').trim(), type = ANKI.type;
   /* the box closes at once and the card finishes in the background. The tick only shows once Anki has it. */
@@ -207,6 +207,7 @@ async function ankiMake(c){
   } catch(e){ card = null; }
   c.ankiPre = null;
   if (!card){ c.ankiBusy = false; c.ankiOpen = true; c.ankiTxt = ask; c.ankiMsg = 'Could not write the card. Try again.'; renderStage(); return; }
+  if (!SR.user){ guestBump('cards'); if (guestState().cards === GUEST_CARDS - 1){ try { srPopup('Anki guest nudge: 1 free card left'); } catch (z) {} } }
   c.ankiWhyNot = card && card.whynot ? String(card.whynot).slice(0, 400) : '';
   var useQid = c.qid && !/^h/.test(c.qid) && ANKI.qid && isPro();
   var tags = ['SeniorResident'];
