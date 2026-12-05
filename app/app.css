@@ -1210,3 +1210,16 @@ html.snapping,html.snapping body{overflow:hidden}
 /* after the last step */
 .snap-anki{margin-top:14px;padding:16px;border-radius:14px;background:var(--gold-soft);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
 .snap-anki b{font-size:16px}
+
+/* computer homepage: the demo is a real question of theirs, pasted or chosen. The Chrome extension is the upgrade. */
+.hm-try{margin-top:22px;padding:18px 20px;border:2px dashed var(--line);border-radius:16px;background:var(--surface);display:flex;flex-direction:column;gap:8px;max-width:520px}
+.hm-try.over{border-color:var(--brand);background:var(--brand-soft)}
+.hm-try b{font-size:18px}.hm-try p{margin:0}
+.hm-try kbd{font:inherit;font-weight:700;background:var(--raised);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+.hm-keys{font-size:13.5px;color:var(--muted)}
+.hm-tryrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+.hm-tryrow .btn{cursor:pointer}
+.hm-tmsg{font-size:14px;color:var(--brand);font-weight:600;min-height:0}
+.hm-ext{margin-top:14px;font-size:14.5px;color:var(--muted)}.hm-ext a{font-weight:600}
+.kmac{display:none}html.is-mac .kmac{display:inline}html.is-mac .kwin{display:none}
+@media (max-width:720px){.landing .hm-try,.landing .hm-ext{display:none!important}}
