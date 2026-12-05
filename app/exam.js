@@ -734,7 +734,7 @@ function whyHTML(q, picked){
   if (!q.why && !(q.whyo && Object.keys(q.whyo).length)) return EX.writing ? '<div class="fb note"><b>Explanation</b>Writing the explanation for this one.</div>' : '';
   var h = '<div class="exwhy"><b>Why ' + esc(q.ans) + ' is right</b><p>' + esc(q.why || '') + '</p>';
   var rows = q.opts.filter(function(o){ return o.k !== q.ans && q.whyo && q.whyo[o.k]; });
-  var pend = q.ans && !woHas(q) && EXWO[(exGet() || {}).id + ':' + q.n];
+  var pend = q.ans && !woHas(q) && EXWO[(exGet() || {}).id + ':' + q.n] === 1;
   if (rows.length || pend) h += '<b>Why the others are wrong</b>' + (pend ? '<p class="muted sm">Writing the rest of the choices.</p>' : '') + (rows.length ? '<ul>' + rows.map(function(o){ return '<li' + (o.k === picked ? ' class="mine"' : '') + '><kbd>' + o.k + '</kbd><span><em>' + esc(o.t.split('\n')[0].slice(0, 70)) + '</em>' + esc(q.whyo[o.k]) + '</span></li>'; }).join('') + '</ul>' : '');
   return h + '</div>';
 }
@@ -1245,7 +1245,17 @@ function exFillWrong(e, q){
   var k = (e.id || e.title) + ':' + q.n;
   if (!q.ans || woHas(q) || EXWO[k] || e.inc) return;
   EXWO[k] = 1;
-  aiKey(e, [q], true).then(function(){ if (view === 'exam') renderStage(); }, function(){});
+  var miss = q.opts.filter(function(o){ return o.k !== q.ans && !(q.whyo && q.whyo[o.k]); });
+  var opt = function(x){ return x.k + '. ' + x.t; }, right = q.opts.filter(function(o){ return o.k === q.ans; })[0];
+  sample('A medical student is reviewing an exam question. The answer key is final: the correct answer is ' + (right ? opt(right) : q.ans) + '. Do not argue with it.\n\n'
+    + 'Question:\n' + q.stem + '\n' + q.opts.map(opt).join('\n') + (q.why ? '\n\nWhy the key is right: ' + q.why : '')
+    + '\n\nFor each of these choices, write ONE plain sentence on why it is not the best answer, pointing to the clue in the stem that rules it out: ' + miss.map(function(o){ return o.k; }).join(', ')
+    + '\nOutput only JSON like {"A":"...","C":"..."}. No other text.', { modelTier:'default', feat:'exam_explain' })
+    .then(function(r){ var m = r.text.match(/\{[\s\S]*\}/), o = m ? JSON.parse(m[0]) : {}; q.whyo = q.whyo || {};
+      Object.keys(o).forEach(function(x){ var K = x.toUpperCase().charAt(0); if (K !== q.ans && !q.whyo[K] && q.opts.some(function(y){ return y.k === K; })) q.whyo[K] = String(o[x]).slice(0, 300); });
+      EXWO[k] = 2; saveExams(); })
+    .catch(function(){ EXWO[k] = 2; })
+    .then(function(){ if (view === 'exam') renderStage(); });
 }
 
 /* the same Anki panel as Stem Coach, fed by the exam question, its answer and its explanation */
