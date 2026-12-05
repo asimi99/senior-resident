@@ -154,7 +154,7 @@ function mdRed(s){ return esc(s).replace(/\*\*(.+?)\*\*/g, '<span class="red">$1
 function ankiWrong(c){ var m = String(c.mine || '').trim(), k = String(c.key || (c.reveal || {}).headline || '').trim(); if (!m) return ''; var L = function(x){ var z = x.match(/^([A-J])[.)]/); return z ? z[1] : x.toLowerCase(); }; return k && L(m) === L(k) ? '' : m; }
 function srcHTML(c, useQid){
   var r = c.reveal || {}, h = '<div class="qm">';
-  if (useQid) h += '<div class="qh">' + esc((c.src && !/^qid$/i.test(c.src) ? c.src + ' ' : '') + 'QID# ' + c.qid) + '</div>';
+  if (useQid) h += '<div class="qh">' + esc(c.exam ? c.qid : (c.src && !/^qid$/i.test(c.src) ? c.src + ' ' : '') + 'QID# ' + c.qid) + '</div>';
   var wrong = ankiWrong(c);
   if (r.headline) h += '<div class="qpa">The answer is <b>' + esc(r.headline) + '</b>.</div>';
   if (wrong) h += '<div class="qpa qmine">You picked <b>' + esc(wrong) + '</b>.</div>';
@@ -229,7 +229,7 @@ async function ankiDeliver(c, card, type){
   var useQid = c.qid && !/^h/.test(c.qid) && ANKI.qid && isPro();
   var tags = ['SeniorResident'];
   if (card.topic) tags.push('SR::' + String(card.topic).replace(/[^\w-]+/g, '_'));
-  if (useQid) tags.push('QID::' + String(c.qid).replace(/\W+/g, ''));
+  if (useQid) tags.push(c.exam ? 'Exam::' + String(c.qid).replace(/\W+/g, '_') : 'QID::' + String(c.qid).replace(/\W+/g, ''));
   var fields = type === 'scloze'
     ? { Text: mdRed(card.text), Extra: mdRed(card.extra || ''), Source: srcHTML(c, useQid) }
     : type === 'cloze'
