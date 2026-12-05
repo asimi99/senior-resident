@@ -690,7 +690,7 @@ async function examFromPdf(file, quiet){
 async function aiKey(e, only, quiet){
   if (EX.busy && !quiet) return;
   if (!quiet){ EX.busy = 'key'; renderStage(); }
-  var todo = (only || e.qs).filter(function(q){ return !q.ans || !q.why || !q.whyo; });
+  var todo = (only || e.qs).filter(function(q){ return !q.ans || !q.why || !woHas(q); });
   for (var i = 0; i < todo.length; i += 8){
     var part = todo.slice(i, i + 8);
     try {
@@ -776,7 +776,7 @@ function exFinish(){
   var a = { ts:Date.now(), secs:Math.round((Date.now() - r.start) / 1000), answers:ans, flags:r.flags, cross:r.cross || {}, mode:r.mode, sc:r.mode === 'inc' ? false : EX.sc, second:{}, hl:r.hl || {}, extra:r.extra || 0, tries:r.tries || {} };
   a.score = exScore(e, a); e.attempts.unshift(a); e.attempts = e.attempts.slice(0, 5); delete e.paused; saveExams();
   EX.run = null; EX.screen = 'results'; EX.rev = -1; renderStage(); window.scrollTo({ top:0 });
-  var need = exMissed(e, a).filter(function(q){ return !q.why || !q.whyo; });
+  var need = exMissed(e, a).filter(function(q){ return !q.why || !woHas(q); });
   if (need.length && !e.inc){ EX.writing = true; aiKey(e, need, true); }
 }
 document.addEventListener('click', function(ev){
@@ -1236,3 +1236,6 @@ async function exAnki(e, q){
   } catch (err) { EXAK[key] = { st:'err', msg:'Could not make the card. Try again.' }; }
   renderStage();
 }
+
+/* an answers PDF often explains only the right answer. The wrong choices still get a line each, so an empty set counts as missing. */
+function woHas(q){ return !!(q.whyo && Object.keys(q.whyo).length); }
