@@ -914,10 +914,8 @@ function nbExplain(e, q, picked, verdict){
   exFillWrong(e, q);
   h += whyHTML(q, picked);
   var missed = q.ans && picked !== q.ans;
-  var ak = q.ans ? exAnkiHTML(e, q) : '';
-  if (missed || ak) h += '<div class="row">' + (missed ? '<button type="button" class="btn ghost sm" data-ex="coach">Coach me through it</button>' : '') + ak + '</div>';
-  var st = EXAK[exAnkiKey(e, q)];
-  if (st && st.msg) h += '<p class="nb-akmsg' + (st.st === 'err' ? ' bad' : '') + '">' + esc(st.msg) + (st.st === 'queued' && ANKI.queue.length ? ' <button type="button" class="lnk" data-anki="export">Download ' + ANKI.queue.length + ' card' + (ANKI.queue.length === 1 ? '' : 's') + ' for Anki</button>' : '') + '</p>';
+  if (missed) h += '<div class="row"><button type="button" class="btn ghost sm" data-ex="coach">Coach me through it</button></div>';
+  if (q.ans){ var ac = exCase(e, q, picked); window.EX_ANKI_C = ac; h += '<div class="nb-anki">' + ankiHTML(ac) + '</div>'; }
   return h;
 }
 function nbVerdict(cls, title, body){ return '<div class="nb-verdict ' + cls + '"><b>' + title + '</b>' + (body ? ' ' + body : '') + '</div>'; }
@@ -1248,4 +1246,16 @@ function exFillWrong(e, q){
   if (!q.ans || woHas(q) || EXWO[k] || e.inc) return;
   EXWO[k] = 1;
   aiKey(e, [q], true).then(function(){ if (view === 'exam') renderStage(); }, function(){});
+}
+
+/* the same Anki panel as Stem Coach, fed by the exam question, its answer and its explanation */
+var EXC = {};
+function exCase(e, q, picked){
+  var key = (e.id || e.title) + ':' + q.n, c = EXC[key];
+  var opt = function(k){ var o = q.opts.filter(function(x){ return x.k === k; })[0]; return o ? k + '. ' + o.t : k; };
+  var expl = (q.why ? 'Why ' + q.ans + ' is right: ' + q.why : '') + (q.whyo ? '\n' + Object.keys(q.whyo).map(function(k){ return 'Why not ' + k + ': ' + q.whyo[k]; }).join('\n') : '');
+  if (!c) c = EXC[key] = { id:'ex' + key, exam:1, qid:'', src:e.title || 'Practice exam', meta:{}, steps:[], st:{} };
+  c.text = q.stem + '\n\n' + q.opts.map(function(o){ return o.k + '. ' + o.t; }).join('\n');
+  c.key = opt(q.ans); c.reveal = { headline:opt(q.ans) }; c.mine = picked ? opt(picked) : ''; c.explTxt = expl; c.explNo = expl ? 0 : 1;
+  return c;
 }
