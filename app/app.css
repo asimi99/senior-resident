@@ -1225,3 +1225,4 @@ html.snapping,html.snapping body{overflow:hidden}
 @media (max-width:720px){.landing .hm-try,.landing .hm-ext{display:none!important}}
 
 .nb-akmsg{font-size:14px;margin:6px 0 0;color:var(--muted)}.nb-akmsg.bad{color:var(--bad,#b3362b)}
+.nb-toinc[data-tip]:hover::after,.nb-toinc[data-tip]:focus-visible::after{white-space:normal;width:300px;line-height:1.4}
