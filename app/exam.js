@@ -1089,7 +1089,7 @@ stage.addEventListener('click', function(ev){
     else if (qv && act === 'scskip'){ a0.second[qv.n] = { pick:'', ok:false, skip:true }; EX.pick2 = ''; saveExams(); }
   }
   else if (act === 'key'){ if (e && proGate()) aiKey(e); return; }
-  else if (act === 'start' || act === 'restart'){ if (e && !e.inc && !e.qs.some(function(q){ return q.ans; }) && !EX.noKeyGo){ exNoKeyPrompt(e, true); return; } EX.noKeyGo = false; exStart(); return; }
+  else if (act === 'start' || act === 'restart'){ if (e && EXBG[e.id] !== 1) { EXBG[e.id] = 0; setTimeout(function(){ exBgExplain(e); }, 2000); } if (e && !e.inc && !e.qs.some(function(q){ return q.ans; }) && !EX.noKeyGo){ exNoKeyPrompt(e, true); return; } EX.noKeyGo = false; exStart(); return; }
   else if (act === 'results'){ EX.screen = 'results'; }
   else if (act === 'rev'){ EX.rev = Math.max(0, +el.dataset.i); EX.pick2 = ''; EX.screen = 'review'; }
   else if (act === 'coach'){ var q0 = r ? e.qs[r.i] : e.qs[EX.rev]; if (q0) coachFromExam(e, q0); return; }
