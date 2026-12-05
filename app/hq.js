@@ -44,7 +44,7 @@ async function load(){
     sb.from('sr_admin_todo').select('*').order('pos'),
     sb.rpc('sr_admin_traffic', { days:7 }),
     sb.from('sr_bill').select('day,usd,as_of'),
-    sb.from('sr_events').select('ts,who,feature,ok,surface,user_id,cost').gte('ts', BILL_AT),
+    sb.from('sr_events').select('ts,who,feature,ok,surface,user_id,cost').gte('ts', BILL_AT).order('ts', { ascending:true }).limit(20000),
     sb.from('sr_hits').select('ts,vid,target').eq('ev', 'nokey').gte('ts', LAUNCH.toISOString()).limit(5000),
     sb.from('sr_events').select('ts,who,user_id,feature,ok,status,cost').eq('surface', 'ext').gte('ts', LAUNCH.toISOString()).order('ts', { ascending:false }).limit(10000),
     sb.from('sr_hits').select('ts,vid,ev').eq('surface', 'ext').gte('ts', LAUNCH.toISOString()).limit(20000),
@@ -55,7 +55,7 @@ async function load(){
     sb.from('sr_hits').select('ts,vid,surface').gte('ts', LAUNCH.toISOString()).limit(50000),
     sb.from('sr_hits').select('vid,surface,meta').gte('ts', new Date(Date.now() - 150000).toISOString()).order('ts', { ascending:false }).limit(5000),
     sb.from('sr_exams').select('user_id,updated_at').gte('updated_at', new Date(Date.now() - 14 * 864e5).toISOString()).limit(2000),
-    sb.from('sr_hits').select('ts,vid,surface,meta').not('meta->u', 'is', null).gte('ts', new Date(Date.now() - 14 * 864e5).toISOString()).order('ts', { ascending:false }).limit(20000).order('ts', { ascending:true }).limit(10000)
+    sb.from('sr_hits').select('ts,vid,surface,meta').not('meta->u', 'is', null).gte('ts', new Date(Date.now() - 14 * 864e5).toISOString()).order('ts', { ascending:false }).limit(20000)
   ]);
   var S = res[0].data, setup = !!res[0].error;
   if (setup){   // before the setup SQL runs: a light read of the latest usage only
@@ -187,6 +187,7 @@ function render(){
 
   var qf = document.activeElement && document.activeElement.id === 'q', tf = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.td;
   P.traffic = surfHTML() + P.traffic;
+  P.cost += usageHTML();
   P.ext = extHTML(); P.emails = emailsHTML(); P.stems = stemsHTML(rows);
   P.users = everyoneHTML(rows) + h;
   main.innerHTML = tabsHTML() + (TAB === 'todo' ? TODO_HTML : TAB === 'site' ? SITE_HTML : (P[TAB] || P.users));
@@ -465,4 +466,28 @@ function surfHTML(){
   return '<section><h2>Website, web app and extension <small>right now means the page was open in the last 2 minutes</small></h2><div class="surf">' + Object.keys(S).map(function(k){ var o = out[k];
     return '<div class="sf"><h3>' + S[k][0] + '</h3><p class="muted sm">' + S[k][1] + '</p><div class="sflive"><b>' + (n(o.l) ? '<i class="live"></i>' : '') + n(o.l) + '</b> right now</div><div class="sfn"><div><b>' + n(o.t) + '</b><span>Today</span></div><div><b>' + n(o.w) + '</b><span>Last 7 days</span></div><div><b>' + n(o.a) + '</b><span>Since launch</span></div></div>'
       + (k !== 'site' ? '<p class="sm">' + n(ai[k] || {}) + ' used the AI since launch</p>' : '') + '</div>'; }).join('') + '</div></section>';
+}
+
+/* what the old Usage page showed, now on the Cost tab: monthly pace, when people study, and anything unusual */
+function usageHTML(){
+  var ev = (D.launchEv || []).filter(function(e){ return !ADMIN_IDS[e.user_id]; }), ok = ev.filter(function(e){ return e.ok; });
+  var wk = Date.now() - 7 * 864e5, last7 = 0; ok.forEach(function(e){ if (new Date(e.ts) > wk) last7 += +e.cost || 0; });
+  var days = Math.max(1, Math.min(7, (Date.now() - new Date(BILL_AT)) / 864e5)), pace = last7 / days * 30;
+  var fW = new Intl.DateTimeFormat('en-CA', { timeZone:TZ, weekday:'short' }), fH = new Intl.DateTimeFormat('en-CA', { timeZone:TZ, hour:'numeric', hour12:false });
+  var heat = {}, hm = 1, W = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  ok.forEach(function(e){ var d = new Date(e.ts), k = fW.format(d).slice(0, 3) + (+fH.format(d) % 24); heat[k] = (heat[k] || 0) + 1; if (heat[k] > hm) hm = heat[k]; });
+  var hh = '<div class="heat"><div></div>' + Array.from({ length:24 }, function(_, x){ return '<div>' + (x % 3 ? '' : (x === 0 ? '12a' : x < 12 ? x + 'a' : x === 12 ? '12p' : (x - 12) + 'p')) + '</div>'; }).join('');
+  W.forEach(function(w){ hh += '<div>' + w + '</div>'; for (var x = 0; x < 24; x++){ var v = heat[w + x] || 0; hh += '<div class="c" title="' + w + ' ' + x + ':00, ' + v + ' AI replies" style="opacity:' + (v ? 0.12 + 0.88 * v / hm : 0.04) + '"></div>'; } });
+  hh += '</div>';
+  /* unusual use: a big day, a burst of exam reading, or many limit hits */
+  var per = {}; ev.forEach(function(e){ var k = e.user_id || e.who, p = per[k] = per[k] || { uid:e.user_id, who:e.who, day:{}, hr:{}, lim:0 }; var d = fDay.format(new Date(e.ts));
+    if (!e.ok){ if (+e.status === 429) p.lim++; return; } p.day[d] = (p.day[d] || 0) + (+e.cost || 0); if (e.feature === 'exam_read'){ var hk = d + fH.format(new Date(e.ts)); p.hr[hk] = (p.hr[hk] || 0) + 1; } });
+  var acc = {}; (D.users || []).forEach(function(u){ acc[u.id] = u; });
+  var flags = []; Object.keys(per).forEach(function(k){ var p = per[k], md = Math.max.apply(null, [0].concat(Object.values(p.day))), bh = Math.max.apply(null, [0].concat(Object.values(p.hr))), why = [];
+    if (md > 3) why.push('CA$' + (md * FX).toFixed(2) + ' in one day'); if (bh > 26) why.push('about ' + Math.round(bh / 13) + ' exams in one hour'); if (p.lim > 5) why.push(p.lim + ' limit hits');
+    if (why.length) flags.push({ uid:p.uid, who:p.who, name:p.uid ? ((acc[p.uid] || {}).name || (acc[p.uid] || {}).email || 'A student') : 'A visitor without an account', why:why.join(', ') }); });
+  return '<div class="two"><section><h2>When people study <small>Winnipeg time, since launch</small></h2>' + hh + '</section>'
+    + '<section><h2>Pace and unusual use</h2><div class="kpis">' + kpi('CA$' + (pace * FX).toFixed(2), 'Month at this pace', 'from the last ' + Math.round(days) + ' days, not counting you') + '</div>'
+    + (flags.length ? flags.map(function(f){ return '<div class="fi go"' + (f.uid ? ' data-uid="' + esc(f.uid) + '"' : ' data-who="' + esc(f.who) + '"') + '><span class="tag">Check</span><span class="ft"><b>' + esc(f.name) + '</b> ' + esc(f.why) + '</span></div>'; }).join('') : '<p class="muted">Nothing unusual: no one spent over CA$4 in a day, read a pile of exams in an hour, or kept hitting limits.</p>')
+    + '</section></div>';
 }
