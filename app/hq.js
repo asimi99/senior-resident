@@ -227,7 +227,7 @@ async function todoSave(id, patch){ var r = await sb.from('sr_admin_todo').updat
 async function todoAdd(list, text){ var pos = Math.max.apply(null, [0].concat(D.todo.filter(function(t){ return t.list === list; }).map(function(t){ return t.pos; }))) + 1; var r = await sb.from('sr_admin_todo').insert({ list:list, text:text, pos:pos }).select('*'); if (r.error){ alert('Could not add: ' + r.error.message); return; } D.todo.push(r.data[0]); render(); var i = document.querySelector('[data-add="' + list + '"]'); if (i) i.focus(); }
 
 function brief(r){ var t = r.triage || {}; return 'Look into this report from My Senior Resident (repo asimi99/senior-resident, site myseniorresident.com).\n\nReport #' + r.id + ' from ' + ((D.users.filter(function(u){ return u.id === r.user_id; })[0] || {}).name || r.email || 'a signed-out visitor') + ', sent ' + r.ts + ', kind ' + r.kind + (r.meta && r.meta.code ? ', code ' + r.meta.code : '') + '\nWhat came in:\n' + (r.body || '(no text)') + '\n\nDetails sent with it:\n' + JSON.stringify(r.meta || {}, null, 1) + '\n' + (t.impression ? '\nFirst read: ' + t.impression + '\n' : '') + (t.checked ? 'Back-end check: ' + t.checked + '\n' : '') + (t.facts ? 'Raw facts:\n' + t.facts + '\n' : '') + (t.deep ? '\nEarlier deeper look:\n' + t.deep.text + '\n' : '') + '\nFind the cause in the code. If it is a real bug: fix it, add a regression test, add a row to app/fixlog.md, push, and tell me in plain words what was wrong and what changed. If it is not a bug, tell me why. Do not change the report status yourself.'; }
-main.addEventListener('click', function(e){ var cp = e.target.closest('[data-copy]'); if (cp){ var r = D.fb.filter(function(x){ return x.id === +cp.dataset.copy; })[0]; if (r) navigator.clipboard.writeText(brief(r)).then(function(){ cp.textContent = 'Copied'; setTimeout(function(){ cp.textContent = 'Copy for Claude'; }, 1800); }); return; } var t = e.target.closest('th[data-k]'); if (!t) return; var k = t.dataset.k; SORT = { k:k, d:SORT.k === k ? -SORT.d : (/^(name|provider|plan)$/.test(k) ? 1 : -1) }; render(); });
+main.addEventListener('click', function(e){ var ef = e.target.closest('[data-ef]'); if (ef){ EFILT = ef.dataset.ef; render(); return; } var cp = e.target.closest('[data-copy]'); if (cp){ var r = D.fb.filter(function(x){ return x.id === +cp.dataset.copy; })[0]; if (r) navigator.clipboard.writeText(brief(r)).then(function(){ cp.textContent = 'Copied'; setTimeout(function(){ cp.textContent = 'Copy for Claude'; }, 1800); }); return; } var t = e.target.closest('th[data-k]'); if (!t) return; var k = t.dataset.k; SORT = { k:k, d:SORT.k === k ? -SORT.d : (/^(name|provider|plan)$/.test(k) ? 1 : -1) }; render(); });
 main.addEventListener('input', function(e){ if (e.target.id === 'q'){ Q = e.target.value; render(); } });
 main.addEventListener('change', function(e){ var c = e.target.dataset.tdc, ts = e.target.dataset.tds;
   if (c){ var d = e.target.checked, t = D.todo.filter(function(x){ return x.id === +c; })[0], p = { done:d, done_at:d ? new Date().toISOString() : null }; if (t && 'status' in t) p.status = d ? 'done' : 'todo'; todoSave(+c, p).then(render); }
@@ -306,14 +306,19 @@ function liveDot(a){ return a && (onNow(a.id) || (a.last && Date.now() - new Dat
 /* who has the app open: page rows carry the account id, and an open page sends one every minute */
 function onNow(id){ return (D.liveHits || []).some(function(r){ return r.meta && r.meta.u === id; }); }
 function seenOf(id){ var w = '', t = ''; (D.seenHits || []).some(function(r){ if (r.meta && r.meta.u === id){ t = r.ts; w = r.surface; return true; } }); return { ts:t, surf:w }; }
+var EFILT = 'all';
 var SURF = { app:'web app', ext:'extension', site:'website' };
 function everyoneHTML(rows){
   var L = rows.map(function(a){ var s = seenOf(a.id), last = [s.ts, a.last, a.signin].filter(Boolean).sort().pop() || '', now = onNow(a.id) || (a.last && Date.now() - new Date(a.last) < 3 * 60000);
     var where = ''; (D.liveHits || []).some(function(r){ if (r.meta && r.meta.u === a.id){ where = SURF[r.surface] || r.surface; return true; } });
     return { a:a, now:now, last:last, where:where || SURF[s.surf] || '' }; });
   L.sort(function(x, y){ return (y.now - x.now) || (x.last < y.last ? 1 : x.last > y.last ? -1 : 0); });
-  var nOn = L.filter(function(x){ return x.now; }).length;
-  return '<section id="everyone"><h2>Everyone <small>' + rows.length + ' accounts · ' + nOn + ' on right now · green means the app is open on their screen</small></h2><div class="ppl">'
+  var nOn = L.filter(function(x){ return x.now; }).length, day = Date.now() - 864e5, wk = Date.now() - 7 * 864e5;
+  var F = { all:['Everyone', function(){ return true; }], now:['On now', function(x){ return x.now; }], day:['Last 24 hours', function(x){ return x.now || (x.last && new Date(x.last) > day); }], week:['Last 7 days', function(x){ return x.now || (x.last && new Date(x.last) > wk); }], none:['Not used yet', function(x){ return !x.now && !x.last; }] };
+  var cnt = {}; Object.keys(F).forEach(function(k){ cnt[k] = L.filter(F[k][1]).length; });
+  L = L.filter(F[EFILT] ? F[EFILT][1] : F.all[1]);
+  return '<section id="everyone"><h2>Everyone <small>' + rows.length + ' accounts · ' + nOn + ' on right now · newest activity first</small></h2>'
+    + '<div class="efl">' + Object.keys(F).map(function(k){ return '<button type="button" data-ef="' + k + '"' + (EFILT === k ? ' class="on"' : '') + '>' + F[k][0] + ' <span>' + cnt[k] + '</span></button>'; }).join('') + '</div><div class="ppl">'
     + L.map(function(x){ var a = x.a; return '<div class="pp go' + (x.now ? ' on' : '') + '" data-uid="' + esc(a.id) + '"><span class="ppd">' + (x.now ? '<i class="live"></i>' : '<i class="off"></i>') + '</span><span class="ppn"><b>' + esc(a.name || a.email || 'No name') + '</b><span class="muted sm">' + esc(a.email || '') + '</span></span>'
       + '<span class="pps">' + (x.now ? '<b class="ok">On now</b>' + (x.where ? ' · ' + esc(x.where) : '') : (x.last ? 'Last seen ' + ago(x.last) + (x.where ? ' · ' + esc(x.where) : '') : '<span class="muted">Not used yet</span>')) + '</span></div>'; }).join('')
     + '</div></section>';
