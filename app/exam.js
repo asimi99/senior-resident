@@ -734,7 +734,8 @@ function whyHTML(q, picked){
   if (!q.why && !(q.whyo && Object.keys(q.whyo).length)) return EX.writing ? '<div class="fb note"><b>Explanation</b>Writing the explanation for this one.</div>' : '';
   var h = '<div class="exwhy"><b>Why ' + esc(q.ans) + ' is right</b><p>' + esc(q.why || '') + '</p>';
   var rows = q.opts.filter(function(o){ return o.k !== q.ans && q.whyo && q.whyo[o.k]; });
-  if (rows.length) h += '<b>Why the others are wrong</b><ul>' + rows.map(function(o){ return '<li' + (o.k === picked ? ' class="mine"' : '') + '><kbd>' + o.k + '</kbd><span><em>' + esc(o.t.split('\n')[0].slice(0, 70)) + '</em>' + esc(q.whyo[o.k]) + '</span></li>'; }).join('') + '</ul>';
+  var pend = q.ans && !woHas(q) && EXWO[(exGet() || {}).id + ':' + q.n];
+  if (rows.length || pend) h += '<b>Why the others are wrong</b>' + (pend ? '<p class="muted sm">Writing the rest of the choices.</p>' : '') + (rows.length ? '<ul>' + rows.map(function(o){ return '<li' + (o.k === picked ? ' class="mine"' : '') + '><kbd>' + o.k + '</kbd><span><em>' + esc(o.t.split('\n')[0].slice(0, 70)) + '</em>' + esc(q.whyo[o.k]) + '</span></li>'; }).join('') + '</ul>' : '');
   return h + '</div>';
 }
 
@@ -910,6 +911,7 @@ function nbOpts(e, q, o){
 }
 function nbExplain(e, q, picked, verdict){
   var h = verdict || '';
+  exFillWrong(e, q);
   h += whyHTML(q, picked);
   var missed = q.ans && picked !== q.ans;
   var ak = q.ans ? exAnkiHTML(e, q) : '';
@@ -1238,4 +1240,12 @@ async function exAnki(e, q){
 }
 
 /* an answers PDF often explains only the right answer. The wrong choices still get a line each, so an empty set counts as missing. */
-function woHas(q){ return !!(q.whyo && Object.keys(q.whyo).length); }
+function woHas(q){ return !!q.whyo && q.opts.every(function(o){ return o.k === q.ans || q.whyo[o.k]; }); }
+/* a question opened in review or tutor mode with some wrong choices unexplained: write the missing lines once, then show them */
+var EXWO = {};
+function exFillWrong(e, q){
+  var k = (e.id || e.title) + ':' + q.n;
+  if (!q.ans || woHas(q) || EXWO[k] || e.inc) return;
+  EXWO[k] = 1;
+  aiKey(e, [q], true).then(function(){ if (view === 'exam') renderStage(); }, function(){});
+}
