@@ -240,7 +240,7 @@ var MIDNIGHT = 'midnight Winnipeg time';
 function paywallHTML(){
   try { srPopup(!SR.user ? 'Sign-up wall: 10 free questions used' : (vacMonth() ? 'Monthly limit reached' : 'Daily limit reached')); } catch (z) {}
   if (!SR.user) return '<div class="paywall vac">'+MOON+'<h2>That is your 10 free questions</h2><p class="muted">Make a free account to keep going. Your resident, your exams and your Anki cards stay saved. It takes a few seconds and stays free during the beta.</p>'
-    + '<div class="row c'+(SR.user?'':' eq2')+'">'+vacCTA()+'<button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></div>';
+    + '<div class="row c'+(SR.user?'':' eq2')+'">'+(SR.user?vacCTA():'<button type="button" class="btn" data-acct="signin">I have an account, sign in</button>'+vacCTA().replace('class="btn"','class="btn ghost"'))+(SR.user?'<button type="button" class="btn ghost" data-acct="signin">Sign in</button>':'')+'</div></div>';
   var beta = CFG.BETA && !billingLive(), paid = !beta && (plan.name==='pro' || plan.name==='chief');
   var head = vacMonth() ? '<h2>Your senior resident is off until '+nextFirst()+'</h2>' : '<h2>Your senior resident went home for the night</h2>';
   var body;
@@ -905,10 +905,12 @@ document.addEventListener('click', function(e){
    say so plainly, so their questions keep going to their own account instead of counting as a visitor */
 function signedOutBar(){
   var el = document.getElementById('soBar'), was = ''; try { was = localStorage.getItem('sr_owner') || ''; } catch (z) {}
-  if (SR.user || !SR.ready || !was || BG){ if (el) el.remove(); return; }
-  if (el) return;
-  el = document.createElement('div'); el.id = 'soBar';
-  el.innerHTML = '<span><b>You are signed out.</b> Sign back in so your questions stay in your account.</span><button type="button" class="btn sm" data-acct="signin">Sign in</button>';
+  /* the extension keeps its own sign-in, separate from the website, so a student with an account can be signed out there without knowing it */
+  if (SR.user || !SR.ready || (!was && !EMBED) || BG){ if (el) el.remove(); return; }
+  var msg = EMBED && !was ? '<span><b>Not signed in on the extension.</b> Have an account? Sign in here too, so you are not limited to the free questions.</span>' : '<span><b>You are signed out.</b> Sign back in so your questions stay in your account.</span>';
+  if (el){ if (el.dataset.m !== String(EMBED && !was)){ el.remove(); el = null; } else return; }
+  el = document.createElement('div'); el.id = 'soBar'; el.dataset.m = String(EMBED && !was);
+  el.innerHTML = msg + '<button type="button" class="btn sm" data-acct="signin">Sign in</button>';
   document.body.insertBefore(el, document.body.firstChild);
   try { srPopup('Signed out notice'); } catch (z) {}
 }
