@@ -289,7 +289,7 @@ function cardHTML(c){
   if (c.helpBusy) h += '<div class="skel" style="margin-top:12px"><i style="width:38%"></i><i style="width:92%"></i><i style="width:74%"></i><b></b><b></b></div>' + waitHTML('Writing new steps', true);
   if (!(st.solved && s.type==='final')) h += pageHTML(c, i);
   if (st.solved && s.type==='final'){
-    if (c.reveal){ h += revealHTML(c); c.revealShown = true; h += chatHTML(c); h += nudgeHTML(c); }
+    if (c.reveal){ h += revealHTML(c); c.revealShown = true; h += chatHTML(c); h += (typeof snapAnkiHTML === 'function' ? snapAnkiHTML(c) : '') + nudgeHTML(c); }
     else if (c.generating || c.queued) h += waitHTML(c.queued?'Waiting for the questions before it':'Preparing the explanation');
     else h += fbHtml('bad','The explanation did not come through.','Cut off') + '<div class="row"><button type="button" class="btn" data-act="retry">Try again</button><button type="button" class="btn ghost" data-h="report" data-where="case">Report this</button></div>';
   }

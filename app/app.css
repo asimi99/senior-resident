@@ -1167,3 +1167,46 @@ html.is-phone .hm-desk{display:none}html.is-phone .hm-phone{display:block}
 .exnokey{color:#b4561a;font-weight:600}
 
 #soBar{position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#fff7e6;border-bottom:1px solid #f0d9a8;color:#5a4410;font-size:14px}#soBar .btn{flex:none}
+
+/* phone homepage: snap a question is the first win. The live demo mock and Add to Chrome are computer only. */
+.hm-snap{display:none}
+@media (max-width:720px){
+  .landing .hm-snap{display:flex;flex-direction:column;align-items:stretch;gap:12px;margin-top:18px}
+  .landing .hm-mock,.landing .hm-cta,.landing .hm-fine{display:none!important}
+  .landing .hm-hero h1{font-size:40px;line-height:1.05}
+  .landing .hm-lede{font-size:17px}
+  .snapframe{position:relative;aspect-ratio:4/3;border-radius:18px;background:linear-gradient(160deg,#1c4872,#14263d);overflow:hidden;padding:26px 30px}
+  .snapgo{display:flex;align-items:center;justify-content:center;gap:10px;font-size:19px;padding:17px 20px;border-radius:14px}
+  .snap-how{margin:0;font-size:15.5px;color:var(--fg);text-align:center}
+  .snap-free{margin:-6px 0 0;font-size:14px;color:var(--muted);text-align:center;font-weight:600}
+  .snap-sample{text-align:center;font-weight:600;font-size:15px;color:var(--brand);padding:6px}
+  .snap-pulse{position:absolute;left:0;right:0;height:3px;background:rgba(122,190,255,.9);box-shadow:0 0 18px rgba(122,190,255,.9);top:12%;animation:snapscan 2.6s ease-in-out infinite}
+  @keyframes snapscan{0%,100%{top:12%}50%{top:86%}}
+}
+/* the frame drawn over the camera (and its picture on the homepage) */
+.snapframe .c,.snap-frame .c{position:absolute;width:34px;height:34px;border:4px solid #fff;border-radius:4px}
+.c.tl{top:10px;left:10px;border-right:0;border-bottom:0}.c.tr{top:10px;right:10px;border-left:0;border-bottom:0}
+.c.bl{bottom:10px;left:10px;border-right:0;border-top:0}.c.br{bottom:10px;right:10px;border-left:0;border-top:0}
+.snap-ghost{display:flex;flex-direction:column;gap:7px;height:100%;justify-content:center}
+.snap-ghost .lab{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.75);margin-top:4px}
+.snap-ghost s{display:block;height:9px;border-radius:5px;background:rgba(255,255,255,.32);text-decoration:none}
+.snap-ghost s.short{width:62%}
+.snap-ghost u{display:block;height:17px;border-radius:7px;border:2px solid rgba(255,255,255,.4);text-decoration:none;width:78%}
+/* live camera */
+html.snapping,html.snapping body{overflow:hidden}
+.snap{position:fixed;inset:0;z-index:200;background:#000;color:#fff;display:flex;flex-direction:column}
+.snap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.snap-top{position:relative;z-index:2;display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;background:linear-gradient(rgba(0,0,0,.65),transparent);font-size:16px}
+.snap-x{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:50%;width:40px;height:40px;font-size:26px;line-height:1;flex:none}
+.snap-frame{position:relative;z-index:2;margin:auto 18px 0;aspect-ratio:4/3;border-radius:16px;box-shadow:0 0 0 2000px rgba(0,0,0,.45);padding:24px 28px}
+.snap-frame .snap-ghost{opacity:.55}
+.snap-tip{position:relative;z-index:2;text-align:center;margin:14px 22px auto;font-size:15px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.snap-bot{position:relative;z-index:2;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:16px 16px calc(env(safe-area-inset-bottom) + 22px);background:linear-gradient(transparent,rgba(0,0,0,.7))}
+.snap-alt{color:#fff;background:rgba(255,255,255,.16);border:0;border-radius:12px;padding:11px 8px;font:inherit;font-size:14px;font-weight:600;text-align:center;cursor:pointer}
+.snap-alt input{display:none}
+.snap-shot{width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:transparent;padding:5px;cursor:pointer}
+.snap-shot i{display:block;width:100%;height:100%;border-radius:50%;background:#fff}
+.snap-shot:disabled{opacity:.35}
+/* after the last step */
+.snap-anki{margin-top:14px;padding:16px;border-radius:14px;background:var(--gold-soft);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.snap-anki b{font-size:16px}
