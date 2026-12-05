@@ -966,7 +966,7 @@ function nbHTML(e, rv){
       pane = nbExplain(e, q, p0, v2);
       var dcx = typeof exDrawerCase === 'function' ? exDrawerCase() : null; var dcxh = dcx ? exDrawerHTML(dcx) : '';
       if (q.ai) pane += '<p class="nb-ainote">This answer was not found in your answers PDF. Your senior resident worked it out. Check it against the PDF.</p>';
-      if (q.ans && !miss && !e.inc) pane += '<button type="button" class="nb-toinc' + ((e.toInc || {})[q.n] ? ' on' : '') + '" data-ex="toinc" aria-pressed="' + !!(e.toInc || {})[q.n] + '">' + ((e.toInc || {})[q.n] ? '&#10003; In Retest later' : 'Add to Retest later') + '</button>';
+      if (q.ans && !miss && !e.inc) pane += '<button type="button" class="nb-toinc' + ((e.toInc || {})[q.n] ? ' on' : '') + '" data-ex="toinc" data-tip="You got this one right, but want another go. It joins the questions you missed in your Retest later set, so it comes back in a later session." aria-pressed="' + !!(e.toInc || {})[q.n] + '">' + ((e.toInc || {})[q.n] ? '&#10003; In Retest later' : 'Add to Retest later') + '</button>';
       pane += dcxh;
     }
   }
