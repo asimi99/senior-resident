@@ -678,7 +678,7 @@ async function examFromPdf(file, quiet){
     var locked = 0, cap = (window.CFG && CFG.TRIAL_EXAM_QS) || 10;
     if (plan.trial && qs.length > cap){ locked = qs.length - cap; qs = qs.slice(0, cap); }   // a trial shows how it works without converting the whole PDF
     var e = { id:'x' + Date.now().toString(36), srKey:window.SR_EXAM_KEY, locked:locked, title:exClean(file.name).slice(0, 70), ts:Date.now(), pages:d.pages, qs:qs, expect:(typeof vExp !== 'undefined' && vExp) || 0, missing:(typeof vMiss !== 'undefined' && vMiss) || [], key:qs.some(function(q){ return q.ans; }) ? 'pdf' : '', attempts:[] };
-    exams.unshift(e); exams = exams.slice(0, 60); saveExams();
+    exams.unshift(e); exams = exams.slice(0, 60); saveExams(); setTimeout(function(){ exBgExplain(e); }, 3000);
     idbPut(e.id, keep); made = e;
     if (viaScan) exCutNote(e);
     exCountNote(e);
@@ -1062,7 +1062,7 @@ stage.addEventListener('click', function(ev){
   if (act === 'anki'){ var qa = e && e.qs[EX.screen === 'review' ? EX.rev : (EX.run || {}).i]; if (qa) exAnki(e, qa); return; }
   var keep = nbKeep();
   if (act !== 'gear' && act !== 'tmode' && act !== 'treset' && act !== 'tadd') EX.gear = false;
-  if (act === 'open'){ EX.id = el.dataset.id; if (EX.id === 'inc') incBuild(); EX.screen = exGet() && exGet().attempts.length ? 'results' : 'start'; EX.rev = -1; EX.msg = ''; }
+  if (act === 'open'){ setTimeout(function(){ exBgExplain(exGet()); }, 1500); EX.id = el.dataset.id; if (EX.id === 'inc') incBuild(); EX.screen = exGet() && exGet().attempts.length ? 'results' : 'start'; EX.rev = -1; EX.msg = ''; }
   else if (act === 'del'){ exams = exams.filter(function(x){ return x.id !== el.dataset.id; }); saveExams(); idbDel(el.dataset.id); }
   else if (act === 'home'){ EX.screen = 'home'; EX.msg = ''; }
   else if (act === 'mode'){ EX.mode = el.dataset.m; }
@@ -1264,7 +1264,7 @@ function exCase(e, q, picked){
   var key = (e.id || e.title) + ':' + q.n, c = EXC[key];
   var opt = function(k){ var o = q.opts.filter(function(x){ return x.k === k; })[0]; return o ? k + '. ' + o.t : k; };
   var expl = (q.why ? 'Why ' + q.ans + ' is right: ' + q.why : '') + (q.whyo ? '\n' + Object.keys(q.whyo).map(function(k){ return 'Why not ' + k + ': ' + q.whyo[k]; }).join('\n') : '');
-  if (!c) c = EXC[key] = { id:'ex' + key, exam:1, qid:'', src:e.title || 'Practice exam', meta:{}, steps:[], st:{} };
+  if (!c) c = EXC[key] = { id:'ex' + key, exam:1, qid:(e.title || 'Exam') + ' Q' + q.n, src:e.title || 'Practice exam', meta:{}, steps:[], st:{} };
   c.text = q.stem + '\n\n' + q.opts.map(function(o){ return o.k + '. ' + o.t; }).join('\n');
   c.key = opt(q.ans); c.reveal = { headline:opt(q.ans) }; c.mine = picked ? opt(picked) : ''; c.explTxt = expl; c.explNo = expl ? 0 : 1;
   return c;
@@ -1287,3 +1287,30 @@ window.srDoing = function(){
     return String(view);
   } catch (z) { return ''; }
 };
+
+/* right after an exam is added (or opened), write the missing wrong-choice lines in the background, a few questions per call,
+   so review never waits. It never touches the test the student is sitting. */
+var EXBG = {};
+async function exBgExplain(e){
+  if (!e || e.inc || EXBG[e.id] || !SR.user && guestExamOut()) return;
+  var need = e.qs.filter(function(q){ return q.ans && !woHas(q); }); if (!need.length) return;
+  EXBG[e.id] = 1;
+  var opt = function(x){ return x.k + '. ' + x.t; };
+  for (var i = 0; i < need.length; i += 6){
+    var part = need.slice(i, i + 6).filter(function(q){ return !woHas(q); }); if (!part.length) continue;
+    try {
+      var r = await sample('A medical student will review these exam questions. Each answer key is final. Do not argue with it.\n'
+        + 'For every question, write ONE plain sentence for each listed wrong choice on why it is not the best answer, pointing to the clue in the stem that rules it out.\n'
+        + 'Output only JSON like {"12":{"A":"...","C":"..."},"13":{...}}. No other text.\n\n'
+        + part.map(function(q){ var right = q.opts.filter(function(o){ return o.k === q.ans; })[0];
+            return q.n + '. ' + q.stem + '\n' + q.opts.map(opt).join('\n') + '\nCorrect answer: ' + (right ? opt(right) : q.ans) + (q.why ? '\nWhy: ' + q.why : '') + '\nExplain these wrong choices: ' + q.opts.filter(function(o){ return o.k !== q.ans && !(q.whyo && q.whyo[o.k]); }).map(function(o){ return o.k; }).join(', '); }).join('\n\n'),
+        { modelTier:'default', feat:'exam_explain' });
+      var m = r.text.match(/\{[\s\S]*\}/), o = m ? JSON.parse(m[0]) : {};
+      part.forEach(function(q){ var v = o[q.n] || {}; q.whyo = q.whyo || {};
+        Object.keys(v).forEach(function(x){ var K = x.toUpperCase().charAt(0); if (K !== q.ans && !q.whyo[K] && q.opts.some(function(y){ return y.k === K; })) q.whyo[K] = String(v[x]).slice(0, 300); }); });
+      saveExams();
+      if (view === 'exam' && EX.screen === 'review') renderStage();
+    } catch (err) { if (err && (err.code === 'rate_limited' || err.code === 'signup_required')) break; }
+  }
+  EXBG[e.id] = 2;
+}
