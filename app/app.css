@@ -1228,3 +1228,5 @@ html.snapping,html.snapping body{overflow:hidden}
 .nb-toinc[data-tip]:hover::after,.nb-toinc[data-tip]:focus-visible::after{white-space:normal;width:300px;line-height:1.4;top:auto;bottom:calc(100% + 8px);pointer-events:none}
 
 .nb-anki{margin-top:12px}
+
+.ak-connect ol{margin:8px 0 14px;padding-left:20px;display:flex;flex-direction:column;gap:6px}.ak-connect .row{gap:8px;flex-wrap:wrap}

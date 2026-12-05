@@ -368,7 +368,15 @@ stage.addEventListener('click', function(e){
   if (k === 'open'){ if (!proGate()) return; c.ankiOpen = true; c.ankiMsg = ''; if (!c.mine && EMBED && !c.exam){ c.explTxt = ''; c.explNo = 0; ankiExpl(c); } renderStage(); var t = document.getElementById('ankiTxt'); if (t) t.focus({ preventScroll:true }); if (ANKI.status !== 'on') ankiCheck().then(function(){ if (c.ankiOpen) renderStage(); }); return; }
   if (k === 'close'){ var tx = document.getElementById('ankiTxt'); c.ankiTxt = tx ? tx.value : ''; c.ankiOpen = false; renderStage(); return; }
   if (k === 'mine'){ var tx2 = document.getElementById('ankiTxt'); c.ankiTxt = tx2 ? tx2.value : c.ankiTxt; c.mine = c.mine === el.dataset.v ? '' : el.dataset.v; c.ankiPre = null; renderStage(); persist(); return; }
-  if (k === 'make'){ if (!c.ankiBusy) ankiMake(c); return; }
+  if (k === 'make'){
+    if (c.ankiBusy) return;
+    /* exam builder: if Anki is not reachable, offer to connect it before the card is made */
+    if (c.exam && ANKI.status !== 'on' && !ANKI.skipConnect && !/iPhone|iPad|Android/i.test(navigator.userAgent)){
+      var tx4 = document.getElementById('ankiTxt'); c.ankiTxt = tx4 ? tx4.value : c.ankiTxt;
+      ankiCheck().then(function(){ if (ANKI.status === 'on') ankiMake(c); else ankiConnectAsk(c); });
+      return;
+    }
+    ankiMake(c); return; }
   if (k === 'mode'){ var tx2 = document.getElementById('ankiTxt'); if (tx2) c.ankiTxt = tx2.value; ioKeep(); ANKI.mode = el.dataset.m; renderStage(); return; }
   if (k === 'rmbox'){ ioKeep(); if (ANKI.io && ANKI.io.boxes) ANKI.io.boxes.splice(+el.dataset.i, 1); renderStage(); return; }
   if (k === 'ioclear'){ ANKI.io = null; renderStage(); return; }
@@ -386,3 +394,26 @@ function ankiLetters(c){
   if (!opts.length){ var m = String(c.text || '').split(/Answer choices:\s*/i)[1]; if (m) opts = m.split(/\n+/).filter(function(l){ return /^\s*[A-J][.)]\s/.test(l); }); }
   return opts.map(function(t){ t = String(t).trim(); var z = t.match(/^([A-J])[.)]\s*/); return z ? { k:z[1], t:t } : null; }).filter(Boolean);
 }
+
+/* the connect prompt shown when a card is made and Anki cannot be reached */
+var ANKI_PENDING = null;
+function ankiConnectAsk(c, note){
+  ANKI_PENDING = c;
+  try { srPopup('Anki connect prompt'); } catch (z) {}
+  openModal('<div class="sheet nb-box ak-connect"><h3>Send cards straight to your Anki</h3>'
+    + (note ? '<p class="ak-msg">' + esc(note) + '</p>' : '<p>Connect once and every card lands in your Anki deck the moment you make it.</p>')
+    + '<ol><li>Open the Anki app on this computer.</li><li>First time only: in Anki, go to Tools, Add-ons, Get Add-ons, paste <b>2055492159</b>, then restart Anki.</li><li>Click <b>Connect</b> below, then click <b>Yes</b> in the window Anki opens.</li></ol>'
+    + '<div class="row"><button type="button" class="btn" data-akc="connect">Connect</button><button type="button" class="btn ghost" data-akc="save">Save the card for export instead</button></div></div>');
+}
+document.addEventListener('click', function(ev){
+  var b = ev.target.closest('[data-akc]'); if (!b) return;
+  var m = b.dataset.akc, c = ANKI_PENDING;
+  if (m === 'save'){ closeModal(); ANKI.skipConnect = true; ANKI_PENDING = null; try { srTrack('anki_connect', 'Saved for export'); } catch (z) {} if (c) ankiMake(c); return; }
+  if (m === 'connect'){
+    b.disabled = true; b.textContent = 'Click Yes in Anki';
+    ankiAllow().then(function(){
+      if (ANKI.status === 'on'){ closeModal(); ANKI_PENDING = null; try { srTrack('anki_connect', 'Connected'); } catch (z) {} if (c) ankiMake(c); }
+      else { closeModal(); ankiConnectAsk(c, ANKI.status === 'needs' ? 'Anki is open but did not allow the connection. Click Connect and then Yes in Anki.' : 'Could not find Anki. Check that Anki is open and the add-on is installed, then click Connect again.'); }
+    });
+  }
+});
