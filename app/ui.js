@@ -101,10 +101,14 @@ window.onPlan = function(){
   lastPlanKey = pk;
 };
 function tabLabel(c){ var id = c.qid && !/^h/.test(c.qid) ? esc(c.qid) : ''; if (c.num) return 'Q' + esc(c.num) + (id ? '<em> - QID' + id + '</em>' : ''); if (id) return '<em>QID' + id + '</em>'; return esc(c.title || (c.queued ? 'Queued' : 'Reading')); }
+/* a question coached from inside an exam belongs to that exam, not to the Stem Coach list */
+function exCaseOf(c){ return !!(c && (c.exq || (c.exam && typeof c.exam === 'object' && c.exam.id))); }
 function renderTabs(){
-  if (view!=='coach' || !cases.length){ tabsEl.innerHTML = ''; tabsEl.hidden = true; return; }
+  if (view === 'coach' && cases[cur] && exCaseOf(cases[cur])){ cur = -1; for (var k0 = cases.length - 1; k0 >= 0; k0--) if (!exCaseOf(cases[k0])){ cur = k0; break; } }
+  if (view!=='coach' || !cases.some(function(c){ return !exCaseOf(c); })){ tabsEl.innerHTML = ''; tabsEl.hidden = true; return; }
   tabsEl.hidden = false;
   tabsEl.innerHTML = cases.map(function(c,k){
+    if (exCaseOf(c)) return '';
     var state = c.st.solved ? 'done' : (c.generating || c.queued ? 'busy' : '');
     return '<button type="button" class="tab '+state+'" role="tab" aria-selected="'+(k===cur)+'" data-case="'+k+'"><i></i><span>'+tabLabel(c)+'</span></button>';
   }).join('');
