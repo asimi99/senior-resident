@@ -4,7 +4,9 @@ var SNAP = { on:false, stream:null };
 var SNAP_SAMPLE = 'A 19-year-old man has 18 hours of abdominal pain that began near the umbilicus and moved to the right lower quadrant. Temperature is 38.6 C. There is guarding and rebound at McBurney point.\n\nWhich of the following is the most likely diagnosis?\nA. Mesenteric adenitis\nB. Acute appendicitis\nC. Gastroenteritis\nD. Kidney stone\nE. Ovarian torsion';
 
 function snapStart(job){
-  var c = newCase({ files:job.files || [], text:job.text || '', level:LEVEL, queued:false });
+  /* the app keeps each picture as { blob, url }, the same shape addFiles() makes */
+  var files = (job.files || []).map(function(f){ return { blob:f, url:URL.createObjectURL(f) }; });
+  var c = newCase({ files:files, text:job.text || '', level:LEVEL, queued:false });
   c.snap = 1; cases.push(c); cur = cases.length - 1; view = 'coach';
   renderAll(); window.scrollTo({ top:0 });
   gen(c);
