@@ -22,9 +22,10 @@
   var buf = [], firstDone = {}, t0 = Date.now(), active = 0, lastAct = Date.now(), maxScroll = 0, n = 0;
   function push(ev, target, extra){
     if (n++ > 400) return;   // a runaway page never floods the table
-    buf.push(Object.assign({ vid:vid, sid:sid, surface:surface, page:page(), ev:ev, target:String(target || '').slice(0, 80), ref:ref, utm:utm.slice(0, 60), dev:dev, br:br, os:os, w:Math.round(innerWidth / 10) * 10, signed:signed(), fresh:fresh }, extra || {}));
+    buf.push(Object.assign({ vid:vid, sid:sid, surface:surface, page:page(), ev:ev, target:String(target || '').slice(0, 80), ref:ref, utm:utm.slice(0, 60), dev:dev, br:br, os:os, w:Math.round(innerWidth / 10) * 10, signed:signed(), fresh:fresh, secs:null, scroll:null, meta:null }, extra || {}));
     if (buf.length >= 15) flush();
   }
+  /* every row in one insert must carry the same columns, or the database refuses the whole batch. push() gives every row secs, scroll and meta. */
   function flush(keep){
     if (!buf.length) return; var rows = buf; buf = [];
     try { fetch(C.SUPABASE_URL + '/rest/'+'v1/sr_hits', { method:'POST', keepalive:!!keep, headers:{ 'Content-Type':'application/json', apikey:C.SUPABASE_ANON_KEY, Authorization:'Bearer ' + C.SUPABASE_ANON_KEY, Prefer:'return=minimal' }, body:JSON.stringify(rows) }).catch(function(){}); } catch(e){}
@@ -43,6 +44,7 @@
     var L = label(el), pg = page();
     if (!firstDone[pg]){ firstDone[pg] = 1; push('first_click', L, { secs:Math.round((Date.now() - t0) / 1000) }); }
     push('click', L);
+    if (el.tagName === 'A' || el.tagName === 'BUTTON') flush(true);
   }, true);
   var lastPage = page(); push('view', '', { secs:0 });
   window.addEventListener('hashchange', function(){ var p = page(); if (p !== lastPage){ push('leave', lastPage, { secs:Math.round(active / 1000), scroll:maxScroll }); lastPage = p; active = 0; maxScroll = 0; t0 = Date.now(); push('view', ''); } });
