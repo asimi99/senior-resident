@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Quick survey | My Senior Resident</title>
+<link rel="icon" href="assets/logo.svg?v=2" type="image/svg+xml">
+<style>
+:root{--ink:#14263d;--muted:#5a6b80;--line:#dde8f5;--soft:#f4f8fd;--brand:#3d7fc0;--bg:#f3f7fc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:560px;margin:0 auto;padding:32px 16px 60px}
+.brand{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;margin-bottom:20px}
+.brand img{width:30px;height:30px;border-radius:8px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.bar{height:5px;background:linear-gradient(90deg,#14263d,#3d7fc0,#4a8bd0)}
+.in{padding:28px 24px}
+h1{margin:0 0 6px;font-size:24px;letter-spacing:-.02em}
+.sub{margin:0 0 22px;color:var(--muted);font-size:15px}
+fieldset{border:0;margin:0 0 22px;padding:0}
+legend{font-weight:700;font-size:16px;margin-bottom:10px;padding:0}
+.nums{display:flex;gap:8px}
+.nums label{flex:1}
+.nums input,.opt input{position:absolute;opacity:0}
+.nums span{display:block;text-align:center;padding:13px 0;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-weight:700;font-size:17px;cursor:pointer}
+.nums input:checked+span{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:#8494a8;margin-top:6px}
+.opt{display:block;position:relative;margin:6px 0}
+.opt span{display:block;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft);cursor:pointer;font-size:15px}
+.opt input:checked+span{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset;background:#fff;font-weight:600}
+.opt input:focus-visible+span,.nums input:focus-visible+span{outline:2px solid var(--brand);outline-offset:2px}
+textarea,input[type=text]{width:100%;font:inherit;font-size:15px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;resize:vertical}
+.other{margin-top:6px}
+button{width:100%;background:var(--ink);color:#fff;border:0;border-radius:10px;padding:15px;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.5}
+.done{text-align:center;padding:30px 10px}
+.done h2{margin:0 0 8px}
+.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="assets/icon128.png" alt="">My Senior Resident</div>
+  <div class="card"><div class="bar"></div><div class="in" id="box">
+    <h1>Quick survey</h1>
+    <p class="sub">Four questions, under a minute. Every answer gets read.</p>
+    <form id="sv">
+      <fieldset>
+        <legend>1. How useful has it been so far?</legend>
+        <div class="nums">
+          <label><input type="radio" name="r" value="1"><span>1</span></label>
+          <label><input type="radio" name="r" value="2"><span>2</span></label>
+          <label><input type="radio" name="r" value="3"><span>3</span></label>
+          <label><input type="radio" name="r" value="4"><span>4</span></label>
+          <label><input type="radio" name="r" value="5"><span>5</span></label>
+        </div>
+        <div class="ends"><span>Not useful</span><span>Very useful</span></div>
+      </fieldset>
+      <fieldset>
+        <legend>2. What have you used? <span class="muted" style="font-weight:400;font-size:14px">Pick any</span></legend>
+        <label class="opt"><input type="checkbox" name="used" value="Stem Coach"><span>Stem Coach</span></label>
+        <label class="opt"><input type="checkbox" name="used" value="Exam Builder"><span>Exam Builder</span></label>
+        <label class="opt"><input type="checkbox" name="used" value="Anki cards"><span>Anki cards</span></label>
+        <label class="opt"><input type="checkbox" name="used" value="Other" id="usedOther"><span>Other</span></label>
+        <input type="text" class="other" id="usedTxt" placeholder="What else did you use?" hidden>
+      </fieldset>
+      <fieldset>
+        <legend><label for="fix">3. What should we fix or add first?</label></legend>
+        <textarea id="fix" rows="3" placeholder="Anything that annoyed you, or anything you wish it did"></textarea>
+      </fieldset>
+      <fieldset>
+        <legend>4. Would you recommend it to a classmate?</legend>
+        <label class="opt"><input type="radio" name="rec" value="Yes"><span>Yes</span></label>
+        <label class="opt"><input type="radio" name="rec" value="Maybe"><span>Maybe</span></label>
+        <label class="opt"><input type="radio" name="rec" value="No"><span>No</span></label>
+        <label class="opt"><input type="radio" name="rec" value="Other" id="recOther"><span>Other</span></label>
+        <input type="text" class="other" id="recTxt" placeholder="Tell us in your own words" hidden>
+      </fieldset>
+      <button type="submit" id="go">Send</button>
+    </form>
+  </div></div>
+</main>
+<script src="assets/track.js?v=7"></script>
+<script>
+(function(){
+  var q = new URLSearchParams(location.search), r = q.get('r'), u = (q.get('u') || '').replace(/[^\w-]/g, '').slice(0, 40);
+  if (r){ var el = document.querySelector('input[name=r][value="' + r.replace(/\D/g, '') + '"]'); if (el) el.checked = true; }
+  function tie(box, txt){ var b = document.getElementById(box), t = document.getElementById(txt); document.addEventListener('change', function(){ t.hidden = !b.checked; }); }
+  tie('usedOther', 'usedTxt'); tie('recOther', 'recTxt');
+  document.getElementById('sv').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var f = ev.target, rr = f.querySelector('input[name=r]:checked'), rec = f.querySelector('input[name=rec]:checked');
+    var used = [].map.call(f.querySelectorAll('input[name=used]:checked'), function(x){ return x.value; });
+    var ans = { r: rr ? +rr.value : null, used: used, usedOther: document.getElementById('usedTxt').value.trim().slice(0, 300), fix: document.getElementById('fix').value.trim().slice(0, 2000), rec: rec ? rec.value : '', recOther: document.getElementById('recTxt').value.trim().slice(0, 300), u: u };
+    if (!ans.r && !ans.fix && !used.length && !ans.rec) return;
+    document.getElementById('go').disabled = true;
+    try { srTrack('survey', 'Rated ' + (ans.r || '-') + ', recommend ' + (ans.rec || '-'), ans); srPopup('Survey sent'); } catch (z) {}
+    setTimeout(function(){ document.getElementById('box').innerHTML = '<div class="done"><h2>Thank you!</h2><p class="muted">Any more thoughts, just reply to our email.</p></div>'; }, 400);
+  });
+})();
+</script>
+</body>
+</html>
