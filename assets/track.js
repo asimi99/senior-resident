@@ -21,9 +21,11 @@
   function signed(){ try { return !!(window.SR && SR.user); } catch(e){ return false; } }
   var buf = [], firstDone = {}, t0 = Date.now(), active = 0, lastAct = Date.now(), maxScroll = 0, n = 0;
   /* on the app, tie the row to the signed-in account so HQ can show who is on right now */
+  var n0 = Date.now();
   function uidMeta(){ try { if (!(window.SR && SR.user && SR.user.id)) return null; var m = { u:SR.user.id }; if (typeof window.srDoing === 'function'){ var d = srDoing(); if (d) m.d = String(d).slice(0, 80); } return m; } catch (e) { return null; } }
   function push(ev, target, extra){
-    if (n++ > 400) return;   // a runaway page never floods the table
+    if (Date.now() - n0 > 600000){ n = 0; n0 = Date.now(); }
+    if (n++ > 400) return;   // a runaway page never floods the table: at most 400 rows per 10 minutes, so a long exam is still tracked to the end
     buf.push(Object.assign({ vid:vid, sid:sid, surface:surface, page:page(), ev:ev, target:String(target || '').slice(0, 80), ref:ref, utm:utm.slice(0, 60), dev:dev, br:br, os:os, w:Math.round(innerWidth / 10) * 10, signed:signed(), fresh:fresh, secs:null, scroll:null, meta:uidMeta() }, extra || {}));
     if (buf.length >= 15) flush();
   }
