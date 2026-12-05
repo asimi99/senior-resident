@@ -12,6 +12,8 @@ const LIVE = (Deno.env.get("BILLING_LIVE") ?? "") === "true";
 const FREE_DAILY = Number(Deno.env.get("FREE_DAILY") ?? 3);
 const FREE_MONTHLY = Number(Deno.env.get("FREE_MONTHLY") ?? 30);
 const ANON_DAILY = Number(Deno.env.get("ANON_DAILY") ?? 3);   // signed out, per browser or extension install, each day
+const EXAM_MAX = Number(Deno.env.get("EXAM_MAX") ?? 10);   // exams one account can add, in total
+const EXAM_CALLS_EACH = Number(Deno.env.get("EXAM_CALLS_EACH") ?? 400);   // reads one exam can use, so a key cannot be reused for endless exams
 const ANON_FREE = Number(Deno.env.get("ANON_FREE") ?? 10);   // signed out: free questions per browser or extension install, in total
 const ANON_EXAM_CALLS = Number(Deno.env.get("ANON_EXAM_CALLS") ?? 150);   // signed out: one free exam (questions and answers) is about 50 to 100 reads
 const ANON_CARD_CALLS = Number(Deno.env.get("ANON_CARD_CALLS") ?? 8);   // signed out: 5 free Anki cards, plus a few retries
@@ -179,6 +181,16 @@ Deno.serve(async (req) => {
   if (isQuestion && dev && userId && !throwaway && LIVE && plan === "free") {
     const { data: dn, error: de } = await admin.rpc("bump_usage", { k: "srq:d:" + await sha(dev) });
     if (!de && (dn as number) > qLimit){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", { ...meter, "x-sr-used": String(dn) }); }
+  }
+  // signed in: at most EXAM_MAX exams per account, counted by the exam key the app sends with each read
+  if (isRead && userId && !throwaway && !owner) {
+    const ek = String(body.exam ?? "none").replace(/[^\w-]/g, "").slice(0, 40) || "none";
+    const pre = "srxe:" + userId + ":";
+    const { error: xe } = await admin.rpc("bump_usage", { k: pre + ek });
+    const { data: xr } = await admin.from("usage").select("key,n").like("key", pre + "%");
+    const keys = new Set((xr ?? []).map((r: any) => r.key));
+    const mine = (xr ?? []).filter((r: any) => r.key === pre + ek).reduce((a: number, r: any) => a + (r.n ?? 0), 0);
+    if (!xe && (keys.size > EXAM_MAX || mine > EXAM_CALLS_EACH)){ logRow({ ok: false, status: 403, plan: planName }); return fail(403, "exam_cap", { ...meter, "x-sr-used": String(keys.size), "x-sr-limit": String(EXAM_MAX), "x-sr-period": "total" }); }
   }
   // signed out: a set number of free questions, one free exam and a few Anki cards per install, in total (not per day)
   if (!userId || throwaway) {

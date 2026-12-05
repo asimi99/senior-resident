@@ -207,7 +207,7 @@ async function visionRead(buf, prompt, label, only){
           a.forEach(function(o){ o.page = p; if (Array.isArray(o.fig) && o.fig.length === 4){ var b = pb.box, f = o.fig.map(Number); o.fig = [b[0] + f[0] * (b[2] - b[0]), b[1] + f[1] * (b[3] - b[1]), b[0] + f[2] * (b[2] - b[0]), b[1] + f[3] * (b[3] - b[1])].map(function(v){ return Math.round(v * 1000) / 1000; }); } });
           return a;
         }
-      } catch(e){ if (e && (e.code === 'rate_limited' || e.code === 'session_expired' || e.code === 'pro_only' || e.code === 'signup_required')){ stop = e; break; } }
+      } catch(e){ if (e && (e.code === 'rate_limited' || e.code === 'session_expired' || e.code === 'pro_only' || e.code === 'signup_required' || e.code === 'exam_cap')){ stop = e; break; } }
       await nap(1500 + t * 4000);
     }
     return null;
@@ -495,6 +495,7 @@ function exGapShow(){
 }
 async function answersFromPdf(e, file, quiet){
   if (!file || EX.busy) return;
+  window.SR_EXAM_KEY = e.srKey || exKeyOf(exStem(e.title));
   EX.busy = 'ans'; EX.msg = 'Opening the answers'; renderStage();
   try {
     var buf = await file.arrayBuffer(), d = await pdfLines(buf.slice(0)), pics = await pdfIsPictures(buf.slice(0)), k = pics ? { key:{} } : parseKey(d.lines, e.qs.length), hit = 0;
@@ -657,6 +658,7 @@ async function cropFigs(buf, qs){
 function figHTML(e, q){ if (q.img) return '<img class="exfig" alt="Figure for this question" src="' + q.img + '">'; if (!q.fig) return ''; var id = q.src ? q.src.id : e.id; return '<img class="exfig" hidden alt="Figure for this question" data-ex="page" data-fig="' + id + '|' + (q.figp || q.page) + '|' + q.fig.join(',') + '">'; }
 async function examFromPdf(file, quiet){
   if (!file || EX.busy) return null;
+  window.SR_EXAM_KEY = exKeyOf(exStem(file.name));
   var made = null;
   EX.busy = 'read'; EX.msg = 'Opening the PDF'; renderStage();
   try {
@@ -674,7 +676,7 @@ async function examFromPdf(file, quiet){
     if (viaScan){ exBump(); EX.msg = 'Saving the figures'; try { await exLimit(240000, cropFigs(keep, qs)); } catch(e){} }
     var locked = 0, cap = (window.CFG && CFG.TRIAL_EXAM_QS) || 10;
     if (plan.trial && qs.length > cap){ locked = qs.length - cap; qs = qs.slice(0, cap); }   // a trial shows how it works without converting the whole PDF
-    var e = { id:'x' + Date.now().toString(36), locked:locked, title:exClean(file.name).slice(0, 70), ts:Date.now(), pages:d.pages, qs:qs, expect:(typeof vExp !== 'undefined' && vExp) || 0, missing:(typeof vMiss !== 'undefined' && vMiss) || [], key:qs.some(function(q){ return q.ans; }) ? 'pdf' : '', attempts:[] };
+    var e = { id:'x' + Date.now().toString(36), srKey:window.SR_EXAM_KEY, locked:locked, title:exClean(file.name).slice(0, 70), ts:Date.now(), pages:d.pages, qs:qs, expect:(typeof vExp !== 'undefined' && vExp) || 0, missing:(typeof vMiss !== 'undefined' && vMiss) || [], key:qs.some(function(q){ return q.ans; }) ? 'pdf' : '', attempts:[] };
     exams.unshift(e); exams = exams.slice(0, 60); saveExams();
     idbPut(e.id, keep); made = e;
     if (viaScan) exCutNote(e);
@@ -1200,3 +1202,6 @@ function exSignupModal(head, body){
   nbModal('<h3>' + esc(head) + '</h3><p>' + esc(body) + '</p><div class="row"><button type="button" class="btn" data-acct="signup" data-nbm="close">Sign up free</button><button type="button" class="btn ghost" data-nbm="close">Not now</button></div>');
 }
 SR.onAuth(function(){ if (SR.user && exams.length) saveExams(); });
+
+/* each exam gets a short key so the server can count exams (10 per account), not pages */
+function exKeyOf(stem){ var h = 0, t = String(stem || 'exam'); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return 'k' + (h >>> 0).toString(36); }

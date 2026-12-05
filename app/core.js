@@ -206,6 +206,7 @@ async function readStream(res, onDelta){
 async function sample(input, o){
   o = o || {};
   var body = { input:input, tier:o.modelTier || 'default', kind:o.kind || 'aux', feat:o.feat || (o.kind==='coach' || o.kind==='retry' ? 'coach' : 'other'), where:EMBED ? 'ext' : 'web', app:'sr', dev:DEVICE };
+  if (/^exam_/.test(body.feat) && window.SR_EXAM_KEY) body.exam = window.SR_EXAM_KEY;
   if (o.images && o.images.length){
     try { body.images = await Promise.all(o.images.map(toB64)); } catch(e){ throw { code:'image_rejected', message:'image' }; }
   }
@@ -229,6 +230,7 @@ async function sample(input, o){
     var m = ''; try { m = await res.text(); } catch(e){}
     if (!SR.user && res.headers.get('x-sr-period') === 'total'){ var gs = guestState(); if (body.kind === 'coach') gs.t = GUEST_FREE; else if (/^exam/.test(body.feat)) gs.ex = GUEST_EXAMS; else if (body.feat === 'anki') gs.cards = GUEST_CARDS; lsSet('sr_guest', gs); }
     if (res.status === 403 && /signup_required/.test(m)) throw { code:'signup_required', message:m };
+    if (res.status === 403 && /exam_cap/.test(m)) throw { code:'exam_cap', message:m };
     throw { code: res.status===429 ? 'rate_limited' : (res.status===402 ? 'pro_only' : (res.status===401||res.status===403 ? 'session_expired' : 'upstream_error')), message:m };
   }
   var out;
@@ -320,6 +322,7 @@ function errCopy(e){
     rate_limited:'Your senior resident went home for the night. Back at midnight Winnipeg time.',
     pro_only:'That is part of Pro.',
     session_expired:'Your sign-in expired. Sign in again and retry.',
+    exam_cap:'You have added 10 exams, the most an account can add during the beta. Reply to any of our emails if you need more.',
     signup_required:'That is the free part done. Make a free account to keep going. It takes a few seconds.',
     upstream_error:'My Senior Resident could not be reached. Try again in a moment.',
     cut_off:'The connection dropped before the steps finished.',
