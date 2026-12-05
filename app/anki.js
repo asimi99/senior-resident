@@ -207,7 +207,16 @@ async function ankiMake(c){
   } catch(e){ card = null; }
   c.ankiPre = null;
   if (!card){ c.ankiBusy = false; c.ankiOpen = true; c.ankiTxt = ask; c.ankiMsg = 'Could not write the card. Try again.'; renderStage(); return; }
+  var res = await ankiDeliver(c, card, type);
+  c.ankiBusy = false;
+  if (res.dup){ c.ankiOpen = true; c.ankiMsg = res.msg; renderStage(); return; }
+  c.ankiMsg = res.msg || ''; c.ankiOpen = !!c.ankiMsg; c.ankiDone = true;
+  renderStage();
+}
+/* builds the note from a drafted card and sends it to Anki, or keeps it for export. Used by Stem Coach and by exam review. */
+async function ankiDeliver(c, card, type){
   if (!SR.user){ guestBump('cards'); if (guestState().cards === GUEST_CARDS - 1){ try { srPopup('Anki guest nudge: 1 free card left'); } catch (z) {} } }
+  var msg = '';
   c.ankiWhyNot = card && card.whynot ? String(card.whynot).slice(0, 400) : '';
   var useQid = c.qid && !/^h/.test(c.qid) && ANKI.qid && isPro();
   var tags = ['SeniorResident'];
@@ -226,14 +235,13 @@ async function ankiMake(c){
     if (!me){
       await ankiCall('createDeck', { deck: ANKI_DECK });
       var a = await ankiCall('addNote', { note: { deckName: ANKI_DECK, modelName: SR_MODELS[mtype].modelName, fields: fields, tags: tags, options: { allowDuplicate: false } } });
-      if (!a.error){ ANKI.sent++; ankiSave(); c.ankiBusy = false; c.ankiDone = true; c.ankiMsg = ''; renderStage(); return; }
-      if (/duplicate/i.test(a.error)){ c.ankiBusy = false; c.ankiOpen = true; c.ankiMsg = 'That card is already in Anki.'; renderStage(); return; }
-      if (a.error !== 'offline') c.ankiMsg = 'Anki said: ' + a.error + '. The card is saved for export instead.';
-    } else if (me !== 'offline') c.ankiMsg = 'Anki said: ' + me + '. The card is saved for export instead.';
+      if (!a.error){ ANKI.sent++; ankiSave(); return { sent:true, msg:'' }; }
+      if (/duplicate/i.test(a.error)) return { dup:true, msg:'That card is already in Anki.' };
+      if (a.error !== 'offline') msg = 'Anki said: ' + a.error + '. The card is saved for export instead.';
+    } else if (me !== 'offline') msg = 'Anki said: ' + me + '. The card is saved for export instead.';
   }
   ANKI.queue.push(note); ankiSave();
-  c.ankiBusy = false; c.ankiOpen = !!c.ankiMsg; c.ankiDone = true;
-  renderStage();
+  return { queued:true, msg:msg };
 }
 
 /* image occlusion: the picture stays on this computer and goes straight into Anki. Each box is one cloze, stored as fractions of the picture size. */
