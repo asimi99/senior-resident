@@ -142,7 +142,7 @@
   }
   /* A picture is missing only when we are sure: a real link or button to an exhibit, or the stem saying an image is shown.
      Words like "chest x-ray revealed" or "radiograph appears hazy" describe a finding in text and are never a picture. */
-  var SHOWN = /\bexhibits?\b|\b(image|photograph|photo|picture|figure|micrograph|radiograph|x-?ray|ecg|ekg|electrocardiogram|smear|tracing|ultrasound|slide)s? (is|are) shown\b|\bshown in the (image|exhibit|figure)\b|\b(photograph|photo|image|picture|figure)s? of [^.]{1,50} (is|are) shown\b|\b(following|accompanying) (image|photograph|photo|picture|figure)s?\b|\b(see|view|refer to) (the )?(image|exhibit|figure|picture|photograph)s?\b/i;
+  var SHOWN = /\b(the|an|this|see|view|in|following|accompanying) exhibits?\b|\bexhibit \d|\b(image|photograph|photo|picture|figure|micrograph|radiograph|x-?ray|ecg|ekg|electrocardiogram|smear|tracing|ultrasound|slide)s? (is|are) shown\b|\bshown in the (image|exhibit|figure)\b|\b(photograph|photo|image|picture|figure)s? of [^.]{1,50} (is|are) shown\b|\b(following|accompanying) (image|photograph|photo|picture|figure)s?\b|\b(see|view|refer to) (the )?(image|exhibit|figure|picture|photograph)s?\b/i;
   var LINKWORD = /^(view |see |show |open )?(the )?(exhibit|image|figure|picture|photo|media)s?( \d+)?$/i;
   function picLinks(el){
     if (!el) return 0; var n = 0;
