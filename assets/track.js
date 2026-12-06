@@ -17,7 +17,7 @@
   var os = /Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Linux|CrOS/.test(ua) ? 'Linux' : 'Other';
   var ref = ''; try { var r = document.referrer ? new URL(document.referrer) : null; if (r && r.host !== location.host) ref = r.host.replace(/^www\./, ''); } catch(e){}
   var q = new URLSearchParams(location.search), utm = [q.get('utm_source'), q.get('utm_campaign')].filter(Boolean).join('/') || q.get('ref') || '';
-  function page(){ var p = location.pathname.replace(/\/index\.html$/, '/').replace(/\.html$/, ''); var h = (location.hash || '').replace(/[?&].*$/, ''); return (p + (app ? h : '')).slice(0, 80); }
+  function page(){ var p = location.pathname.replace(/\/index\.html$/, '/').replace(/\.html$/, ''); var h = (location.hash || '').replace(/[?&].*$/, ''); if (/token|code=|error/i.test(h) || h.length > 30) h = '#signin'; return (p + (app ? h : '')).slice(0, 80); }
   function signed(){ try { return !!(window.SR && SR.user); } catch(e){ return false; } }
   var buf = [], firstDone = {}, t0 = Date.now(), active = 0, lastAct = Date.now(), maxScroll = 0, n = 0;
   /* on the app, tie the row to the signed-in account so HQ can show who is on right now */
