@@ -140,23 +140,21 @@
       return out;
     } catch(e){ return []; }
   }
-  /* A picture is missing only when the page points to one: a link or button to an exhibit, an image box that did not load,
-     or the stem saying something is shown. A finding written out in words ("Chest x-ray demonstrates an opacity") is not a picture. */
-  var MEDIA = /\b(image|images|photo|photograph|picture|figure|exhibit|x-?ray|radiograph|ct|mri|ultrasound|ecg|ekg|electrocardiogram|smear|micrograph|fundus|slide|media)\b/i;
-  var SHOWN = /\b(is|are) shown\b|\bshown (below|above|here|in the)\b|\b(see|view|refer to) (the )?(image|exhibit|figure|picture|photograph)\b|\b(following|accompanying) (image|exhibit|figure|picture|photograph|radiograph|ecg|ekg)\b/i;
+  /* A picture is missing only when we are sure: a real link or button to an exhibit, or the stem saying an image is shown.
+     Words like "chest x-ray revealed" or "radiograph appears hazy" describe a finding in text and are never a picture. */
+  var SHOWN = /\bexhibits?\b|\b(image|photograph|photo|picture|figure|micrograph|radiograph|x-?ray|ecg|ekg|electrocardiogram|smear|tracing|ultrasound|slide)s? (is|are) shown\b|\bshown in the (image|exhibit|figure)\b|\b(photograph|photo|image|picture|figure)s? of [^.]{1,50} (is|are) shown\b|\b(following|accompanying) (image|photograph|photo|picture|figure)s?\b|\b(see|view|refer to) (the )?(image|exhibit|figure|picture|photograph)s?\b/i;
+  var LINKWORD = /^(view |see |show |open )?(the )?(exhibit|image|figure|picture|photo|media)s?( \d+)?$/i;
   function picLinks(el){
     if (!el) return 0; var n = 0;
-    el.querySelectorAll('a,button,[role=link],[role=button],[onclick],u,span,em,strong').forEach(function(x){
-      var t = (x.innerText || '').trim(); if (!t || t.length > 60 || !MEDIA.test(t)) return;
-      if (x.closest('label,[role=radio]')) return;   // an answer choice that names a test is not a link to a picture
-      var cs = getComputedStyle(x), bg = cs.backgroundColor, clear = !bg || bg === 'transparent' || /rgba\(.*,\s*0\)$/.test(bg);
-      if (!clear || /highlight|mark/i.test(x.className || '')) return;   // the student's own highlights are not links
-      var link = /^(A|BUTTON)$/.test(x.tagName) || x.getAttribute('role') || x.hasAttribute('onclick') || /underline/.test(cs.textDecorationLine) || (cs.cursor === 'pointer' && x.children.length === 0);
-      if (link) n++;
+    el.querySelectorAll('a,button,[role=link],[role=button]').forEach(function(x){
+      var t = (x.innerText || x.getAttribute('aria-label') || x.title || '').trim();
+      if (!t || !(LINKWORD.test(t) || /\bexhibit\b/i.test(t) && t.length <= 30)) return;
+      if (x.closest('label,[role=radio]')) return;
+      n++;
     });
     return n;
   }
-  function picNeeded(q, el){ return !!(picLinks(el) || SHOWN.test(q.text)); }
+  function picNeeded(q, el){ return !!(picLinks(el) || SHOWN.test(q.text || '')); }
   async function withPics(q, el){
     if (!q) return q;
     if (MISS.length){ var s = await shotOf(MISS); if (s.length){ q.images = q.images.concat(s); q.shot = true; } }
