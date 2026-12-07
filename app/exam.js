@@ -774,7 +774,7 @@ function exFinish(){
   var e = exGet(), r = EX.run; if (!e || !r) return;
   var ans = {}, k; for (k in r.answers) ans[k] = r.answers[k]; for (k in r.first) ans[k] = r.first[k];
   if (r.mode === 'inc') e.qs.forEach(function(q){ var d = (r.dead[q.n] || [])[0]; if (d) ans[q.n] = d; else if (r.shown[q.n]) ans[q.n] = q.ans; });
-  var a = { ts:Date.now(), secs:Math.round((Date.now() - r.start) / 1000), answers:ans, flags:r.flags, cross:r.cross || {}, mode:r.mode, sc:r.mode === 'inc' ? false : EX.sc, second:{}, hl:r.hl || {}, extra:r.extra || 0, tries:r.tries || {} };
+  var a = { ts:Date.now(), secs:Math.round((Date.now() - r.start) / 1000), answers:ans, flags:r.flags, cross:r.cross || {}, mode:r.mode, sc:r.mode === 'inc' ? false : EX.sc, second:{}, hl:r.hl || {}, extra:r.extra || 0, tries:r.tries || {}, qt:r.qt || {} };
   a.score = exScore(e, a); e.attempts.unshift(a); e.attempts = e.attempts.slice(0, 5); delete e.paused; saveExams();
   EX.run = null; EX.screen = 'results'; EX.rev = -1; renderStage(); window.scrollTo({ top:0 });
   var need = exMissed(e, a).filter(function(q){ return !q.why || !woHas(q); });
@@ -788,6 +788,7 @@ document.addEventListener('click', function(ev){
 setInterval(function(){
   if (view !== 'exam' || EX.screen !== 'run' || !EX.run) return;
   var r = EX.run, el = document.getElementById('exTimer'), used = (Date.now() - r.start) / 1000;
+  if (document.visibilityState === 'visible'){ var qe = exGet(), qq = qe && qe.qs[r.i]; if (qq && !r.shown[qq.n]){ r.qt = r.qt || {}; r.qt[qq.n] = (r.qt[qq.n] || 0) + 1; } }
   if (Math.round(used) % 60 === 0 && used > 5) exSnap();
   if (r.limit && used >= r.limit){
     if (el) el.textContent = '0:00';
@@ -931,7 +932,8 @@ function nbHTML(e, rv){
     else { var p = a.answers[x.n], s2 = (a.second || {})[x.n]; c += !x.ans ? ' rv-nk' : p === x.ans ? ' rv-ok' : (a.sc && !s2) ? ' rv-sc' : (s2 && s2.ok ? ' rv-two' : (p ? ' rv-bad' : ' rv-om')); if (flags[x.n]) c += ' mk'; }
     return '<button type="button" class="' + c + '" data-ex="' + (rv ? 'rev' : 'goto') + '" data-i="' + k + '">' + (k + 1) + '</button>';
   }).join('');
-  body += '<div class="nb-qnum">Question ' + (i + 1) + (q.src ? ' <span class="muted">from ' + esc(q.src.title) + ', question ' + q.src.n + '</span>' : '') + '</div>';
+  var qsec = rv ? (a.qt || {})[q.n] : null;
+  body += '<div class="nb-qnum">Question ' + (i + 1) + (q.src ? ' <span class="muted">from ' + esc(q.src.title) + ', question ' + q.src.n + '</span>' : '') + (qsec ? '<span class="nb-qt' + (qsec > 120 ? ' slow' : '') + '" title="Time you spent on this question before answering">' + exClock(qsec) + ' on this question</span>' : '') + '</div>';
   if (!rv){
     var picked = r.answers[q.n], reveal = (r.mode === 'tutor' || inc) && r.shown[q.n], dead = inc ? (r.dead[q.n] || []) : [];
     body += exFlagHTML(q) + '<div class="exstem nb-stem"' + (reveal ? '' : ' data-hl="' + q.n + '"') + '>' + (r.hl[q.n] || exStemHTML(q.stem)) + '</div>' + figHTML(e, q);
@@ -988,7 +990,7 @@ function exResultsHTML(e){
   var s = a.score, missed = exMissed(e, a), blank = e.qs.filter(function(q){ return !a.answers[q.n]; }).length;
   var tried = missed.filter(function(q){ return a.second[q.n]; }), won = tried.filter(function(q){ return a.second[q.n].ok; }).length, left = a.sc ? missed.length - tried.length : 0;
   var h = '<div class="qhead"><button type="button" class="lnk" data-ex="home">All exams</button><span class="spacer"></span><button type="button" class="lnk" data-ex="restart">Sit it again</button></div>';
-  h += '<section class="panel exres"><div class="ring" style="--p:' + (s.pct === null ? 0 : s.pct) + '"><b>' + (s.pct === null ? '-' : s.pct + '%') + '</b></div><div><h2>' + esc(e.title) + '</h2><p class="muted">' + (s.pct === null ? 'No answer key, so there is no score.' : s.ok + ' of ' + s.keyed + ' correct') + ' · ' + exClock(a.secs) + (blank ? ' · ' + blank + ' left blank' : '') + '</p>'
+  h += '<section class="panel exres"><div class="ring" style="--p:' + (s.pct === null ? 0 : s.pct) + '"><b>' + (s.pct === null ? '-' : s.pct + '%') + '</b></div><div><h2>' + esc(e.title) + '</h2><p class="muted">' + (s.pct === null ? 'No answer key, so there is no score.' : s.ok + ' of ' + s.keyed + ' correct') + ' · ' + exClock(a.secs) + (function(){ var v = Object.keys(a.qt || {}).map(function(k){ return a.qt[k]; }); return v.length ? ', about ' + exClock(Math.round(v.reduce(function(x, y){ return x + y; }, 0) / v.length)) + ' a question' : ''; })() + (blank ? ' · ' + blank + ' left blank' : '') + '</p>'
     + (a.sc && tried.length ? '<p class="scline"><b>' + (s.ok + won) + ' of ' + s.keyed + '</b> after second chance. ' + won + ' of ' + tried.length + ' misses recovered.</p>' : '')
     + (e.key === 'ai' ? '<p class="muted sm">* Some answers were written by your senior because no answer sheet was added. Each one was checked twice, but My Senior Resident can\u2019t guarantee the accuracy of answers that weren\u2019t provided with the exam.</p>' : '') + '</div></section>';
   h += '<section class="panel"><h2>Review</h2>'
