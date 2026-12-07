@@ -1064,7 +1064,7 @@ stage.addEventListener('click', function(ev){
   if (act === 'anki'){ var qa = e && e.qs[EX.screen === 'review' ? EX.rev : (EX.run || {}).i]; if (qa) exAnki(e, qa); return; }
   var keep = nbKeep();
   if (act !== 'gear' && act !== 'tmode' && act !== 'treset' && act !== 'tadd') EX.gear = false;
-  if (act === 'open'){ setTimeout(function(){ exBgExplain(exGet()); }, 1500); EX.id = el.dataset.id; if (EX.id === 'inc') incBuild(); EX.screen = exGet() && exGet().attempts.length ? 'results' : 'start'; EX.rev = -1; EX.msg = ''; }
+  if (act === 'open'){ setTimeout(function(){ exBgExplain(exGet()); exNotice(exGet()); }, 1500); EX.id = el.dataset.id; if (EX.id === 'inc') incBuild(); EX.screen = exGet() && exGet().attempts.length ? 'results' : 'start'; EX.rev = -1; EX.msg = ''; }
   else if (act === 'del'){ exams = exams.filter(function(x){ return x.id !== el.dataset.id; }); saveExams(); idbDel(el.dataset.id); }
   else if (act === 'home'){ EX.screen = 'home'; EX.msg = ''; }
   else if (act === 'mode'){ EX.mode = el.dataset.m; }
@@ -1315,4 +1315,15 @@ async function exBgExplain(e){
     } catch (err) { if (err && (err.code === 'rate_limited' || err.code === 'signup_required')) break; }
   }
   EXBG[e.id] = 2;
+}
+
+/* a one-time note left for this student about one of their exams (sr_notices), shown when they open that exam */
+async function exNotice(e){
+  if (!e || !(SR.sb && SR.user)) return;
+  try {
+    var r = await SR.sb.from('sr_notices').select('id,title,body').eq('exam', e.title).is('seen_at', null).order('id').limit(1);
+    var n = r && r.data && r.data[0]; if (!n || !modalEl.hidden) return;
+    openModal('<div class="sheet" role="dialog" aria-label="' + esc(n.title) + '"><h2>' + esc(n.title) + '</h2>' + String(n.body).split(/\n\n+/).map(function(p){ return '<p>' + esc(p) + '</p>'; }).join('') + '<div class="row"><button type="button" class="btn" id="exNoticeOk">Got it</button></div></div>');
+    document.getElementById('exNoticeOk').onclick = function(){ closeModal(); SR.sb.from('sr_notices').update({ seen_at:new Date().toISOString() }).eq('id', n.id).then(function(){}); try { srTrack('notice_seen', String(n.id)); } catch (z) {} };
+  } catch (z) {}
 }
