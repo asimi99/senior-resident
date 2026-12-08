@@ -518,7 +518,7 @@ async function answersFromPdf(e, file, quiet){
     if (hit){
       var blank = e.qs.filter(function(q){ return !q.ans; });
       if (blank.length && blank.length <= 12){ EX.msg = 'Working out ' + blank.length + ' answer' + (blank.length === 1 ? '' : 's') + ' the PDF does not give'; var em = document.getElementById('exMsg'); if (em) em.textContent = EX.msg; try { await aiKey(e, blank, true); } catch(z){} exGapNote(e, blank); }
-      e.key = 'pdf'; exFlags(e, true); e.attempts.forEach(function(a){ a.score = exScore(e, a); }); saveExams(); EX.msg = '';
+      e.key = 'pdf'; exFlags(e, true); e.attempts.forEach(function(a){ a.score = exScore(e, a); }); saveExams(); EX.msg = ''; EXBG[e.id] = 0; setTimeout(function(){ exBgExplain(e); }, 500);
     }
     else EX.msg = 'No answers could be read from that PDF.';
   } catch(err){ EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Add the answers again tomorrow.' : 'That file could not be read as a PDF.'; }
@@ -1009,6 +1009,7 @@ function examHTML(){
   else if (EX.screen === 'review' && e.attempts[0] && e.qs[EX.rev]){ out = exReviewHTML(e); on = true; }
   else if (EX.screen === 'results') out = exResultsHTML(e);
   else out = exStartHTML(e);
+  if (e && (EX.screen === 'results' || EX.screen === 'review') && EXBG[e.id] !== 1) setTimeout(function(){ exBgExplain(e); }, 300);
   document.documentElement.classList.toggle('nbon', on);
   return out;
 }
@@ -1252,7 +1253,7 @@ function exFillWrong(e, q){
   sample('A medical student is reviewing an exam question. The answer key is final: the correct answer is ' + (right ? opt(right) : q.ans) + '. Do not argue with it.\n\n'
     + 'Question:\n' + q.stem + '\n' + q.opts.map(opt).join('\n') + (q.why ? '\n\nWhy the key is right: ' + q.why : '')
     + '\n\nFor each of these choices, write ONE plain sentence on why it is not the best answer, pointing to the clue in the stem that rules it out: ' + miss.map(function(o){ return o.k; }).join(', ')
-    + '\nOutput only JSON like {"A":"...","C":"..."}. No other text.', { modelTier:'default', feat:'exam_explain' })
+    + '\nOutput only JSON like {"A":"...","C":"..."}. No other text.', { modelTier:'quick', feat:'exam_explain' })
     .then(function(r){ var m = r.text.match(/\{[\s\S]*\}/), o = m ? JSON.parse(m[0]) : {}; q.whyo = q.whyo || {};
       Object.keys(o).forEach(function(x){ var K = x.toUpperCase().charAt(0); if (K !== q.ans && !q.whyo[K] && q.opts.some(function(y){ return y.k === K; })) q.whyo[K] = String(o[x]).slice(0, 300); });
       EXWO[k] = 2; saveExams(); })
@@ -1293,27 +1294,36 @@ window.srDoing = function(){
 /* right after an exam is added (or opened), write the missing wrong-choice lines in the background, a few questions per call,
    so review never waits. It never touches the test the student is sitting. */
 var EXBG = {};
+var EXBGN = {};
 async function exBgExplain(e){
-  if (!e || e.inc || EXBG[e.id] || !SR.user && guestExamOut()) return;
-  var need = e.qs.filter(function(q){ return q.ans && !woHas(q); }); if (!need.length) return;
+  if (!e || e.inc || EXBG[e.id] === 1 || !SR.user && guestExamOut()) return;
+  EXBGN[e.id] = (EXBGN[e.id] || 0) + 1; if (EXBGN[e.id] > 3) return;   // a few passes per visit, never a loop
+  var att = e.attempts[0], missed = function(q){ return att && att.answers[q.n] !== q.ans ? 0 : 1; };
+  var need = e.qs.filter(function(q){ return q.ans && !woHas(q); }).sort(function(x, y){ return missed(x) - missed(y) || x.n - y.n; });   // questions you missed come first
+  if (!need.length){ EXBG[e.id] = 2; return; }
   EXBG[e.id] = 1;
-  var opt = function(x){ return x.k + '. ' + x.t; };
-  for (var i = 0; i < need.length; i += 6){
-    var part = need.slice(i, i + 6).filter(function(q){ return !woHas(q); }); if (!part.length) continue;
+  var opt = function(x){ return x.k + '. ' + x.t; }, parts = [];
+  for (var i = 0; i < need.length; i += 4) parts.push(need.slice(i, i + 4));
+  var stop = false;
+  async function one(part){
+    part = part.filter(function(q){ return !woHas(q); }); if (!part.length || stop) return;
     try {
       var r = await sample('A medical student will review these exam questions. Each answer key is final. Do not argue with it.\n'
         + 'For every question, write ONE plain sentence for each listed wrong choice on why it is not the best answer, pointing to the clue in the stem that rules it out.\n'
         + 'Output only JSON like {"12":{"A":"...","C":"..."},"13":{...}}. No other text.\n\n'
         + part.map(function(q){ var right = q.opts.filter(function(o){ return o.k === q.ans; })[0];
             return q.n + '. ' + q.stem + '\n' + q.opts.map(opt).join('\n') + '\nCorrect answer: ' + (right ? opt(right) : q.ans) + (q.why ? '\nWhy: ' + q.why : '') + '\nExplain these wrong choices: ' + q.opts.filter(function(o){ return o.k !== q.ans && !(q.whyo && q.whyo[o.k]); }).map(function(o){ return o.k; }).join(', '); }).join('\n\n'),
-        { modelTier:'default', feat:'exam_explain' });
+        { modelTier:'quick', feat:'exam_explain' });
       var m = r.text.match(/\{[\s\S]*\}/), o = m ? JSON.parse(m[0]) : {};
       part.forEach(function(q){ var v = o[q.n] || {}; q.whyo = q.whyo || {};
         Object.keys(v).forEach(function(x){ var K = x.toUpperCase().charAt(0); if (K !== q.ans && !q.whyo[K] && q.opts.some(function(y){ return y.k === K; })) q.whyo[K] = String(v[x]).slice(0, 300); }); });
       saveExams();
-      if (view === 'exam' && EX.screen === 'review') renderStage();
-    } catch (err) { if (err && (err.code === 'rate_limited' || err.code === 'signup_required')) break; }
+      if (view === 'exam' && EX.screen === 'review' && part.some(function(q){ return e.qs[EX.rev] === q; })) renderStage();
+    } catch (err) { if (err && (err.code === 'rate_limited' || err.code === 'signup_required')) stop = true; }
   }
+  var next = 0;
+  async function lane(){ while (next < parts.length && !stop) await one(parts[next++]); }
+  await Promise.all([lane(), lane(), lane()]);   // three requests at a time
   EXBG[e.id] = 2;
 }
 
