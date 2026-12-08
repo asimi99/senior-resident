@@ -64,3 +64,5 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-04 | Exam Builder: when PDFs come in without answers (including several at once), a popup asks for the answers PDFs right after reading, and the exam list says No answers yet in orange. |
 | 2026-12-04 | A browser that was signed in before and is now signed out shows a Sign back in bar, so a student does not keep studying as an anonymous visitor. |
 | 2026-12-04 | Anki cards need an account (app and server). Background card drafts only for a signed-in student on a question finished in this sitting, never for old questions reloaded from history. |
+
+| 2026-12-07 | Exam review: "writing the other answer choices" took minutes per question | Background writer never started after the answers PDF was read, and ran one batch at a time on the slow model | Starts as soon as answers are read and whenever results or review is open, missed questions first, 3 batches at once, fast model for these one-line explanations |
