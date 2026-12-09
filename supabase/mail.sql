@@ -94,7 +94,7 @@ u + .body .gb-d{background:#000;mix-blend-mode:difference;}</style>
 <tr><td style="padding:0 40px;"><div style="height:1px;background:#e8eef6;font-size:0;line-height:0;">&nbsp;</div></td></tr>
 
 <tr><td style="padding:24px 40px 36px 40px;">
-<p style="margin:0;font-size:15px;line-height:1.65;color:#3b4b60;">Happy studying,<br><b style="color:#14263d;">The My Senior Resident team</b></p>
+<p style="margin:0;font-size:15px;line-height:1.65;color:#3b4b60;">Happy studying,<br><b style="color:#14263d;">Your senior resident</b></p>
 </td></tr>
 
 </table></div></div>
@@ -112,7 +112,7 @@ u + .body .gb-d{background:#000;mix-blend-mode:difference;}</style>
 $html$;
 begin
   nm := replace(replace(replace(nm, '&', '&amp;'), '<', '&lt;'), '>', '&gt;');
-  body := replace(body, '{{name_part}}', case when nm <> '' then ', ' || nm else '' end);
+  body := replace(body, '{{name_part}}', case when nm <> '' then ' ' || nm else '' end);
   return public.sr_mail(to_email, 'Welcome to My Senior Resident!', body, 'Welcome', nullif(trim(coalesce(full_name, '')), ''));
 end $$;
 revoke all on function public.sr_send_welcome(text, text) from public, anon, authenticated;
@@ -184,7 +184,7 @@ u + .body .gb-d{background:#000;mix-blend-mode:difference;}</style>
 <tr><td style="padding:0 40px;"><div style="height:1px;background:#e8eef6;font-size:0;line-height:0;">&nbsp;</div></td></tr>
 
 <tr><td style="padding:24px 40px 36px 40px;">
-<p style="margin:0;font-size:15px;line-height:1.65;color:#3b4b60;">Happy studying,<br><b style="color:#14263d;">The My Senior Resident team</b></p>
+<p style="margin:0;font-size:15px;line-height:1.65;color:#3b4b60;">Happy studying,<br><b style="color:#14263d;">Your senior resident</b></p>
 </td></tr>
 
 </table></div></div>

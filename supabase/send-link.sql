@@ -64,7 +64,7 @@ u + .body .card{background:#ffffff !important;}</style>
 
 <tr><td style="padding:28px 40px 40px 40px;">
 <p style="margin:0 0 14px 0;font-size:15px;line-height:1.65;color:#3b4b60;">Questions or ideas? Just hit reply. We read every message.</p>
-<p style="margin:0;font-size:15px;line-height:1.65;color:#3b4b60;">Good luck studying,<br><b style="color:#14263d;">The My Senior Resident team</b></p>
+<p style="margin:0;font-size:15px;line-height:1.65;color:#3b4b60;">Good luck studying,<br><b style="color:#14263d;">Your senior resident</b></p>
 </td></tr>
 
 </table>

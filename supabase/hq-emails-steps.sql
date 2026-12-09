@@ -72,7 +72,7 @@ u + .body .card{background:#ffffff !important;}</style>
 
 <tr><td style="padding:26px 40px 40px 40px;">
 <p style="margin:0 0 14px 0;font-size:15px;line-height:1.65;color:#3b4b60;">We're a small team and we read every message. If something breaks or you have an idea, just hit reply. We'd love to hear from you.</p>
-<p style="margin:0;font-size:15px;line-height:1.65;color:#3b4b60;">Good luck studying,<br><b style="color:#14263d;">The My Senior Resident team</b></p>
+<p style="margin:0;font-size:15px;line-height:1.65;color:#3b4b60;">Good luck studying,<br><b style="color:#14263d;">Your senior resident</b></p>
 </td></tr>
 
 </table>
@@ -93,7 +93,7 @@ begin
   select decrypted_secret into k from vault.decrypted_secrets where name = 'resend_api_key' limit 1;
   if k is null then return null; end if;
   nm := replace(replace(replace(nm, '&', '&amp;'), '<', '&lt;'), '>', '&gt;');
-  body := replace(body, '{{name_part}}', case when nm <> '' then ', ' || nm else '' end);
+  body := replace(body, '{{name_part}}', case when nm <> '' then ' ' || nm else '' end);
   rid := net.http_post(
     url := 'https://api.resend.com/emails',
     body := jsonb_build_object(
@@ -167,7 +167,7 @@ u + .body .card{background:#ffffff !important;}</style>
 
 <tr><td style="padding:28px 40px 40px 40px;">
 <p style="margin:0 0 14px 0;font-size:15px;line-height:1.65;color:#3b4b60;">Questions or ideas? Just hit reply. We read every message.</p>
-<p style="margin:0;font-size:15px;line-height:1.65;color:#3b4b60;">Good luck studying,<br><b style="color:#14263d;">The My Senior Resident team</b></p>
+<p style="margin:0;font-size:15px;line-height:1.65;color:#3b4b60;">Good luck studying,<br><b style="color:#14263d;">Your senior resident</b></p>
 </td></tr>
 
 </table>
