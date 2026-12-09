@@ -64,7 +64,8 @@ async function load(){
     sb.from('sr_hits').select('ts,vid,surface,page,meta').gte('ts', new Date(Date.now() - 150000).toISOString()).order('ts', { ascending:false }).limit(5000),
     sb.from('sr_exams').select('user_id,updated_at').gte('updated_at', new Date(Date.now() - 14 * 864e5).toISOString()).limit(2000),
     sb.from('sr_hits').select('ts,vid,surface,meta').not('meta->u', 'is', null).gte('ts', new Date(Date.now() - 14 * 864e5).toISOString()).order('ts', { ascending:false }).limit(20000),
-    sb.from('sr_hits').select('ts,vid,meta').eq('ev', 'survey').order('ts', { ascending:false }).limit(500)
+    sb.from('sr_hits').select('ts,vid,meta').eq('ev', 'survey').order('ts', { ascending:false }).limit(500),
+    sb.from('sr_events').select('ts,who,feature,surface').is('user_id', null).gte('ts', new Date(Date.now() - 6 * 60000).toISOString()).order('ts', { ascending:false }).limit(200)
   ]);
   var S = res[0].data, setup = !!res[0].error;
   if (setup){   // before the setup SQL runs: a light read of the latest usage only
@@ -78,6 +79,7 @@ async function load(){
   var allU = (res[1].data || []).filter(function(u){ return !hid[u.id] && !hid[String(u.email || '').toLowerCase()]; }), admIds = {}; allU.forEach(function(u){ if (adm[String(u.email || '').toLowerCase()]) admIds[u.id] = 1; });
   ADMIN_IDS = admIds;
   D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []).filter(function(e){ return !hid[e.who]; }), launchEv:(res[8].data || []).filter(function(e){ return !hid[e.who] && new Date(e.ts) >= LAUNCH; }), surfHits:res[16] && !res[16].error ? (res[16].data || []) : [], liveHits:res[17] && !res[17].error ? (res[17].data || []) : [], exSaves:res[18] && !res[18].error ? (res[18].data || []) : [], seenHits:res[19] && !res[19].error ? (res[19].data || []) : [], emails:res[12] && !res[12].error ? (res[12].data || []) : null, hist:res[13] && !res[13].error ? (res[13].data || []) : [], ankiEv:res[14] && !res[14].error ? (res[14].data || []) : [], cases:res[15] && !res[15].error ? (res[15].data || []) : [], extEv:res[10] && !res[10].error ? (res[10].data || []).filter(function(e){ return !hid[e.who]; }) : [], extHits:res[11] && !res[11].error ? (res[11].data || []) : [], nokey:res[9] && !res[9].error ? (res[9].data || []) : [], anon:(res[8].data || []).filter(function(e){ return !hid[e.who] && !e.user_id && new Date(e.ts) >= LAUNCH; }) };
+  D.guestEv = res[res.length - 1] && !res[res.length - 1].error ? (res[res.length - 1].data || []) : [];
   SURVEY = res[20].error ? [] : (res[20].data || []); SV_NAMES = {}; (res[1].data || []).forEach(function(u){ SV_NAMES[u.id] = u.name || u.email; });
   if (!VER) loadVersions();
   render(); FIRST = false;
@@ -327,9 +329,13 @@ function seenOf(id){ var w = '', t = ''; (D.seenHits || []).some(function(r){ if
 /* people on the site right now who are not signed in: their page sends a signal every minute but names no account */
 function guestsNow(){
   var vu = vidUser(), by = {};
-  (D.liveHits || []).forEach(function(r){ if (!r.vid || (r.meta && r.meta.u) || vu[r.vid]) return; var g = by[r.vid] = by[r.vid] || { vid:r.vid, ts:'', where:'' };
+  (D.liveHits || []).forEach(function(r){ if (!r.vid || (r.meta && r.meta.u) || vu[r.vid]) return; var g = by[r.vid] = by[r.vid] || { vid:r.vid, ts:'', where:'', surf:r.surface };
     var w = (r.meta && r.meta.d) || (r.surface === 'site' ? 'website' + (r.page && r.page !== '/' ? ', ' + String(r.page).replace(/^\//, '').replace(/\.html$/, '') : ', home page') : SURF[r.surface] || r.surface || '');
     if (!g.ts || r.ts > g.ts){ g.ts = r.ts; g.where = w; } });
+  /* a free try with no page signal (for example a browser that blocks tracking) still counts, from the question it sent */
+  var FN = { coach:'asked a free question', followup:'asked a follow-up', attending:'paged the attending', anki:'made an Anki card' };
+  (D.guestEv || []).forEach(function(e){ if (!e.who || by['ev:' + e.who]) return; if (Object.keys(by).length && Object.keys(by).some(function(k){ return by[k].surf === e.surface && !by[k].fromEv; })) return;
+    by['ev:' + e.who] = { vid:String(e.who), ts:e.ts, where:(e.surface === 'ext' ? 'extension' : 'web app') + ', ' + (FN[e.feature] || 'using it'), surf:e.surface, fromEv:1 }; });
   return Object.keys(by).map(function(k){ return by[k]; }).sort(function(a, b){ return a.ts < b.ts ? 1 : -1; });
 }
 var EFILT = 'all';
