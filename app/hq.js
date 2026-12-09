@@ -61,7 +61,7 @@ async function load(){
     sb.from('sr_events').select('user_id,who,feature').in('feature', ['anki', 'occlusion']).eq('ok', true).gte('ts', new Date(Date.now() - 30 * 864e5).toISOString()).limit(10000),
     sb.from('sr_hits').select('vid,meta').eq('ev', 'case_done').gte('ts', LAUNCH.toISOString()).limit(10000),
     sb.from('sr_hits').select('ts,vid,surface').gte('ts', LAUNCH.toISOString()).limit(50000),
-    sb.from('sr_hits').select('vid,surface,meta').gte('ts', new Date(Date.now() - 150000).toISOString()).order('ts', { ascending:false }).limit(5000),
+    sb.from('sr_hits').select('ts,vid,surface,page,meta').gte('ts', new Date(Date.now() - 150000).toISOString()).order('ts', { ascending:false }).limit(5000),
     sb.from('sr_exams').select('user_id,updated_at').gte('updated_at', new Date(Date.now() - 14 * 864e5).toISOString()).limit(2000),
     sb.from('sr_hits').select('ts,vid,surface,meta').not('meta->u', 'is', null).gte('ts', new Date(Date.now() - 14 * 864e5).toISOString()).order('ts', { ascending:false }).limit(20000),
     sb.from('sr_hits').select('ts,vid,meta').eq('ev', 'survey').order('ts', { ascending:false }).limit(500)
@@ -324,6 +324,14 @@ function exSaveAt(id){ var t = ''; (D.exSaves || []).forEach(function(r){ if (r.
 function savingNow(id){ var t = id && exSaveAt(id); return !!t && Date.now() - new Date(t) < 4 * 60000; }
 function onNow(id){ return !!liveOf(id) || savingNow(id); }
 function seenOf(id){ var w = '', t = ''; (D.seenHits || []).some(function(r){ if (r.meta && r.meta.u === id){ t = r.ts; w = r.surface; return true; } }); return { ts:t, surf:w }; }
+/* people on the site right now who are not signed in: their page sends a signal every minute but names no account */
+function guestsNow(){
+  var vu = vidUser(), by = {};
+  (D.liveHits || []).forEach(function(r){ if (!r.vid || (r.meta && r.meta.u) || vu[r.vid]) return; var g = by[r.vid] = by[r.vid] || { vid:r.vid, ts:'', where:'' };
+    var w = (r.meta && r.meta.d) || (r.surface === 'site' ? 'website' + (r.page && r.page !== '/' ? ', ' + String(r.page).replace(/^\//, '').replace(/\.html$/, '') : ', home page') : SURF[r.surface] || r.surface || '');
+    if (!g.ts || r.ts > g.ts){ g.ts = r.ts; g.where = w; } });
+  return Object.keys(by).map(function(k){ return by[k]; }).sort(function(a, b){ return a.ts < b.ts ? 1 : -1; });
+}
 var EFILT = 'all';
 var SURF = { app:'web app', ext:'extension', site:'website' };
 function everyoneHTML(rows){
@@ -333,11 +341,16 @@ function everyoneHTML(rows){
   L.sort(function(x, y){ return (y.now - x.now) || (x.last < y.last ? 1 : x.last > y.last ? -1 : 0); });
   var nOn = L.filter(function(x){ return x.now; }).length, day = Date.now() - 864e5, wk = Date.now() - 7 * 864e5;
   var F = { all:['Everyone', function(){ return true; }], now:['On now', function(x){ return x.now; }], day:['Last 24 hours', function(x){ return x.now || (x.last && new Date(x.last) > day); }], week:['Last 7 days', function(x){ return x.now || (x.last && new Date(x.last) > wk); }], none:['Not used yet', function(x){ return !x.now && !x.last; }] };
-  var cnt = {}; Object.keys(F).forEach(function(k){ cnt[k] = L.filter(F[k][1]).length; });
+  var G = guestsNow();
+  var cnt = {}; Object.keys(F).forEach(function(k){ cnt[k] = L.filter(F[k][1]).length + (k === 'now' || k === 'all' || k === 'day' || k === 'week' ? G.length : 0); });
   L = L.filter(F[EFILT] ? F[EFILT][1] : F.all[1]);
-  return '<section id="everyone"><h2>Everyone <small>' + rows.length + ' accounts · ' + nOn + ' on right now · newest activity first</small></h2>'
+  var showG = EFILT !== 'none';
+  return '<section id="everyone"><h2>Everyone <small>' + rows.length + ' accounts · ' + (nOn + G.length) + ' on right now' + (G.length ? ' (' + G.length + ' without an account)' : '') + ' · newest activity first</small></h2>'
     + '<div class="efl">' + Object.keys(F).map(function(k){ return '<button type="button" data-ef="' + k + '"' + (EFILT === k ? ' class="on"' : '') + '>' + F[k][0] + ' <span>' + cnt[k] + '</span></button>'; }).join('') + '</div><div class="ppl">'
-    + L.map(function(x){ var a = x.a; return '<div class="pp go' + (x.now ? ' on' : '') + '" data-uid="' + esc(a.id) + '"><span class="ppd">' + (x.now ? '<i class="live"></i>' : '<i class="off"></i>') + '</span><span class="ppn"><b>' + esc(a.name || a.email || 'No name') + '</b><span class="muted sm">' + esc(a.email || '') + '</span></span>'
+    + L.filter(function(x){ return x.now; }).map(function(x){ var a = x.a; return '<div class="pp go' + (x.now ? ' on' : '') + '" data-uid="' + esc(a.id) + '"><span class="ppd">' + (x.now ? '<i class="live"></i>' : '<i class="off"></i>') + '</span><span class="ppn"><b>' + esc(a.name || a.email || 'No name') + '</b><span class="muted sm">' + esc(a.email || '') + '</span></span>'
+      + '<span class="pps">' + (x.now ? '<b class="ok">On now</b>' + (x.where ? ' · ' + esc(x.where) : '') : (x.last ? 'Last seen ' + ago(x.last) + (x.where ? ' · ' + esc(x.where) : '') : '<span class="muted">Not used yet</span>')) + '</span></div>'; }).join('')
+    + (showG ? G.map(function(g, i){ return '<div class="pp on"><span class="ppd"><i class="live"></i></span><span class="ppn"><b>Visitor without an account' + (G.length > 1 ? ' ' + (i + 1) : '') + '</b><span class="muted sm">' + esc(String(g.vid || '').slice(-6)) + '</span></span><span class="pps"><b class="ok">On now</b> · ' + esc(g.where) + '</span></div>'; }).join('') : '')
+    + L.filter(function(x){ return !x.now; }).map(function(x){ var a = x.a; return '<div class="pp go' + (x.now ? ' on' : '') + '" data-uid="' + esc(a.id) + '"><span class="ppd">' + (x.now ? '<i class="live"></i>' : '<i class="off"></i>') + '</span><span class="ppn"><b>' + esc(a.name || a.email || 'No name') + '</b><span class="muted sm">' + esc(a.email || '') + '</span></span>'
       + '<span class="pps">' + (x.now ? '<b class="ok">On now</b>' + (x.where ? ' · ' + esc(x.where) : '') : (x.last ? 'Last seen ' + ago(x.last) + (x.where ? ' · ' + esc(x.where) : '') : '<span class="muted">Not used yet</span>')) + '</span></div>'; }).join('')
     + '</div></section>';
 }
