@@ -66,3 +66,5 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-04 | Anki cards need an account (app and server). Background card drafts only for a signed-in student on a question finished in this sitting, never for old questions reloaded from history. |
 
 | 2026-12-07 | Exam review: "writing the other answer choices" took minutes per question | Background writer never started after the answers PDF was read, and ran one batch at a time on the slow model | Starts as soon as answers are read and whenever results or review is open, missed questions first, 3 batches at once, fast model for these one-line explanations |
+
+| 2026-12-08 | Exam Builder: Page the attending, a pager in the bottom right of any question whose answer is showing (review, tutor after submit). One thread per question, saved with the exam. Select words in the question or explanation and press "Page about this". Hidden while a question is still being answered or held for a second chance. Anki button now reads "Anki" instead of a bare card icon. | |

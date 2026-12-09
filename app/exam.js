@@ -981,7 +981,7 @@ function nbHTML(e, rv){
     + '<button type="button" class="nb-fb' + (EX.labs ? ' on' : '') + '" data-ex="labs" aria-pressed="' + !!EX.labs + '">Lab Values</button>'
     + (rv ? '<button type="button" class="nb-fb" data-ex="toresults">Score</button><button type="button" class="nb-fb" data-ex="home">Exit</button>'
           : '<button type="button" class="nb-fb" data-ex="revmodal">Review</button>' + (inc ? '' : '<button type="button" class="nb-fb" data-ex="pause">Pause</button>') + '<button type="button" class="nb-fb" data-ex="endask">' + (inc ? 'Stop for now' : 'End Exam') + '</button>')
-    + '</div></div>';
+    + '</div>' + nbPagerHTML(e, q, rv ? !hold : !!reveal) + '</div>';
   return h;
 }
 function exResultsHTML(e){
@@ -1048,6 +1048,73 @@ function exNoKeyPrompt(e, atStart){
     + '<div class="row"><button type="button" class="btn ghost sm" data-nbm="' + (atStart ? 'nokeygo' : 'close') + '">' + (atStart ? 'Start without answers' : 'Not now') + '</button></div>');
 }
 
+/* ---------- Page the attending: a quick helper on any question whose answer is already showing ---------- */
+var NB_PAGER = '<svg class="pgr" viewBox="0 0 64 64" width="38" height="38" aria-hidden="true"><g class="arc" fill="none" stroke="#14263d" stroke-width="2.8" stroke-linecap="round"><path d="M10.5 24.5q-3.6 8.5 0.4 17"/><path d="M5.5 21.5q-5.8 12 0.6 23.5"/><path d="M53.5 21q3.6 8.5-0.4 17"/><path d="M58.5 18q5.8 12-0.6 23.5"/></g><g class="bd"><g transform="rotate(-14 32 32)"><rect x="16" y="23.5" width="35" height="24" rx="7" fill="#1f3a5f"/><rect x="36" y="16.5" width="7.5" height="7" rx="2" fill="#3d7fc0"/><rect x="13.5" y="20.5" width="35" height="24" rx="7" fill="#4a8bd0"/><rect x="17.5" y="24.5" width="17" height="10" rx="2.2" fill="#14263d"/><rect x="20" y="27" width="9" height="2.2" rx="1.1" fill="#d4e6f8"/><rect x="20" y="30.6" width="5.5" height="1.9" rx=".95" fill="#d4e6f8" opacity=".7"/><circle cx="41.5" cy="28.5" r="2.5" fill="#14263d"/><rect x="18" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/><rect x="30" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/></g></g></svg>';
+var NBPG = { open:false, busy:false, live:'', draft:'', key:'' };
+function nbPagerHTML(e, q, ok){
+  if (!ok || !q || !q.ans){ NBPG.open = false; return ''; }
+  var k = exAnkiKey(e, q); if (NBPG.key !== k){ NBPG.key = k; NBPG.draft = ''; }
+  var th = ((e.pages || {})[q.n]) || [];
+  var h = '<button type="button" class="nb-pager' + (NBPG.open ? ' on' : '') + '" data-ex="pgopen" aria-label="Page the attending" title="Page the attending">' + NB_PAGER + '</button>';
+  if (!NBPG.open) return h;
+  h += '<div class="nb-pg" role="dialog" aria-label="Page the attending"><div class="nb-pgh"><b>Page the attending</b><span>Question ' + (e.qs.indexOf(q) + 1) + '</span><button type="button" class="nb-pgx" data-ex="pgclose" aria-label="Close">&#10005;</button></div><div class="nb-pglog" id="nbPgLog">';
+  if (!th.length && !NBPG.busy) h += '<p class="nb-pghint">Ask anything about this question. You can also select words in the question or explanation and page about them.</p>';
+  th.forEach(function(m){ h += '<div class="hm ' + (m.role === 'user' ? 'me' : 'ai') + '">' + esc(m.content) + '</div>'; });
+  if (NBPG.busy) h += '<div class="hm ai" id="nbPgLive">' + (NBPG.live ? esc(NBPG.live) : '<span class="dotsw"><i></i><i></i><i></i></span>') + '</div>';
+  h += '</div><div class="hrow"><textarea id="nbPgIn" rows="2" placeholder="Why is it not B?">' + esc(NBPG.draft) + '</textarea><button type="button" class="nb-sub" data-ex="pgsend"' + (NBPG.busy ? ' disabled' : '') + '>Send</button></div></div>';
+  return h;
+}
+function nbPgScroll(){ var lg = document.getElementById('nbPgLog'); if (lg) lg.scrollTop = lg.scrollHeight; }
+async function nbPage(e, q, msg){
+  msg = String(msg || '').trim(); if (!msg || NBPG.busy || !e || !q) return;
+  e.pages = e.pages || {}; var th = e.pages[q.n] = e.pages[q.n] || [];
+  var a = e.attempts[0] || {}, pick = a.answers ? a.answers[q.n] : '', sec = (a.second || {})[q.n];
+  th.push({ role:'user', content:msg }); NBPG.busy = true; NBPG.live = ''; NBPG.draft = ''; NBPG.open = true;
+  var kp = nbKeep(); renderStage(); nbRestore(kp); nbPgScroll();
+  var why = q.why ? '\nExplanation the student has read: ' + String(q.why).slice(0, 2500) : '';
+  var whyo = q.whyo ? '\nNotes on the other choices: ' + Object.keys(q.whyo).map(function(k){ return k + ': ' + q.whyo[k]; }).join(' | ').slice(0, 2500) : '';
+  var rules = 'You are the attending on a teaching service. A medical student is reviewing a practice exam question they have already answered, and the answer is showing. They paged you with a quick question. Reply as a page back: no greeting, no sign-off, no markdown, no lists. ' + attStyle(th.length > 2)
+    + ' Answer the exact question first, using the stem. You may discuss the correct answer freely. Keep to the facts the explanation already gives, and if it is wrong, say so plainly and give the corrected fact. ' + SPELL[REGION] + ' No em dashes or semicolons.\n\n'
+    + 'Question: ' + q.stem + '\nChoices:\n' + q.opts.map(function(o){ return o.k + '. ' + o.t; }).join('\n')
+    + '\nCorrect answer: ' + q.ans + (q.ai ? ' (worked out by the app, not from the answers PDF)' : '')
+    + '\nStudent picked: ' + (pick || 'nothing') + (sec && sec.pick ? ', then ' + sec.pick + ' on a second try' : '') + why + whyo;
+  var turns = [{ role:'user', content:rules + '\n\nStudent page: ' + th[0].content }].concat(th.slice(1).slice(-6));
+  try {
+    var r = await sample(turns, { modelTier:'quick', feat:'attending', onText:function(u){
+      NBPG.live = u.text; var el = document.getElementById('nbPgLive'); if (el){ el.textContent = u.text; nbPgScroll(); }
+    }});
+    th.push({ role:'assistant', content:r.text.trim() });
+  } catch (z){ if (z && z.code === 'rate_limited') th.push({ role:'assistant', content:'You have hit the limit for today. Pages open up again tomorrow.' }); else if (z && z.code === 'signup_required') th.push({ role:'assistant', content:'Make a free account to page the attending.' }); else th.push({ role:'assistant', content:'The page did not go through. Try again in a moment.' }); }
+  NBPG.busy = false; NBPG.live = ''; saveExams();
+  try { srTrack('attending', 'Paged from Exam Builder', { exam:String(e.title || '').slice(0, 60), n:q.n }); } catch (z2) {}
+  if (view === 'exam' && exGet() === e){ var kp2 = nbKeep(); renderStage(); nbRestore(kp2); nbPgScroll(); }
+}
+function nbPgQ(){ var e = exGet(); if (!e) return null; var i = EX.run ? EX.run.i : EX.rev; return e.qs[i] || null; }
+stage.addEventListener('input', function(ev){ if (ev.target.id === 'nbPgIn') NBPG.draft = ev.target.value; });
+stage.addEventListener('keydown', function(ev){ if (ev.target.id === 'nbPgIn' && ev.key === 'Enter' && !ev.shiftKey){ ev.preventDefault(); var b = stage.querySelector('[data-ex="pgsend"]'); if (b && !b.disabled) b.click(); } });
+/* select words in a revealed question or its explanation, then page about them */
+document.addEventListener('mouseup', function(ev){
+  var old = document.getElementById('nbPgSel'); if (old && !(ev.target.closest && ev.target.closest('#nbPgSel'))) old.remove();
+  if (view !== 'exam' || !document.querySelector('.nb-pager')) return;
+  if (EX.screen === 'run' && EX.run && document.querySelector('.exstem[data-hl]')) return;   // still answering: selecting highlights
+  setTimeout(function(){
+    var sel = window.getSelection(); if (!sel || sel.isCollapsed) return;
+    var t = String(sel).replace(/\s+/g, ' ').trim(); if (t.length < 2 || t.length > 600) return;
+    var rg = sel.getRangeAt(0), box = rg.commonAncestorContainer; box = box.nodeType === 1 ? box : box.parentNode;
+    if (!box || !box.closest || !box.closest('.nb-q, .nb-rp') || box.closest('.nb-pg')) return;
+    var rc = rg.getBoundingClientRect(), b = document.createElement('button');
+    b.type = 'button'; b.id = 'nbPgSel'; b.className = 'nb-pgsel'; b.textContent = 'Page about this'; b.dataset.t = t;
+    b.style.top = Math.max(8, rc.top - 40) + 'px'; b.style.left = Math.min(window.innerWidth - 150, Math.max(8, rc.left + rc.width / 2 - 64)) + 'px';
+    document.body.appendChild(b);
+  }, 0);
+});
+document.addEventListener('mousedown', function(ev){ var b = ev.target.closest && ev.target.closest('#nbPgSel'); if (b) ev.preventDefault(); });
+document.addEventListener('click', function(ev){
+  var b = ev.target.closest && ev.target.closest('#nbPgSel'); if (!b) return;
+  var t = b.dataset.t; b.remove(); try { window.getSelection().removeAllRanges(); } catch (z) {}
+  var e = exGet(), q = nbPgQ(); if (e && q) nbPage(e, q, 'Explain "' + t + '"');
+});
+
 /* ---------- input ---------- */
 stage.addEventListener('change', function(ev){ if (ev.target.id === 'exFile'){ if (!proGate()) return; exQueue(ev.target.files); } else if (ev.target.id === 'exAnsFile'){ var e0 = exGet(); if (e0 && proGate()) answersFromPdf(e0, ev.target.files[0]); } });
 stage.addEventListener('drop', function(ev){ if (ev.target.closest('#exDrop')){ ev.preventDefault(); if (ev.dataTransfer.files.length && proGate()) exQueue(ev.dataTransfer.files); } else if (ev.target.closest('#exAnsDrop')){ ev.preventDefault(); var e1 = exGet(), f1 = ev.dataTransfer.files[0]; if (e1 && f1 && proGate()) answersFromPdf(e1, f1); } });
@@ -1063,6 +1130,8 @@ stage.addEventListener('click', function(ev){
   var el = ev.target.closest('[data-ex]'); if (!el || view !== 'exam') return;
   var act = el.dataset.ex, e = exGet(), r = EX.run;
   if (act === 'anki'){ var qa = e && e.qs[EX.screen === 'review' ? EX.rev : (EX.run || {}).i]; if (qa) exAnki(e, qa); return; }
+  if (act === 'pgsend'){ var pin = document.getElementById('nbPgIn'), pq = nbPgQ(); if (pin && pq) nbPage(e, pq, pin.value); return; }
+  if (act === 'pgopen' || act === 'pgclose'){ var pk0 = nbKeep(); NBPG.open = act === 'pgopen' ? !NBPG.open : false; renderStage(); nbRestore(pk0); if (NBPG.open){ nbPgScroll(); var pi = document.getElementById('nbPgIn'); if (pi) pi.focus(); } return; }
   var keep = nbKeep();
   if (act !== 'gear' && act !== 'tmode' && act !== 'treset' && act !== 'tadd') EX.gear = false;
   if (act === 'open'){ setTimeout(function(){ exBgExplain(exGet()); exNotice(exGet()); }, 1500); EX.id = el.dataset.id; if (EX.id === 'inc') incBuild(); EX.screen = exGet() && exGet().attempts.length ? 'results' : 'start'; EX.rev = -1; EX.msg = ''; }
@@ -1219,8 +1288,8 @@ var EXAK = {};
 function exAnkiKey(e, q){ return (e.id || e.title) + ':' + q.n; }
 function exAnkiHTML(e, q){
   var st = EXAK[exAnkiKey(e, q)] || {};
-  if (st.st === 'busy') return '<button type="button" class="btn ghost sm" disabled>Making the card</button>';
-  if (st.st === 'done' || st.st === 'queued') return '<button type="button" class="btn ghost sm" disabled>&#10003; Card made</button>';
+  if (st.st === 'busy') return '<button type="button" class="btn ghost sm" disabled>Making the Anki card</button>';
+  if (st.st === 'done' || st.st === 'queued') return '<button type="button" class="btn ghost sm" disabled>&#10003; Anki card made</button>';
   return '<button type="button" class="btn ghost sm" data-ex="anki">Add to Anki</button>';
 }
 async function exAnki(e, q){

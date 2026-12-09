@@ -124,7 +124,7 @@ function ankiIOHTML(){
 }
 function ankiHTML(c){
   var n = ANKI.queue.length, h = '<div class="anki"><div class="ak-row">';
-  h += '<button type="button" class="ak-ic' + (c.ankiOpen ? ' on' : '') + '" data-anki="' + (c.ankiOpen ? 'close' : 'open') + '" data-tip="' + (c.ankiDone ? 'Card added. Add another' : 'Make an Anki card') + '" aria-label="Make an Anki card">' + IC_ANKI + (c.ankiDone ? '<em>✓</em>' : '') + '</button>';
+  h += '<button type="button" class="ak-ic' + (c.ankiOpen ? ' on' : '') + '" data-anki="' + (c.ankiOpen ? 'close' : 'open') + '" data-tip="' + (c.ankiDone ? 'Card added. Add another' : 'Make an Anki card') + '" aria-label="Make an Anki card">' + IC_ANKI + '<span>Anki</span>' + (c.ankiDone ? '<em>✓</em>' : '') + '</button>';
   if (c.ankiBusy && !c.ankiOpen) h += '<span class="ak-going"><i></i>Adding to Anki</span>';
   ankiPrefetch(c);
   h += '<button type="button" class="ibs' + (ANKI.cfg ? ' on' : '') + '" data-anki="cfg" data-tip="Card settings" aria-label="Card settings">' + IC_GEAR + '</button>';
