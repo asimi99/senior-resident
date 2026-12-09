@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>How did your exam go? | My Senior Resident</title>
+<link rel="icon" href="assets/logo.svg?v=2" type="image/svg+xml">
+<style>
+:root{--ink:#14263d;--muted:#5a6b80;--line:#dde8f5;--soft:#f4f8fd;--brand:#3d7fc0;--bg:#f3f7fc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:560px;margin:0 auto;padding:32px 16px 60px}
+.brand{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;margin-bottom:20px}
+.brand img{width:30px;height:30px;border-radius:8px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.bar{height:5px;background:linear-gradient(90deg,#14263d,#3d7fc0,#4a8bd0)}
+.in{padding:28px 24px}
+h1{margin:0 0 6px;font-size:24px;letter-spacing:-.02em}
+.sub{margin:0 0 22px;color:var(--muted);font-size:15px}
+fieldset{border:0;margin:0 0 22px;padding:0}
+legend{font-weight:700;font-size:16px;margin-bottom:10px;padding:0}
+.nums{display:flex;gap:8px}
+.nums label{flex:1}
+.nums input,.opt input{position:absolute;opacity:0}
+.nums span{display:block;text-align:center;padding:13px 0;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-weight:700;font-size:17px;cursor:pointer}
+.nums input:checked+span{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:#8494a8;margin-top:6px}
+.opt{display:block;position:relative;margin:6px 0}
+.opt span{display:block;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft);cursor:pointer;font-size:15px}
+.opt input:checked+span{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset;background:#fff;font-weight:600}
+.opt input:focus-visible+span,.nums input:focus-visible+span{outline:2px solid var(--brand);outline-offset:2px}
+textarea,input[type=text]{width:100%;font:inherit;font-size:15px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;resize:vertical}
+.other{margin-top:6px}
+button{width:100%;background:var(--ink);color:#fff;border:0;border-radius:10px;padding:15px;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.5}
+.done{text-align:center;padding:30px 10px}
+.done h2{margin:0 0 8px}
+.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="assets/icon128.png" alt="">My Senior Resident</div>
+  <div class="card"><div class="bar"></div><div class="in" id="box">
+    <h1>How did your exam go?</h1>
+    <p class="sub">Four quick questions. It only takes a minute!</p>
+    <form id="fb">
+      <fieldset>
+        <legend>1. How was Exam Builder overall?</legend>
+        <div class="nums">
+          <label><input type="radio" name="r" value="1"><span>1</span></label>
+          <label><input type="radio" name="r" value="2"><span>2</span></label>
+          <label><input type="radio" name="r" value="3"><span>3</span></label>
+          <label><input type="radio" name="r" value="4"><span>4</span></label>
+          <label><input type="radio" name="r" value="5"><span>5</span></label>
+        </div>
+        <div class="ends"><span>Rough</span><span>Loved it</span></div>
+      </fieldset>
+      <fieldset>
+        <legend><label for="good">2. What worked?</label></legend>
+        <textarea id="good" rows="2" placeholder="Anything you liked"></textarea>
+      </fieldset>
+      <fieldset>
+        <legend><label for="bad">3. What felt clunky or broken?</label></legend>
+        <textarea id="bad" rows="3" placeholder="Anything confusing, slow or annoying"></textarea>
+      </fieldset>
+      <fieldset>
+        <legend>4. Would you use it for your next practice exam?</legend>
+        <label class="opt"><input type="radio" name="again" value="Yes"><span>Yes</span></label>
+        <label class="opt"><input type="radio" name="again" value="Maybe"><span>Maybe</span></label>
+        <label class="opt"><input type="radio" name="again" value="No"><span>No</span></label>
+        <label class="opt"><input type="radio" name="again" value="Other" id="agOther"><span>Other</span></label>
+        <input type="text" class="other" id="agTxt" placeholder="Tell us in your own words" hidden>
+      </fieldset>
+      <button type="submit" id="go">Send</button>
+      <p class="muted" id="err" style="text-align:center;font-size:14px" hidden>That did not send. Please try again in a moment.</p>
+    </form>
+  </div></div>
+</main>
+<script src="config.js"></script>
+<script src="assets/track.js?v=8"></script>
+<script>
+(function(){
+  var C = window.SR_CONFIG || {}, q = new URLSearchParams(location.search), u = (q.get('u') || '').replace(/[^\w-]/g, '').slice(0, 40);
+  var b = document.getElementById('agOther'), t = document.getElementById('agTxt'); document.addEventListener('change', function(){ t.hidden = !b.checked; });
+  function session(){ try { for (var i = 0; i < localStorage.length; i++){ var k = localStorage.key(i); if (/^sb-.*-auth-token$/.test(k)){ var s = JSON.parse(localStorage.getItem(k)); if (s && s.access_token && s.user) return s; } } } catch (z) {} return null; }
+  document.getElementById('fb').addEventListener('submit', async function(ev){
+    ev.preventDefault();
+    var f = ev.target, rr = f.querySelector('input[name=r]:checked'), ag = f.querySelector('input[name=again]:checked');
+    var a = { r: rr ? +rr.value : null, good: document.getElementById('good').value.trim().slice(0, 2000), bad: document.getElementById('bad').value.trim().slice(0, 2000), again: ag ? (ag.value === 'Other' ? 'Other: ' + t.value.trim().slice(0, 300) : ag.value) : '' };
+    if (!a.r && !a.good && !a.bad && !a.again) return;
+    var go = document.getElementById('go'); go.disabled = true; go.textContent = 'Sending';
+    var s = session(), body = 'Exam Builder feedback\nOverall: ' + (a.r ? a.r + ' of 5' : 'not rated') + '\nWhat worked: ' + (a.good || '-') + '\nClunky or broken: ' + (a.bad || '-') + '\nUse it again: ' + (a.again || '-');
+    var row = { kind:'other', body:body, email:s && s.user.email ? s.user.email.slice(0, 200) : '', meta:{ code:'exam_feedback', where:'exam feedback form', u:u || (s ? s.user.id : ''), r:a.r, again:a.again, ua:navigator.userAgent.slice(0, 160) } };
+    if (s) row.user_id = s.user.id;
+    try {
+      var res = await fetch(C.SUPABASE_URL + '/rest/' + 'v1/sr_feedback', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:C.SUPABASE_ANON_KEY, Authorization:'Bearer ' + (s ? s.access_token : C.SUPABASE_ANON_KEY), Prefer:'return=minimal' }, body:JSON.stringify(row) });
+      if (!res.ok && s){ delete row.user_id; res = await fetch(C.SUPABASE_URL + '/rest/' + 'v1/sr_feedback', { method:'POST', headers:{ 'Content-Type':'application/json', apikey:C.SUPABASE_ANON_KEY, Authorization:'Bearer ' + C.SUPABASE_ANON_KEY, Prefer:'return=minimal' }, body:JSON.stringify(row) }); }
+      if (!res.ok) throw 0;
+    } catch (z){ go.disabled = false; go.textContent = 'Send'; document.getElementById('err').hidden = false; return; }
+    try { srTrack('exam_feedback', 'Exam feedback sent, rated ' + (a.r || '-'), { r:a.r, again:a.again }); } catch (z) {}
+    document.getElementById('box').innerHTML = '<div class="done"><h2>Thank you!</h2><p class="muted">This goes straight to the team. <a href="app/#exam" style="color:#3d7fc0">Back to your exams</a></p></div>';
+  });
+})();
+</script>
+</body>
+</html>
