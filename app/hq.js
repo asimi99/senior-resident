@@ -357,7 +357,7 @@ function everyoneHTML(rows){
     + '<div class="efl">' + Object.keys(F).map(function(k){ return '<button type="button" data-ef="' + k + '"' + (EFILT === k ? ' class="on"' : '') + '>' + F[k][0] + ' <span>' + cnt[k] + '</span></button>'; }).join('') + '</div><div class="ppl">'
     + L.filter(function(x){ return x.now; }).map(function(x){ var a = x.a; return '<div class="pp go' + (x.now ? ' on' : '') + '" data-uid="' + esc(a.id) + '"><span class="ppd">' + (x.now ? '<i class="live"></i>' : '<i class="off"></i>') + '</span><span class="ppn"><b>' + esc(a.name || a.email || 'No name') + '</b><span class="muted sm">' + esc(a.email || '') + '</span></span>'
       + '<span class="pps">' + (x.now ? '<b class="ok">On now</b>' + (x.where ? ' · ' + esc(x.where) : '') : (x.last ? 'Last seen ' + ago(x.last) + (x.where ? ' · ' + esc(x.where) : '') : '<span class="muted">Not used yet</span>')) + '</span></div>'; }).join('')
-    + (showG ? G.map(function(g, i){ return '<div class="pp on"><span class="ppd"><i class="live"></i></span><span class="ppn"><b>Visitor without an account' + (G.length > 1 ? ' ' + (i + 1) : '') + '</b><span class="muted sm">' + esc(String(g.vid || '').slice(-6)) + '</span></span><span class="pps"><b class="ok">On now</b> · ' + esc(g.where) + '</span></div>'; }).join('') : '')
+    + (showG ? G.map(function(g, i){ return '<div class="pp on go" ' + (g.fromEv ? 'data-who' : 'data-vid') + '="' + esc(g.vid) + '"><span class="ppd"><i class="live"></i></span><span class="ppn"><b>Visitor without an account' + (G.length > 1 ? ' ' + (i + 1) : '') + '</b><span class="muted sm">' + esc(String(g.vid || '').slice(-6)) + '</span></span><span class="pps"><b class="ok">On now</b> · ' + esc(g.where) + '</span></div>'; }).join('') : '')
     + L.filter(function(x){ return !x.now; }).map(function(x){ var a = x.a; return '<div class="pp go' + (x.now ? ' on' : '') + '" data-uid="' + esc(a.id) + '"><span class="ppd">' + (x.now ? '<i class="live"></i>' : '<i class="off"></i>') + '</span><span class="ppn"><b>' + esc(a.name || a.email || 'No name') + '</b><span class="muted sm">' + esc(a.email || '') + '</span></span>'
       + '<span class="pps">' + (x.now ? '<b class="ok">On now</b>' + (x.where ? ' · ' + esc(x.where) : '') : (x.last ? 'Last seen ' + ago(x.last) + (x.where ? ' · ' + esc(x.where) : '') : '<span class="muted">Not used yet</span>')) + '</span></div>'; }).join('')
     + '</div></section>';
@@ -379,10 +379,10 @@ function openPanel(html){ var m = document.getElementById('hqpanel'); if (!m){ m
   m.innerHTML = '<div class="pn"><button type="button" class="hb pnx" data-close="1" aria-label="Close">✕</button>' + html + '</div>'; m.classList.add('on'); }
 async function showPerson(o){
   var u = o.uid ? (D.users.filter(function(x){ return x.id === o.uid; })[0] || null) : null, me = o.uid && ADMIN_IDS[o.uid];
-  var title = me ? 'Me' : u ? (u.name || u.email) : o.who ? 'Visitor without an account' : 'Someone';
+  var title = me ? 'Me' : u ? (u.name || u.email) : (o.who || o.vid) ? 'Visitor without an account' : 'Someone';
   openPanel('<h2>' + esc(title) + '</h2><p class="muted">Loading…</p>');
   var q = sb.from('sr_events').select('*').order('ts', { ascending:false }).limit(60);
-  q = o.uid ? q.eq('user_id', o.uid) : q.eq('who', o.who);
+  q = o.uid ? q.eq('user_id', o.uid) : q.eq('who', o.who || '-');
   var r = await q, ev = r.data || [];
   var hr = o.uid ? await sb.from('stemcoach_history').select('*').eq('user_id', o.uid).limit(500) : { data:[] }, H = (hr.data || []).map(function(x){ return { ts:x.ts || x.created_at || x.at, title:x.title, steps:x.steps, answered:x.answered, slips:x.slips, tries:x.tries }; }).filter(function(x){ return x.ts; });
   /* each coached question: the steps clicked and Anki cards made before the next question started */
@@ -396,13 +396,21 @@ async function showPerson(o){
   if (ev.length){ var fs = ev[ev.length - 1].ts, ls = ev[0].ts, fl = function(t){ return new Date(t).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }); }; h += '<p class="muted">Started ' + fl(fs) + ' · last active ' + ago(ls) + (Date.now() - new Date(ls) < 10 * 60000 ? ' <i class="live"></i>' : '') + (ev.some(function(e){ return e.surface === 'ext'; }) ? ' · uses the extension' : '') + (ev.some(function(e){ return e.surface !== 'ext'; }) ? ' · uses the website' : '') + '</p>'; }
   h += '<div class="pnk"><div><b>' + ok.filter(function(e){ return e.feature === 'coach'; }).length + '</b><span>Questions</span></div><div><b>' + ok.length + '</b><span>AI replies</span></div><div><b>' + bad.length + '</b><span>Problems</span></div><div><b>CA$' + (ev.reduce(function(a, e){ return a + (+e.cost || 0); }, 0) * FX).toFixed(2) + '</b><span>Cost</span></div></div>';
   h += '<h3>Recent activity <small class="muted sm">tap a question for details</small></h3>' + (ev.length ? '<table><thead><tr><th>When</th><th>What</th><th>Where</th><th>Steps</th><th>Anki</th><th>Result</th></tr></thead><tbody>' + ev.map(function(e){ var w = stWord(e), A = e.ok && e.feature === 'coach' ? att(e) : null; return '<tr class="' + (e.ts === o.at ? 'flag ' : '') + (A ? 'pnq' : '') + '"' + (A ? ' data-det="' + esc(JSON.stringify({ t:A.h ? A.h.title : '', s:A.h ? A.h.steps : null, a:A.h ? A.h.answered : null, sl:A.h ? A.h.slips : null, k:A.anki })) + '"' : '') + '><td>' + new Date(e.ts).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) + '</td><td>' + esc(FEAT[e.feature] || e.feature) + '</td><td>' + (e.surface === 'ext' ? 'Extension' : 'Web') + '</td><td>' + (A ? (A.h ? (A.h.answered != null ? A.h.answered + (A.h.steps ? ' of ' + A.h.steps : '') : 'Finished') : '<span class="muted">0</span>') : '') + '</td><td>' + (A ? (A.anki || '<span class="muted">0</span>') : '') + '</td><td>' + (e.ok ? '<span class="tag">Worked</span>' : '<span class="tag r" title="' + esc(w[1]) + '">' + esc(w[0]) + '</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No AI activity yet.</p>');
+  /* exactly what they did on screen: every page and click, newest first */
+  var hq2 = o.uid ? sb.from('sr_hits').select('ts,surface,page,ev,target,meta').eq('meta->>u', o.uid) : o.vid ? sb.from('sr_hits').select('ts,surface,page,ev,target,meta').eq('vid', o.vid) : null;
+  if (hq2){ var hh = ((await hq2.order('ts', { ascending:false }).limit(150)).data || []).filter(function(x){ return x.ev !== 'beat' || (x.meta && x.meta.d); });
+    var lastD = '', TL = [];
+    hh.forEach(function(x){ var d = x.meta && x.meta.d; if (x.ev === 'beat'){ if (d && d !== lastD){ TL.push({ ts:x.ts, s:x.surface, w:d, t:'Working on it' }); lastD = d; } return; }
+      var what = x.ev === 'view' ? 'Opened the page' : x.ev === 'leave' ? 'Left the page' : x.ev === 'click' || x.ev === 'first_click' ? 'Clicked ' + String(x.target || '').replace(/^[\w-]+: /, '') : x.ev === 'popup' ? 'Saw: ' + (x.target || '') : x.ev === 'jserr' ? 'Hit an error: ' + (x.target || '') : (x.target || x.ev);
+      if (x.ev === 'first_click') return; TL.push({ ts:x.ts, s:x.surface, w:d || String(x.page || '').replace(/^\/app\/?/, 'app ').replace(/^\//, '') || 'home page', t:what }); });
+    h += '<h3>What they did on screen <small class="muted sm">newest first</small></h3>' + (TL.length ? '<table><thead><tr><th>When</th><th>Where</th><th>What</th></tr></thead><tbody>' + TL.slice(0, 80).map(function(x){ return '<tr><td>' + new Date(x.ts).toLocaleTimeString('en-CA', { hour:'numeric', minute:'2-digit' }) + '<br><span class="muted sm">' + ago(x.ts) + '</span></td><td>' + esc((SURF[x.s] || x.s) + (x.w ? ' · ' + x.w : '')) + '</td><td>' + esc(x.t) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No page activity recorded.' + (o.who && !o.uid ? ' Their browser sends no page signals, so only the AI calls above show.' : '') + '</p>'); }
   openPanel(h);
 }
 document.addEventListener('click', function(e){
   if (!e.target.closest || e.target.closest('#hqpanel') || e.target.closest('a,button,input,select,[contenteditable]')) return;
-  var el = e.target.closest('.go[data-uid], .go[data-who], .go[data-fbgo]'); if (!el) return;
+  var el = e.target.closest('.go[data-uid], .go[data-who], .go[data-vid], .go[data-fbgo]'); if (!el) return;
   if (el.dataset.fbgo){ location.href = 'feedback.html'; return; }
-  showPerson({ uid:el.dataset.uid || '', who:el.dataset.who || '', at:el.dataset.at || '' });
+  showPerson({ uid:el.dataset.uid || '', who:el.dataset.who || '', vid:el.dataset.vid || '', at:el.dataset.at || '' });
 });
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape'){ var m = document.getElementById('hqpanel'); if (m) m.classList.remove('on'); } });
 
