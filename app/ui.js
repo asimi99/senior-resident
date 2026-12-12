@@ -453,7 +453,7 @@ async function appleOn(){
 var SSO_G = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.900a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.900 3.2-4.800 3.2-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.300 1.1-3.700 1.1-2.9 0-5.3-1.900-6.2-4.500H2.1v2.800A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.800 14.200a6.600 6.600 0 0 1 0-4.400V7H2.100a11 11 0 0 0 0 10z"/><path fill="#EA4335" d="M12 5.300c1.600 0 3.100.6 4.200 1.700l3.200-3.200A11 11 0 0 0 2.100 7l3.700 2.800C6.700 7.200 9.100 5.300 12 5.300z"/></svg>', SSO_A = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M16.4 12.700c0-2.300 1.900-3.400 2-3.500-1.100-1.600-2.800-1.800-3.400-1.800-1.400-.1-2.800.9-3.500.9-.7 0-1.800-.8-3-.8-1.500 0-3 .9-3.800 2.300-1.600 2.800-.4 7 1.200 9.300.8 1.100 1.700 2.400 2.900 2.300 1.200 0 1.600-.7 3-.7s1.800.7 3 .7c1.200 0 2-1.100 2.800-2.200.9-1.300 1.200-2.500 1.300-2.600-.1 0-2.500-1-2.500-3.900zM14.100 5.900c.6-.8 1.100-1.900.9-2.900-.9 0-2 .6-2.700 1.400-.6.7-1.100 1.800-1 2.800 1 .1 2.100-.5 2.800-1.300z"/></svg>';
 async function mountGoogle(){
   var box = document.getElementById('gis'); if (!box) return;
-  var inExt = EMBED && window.parent !== window;
+  var inExt = EMBED && window.parent !== window && !PORTAL;
   var h = CFG.GOOGLE_CLIENT_ID ? '<div class="sso-g"><button type="button" class="sso" data-act="' + (inExt ? 'goext' : 'goauth') + '">' + SSO_G + '<span>Continue with Google</span></button>' + (inExt ? '' : '<div class="sso-over" id="gisOver"></div>') + '</div>' : '';
   var showApple = (!inExt || window.EXT_APPLE) && CFG.APPLE_SIGNIN === true && lsGet('sr_apple', true) !== false;   // APPLE_SIGNIN in config.js: turn on only once Apple sign-in is fully set up in Supabase   // shown at once with Google, then hidden only if the server says Apple is off
   h += '<button type="button" class="sso apple" data-act="' + (inExt ? 'appleext' : 'appleauth') + '" id="ssoApple"' + (showApple ? '' : ' hidden') + '>' + SSO_A + '<span>Continue with Apple</span></button>';
@@ -771,9 +771,13 @@ document.addEventListener('keydown', function(e){
 
 /* ---------- question bank side panel (Chrome extension) ---------- */
 function fromExt(o){ return /^chrome-extension:\/\/[a-p]{32}$/.test(o); }
+function fromPortal(e){ return PORTAL && e.origin === 'null' && e.source === window.parent; }
 window.addEventListener('message', async function(e){
-  if (!EMBED || !fromExt(e.origin)) return;
+  if (!EMBED) return;
+  var viaPortal = !fromExt(e.origin) && fromPortal(e);
+  if (!fromExt(e.origin) && !viaPortal) return;
   var d = e.data || {};
+  if (viaPortal && ['sr-question','sr-struck','sr-status'].indexOf(d.type) < 0) return;
   if (d.type==='sr-ext'){ window.EXT_APPLE = !!d.apple; var sa = document.getElementById('ssoApple'); if (sa && CFG.APPLE_SIGNIN === true) sa.hidden = !window.EXT_APPLE; return; }
   if (d.type==='sr-apple-token'){
     var ab = stage.querySelector('[data-act="appleext"]'), aer = document.getElementById('auerr'); if (ab){ ab.disabled = false; ssoDone(ab); }
