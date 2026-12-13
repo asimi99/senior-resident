@@ -1167,6 +1167,7 @@ html.is-phone .hm-desk{display:none}html.is-phone .hm-phone{display:block}
 .exnokey{color:#b4561a;font-weight:600}
 
 #soBar{position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#fff7e6;border-bottom:1px solid #f0d9a8;color:#5a4410;font-size:14px}#soBar .btn{flex:none}
+#soBar .sox{flex:none;border:0;background:none;color:#8a6a1e;font-size:15px;line-height:1;padding:4px 2px 4px 6px;margin-left:-4px;cursor:pointer;align-self:flex-start}#soBar .sox:hover{color:#5a4410}
 
 /* phone homepage: snap a question is the first win. The live demo mock and Add to Chrome are computer only. */
 .hm-snap{display:none}
