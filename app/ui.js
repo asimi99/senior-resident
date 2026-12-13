@@ -918,10 +918,13 @@ function signedOutBar(){
   var el = document.getElementById('soBar'), was = ''; try { was = localStorage.getItem('sr_owner') || ''; } catch (z) {}
   /* the extension keeps its own sign-in, separate from the website, so a student with an account can be signed out there without knowing it */
   if (SR.user || !SR.ready || (!was && !EMBED) || BG){ if (el) el.remove(); return; }
+  var xk = 'sr_sobar_x_' + (EMBED && !was ? 'ext' : 'out'), xt = 0; try { xt = +localStorage.getItem(xk) || 0; } catch (z) {}
+  if (Date.now() - xt < 7 * 864e5){ if (el) el.remove(); return; }
   var msg = EMBED && !was ? '<span><b>Not signed in on the extension.</b> Have an account? Sign in here too, so you are not limited to the free questions.</span>' : '<span><b>You are signed out.</b> Sign back in so your questions stay in your account.</span>';
   if (el){ if (el.dataset.m !== String(EMBED && !was)){ el.remove(); el = null; } else return; }
   el = document.createElement('div'); el.id = 'soBar'; el.dataset.m = String(EMBED && !was);
-  el.innerHTML = msg + '<button type="button" class="btn sm" data-acct="signin">Sign in</button>';
+  el.innerHTML = msg + '<button type="button" class="btn sm" data-acct="signin">Sign in</button><button type="button" class="sox" aria-label="Dismiss" title="Dismiss">&#10005;</button>';
+  el.querySelector('.sox').addEventListener('click', function(){ try { localStorage.setItem(xk, String(Date.now())); } catch (z) {} el.remove(); try { srTrack('click', 'Dismissed the signed-out notice'); } catch (z2) {} });
   document.body.insertBefore(el, document.body.firstChild);
   try { srPopup('Signed out notice'); } catch (z) {}
 }
