@@ -711,7 +711,7 @@ stage.addEventListener('click', async function(e){
   if (act==='appleext'){ ssoBusy(el, 'Opening Apple'); el.disabled = true; var ae = document.getElementById('auerr'); if (ae) ae.textContent = ''; window.parent.postMessage({ type:'sr-apple' }, '*'); return; }
   if (act==='appleauth'){ SR.sb.auth.signInWithOAuth({ provider:'apple', options:{ redirectTo: location.href.split('#')[0] } }); return; }
   if (act==='goauth'){ SR.sb.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: location.href.split('#')[0] } }); return; }
-  if (act==='copypearls'){ try { await navigator.clipboard.writeText(pearlsText()); el.textContent = 'Copied'; } catch(x){ el.textContent = 'Copy blocked'; } return; }
+  if (act==='copypearls'){ try { await navigator.clipboard.writeText(pearlsText()); el.textContent = 'Copied'; el.classList.remove('ok-pulse','swap-in'); void el.offsetWidth; el.classList.add('ok-pulse','swap-in'); } catch(x){ el.textContent = 'Copy blocked'; } return; }
   if (act==='exportpearls'){
     if (!proGate()) return;
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([pearlsCSV()], { type:'text/csv' })); a.download = 'senior-resident-pearls.csv'; document.body.appendChild(a); a.click(); a.remove(); return;

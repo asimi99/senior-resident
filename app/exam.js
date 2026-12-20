@@ -1289,7 +1289,7 @@ function exAnkiKey(e, q){ return (e.id || e.title) + ':' + q.n; }
 function exAnkiHTML(e, q){
   var st = EXAK[exAnkiKey(e, q)] || {};
   if (st.st === 'busy') return '<button type="button" class="btn ghost sm" disabled>Making the Anki card</button>';
-  if (st.st === 'done' || st.st === 'queued') return '<button type="button" class="btn ghost sm" disabled>&#10003; Anki card made</button>';
+  if (st.st === 'done' || st.st === 'queued'){ var f = st.fresh; st.fresh = false; return '<button type="button" class="btn ghost sm' + (f ? ' ok-pulse swap-in' : '') + '" disabled>&#10003; Anki card made</button>'; }
   return '<button type="button" class="btn ghost sm" data-ex="anki">Add to Anki</button>';
 }
 async function exAnki(e, q){
@@ -1303,7 +1303,7 @@ async function exAnki(e, q){
   try {
     var card = await ankiDraft(c, '', ANKI.type);
     var res = await ankiDeliver(c, card, ANKI.type);
-    EXAK[key] = res.dup ? { st:'done', msg:res.msg } : res.sent ? { st:'done', msg:'Added to your Anki deck.' } : { st:'queued', msg:res.msg || 'Card saved.' };
+    EXAK[key] = res.dup ? { st:'done', msg:res.msg } : res.sent ? { st:'done', msg:'Added to your Anki deck.', fresh:true } : { st:'queued', msg:res.msg || 'Card saved.', fresh:true };
     try { srTrack('exam_anki', res.sent ? 'sent' : 'saved'); } catch (z) {}
   } catch (err) { EXAK[key] = { st:'err', msg:'Could not make the card. Try again.' }; }
   renderStage();
