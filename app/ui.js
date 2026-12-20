@@ -70,7 +70,7 @@ function renderTop(){
   var tools = [['new','Stem Coach',IC.plus,onCoach],['exam','Exam Builder',EXAM_IC,view==='exam'],['schedule','Study plan',PLAN_IC,view==='schedule'],['review','Statistics',IC.chart,view==='review']];
   /* Visitors who came from the website can always get back to it. Members land in the portal. */
   topEl.innerHTML = '<a class="brand" href="../" title="My Senior Resident home">'+IC.logo+'<span>My Senior Resident</span></a>'
-    + (u ? '' : '<nav class="sitelinks" aria-label="Website"><a href="../">Home</a><a href="../#how">How it works</a><a href="../pricing.html">Pricing</a><a href="../support.html">Get started</a></nav>')
+    + (u ? '' : '<nav class="sitelinks" aria-label="Website"><a href="../">Home</a><a href="../how.html">How it works</a><a href="../pricing.html">Pricing</a><a href="../support.html">Get started</a></nav>')
     + '<span class="spacer"></span>'
     + '<nav class="tooltabs" aria-label="Tools">' + tools.map(function(t){ return '<button type="button" data-go="'+t[0]+'" class="tt'+(t[3]?' on':'')+'" data-tip="'+t[1]+'" aria-label="'+t[1]+'">'+t[2]+'<span>'+t[1]+'</span></button>'; }).join('') + '</nav>'
     + pillHTML()
@@ -574,7 +574,7 @@ function morph(root, html){
     while (ac.length > bc.length) a.removeChild(a.lastChild);
   }
 }
-var SITE_URL = { home:'../', how:'../#how', pricing:'../pricing.html', support:'../support.html' };
+var SITE_URL = { home:'../', how:'../how.html', pricing:'../pricing.html', support:'../support.html' };
 function renderAll(){ renderTop(); renderStage(); }
 function go(v){
   if (!EMBED && SITE_URL[v] !== undefined){ location.href = SITE_URL[v]; return; }
