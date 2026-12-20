@@ -25,7 +25,7 @@ legend{font-weight:700;font-size:16px;margin-bottom:10px;padding:0}
 .nums input,.opt input{position:absolute;opacity:0}
 .nums span{display:block;text-align:center;padding:13px 0;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-weight:700;font-size:17px;cursor:pointer}
 .nums input:checked+span{background:var(--ink);color:#fff;border-color:var(--ink)}
-.ends{display:flex;justify-content:space-between;font-size:12px;color:#8494a8;margin-top:6px}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:#5f6b7a;margin-top:6px}
 .opt{display:block;position:relative;margin:6px 0}
 .opt span{display:block;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft);cursor:pointer;font-size:15px}
 .opt input:checked+span{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset;background:#fff;font-weight:600}
@@ -78,10 +78,11 @@ button:disabled{opacity:.5}
         <input type="text" class="other" id="recTxt" placeholder="Tell us in your own words" hidden>
       </fieldset>
       <button type="submit" id="go">Send</button>
-    </form>
+    <p class="muted" style="text-align:center;font-size:12.5px;margin:10px 0 0">Optional. Your answers are used only to improve My Senior Resident. <a href="privacy.html#forms" style="color:#3d7fc0">Privacy</a></p>
+</form>
   </div></div>
 </main>
-<script src="assets/track.js?v=8"></script>
+<script src="assets/track.js?v=9"></script>
 <script>
 (function(){
   var q = new URLSearchParams(location.search), r = q.get('r'), u = (q.get('u') || '').replace(/[^\w-]/g, '').slice(0, 40);

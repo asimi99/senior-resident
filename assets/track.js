@@ -3,7 +3,8 @@
 (function(){
   if (window.__srTrack) return; window.__srTrack = 1;
   var C = window.SR_CONFIG || window.CFG || {}; if (!C.SUPABASE_URL || !C.SUPABASE_ANON_KEY) return;
-  if (navigator.doNotTrack === '1' || /bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent)) return;
+  var off = false; try { off = localStorage.getItem('sr_noan') === '1'; } catch (z) {}
+  if (off || navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || /bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent)){ window.srTrack = window.srPopup = function(){}; return; }
   function rid(){ return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
   function ls(k, v){ try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch(e){ return null; } }
   function ss(k, v){ try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch(e){ return null; } }
