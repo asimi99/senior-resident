@@ -70,9 +70,9 @@ function renderTop(){
   var tools = [['new','Stem Coach',IC.plus,onCoach],['exam','Exam Builder',EXAM_IC,view==='exam'],['schedule','Study plan',PLAN_IC,view==='schedule'],['review','Statistics',IC.chart,view==='review']];
   /* Visitors who came from the website can always get back to it. Members land in the portal. */
   topEl.innerHTML = '<a class="brand" href="../" title="My Senior Resident home">'+IC.logo+'<span>My Senior Resident</span></a>'
-    + (u ? '' : '<nav class="sitelinks" aria-label="Website"><a href="../">Home</a><a href="../how.html">How it works</a><a href="../pricing.html">Pricing</a><a href="../support.html">Get started</a></nav>')
+    + (u ? '' : '<nav class="sitelinks" aria-label="Website"><a href="../">Home</a><a href="../#how">How it works</a><a href="../pricing.html">Pricing</a><a href="../support.html">Get started</a></nav>')
     + '<span class="spacer"></span>'
-    + '<nav class="tooltabs" aria-label="Tools">' + tools.map(function(t){ return '<button type="button" data-go="'+t[0]+'" class="tt'+(t[3]?' on':'')+'">'+t[2]+'<span>'+t[1]+'</span></button>'; }).join('') + '</nav>'
+    + '<nav class="tooltabs" aria-label="Tools">' + tools.map(function(t){ return '<button type="button" data-go="'+t[0]+'" class="tt'+(t[3]?' on':'')+'" data-tip="'+t[1]+'" aria-label="'+t[1]+'">'+t[2]+'<span>'+t[1]+'</span></button>'; }).join('') + '</nav>'
     + pillHTML()
     + '<div class="acwrap"><button type="button" class="ib'+(acctOpen?' on':'')+(u?' av t-'+tierKey():'')+'" data-acct="toggle" title="Account" aria-label="Account" aria-haspopup="menu" aria-expanded="'+acctOpen+'">'+(u?ini:IC.user)+'</button>'+(acctOpen?acctMenuHTML():'')+'</div>';
 }
@@ -482,7 +482,7 @@ function pricingHTML(){
   return '<div class="sheet" role="dialog" aria-label="My Senior Resident Pro"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
     + '<div class="ph2">'+IC.logo+'<h2>My Senior Resident: Resident plan</h2></div><ul class="perks">'+perks.map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
     + '<div class="prices one"><div class="price"><b>'+money(CFG.PRICE_MONTH)+'</b><span>a month</span><em>Cancel anytime</em></div></div>'
-    + '<p class="muted sm c">The Chief plan, '+money(CFG.PRICE_FELLOW||30)+' a month, adds '+(CFG.CHIEF_MONTHLY||550)+' questions a month, image occlusion cards (boxed by you or automatically) and Exam Builder for your PDFs.</p>'
+    + '<p class="muted sm c">The Chief plan, '+money(CFG.PRICE_FELLOW||20)+' a month, adds '+(CFG.CHIEF_MONTHLY||550)+' questions a month, image occlusion cards (boxed by you or automatically) and Exam Builder for your PDFs.</p>'
     + '<button type="button" class="btn wide" data-act="buy" data-p="month">'+'Start the 7-day free trial'+'</button>'
     + (CFG.STRIPE_LINK_CHIEF ? '<button type="button" class="btn ghost wide" data-act="buy" data-p="chief" style="margin-top:8px">Get Chief</button>' : '')
     + '<p class="muted sm c" id="buymsg">'+esc(TRIAL_NOTE)+' Prices in '+esc(CFG.CURRENCY)+'.'+'</p></div>';
@@ -574,7 +574,7 @@ function morph(root, html){
     while (ac.length > bc.length) a.removeChild(a.lastChild);
   }
 }
-var SITE_URL = { home:'../', how:'../how.html', pricing:'../pricing.html', support:'../support.html' };
+var SITE_URL = { home:'../', how:'../#how', pricing:'../pricing.html', support:'../support.html' };
 function renderAll(){ renderTop(); renderStage(); }
 function go(v){
   if (!EMBED && SITE_URL[v] !== undefined){ location.href = SITE_URL[v]; return; }
