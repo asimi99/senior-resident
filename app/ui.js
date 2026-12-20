@@ -928,3 +928,9 @@ function signedOutBar(){
   document.body.insertBefore(el, document.body.firstChild);
   try { srPopup('Signed out notice'); } catch (z) {}
 }
+
+/* once one tooltip has shown, the next ones open with no delay */
+(function(){ var on = null, off = null, H = document.documentElement;
+  document.addEventListener('mouseover', function(e){ if (!(e.target.closest && e.target.closest('.tt[data-tip]'))) return; clearTimeout(off); if (!H.classList.contains('tipwarm')) { clearTimeout(on); on = setTimeout(function(){ H.classList.add('tipwarm'); }, 350); } });
+  document.addEventListener('mouseout', function(e){ if (!(e.target.closest && e.target.closest('.tt[data-tip]'))) return; clearTimeout(on); clearTimeout(off); off = setTimeout(function(){ H.classList.remove('tipwarm'); }, 400); });
+})();

@@ -256,7 +256,7 @@ html.embed .card h2{font-size:17px}
   .dots i{animation:blink 1s infinite ease-in-out}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
   @keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
   .skel i,.skel b{animation:shim 1.3s infinite linear} @keyframes shim{to{background-position:-200% 0}}
-  .fb,.reveal>*{animation:in .22s ease-out both}
+  .fb,.reveal>*{animation:in .18s var(--ease-out) both}
   @keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
   .sheet{animation:pop .2s ease-out} @keyframes pop{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
 }
@@ -831,7 +831,7 @@ html:not(.embed) .hm-plan li svg,html:not(.embed) .hm-cmpt .y svg{color:var(--br
 .s4 em{font-style:normal;font-size:10.5px;color:#56637a;font-weight:600}
 .s4{justify-content:flex-end}.s4 .ex{position:static;align-self:flex-end;order:-1;margin-bottom:6px;font-weight:600;font-size:11px;background:#fff;border:1px solid #d3dce8;border-radius:99px;padding:3px 9px}
 @keyframes svbar{0%{transform:scaleY(0)}12%,92%{transform:scaleY(1)}100%{transform:scaleY(0)}}
-@keyframes svok{0%,4%{opacity:0;transform:scale(.4)}10%,70%{opacity:1;transform:none}80%,100%{opacity:0}}
+@keyframes svok{0%,4%{opacity:0;transform:scale(.85)}10%,70%{opacity:1;transform:none}80%,100%{opacity:0}}
 /* anki: panel makes cards, then the deck reviews them. 16s loop */
 .ak{position:relative;height:580px;margin-top:22px;border-radius:16px;border:1px solid var(--line);background:var(--raised);overflow:hidden;box-shadow:0 24px 60px rgba(20,32,46,.12);font-size:13px;line-height:1.45;color:#14202e}
 .ak .ph{display:flex;align-items:center;gap:7px;padding:10px 14px;background:#fff;border-bottom:1px solid #e5e7eb;font-weight:700}.ak .ph svg{width:22px;height:22px}.ak .ph span{margin-left:auto;background:#f2f3f5;font-size:10.5px;border-radius:99px;padding:2px 9px}
@@ -850,8 +850,8 @@ html:not(.embed) .hm-plan li svg,html:not(.embed) .hm-cmpt .y svg{color:var(--br
 .ak .io{position:relative;width:100%;max-width:300px;margin:0 auto}.ak .ht{display:block;width:100%;height:auto}
 .ak .bx{position:absolute;border-radius:4px;background:#f0a640;border:1.5px solid #c97d17}
 
-.ak-p .bx{opacity:0;transform:scale(.5);animation:akbx 16s infinite}.ak-p .b2{animation-delay:.25s}.ak-p .b3{animation-delay:.5s}.ak-p .b4{animation-delay:.75s}
-@keyframes akbx{0%,20%{opacity:0;transform:scale(.5)}22%,96%{opacity:1;transform:none}100%{opacity:0}}
+.ak-p .bx{opacity:0;transform:scale(.85);animation:akbx 16s infinite}.ak-p .b2{animation-delay:.25s}.ak-p .b3{animation-delay:.5s}.ak-p .b4{animation-delay:.75s}
+@keyframes akbx{0%,20%{opacity:0;transform:scale(.85)}22%,96%{opacity:1;transform:none}100%{opacity:0}}
 .ak-toast{align-self:center;background:#14202e;color:#fff;border-radius:99px;padding:6px 14px;font-weight:600;font-size:12px;opacity:0;animation:aktoast 16s infinite}
 @keyframes aktoast{0%,25%{opacity:0;transform:translateY(6px)}27%,32%{opacity:1;transform:none}34%,100%{opacity:0}}
 .ak-cur{position:absolute;width:14px;height:14px;border-radius:50%;background:rgba(20,32,46,.35);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none}
@@ -1265,13 +1265,13 @@ html.snapping,html.snapping body{overflow:hidden}
 /* motion rules: confirm with a pulse, swap with a blurred crossfade, grow panels from the button that opened them.
    Things used many times a session (answer choices, question list, Next) stay instant. */
 @media (prefers-reduced-motion:no-preference){
-  .ok-pulse{animation:okpulse .45s cubic-bezier(.2,.7,.2,1)}
+  .ok-pulse{animation:okpulse .3s var(--ease-out)}
   @keyframes okpulse{0%{transform:scale(.96);box-shadow:0 0 0 0 rgba(47,154,87,.45)}60%{transform:scale(1.02);box-shadow:0 0 0 7px rgba(47,154,87,0)}100%{transform:none;box-shadow:none}}
-  .swap-in{animation:okpulse .45s cubic-bezier(.2,.7,.2,1),swapin .22s ease-out}
-  @keyframes swapin{from{filter:blur(4px);opacity:.2}to{filter:none;opacity:1}}
-  .nb-pg{transform-origin:calc(100% - 29px) calc(100% + 39px);animation:growin .2s cubic-bezier(.2,.7,.2,1)}
-  @keyframes growin{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
-  .hm-hero h1 em{display:inline-block;animation:maskin .7s .15s cubic-bezier(.2,.7,.2,1) both}
+  .swap-in{animation:okpulse .3s var(--ease-out),swapin .2s ease}
+  @keyframes swapin{from{filter:blur(2px);opacity:.5}to{filter:none;opacity:1}}
+  .nb-pg{transform-origin:calc(100% - 29px) calc(100% + 39px);animation:growin .2s var(--ease-out)}
+  @keyframes growin{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:none}}
+  .hm-hero h1 em{display:inline-block;animation:maskin .5s .1s var(--ease-out) both}
   @keyframes maskin{from{clip-path:inset(0 100% 0 0);opacity:.4}to{clip-path:inset(0 0 0 0);opacity:1}}
 }
 /* attention buzz on the pager and help buttons runs twice, then stops */
@@ -1280,3 +1280,18 @@ html.snapping,html.snapping body{overflow:hidden}
 .hlog,.nb-pglog,.exnav,.sheet{overscroll-behavior:contain}
 /* bigger targets on touch screens */
 @media (pointer:coarse){.ibs{width:38px;height:38px}.btn.sm{min-height:40px}.nb-pgx{padding:8px 12px}}
+
+/* press, hover and tooltip details */
+:root{--ease-out:cubic-bezier(.23,1,.32,1);--ease-in-out:cubic-bezier(.77,0,.175,1)}
+.btn{transition:transform 160ms var(--ease-out),filter .15s ease}
+.btn:active:not(:disabled),.ak-ic:active,.sso:active,.helpfab:active,.nb-pager:active,.heldgo:active,.nb-sub:active,.nb-pgsel:active{transform:scale(.97)}
+.opt:active{transform:scale(.985)}
+.ak-ic,.sso,.nb-sub{transition:transform 160ms var(--ease-out),background .15s ease,border-color .15s ease}
+@media (hover:none){.helpfab:hover,.sp-web:hover,.heldgo:hover,.nb-pager:hover{transform:none}}
+.tt[data-tip]:hover::after{transition-delay:.35s}
+html.tipwarm .tt[data-tip]:hover::after{transition-duration:0s;transition-delay:0s}
+@media (prefers-reduced-motion:reduce){
+  .nb-pg,.sheet{animation:rmfade .2s ease}
+  @keyframes rmfade{from{opacity:0}}
+  .btn:active:not(:disabled),.opt:active,.ak-ic:active,.sso:active,.helpfab:active,.nb-pager:active,.heldgo:active{transform:none}
+}
