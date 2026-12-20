@@ -71,7 +71,7 @@ function homeHTML(){
   var C = CFG, pg = sitePage(), h = '<div class="hm">';
   if (pg === 'home'){
     h += '<section class="hm-hero"><div>' + (C.BETA ? '<p class="hm-eye"><span class="hm-beta">Free beta</span></p>' : '')
-      + '<h1>Get it right. <em>Know why.</em></h1>'
+      + '<h1>Stop guessing <em>Start reasoning</em></h1>'
       + '<p class="hm-lede">A senior resident beside your question bank. One decision at a time, until the answer is yours.</p>'
       + '<p class="hm-fine">Works with any question bank, PDF or screenshot.</p><div class="hm-cta"><div class="hm-desk"><a class="btn" href="https://chromewebstore.google.com/detail/ekfkdeefejkgipmbbgkgnlnmopiibbpp" target="_blank" rel="noopener" data-track="hero: Add to Chrome">Add to Chrome, it\'s free</a></div><a class="sp-try nochrome" href="./" data-track="hero: Not on Chrome">Not on Chrome? Open the web app &rarr;</a></div></div>'
       + '<div class="hm-mock anim" aria-hidden="true"><div class="q"><span class="bar2">Question 14 of 20</span>'
@@ -84,10 +84,10 @@ function homeHTML(){
     + '<div class="fbk"><b>Correct</b>Vague midline pain is visceral. Sharp pain in one spot means the lining there is inflamed.</div></div></div></div></div>' + '</section>';
     h += vidHTML('../assets/promo.mp4?v=7', '../assets/promo-poster-2.jpg?v=4', 'Watch it work', 'One question, start to finish: four decisions, one page to the attending, and the answer you reached yourself.');
   } else if (pg === 'how'){
-  h += '<section class="hm-sec hm-first" id="how"><h2>You answer the question. It makes sure you know why.</h2><p class="hm-sub">Sometimes a miss is a knowledge gap. Sometimes it is a clue you read past. My Senior Resident trains both.</p>'
+  h += '<section class="hm-sec hm-first" id="how"><h2>You answer the question, it makes sure you know why</h2><p class="hm-sub">Sometimes a miss is a knowledge gap. Sometimes it is a clue you read past. My Senior Resident trains both.</p>'
     + stepVizHTML() + '</section>';
 
-  h += '<section class="hm-sec" id="anki"><h2>Anki cards from whatever you are studying.</h2><p class="hm-sub">One tap from the rule you just learned. Cloze, basic or image occlusion.</p>' + ankiVizHTML() + '</section>';
+  h += '<section class="hm-sec" id="anki"><h2>Anki cards from whatever you are studying</h2><p class="hm-sub">One tap from the rule you just learned. Cloze, basic or image occlusion.</p>' + ankiVizHTML() + '</section>';
 
 
 
