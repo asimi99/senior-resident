@@ -54,8 +54,8 @@ var pdfP = null;
 function pdfjs(){
   if (!pdfP) pdfP = new Promise(function(res, rej){
     var s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-    s.onload = function(){ window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; res(window.pdfjsLib); };
+    s.src = '../assets/vendor/pdf-3.11.174.min.js';
+    s.onload = function(){ window.pdfjsLib.GlobalWorkerOptions.workerSrc = '../assets/vendor/pdf.worker-3.11.174.min.js'; res(window.pdfjsLib); };
     s.onerror = function(){ pdfP = null; rej(new Error('pdf')); };
     document.head.appendChild(s);
   });
