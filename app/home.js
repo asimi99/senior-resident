@@ -71,12 +71,12 @@ function homeHTML(){
   var C = CFG, pg = sitePage(), h = '<div class="hm">';
   if (pg === 'home'){
     h += '<section class="hm-hero"><div>' + (C.BETA ? '<p class="hm-eye"><span class="hm-beta">Free beta</span></p>' : '')
-      + '<h1>Stop guessing <em>Start reasoning</em></h1>'
+      + '<h1>Stop guessing and start reasoning</h1>'
       + '<p class="hm-lede">A senior resident beside your question bank. One decision at a time, until the answer is yours.</p>'
       + '<p class="hm-fine">Works with any question bank, PDF or screenshot.</p><div class="hm-cta"><div class="hm-desk"><a class="btn" href="https://chromewebstore.google.com/detail/ekfkdeefejkgipmbbgkgnlnmopiibbpp" target="_blank" rel="noopener" data-track="hero: Add to Chrome">Add to Chrome, it\'s free</a></div><a class="sp-try nochrome" href="./" data-track="hero: Not on Chrome">Not on Chrome? Open the web app &rarr;</a></div></div>'
       + '<div class="hm-mock anim" aria-hidden="true"><div class="q"><span class="bar2">Question 14 of 20</span>'
     + '<p>A 19-year-old man has 18 hours of abdominal pain that <mark>began near the umbilicus and moved to the right lower quadrant</mark>. Temperature is 38.6&deg;C. There is <mark>guarding and rebound</mark> at McBurney point.</p>'
-    + '<p>Which of the following is the most likely diagnosis?</p><ol><li>Mesenteric adenitis</li><li class="ok">Acute appendicitis</li><li class="out">Gastroenteritis</li><li class="out">Kidney stone</li></ol><div class="qok">Correct. You worked it out.</div>'
+    + '<p>Which of the following is the most likely diagnosis?</p><ol><li>Mesenteric adenitis</li><li class="ok">Acute appendicitis</li><li class="out">Gastroenteritis</li><li class="out">Kidney stone</li></ol><div class="qok">Correct, and you worked it out yourself</div>'
     + '<span class="edge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l7-6 7 6"/><path d="M5 19l7-6 7 6" opacity=".6"/></svg><span class="l"><i class="l1">My Senior Resident</i><i class="l2">Reading&hellip;</i><i class="l3">Let&rsquo;s review</i></span></span><span class="cur"></span></div>'
     + '<div class="p"><div class="ph">' + IC.logo + 'My Senior Resident<span>Step 1 of 4</span></div><div class="pb"><div class="prog"><i class="n"></i><i></i><i></i><i></i></div>'
     + '<div class="cd"><div class="st">Step 1 <b>Key finding</b></div><h4>The pain began at the umbilicus, then moved to the right lower quadrant. What does the move mean?</h4>'
