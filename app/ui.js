@@ -770,7 +770,8 @@ document.addEventListener('keydown', function(e){
 });
 
 /* ---------- question bank side panel (Chrome extension) ---------- */
-function fromExt(o){ return /^chrome-extension:\/\/[a-p]{32}$/.test(o); }
+var SR_EXT_IDS = ['ekfkdeefejkgipmbbgkgnlnmopiibbpp','jpdkccjobconoekpieabpggcgmmjcgnm'];   // store build, and the pinned key used for unpacked builds
+function fromExt(o){ var m = /^chrome-extension:\/\/([a-p]{32})$/.exec(o || ''); return !!m && SR_EXT_IDS.indexOf(m[1]) >= 0; }
 function fromPortal(e){ return PORTAL && e.origin === 'null' && e.source === window.parent; }
 window.addEventListener('message', async function(e){
   if (!EMBED) return;

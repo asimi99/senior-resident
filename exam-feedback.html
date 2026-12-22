@@ -75,7 +75,7 @@ button:disabled{opacity:.5}
       </fieldset>
       <button type="submit" id="go">Send</button>
       <p class="muted" id="err" style="text-align:center;font-size:14px" hidden>That did not send. Please try again in a moment.</p>
-    <p class="muted" style="text-align:center;font-size:12.5px;margin:10px 0 0">Optional. Your answers are used only to improve My Senior Resident. <a href="privacy.html#forms" style="color:#3d7fc0">Privacy</a></p>
+    <p class="muted" style="text-align:center;font-size:12.5px;margin:10px 0 0">Optional. Your answers are used only to improve My Senior Resident. <a href="privacy.html#forms" style="color:#245d99">Privacy</a></p>
 </form>
   </div></div>
 </main>
@@ -101,7 +101,7 @@ button:disabled{opacity:.5}
       if (!res.ok) throw 0;
     } catch (z){ go.disabled = false; go.textContent = 'Send'; document.getElementById('err').hidden = false; return; }
     try { srTrack('exam_feedback', 'Exam feedback sent, rated ' + (a.r || '-'), { r:a.r, again:a.again }); } catch (z) {}
-    document.getElementById('box').innerHTML = '<div class="done"><h2>Thank you!</h2><p class="muted">This goes straight to the team. <a href="app/#exam" style="color:#3d7fc0">Back to your exams</a></p></div>';
+    document.getElementById('box').innerHTML = '<div class="done"><h2>Thank you!</h2><p class="muted">This goes straight to the team. <a href="app/#exam" style="color:#245d99">Back to your exams</a></p></div>';
   });
 })();
 </script>

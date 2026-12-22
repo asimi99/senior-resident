@@ -1,0 +1,14 @@
+{
+  "name": "my-senior-resident-checks",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "test:unit": "node --test tests/unit.test.mjs tests/rules.test.mjs",
+    "test:site": "node --test tests/site.test.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.10.2",
+    "playwright": "1.49.1"
+  }
+}

@@ -1,0 +1,90 @@
+// Integration, end-to-end and performance checks: real pages in a real browser, nothing sent to the live servers.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+import { serve } from './serve.mjs';
+
+const PAGES = ['index.html', 'how.html', 'pricing.html', 'support.html', 'privacy.html', 'terms.html', 'disclaimers.html', 'exam-feedback.html', 'survey.html'];
+const AXE = fs.readFileSync(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
+let srv, browser;
+
+before(async () => {
+  srv = await serve();
+  browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+});
+after(async () => { await browser?.close(); srv?.close(); });
+
+async function open(path, viewport = { width: 1280, height: 800 }) {
+  const ctx = await browser.newContext({ viewport });
+  // block every outside host: the site must work from its own files, and tests must never touch the live database or the AI
+  await ctx.route(url => !url.toString().startsWith(srv.url), r => r.abort());
+  await ctx.addInitScript(() => { try { localStorage.setItem('sr_notice', '1'); localStorage.setItem('sr_noan', '1'); } catch (e) {} });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  const t0 = Date.now();
+  await page.goto(srv.url + '/' + path, { waitUntil: 'load' });
+  return { page, ctx, errors, ms: Date.now() - t0 };
+}
+
+for (const p of PAGES) {
+  test(`${p}: loads with no script errors, fits a phone and a laptop`, async () => {
+    for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+      const { page, ctx, errors } = await open(p, vp);
+      await page.waitForTimeout(400);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert.deepEqual(errors, [], `${p} at ${vp.width}px threw`);
+      assert.ok(wide <= vp.width, `${p} is ${wide}px wide on a ${vp.width}px screen`);
+      await ctx.close();
+    }
+  });
+
+  test(`${p}: no accessibility violations (WCAG A and AA)`, async () => {
+    const { page, ctx } = await open(p);
+    await page.addScriptTag({ content: AXE });
+    const res = await page.evaluate(async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id + ': ' + v.nodes.map(n => n.target.join(' ')).join(', ')));
+    assert.deepEqual(res, []);
+    await ctx.close();
+  });
+}
+
+test('end to end: the homepage buttons lead to the coach and the Exam Builder', async () => {
+  const { page, ctx } = await open('index.html');
+  const hrefs = await page.$$eval('.hm-cta a', as => as.map(a => a.getAttribute('href')));
+  assert.deepEqual(hrefs, ['app/#try', 'app/#exam']);
+  await page.click('.hm-cta a[href="app/#try"]');
+  await page.waitForURL(/\/app\/#/);
+  await ctx.close();
+});
+
+test('integration: the app shell loads all its parts together', async () => {
+  const { page, ctx, errors } = await open('app/');
+  await page.waitForTimeout(1500);
+  const have = await page.evaluate(() => ({ esc: typeof esc, proc: typeof proc, fromExt: typeof fromExt, supabase: typeof supabase }));
+  assert.deepEqual(have, { esc: 'function', proc: 'function', fromExt: 'function', supabase: 'object' });
+  assert.deepEqual(errors.filter(e => !/Failed to fetch|NetworkError|ERR_FAILED|aborted/i.test(e)), []);
+  await ctx.close();
+});
+
+test('security: only the real extension can talk to the embedded app', async () => {
+  const { page, ctx } = await open('app/');
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(() => [
+    fromExt('chrome-extension://ekfkdeefejkgipmbbgkgnlnmopiibbpp'),
+    fromExt('chrome-extension://jpdkccjobconoekpieabpggcgmmjcgnm'),
+    fromExt('chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
+    fromExt('https://evil.example'),
+    fromExt(''),
+  ]);
+  assert.deepEqual(r, [true, true, false, false, false]);
+  await ctx.close();
+});
+
+test('performance: the homepage is light and quick', async () => {
+  const { page, ctx, ms } = await open('index.html');
+  const bytes = await page.evaluate(() => performance.getEntriesByType('resource').reduce((a, r) => a + (r.encodedBodySize || r.transferSize || 0), 0) + (performance.getEntriesByType('navigation')[0]?.encodedBodySize || 0));
+  assert.ok(ms < 3000, `homepage took ${ms} ms to load`);
+  assert.ok(bytes < 1_500_000, `homepage weighs ${Math.round(bytes / 1024)} KB`);
+  await ctx.close();
+});
