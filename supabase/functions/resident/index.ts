@@ -21,7 +21,8 @@ const ANON_NET = Number(Deno.env.get("ANON_NET") ?? 40);   // signed out, per ne
 const PRO_DAILY = Number(Deno.env.get("PRO_DAILY") ?? 40);
 const PRO_MONTHLY = Number(Deno.env.get("PRO_MONTHLY") ?? 400);
 const CHIEF_DAILY = Number(Deno.env.get("CHIEF_DAILY") ?? 100);
-const CHIEF_MONTHLY = Number(Deno.env.get("CHIEF_MONTHLY") ?? 550);   // at about CA$0.05 a question, every plan stays above cost at its cap
+const CHIEF_MONTHLY = Number(Deno.env.get("CHIEF_MONTHLY") ?? 550);
+const GUEST_ALL_DAILY = Number(Deno.env.get("GUEST_ALL_DAILY") ?? 400);   // every signed-out call together, so faked IPs and device ids cannot run up the bill   // at about CA$0.05 a question, every plan stays above cost at its cap
 const NTFY_TOPIC = Deno.env.get("NTFY_TOPIC") ?? "msr-1ea63d48e6dfab0969d5";
 const EARLY_DAILY = Number(Deno.env.get("EARLY_DAILY") ?? 150);
 // Free beta (billing off): a small daily allowance that grows with real feedback.
@@ -203,6 +204,8 @@ Deno.serve(async (req) => {
       const total = (rows ?? []).reduce((a: number, r: any) => a + (r.n ?? 0), 0);
       if (!de && total > cap){ logRow({ ok: false, status: 429, plan: planName }); return fail(isQuestion ? 429 : 403, isQuestion ? "limit" : "signup_required", { ...meter, "x-sr-used": String(total), "x-sr-limit": String(cap), "x-sr-period": "total" }); }
     }
+    const { data: ga, error: ge } = await admin.rpc("bump_usage", { k: "guest:all" });
+    if (!ge && (ga as number) > GUEST_ALL_DAILY){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", meter); }
   }
   if (isQuestion && (LIVE || beta) && userId && !throwaway && !owner) {
     // monthly allowance, so no account can cost more than it pays
