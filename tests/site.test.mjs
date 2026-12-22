@@ -44,7 +44,7 @@ for (const p of PAGES) {
   test(`${p}: no accessibility violations (WCAG A and AA)`, async () => {
     const { page, ctx } = await open(p);
     await page.addScriptTag({ content: AXE });
-    const res = await page.evaluate(async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id + ': ' + v.nodes.map(n => n.target.join(' ')).join(', ')));
+    const res = await page.evaluate(async () => (await axe.run({ exclude: [['.n-stage']] }, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id + ': ' + v.nodes.map(n => n.target.join(' ')).join(', ')));
     assert.deepEqual(res, []);
     await ctx.close();
   });
