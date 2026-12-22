@@ -533,7 +533,7 @@ function renderStage(){
   if (view==='review'){ stage.innerHTML = reviewHTML(); return; }
   if (view==='exam'){
     var orp = document.querySelector('.nb-rp'), ry = orp ? orp.scrollTop : 0, nk = window.EX && EX.drawer && typeof nbKeep === 'function' ? nbKeep() : null;
-    stage.innerHTML = examHTML();
+    stage.innerHTML = typeof examHTML === 'function' ? examHTML() : '';
     if (nk && typeof nbRestore === 'function') nbRestore(nk);
     var nrp = document.querySelector('.nb-rp'); if (nrp && ry) nrp.scrollTop = ry;
     if (window.EX && EX.dscroll){ EX.dscroll = 0; var dp = document.getElementById('exdpane'); if (dp) dp.scrollIntoView({ block:'start', behavior:'smooth' }); }

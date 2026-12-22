@@ -67,6 +67,9 @@ function ankiVizHTML(){
     + '</div>';
 }
 function homeHTML(){
+  /* the marketing pages live as their own files now */
+  var to = { home:'../', how:'../how.html', pricing:'../pricing.html', support:'../support.html' }[sitePage()];
+  if (to){ location.replace(to); return ''; }
   if (!SR_CHECKED) return '';
   var C = CFG, pg = sitePage(), h = '<div class="hm">';
   if (pg === 'home'){

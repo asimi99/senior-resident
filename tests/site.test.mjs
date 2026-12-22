@@ -52,9 +52,9 @@ for (const p of PAGES) {
 
 test('end to end: the homepage buttons lead to the coach and the Exam Builder', async () => {
   const { page, ctx } = await open('index.html');
-  const hrefs = await page.$$eval('.hm-cta a', as => as.map(a => a.getAttribute('href')));
+  const hrefs = await page.$$eval('.n-cta a', as => as.map(a => a.getAttribute('href')));
   assert.deepEqual(hrefs, ['app/#try', 'app/#exam']);
-  await page.click('.hm-cta a[href="app/#try"]');
+  await page.click('.n-cta a[href="app/#try"]');
   await page.waitForURL(/\/app\/#/);
   await ctx.close();
 });
