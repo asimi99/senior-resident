@@ -13,6 +13,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
+      - name: Known security holes in test tools
+        run: npm audit --audit-level=high
       - run: npx playwright install --with-deps chromium
       - name: Unit tests and house rules
         run: node --test tests/unit.test.mjs tests/rules.test.mjs

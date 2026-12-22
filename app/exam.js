@@ -62,7 +62,7 @@ function pdfjs(){
   return pdfP;
 }
 async function pdfLines(buf, onPage){
-  var lib = await pdfjs(), doc = await lib.getDocument({ data:buf }).promise, out = [];
+  var lib = await pdfjs(), doc = await lib.getDocument({ data:buf, isEvalSupported:false }).promise, out = [];
   var n = Math.min(doc.numPages, 200);
   for (var p = 1; p <= n; p++){
     var page = await doc.getPage(p), tc = await page.getTextContent(), rows = {};
@@ -160,7 +160,7 @@ async function pageBlob(doc, p, w){
    That layer is unreliable, so such pages are read as pictures. */
 async function pdfIsPictures(buf){
   try {
-    var lib = await pdfjs(), doc = await lib.getDocument({ data:buf }).promise, n = doc.numPages, hit = 0, seen = 0, step = Math.max(1, Math.floor(n / 6));
+    var lib = await pdfjs(), doc = await lib.getDocument({ data:buf, isEvalSupported:false }).promise, n = doc.numPages, hit = 0, seen = 0, step = Math.max(1, Math.floor(n / 6));
     var ops = lib.OPS || {}, imgOps = [ops.paintImageXObject, ops.paintJpegXObject, ops.paintInlineImageXObject, ops.paintImageXObjectRepeat].filter(function(x){ return x != null; });
     for (var p = 1; p <= n && seen < 6; p += step){
       var page = await doc.getPage(p), ol = await page.getOperatorList(), vp = page.getViewport({ scale:1 }), big = false, ctm = [1,0,0,1,0,0], stack = [];
@@ -191,7 +191,7 @@ var READ_A = 'This image is one page from the answer key or answer explanations 
 var EX_TIER = 'quick';
 function exLimit(ms, p){ return Promise.race([p, new Promise(function(r){ setTimeout(r, ms); })]); }
 async function visionRead(buf, prompt, label, only){
-  var lib = await pdfjs(), doc = await lib.getDocument({ data:buf }).promise, n = Math.min(doc.numPages, 240), starts = [], res = [], done = 0, next = 0, stop = null, failed = [];
+  var lib = await pdfjs(), doc = await lib.getDocument({ data:buf, isEvalSupported:false }).promise, n = Math.min(doc.numPages, 240), starts = [], res = [], done = 0, next = 0, stop = null, failed = [];
   if (only) only.forEach(function(p){ if (p >= 1 && p <= n) starts.push(p); }); else for (var p = 1; p <= n; p++) starts.push(p);
   var show = function(){ EX.msg = label + ', ' + done + ' of ' + starts.length + ' pages'; var el = document.getElementById('exMsg'); if (el) el.textContent = EX.msg; };
   var nap = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
@@ -621,7 +621,7 @@ async function paintFigs(){
     if (!figCache[key]){
       try {
         var parts = key.split('|'), buf = await idbGet(parts[0]); if (!buf) continue;
-        var lib = await pdfjs(), doc = await lib.getDocument({ data:buf.slice(0) }).promise, page = await doc.getPage(+parts[1]), vp = page.getViewport({ scale:1.8 });
+        var lib = await pdfjs(), doc = await lib.getDocument({ isEvalSupported:false, data:buf.slice(0) }).promise, page = await doc.getPage(+parts[1]), vp = page.getViewport({ scale:1.8 });
         var c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; await page.render({ canvasContext:c.getContext('2d'), viewport:vp }).promise;
         var b = parts[2].split(',').map(Number), pad = 0.02, x0 = Math.max(0, b[0] - pad), y0 = Math.max(0, b[1] - pad), x1 = Math.min(1, b[2] + pad), y1 = Math.min(1, b[3] + pad);
         if (!(x1 - x0 > 0.05 && y1 - y0 > 0.04)){ x0 = 0; y0 = 0; x1 = 1; y1 = 1; }
@@ -635,7 +635,7 @@ async function paintFigs(){
 }
 async function cropFigs(buf, qs){
   var need = qs.filter(function(q){ return q.fig && !q.img; }); if (!need.length) return;
-  var lib = await pdfjs(), doc = await lib.getDocument({ data:buf.slice(0) }).promise, pages = {};
+  var lib = await pdfjs(), doc = await lib.getDocument({ isEvalSupported:false, data:buf.slice(0) }).promise, pages = {};
   for (var i = 0; i < need.length; i++){
     var q = need[i], pn = q.figp || q.page;
     try {
@@ -747,7 +747,7 @@ function idbDel(k){ idb().then(function(db){ db.transaction('f', 'readwrite').ob
 async function showPage(e, p){
   var buf = await idbGet(e.id);
   if (!buf || !p){ exToast(!buf ? 'The original PDF is kept only on the device and browser you uploaded it from. Add it again here to see its pages.' : 'No page number was saved for this question.'); return; }
-  var lib = await pdfjs(), doc = await lib.getDocument({ data:buf.slice(0) }).promise, page = await doc.getPage(p), vp = page.getViewport({ scale:1.6 });
+  var lib = await pdfjs(), doc = await lib.getDocument({ isEvalSupported:false, data:buf.slice(0) }).promise, page = await doc.getPage(p), vp = page.getViewport({ scale:1.6 });
   var c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
   await page.render({ canvasContext:c.getContext('2d'), viewport:vp }).promise;
   document.getElementById('zoomImg').src = c.toDataURL('image/jpeg', 0.85); document.getElementById('zoom').hidden = false;
