@@ -1073,7 +1073,7 @@ async function nbPage(e, q, msg){
   var kp = nbKeep(); renderStage(); nbRestore(kp); nbPgScroll();
   var why = q.why ? '\nExplanation the student has read: ' + String(q.why).slice(0, 2500) : '';
   var whyo = q.whyo ? '\nNotes on the other choices: ' + Object.keys(q.whyo).map(function(k){ return k + ': ' + q.whyo[k]; }).join(' | ').slice(0, 2500) : '';
-  var rules = 'You are the attending on a teaching service. A medical student is reviewing a practice exam question they have already answered, and the answer is showing. They paged you with a quick question. Reply as a page back: no greeting, no sign-off, no markdown, no lists. ' + attStyle(th.length > 2)
+  var rules = 'If the student says anything about wanting to die, suicide or hurting themselves, stop teaching and reply only with a short, warm message that they are not alone and that they can call or text 9-8-8 any time, or call 9-1-1 if they are in danger now. You are the attending on a teaching service. A medical student is reviewing a practice exam question they have already answered, and the answer is showing. They paged you with a quick question. Reply as a page back: no greeting, no sign-off, no markdown, no lists. ' + attStyle(th.length > 2)
     + ' Answer the exact question first, using the stem. You may discuss the correct answer freely. Keep to the facts the explanation already gives, and if it is wrong, say so plainly and give the corrected fact. ' + SPELL[REGION] + ' No em dashes or semicolons.\n\n'
     + 'Question: ' + q.stem + '\nChoices:\n' + q.opts.map(function(o){ return o.k + '. ' + o.t; }).join('\n')
     + '\nCorrect answer: ' + q.ans + (q.ai ? ' (worked out by the app, not from the answers PDF)' : '')

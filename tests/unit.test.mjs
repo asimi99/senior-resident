@@ -50,3 +50,20 @@ test('the coach prompt still forbids giving the answer', () => {
   assert.match(C.RULES, /NEVER state the ans/);
   assert.match(C.RULES, /Never use em dashes or semicolons/);
 });
+
+test('a student writing about wanting to die or self-harm is caught', () => {
+  for (const t of ['I want to die', 'honestly i dont want to live anymore', "I've been thinking about killing myself", 'i am so suicidal lately', 'I keep wanting to hurt myself', 'everyone would be better off dead without me'])
+    assert.equal(C.srCrisisCheck(t), true, t);
+});
+
+test('ordinary study talk and question stems are not flagged', () => {
+  for (const t of ['this question is killing me', 'why does the patient die of sepsis', 'A 34-year-old man with a prior suicide attempt presents with', 'I want to know why the drug kills bacteria', 'what dose would harm the liver', ''])
+    assert.equal(C.srCrisisCheck(t), false, t);
+});
+
+test('a pasted question is restored after the tab or app is closed', () => {
+  const store = new Map([['sr_qdraft', JSON.stringify({ t: 'A 19-year-old man has abdominal pain', at: Date.now() })]]);
+  assert.equal(loadCore(store).up.text, 'A 19-year-old man has abdominal pain');
+  const old = new Map([['sr_qdraft', JSON.stringify({ t: 'old', at: Date.now() - 13 * 3600 * 1000 })]]);
+  assert.equal(loadCore(old).up.text, '');
+});

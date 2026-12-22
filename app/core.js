@@ -65,6 +65,8 @@ var EMBED = /[?&]embed=1/.test(location.search), BG = /[?&]bg=1/.test(location.s
 var PORTAL = EMBED && /[?&]host=portal/.test(location.search);
 var cases = [], cur = -1, view = 'coach';
 var up = { files:[], text:'', mode:'each', groups:'' };
+/* a pasted question survives a closed tab, a killed app or a dead battery for 12 hours */
+(function(){ var d = lsGet('sr_qdraft', null); if (d && d.t && Date.now() - d.at < 12*3600*1000) up.text = d.t; })();
 var MAXIMG = 20;
 function esc(s){ var d=document.createElement('div'); d.textContent=(s==null?'':String(s)); return d.innerHTML.replace(/"/g,'&quot;'); }
 function fresh(){ return { i:0, sel:{}, first:{}, cross:{}, ruled:{}, other:{}, otherOpen:{}, solved:false, otherFb:{}, otherBusy:{}, pages:{}, pageOpen:{} }; }
@@ -387,7 +389,7 @@ function attGivesAnswer(){ return ATT !== 'old'; }
 async function ask(c, q){
   c.chat.push({ role:'user', content:q }); c.chatBusy = true; c.chatLive = '';
   renderStage();
-  var rules = 'You are the attending on call for a medical student who just worked through a coached question and now has a follow-up. Answer the exact question as a page back: no greeting, no lists. ' + attStyle(c.chat.length>2) + (attGivesAnswer()
+  var rules = 'If the student says anything about wanting to die, suicide or hurting themselves, stop teaching and reply only with a short, warm message that they are not alone and that they can call or text 9-8-8 any time, or call 9-1-1 if they are in danger now. You are the attending on call for a medical student who just worked through a coached question and now has a follow-up. Answer the exact question as a page back: no greeting, no lists. ' + attStyle(c.chat.length>2) + (attGivesAnswer()
       ? ' Teach the reasoning and point to the stem clue. Do not volunteer which answer choice is correct. If the student asks you directly and explicitly for the answer (for example "what is the answer" or "which choice is right"), tell them plainly in one sentence, using the private key, with the one stem clue that decides it. '
       : ' NEVER state which answer choice is correct, never give its letter, and never say "the answer is". Teach the reasoning and point to the stem clue, and let the student draw the conclusion. If they ask directly for the answer, tell them it is the one choice they did not rule out and to check it in their question bank. ') + SPELL[REGION] + ' No em dashes or semicolons. No markdown. If they ask for a similar question, write one short vignette with 5 choices and wait for their answer.' + TEAM + '\n'
     + ctxText(c) + coachSaid(c) + '\nPrivate key, never reveal it: ' + (c.key ? 'the question bank answer above' : ((c.reveal&&c.reveal.headline)||''))
@@ -409,7 +411,7 @@ async function pageAttending(c, i, msg){
   var level = th.filter(function(m){ return m.role==='assistant'; }).length;
   th.push({ role:'user', content:msg }); c.pageBusy = true; c.pageLive = ''; renderStage();
   var picked = st.sel[i]!==undefined ? s.opts[st.sel[i]] : null;
-  var rules = 'You are the attending physician on a teaching service. A medical student working through an exam question one step at a time is stuck on a step and has paged you. Reply as a page back: no greeting, no sign-off, no markdown, no lists.\n' + attStyle(level>0) + '\n'
+  var rules = 'If the student says anything about wanting to die, suicide or hurting themselves, stop teaching and reply only with a short, warm message that they are not alone and that they can call or text 9-8-8 any time, or call 9-1-1 if they are in danger now. You are the attending physician on a teaching service. A medical student working through an exam question one step at a time is stuck on a step and has paged you. Reply as a page back: no greeting, no sign-off, no markdown, no lists.\n' + attStyle(level>0) + '\n'
     + (attGivesAnswer()
       ? 'Do not volunteer the diagnosis, the correct answer choice, or which option of this step is right. But if the student asks you directly and explicitly for the answer to this step or to the question, give it plainly in one sentence with the stem clue that decides it. Right option on this step: ' + ((s.opts.find(function(o){ return o.v==='good'; })||{}).t||'unknown') + '. Private key for the whole question: ' + ((c.reveal&&c.reveal.headline)||'not ready yet') + '.\n'
       : 'NEVER name the diagnosis, the correct answer choice, or which option of this step is right. The student must still make the decision.\n')
@@ -594,3 +596,7 @@ function restore(){
   }
   document.addEventListener('visibilitychange', check); window.addEventListener('focus', check);
 })();
+
+/* ---------- safety: someone typing about wanting to die or hurt themselves gets support right away ---------- */
+var CRISIS_RE = /\b(kill(ing)?\s+myself|end(ing)?\s+my\s+(own\s+)?life|(want|wanna|wanted|wanting)\s+to\s+die|don'?t\s+want\s+to\s+(live|be\s+alive|be\s+here\s+anymore|wake\s+up)|no\s+reason\s+to\s+(live|go\s+on)|better\s+off\s+dead|(hurt|cut|harm)(ing)?\s+myself|i'?\s*a?m\s+(feeling\s+|so\s+)?suicidal|(thinking|thoughts)\s+(about|of)\s+(suicide|killing\s+myself|ending\s+(it|my\s+life)))\b/i;
+function srCrisisCheck(t){ return CRISIS_RE.test(String(t || '')); }

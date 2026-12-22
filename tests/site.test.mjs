@@ -88,3 +88,27 @@ test('performance: the homepage is light and quick', async () => {
   assert.ok(bytes < 1_500_000, `homepage weighs ${Math.round(bytes / 1024)} KB`);
   await ctx.close();
 });
+
+test('end to end: the support card opens, can be reached by keyboard, and closes', async () => {
+  const { page, ctx } = await open('app/');
+  await page.waitForTimeout(800);
+  await page.evaluate(() => srShowCrisis());
+  const card = page.locator('#srCrisis');
+  await card.waitFor();
+  assert.match(await card.innerText(), /9-8-8/);
+  assert.equal(await page.locator('#srCrisis a[href="tel:988"]').count(), 1);
+  assert.equal(await page.locator('#srCrisis a[href="sms:988"]').count(), 1);
+  await page.click('#srCrisis [data-crx]');
+  assert.equal(await card.count(), 0);
+  await ctx.close();
+});
+
+test('end to end: losing signal shows a plain message, getting it back clears it', async () => {
+  const { page, ctx } = await open('app/');
+  await page.waitForTimeout(800);
+  await ctx.setOffline(true);
+  await page.locator('#srOff').waitFor();
+  await ctx.setOffline(false);
+  await page.waitForFunction(() => !document.getElementById('srOff'));
+  await ctx.close();
+});

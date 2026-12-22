@@ -1,8 +1,7 @@
 // Loads app/core.js the way the browser does, with just enough of a browser around it.
 import fs from 'node:fs';
 import vm from 'node:vm';
-export function loadCore() {
-  const store = new Map();
+export function loadCore(store = new Map()) {
   const el = () => { let t = ''; return { set textContent(v) { t = String(v); }, get innerHTML() { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }, style: {}, setAttribute() {}, appendChild() {}, classList: { add() {}, remove() {}, toggle() {} } }; };
   const ctx = {
     console, setTimeout, clearTimeout, Date, Math, JSON, URL, URLSearchParams, TextEncoder, TextDecoder,
@@ -18,5 +17,6 @@ export function loadCore() {
   ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx;
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(new URL('../app/core.js', import.meta.url), 'utf8'), ctx, { filename: 'core.js' });
+  ctx.__store = store;
   return ctx;
 }

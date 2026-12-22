@@ -1346,3 +1346,9 @@ html.tipwarm .tt[data-tip]:hover::after{transition-duration:0s;transition-delay:
 }
 
 @media (max-width:880px){.hm-br{display:none}}
+
+#srCrisis{position:fixed;z-index:9999;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(460px,calc(100% - 24px));background:#fff;color:#14202e;border:1px solid #d6dbe4;border-radius:14px;padding:18px 18px 16px;box-shadow:0 2px 6px rgba(16,24,40,.08),0 18px 44px rgba(16,24,40,.18);font-size:15px;line-height:1.5}
+#srCrisis h2{margin:0 0 8px;font:600 18px/1.3 'Source Serif 4',Georgia,serif}
+#srCrisis p{margin:0 0 8px}
+#srCrisis .crx{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#srOff{position:fixed;z-index:9998;left:0;right:0;top:0;padding:10px 16px;background:#14263d;color:#fff;font-size:14px;line-height:1.4;text-align:center}
