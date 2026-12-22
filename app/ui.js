@@ -599,7 +599,7 @@ stage.addEventListener('change', function(e){
 stage.addEventListener('input', function(e){
   var c = cases[cur];
   if (e.target.id==='groups') up.groups = e.target.value;
-  if (e.target.id==='qtext'){ up.text = e.target.value; var b=stage.querySelector('[data-act="start"]'); if (b) b.disabled = !(up.files.length||up.text.trim()); }
+  if (e.target.id==='qtext'){ up.text = e.target.value; if (up.text.trim()) lsSet('sr_qdraft', { t:up.text, at:Date.now() }); else try { localStorage.removeItem('sr_qdraft'); } catch(x){} var b=stage.querySelector('[data-act="start"]'); if (b) b.disabled = !(up.files.length||up.text.trim()); }
   if (e.target.id==='otherTxt' && c) c.st.other[c.st.i] = { text:e.target.value, saved:false };
   if (e.target.id==='pearlQ'){ pearlQ = e.target.value; var l = document.getElementById('pearlList'); if (l) l.innerHTML = pearlListHTML(); }
   if (e.target.id==='chatTxt' || e.target.id==='pageTxt'){ e.target.style.height = 'auto'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; }
@@ -719,7 +719,7 @@ stage.addEventListener('click', async function(e){
   if (act==='coachheld'){ var hc = cases[cur]; if (hc){ hc.held = false; gen(hc); } return; }
   if (act==='start'){
     var groups = groupFiles(up), text = up.text.trim(), lvl = LEVEL;
-    up = { files:[], text:'', mode:up.mode, groups:'' };
+    up = { files:[], text:'', mode:up.mode, groups:'' }; try { localStorage.removeItem('sr_qdraft'); } catch(x){}
     el.disabled = true;
     var texts = text ? await splitText(text) : [];
     var jobs = groups.map(function(g){ return { files:g, text:'' }; }).concat(texts.map(function(t){ return { files:[], text:t }; }));
@@ -934,4 +934,40 @@ function signedOutBar(){
 (function(){ var on = null, off = null, H = document.documentElement;
   document.addEventListener('mouseover', function(e){ if (!(e.target.closest && e.target.closest('.tt[data-tip]'))) return; clearTimeout(off); if (!H.classList.contains('tipwarm')) { clearTimeout(on); on = setTimeout(function(){ H.classList.add('tipwarm'); }, 350); } });
   document.addEventListener('mouseout', function(e){ if (!(e.target.closest && e.target.closest('.tt[data-tip]'))) return; clearTimeout(on); clearTimeout(off); off = setTimeout(function(){ H.classList.remove('tipwarm'); }, 400); });
+})();
+
+/* the boxes where a student writes to the coach or the attending in their own words; pasted question stems are left out on purpose */
+(function(){
+  var IDS = ['chatTxt','pageTxt','otherTxt','nbPgIn','hq'], shown = '';
+  function look(){
+    for (var i = 0; i < IDS.length; i++){ var el = document.getElementById(IDS[i]); if (el && el.value && srCrisisCheck(el.value) && el.value !== shown){ shown = el.value; srShowCrisis(); return; } }
+  }
+  document.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('button,[data-act]')) look(); }, true);
+  document.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.shiftKey) look(); }, true);
+})();
+function srShowCrisis(){
+  if (document.getElementById('srCrisis')) return;
+  var d = document.createElement('div'); d.id = 'srCrisis'; d.setAttribute('role','dialog'); d.setAttribute('aria-modal','false'); d.setAttribute('aria-labelledby','srCrisisH');
+  d.innerHTML = '<h2 id="srCrisisH">You do not have to carry this alone</h2>'
+    + '<p>If you are thinking about suicide or hurting yourself, you can talk to someone right now. Call or text 9-8-8 any time, day or night, anywhere in Canada.</p>'
+    + '<p>If you are in danger right now, call 9-1-1.</p>'
+    + '<div class="crx"><a class="btn" href="tel:988">Call 9-8-8</a><a class="btn ghost" href="sms:988">Text 9-8-8</a><button type="button" class="btn ghost" data-crx="1">Close</button></div>';
+  document.body.appendChild(d);
+  d.querySelector('[data-crx]').addEventListener('click', function(){ d.remove(); });
+  try { d.querySelector('a').focus(); } catch(e){}
+}
+
+/* losing signal (a tunnel, Low Power Mode, a dead hotspot) says so plainly instead of hanging */
+(function(){
+  function bar(on){
+    var b = document.getElementById('srOff');
+    if (!on){ if (b) b.remove(); return; }
+    if (b) return;
+    b = document.createElement('div'); b.id = 'srOff'; b.setAttribute('role','status');
+    b.textContent = 'You are offline. Everything you have done is kept on this device, and you can carry on when you are back online.';
+    document.body.appendChild(b);
+  }
+  window.addEventListener('offline', function(){ bar(true); });
+  window.addEventListener('online', function(){ bar(false); });
+  if (navigator.onLine === false) document.addEventListener('DOMContentLoaded', function(){ bar(true); });
 })();
