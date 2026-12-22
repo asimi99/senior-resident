@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
 
-const PAGES = ['index.html', 'how.html', 'pricing.html', 'support.html', 'privacy.html', 'terms.html', 'disclaimers.html', 'exam-feedback.html', 'survey.html'];
+const PAGES = ['index.html', 'how.html', 'pricing.html', 'support.html', 'privacy.html', 'terms.html', 'disclaimers.html', 'exam-feedback.html', 'survey.html', 'questions.html'];
 const AXE = fs.readFileSync(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
 let srv, browser;
 
@@ -23,6 +23,7 @@ async function open(path, viewport = { width: 1280, height: 800 }) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (/Content Security Policy|Refused to (load|connect|execute|apply)/i.test(m.text())) errors.push('CSP: ' + m.text().slice(0, 200)); });
   const t0 = Date.now();
   await page.goto(srv.url + '/' + path, { waitUntil: 'load' });
   return { page, ctx, errors, ms: Date.now() - t0 };
@@ -111,4 +112,19 @@ test('end to end: losing signal shows a plain message, getting it back clears it
   await ctx.setOffline(false);
   await page.waitForFunction(() => !document.getElementById('srOff'));
   await ctx.close();
+});
+
+test('security: every public page sets a content security policy and a referrer policy', async () => {
+  for (const p of [...PAGES, 'app/index.html', 'app/feedback.html']) {
+    const h = fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+    assert.match(h, /http-equiv="Content-Security-Policy"[^>]*object-src 'none'/, p);
+    assert.match(h, /name="referrer" content="strict-origin-when-cross-origin"/, p);
+  }
+});
+
+test('security: PDFs are opened with script evaluation turned off', () => {
+  const ex = fs.readFileSync(new URL('../app/exam.js', import.meta.url), 'utf8');
+  const calls = ex.match(/getDocument\(\{[^}]*\}/g) || [];
+  assert.ok(calls.length > 0);
+  for (const c of calls) assert.match(c, /isEvalSupported:\s*false/, c);
 });
