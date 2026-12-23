@@ -330,3 +330,42 @@ html.is-phone .n-setup .desk-only{display:none}
   .lnav .btn.sm{padding:8px 10px;font-size:13.5px}
   .mnav{width:36px;height:36px}
 }
+
+/* ---------- home: the question you can work through ---------- */
+.n-hero.has-demo{align-items:start}
+.n-demo{padding:0}
+.n-demo .d-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.n-demo .d-lead{margin:0 0 14px;font-size:15.5px;font-weight:500;color:var(--muted)}
+.n-demo .d-step{color:var(--navy)}
+.n-demo .d-ok{color:var(--good)}
+.n-demo .d-q{margin:10px 0 12px;font-size:17px;line-height:1.4;font-weight:600;outline:0}
+.n-demo .d-opts{display:grid;gap:8px}
+.n-demo .d-opt{font:inherit;font-size:15.5px;line-height:1.35;text-align:left;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:var(--r1);padding:12px 14px;min-height:46px;cursor:pointer;transition:border-color .16s var(--ease),background-color .16s var(--ease),transform .12s var(--ease)}
+.n-demo .d-opt:hover:not(:disabled){border-color:var(--ink);background:var(--tint)}
+.n-demo .d-opt:active:not(:disabled){transform:scale(.985)}
+.n-demo .d-opt:focus-visible,.n-demo .d-again:focus-visible{outline:2.5px solid var(--blue-d);outline-offset:2px}
+.n-demo .d-opt:disabled{cursor:default;color:var(--ink)}
+.n-demo .d-opt.no{border-style:dashed;color:var(--muted);text-decoration:line-through;text-decoration-color:var(--bad)}
+.n-demo .d-opt.on{border-color:var(--good);background:var(--good-soft);font-weight:600}
+.n-demo .d-note{margin:12px 0 0;font-size:15.5px;line-height:1.5;min-height:1.5em}
+.n-demo .d-note:empty{display:none}
+.n-demo .d-note.try{border-left:3px solid var(--blue);padding-left:12px}
+.n-demo .d-note.good{border-left:3px solid var(--good);padding-left:12px;font-weight:500}
+.n-demo .d-next{margin-top:14px}
+.n-demo .d-take{margin:0;font-size:17px;line-height:1.45}
+.n-demo .d-trap{margin:10px 0 16px;padding-top:10px;border-top:1px solid var(--line);font-size:15px}
+.n-demo .d-trap b{color:var(--bad);margin-right:6px}
+.n-demo .d-card{position:relative;right:auto;bottom:auto;margin:-12px -14px 0 auto;z-index:1}
+.n-demo .d-end{display:grid;gap:6px;margin-top:4px;padding-right:0}
+.n-demo .d-again{font:inherit;font-size:14.5px;font-weight:600;color:var(--blue-d);background:none;border:0;padding:10px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;justify-self:center}
+.n-demo .d-dots{display:flex;gap:5px;margin:14px 0 6px}
+.n-demo .d-dots i{width:7px;height:7px;border-radius:50%;background:var(--navy);animation:dDot 1s infinite var(--ease)}
+.n-demo .d-dots i:nth-child(2){animation-delay:.15s}.n-demo .d-dots i:nth-child(3){animation-delay:.3s}
+@keyframes dDot{0%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+@keyframes dIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes dCard{from{opacity:0;transform:translateY(-14px) rotate(0)}to{opacity:1;transform:rotate(2.2deg)}}
+.n-demo .d-q,.n-demo .d-opts,.n-demo .d-take{animation:dIn .28s var(--ease) both}
+.n-demo .d-card{animation:dCard .36s var(--ease) both}
+@media (max-width:640px){.n-demo .d-card{margin-right:-2px}}
+@media (prefers-reduced-motion:reduce){.n-demo *{animation:none!important;transition:none!important}}
+.n-occ svg{display:block;width:100%;height:auto;max-width:340px;margin:2px auto 0}
