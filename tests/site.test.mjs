@@ -152,26 +152,33 @@ test('security: PDFs are opened with script evaluation turned off', () => {
   for (const c of calls) assert.match(c, /isEvalSupported:\s*false/, c);
 });
 
-test('end to end: the homepage sample question can be worked through to an Anki card', async () => {
+test('end to end: the homepage sample question behaves like the coach, through to an Anki card', async () => {
   for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
     const { page, ctx, errors } = await open('index.html', vp);
-    const next = '.d-foot .btn:not(.ghost)';
+    const next = '.d-foot .btn:not(.ghost):not([href])';
     await page.click('.d-page');
     for (let i = 0; i < 2; i++) {
       await page.waitForSelector('.d-opt');
-      await page.click('.d-opt >> nth=0');                       // a wrong pick gets a nudge, never the answer
-      assert.ok(await page.locator(next).isDisabled());
+      assert.ok(await page.locator(next).isDisabled());          // nothing picked yet
+      await page.click('.d-opt >> nth=0');                       // a wrong pick turns red with a nudge, it is not crossed out
+      assert.match(await page.locator('.d-fb').innerText(), /Not quite/);
+      assert.equal(await page.locator('.d-opt.crossed').count(), 0);
+      await page.click('.d-x >> nth=2');                         // crossing out is its own button
+      assert.equal(await page.locator('.d-opt.crossed').count(), 1);
       await page.click('.d-att');                                // the attending gives a hint, not the answer
       await page.click('.d-opt >> nth=1');
+      assert.match(await page.locator('.d-fb').innerText(), /Correct/);
       await page.click(next);
     }
     await page.waitForSelector('.d-opt >> nth=4');
-    await page.click('.d-opt >> nth=1');                         // the right choice cannot be crossed out
-    assert.ok(await page.locator(next).isDisabled());
+    assert.ok(await page.locator('.d-anki').isDisabled());       // no card before the question is solved
+    await page.click('.d-opt >> nth=1');                         // the choice the stem supports stays in play
+    assert.match(await page.locator('.d-fb').innerText(), /Keep in play/);
     for (const k of [0, 2, 3, 4]) await page.click(`.d-opt >> nth=${k}`);
-    await page.click(next);
+    assert.match(await page.locator('.d-stood').innerText(), /left standing/);
+    await page.click('.d-chip >> nth=0');
     await page.click('.d-anki');
-    await page.click('text=Add to my deck');
+    await page.click('.d-add');
     assert.match(await page.locator('.d-added').innerText(), /Added to your deck/);
     assert.equal(await page.locator('.d-end a').getAttribute('href'), 'app/#try');
     await page.waitForTimeout(600);
