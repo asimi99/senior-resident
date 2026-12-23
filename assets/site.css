@@ -91,6 +91,7 @@ mark{background:var(--mark);color:inherit}
 .n-hero h1 .hl{display:inline-block;background:var(--navy);color:#fff;padding:.02em .12em .06em;margin:.06em 0 0 -.12em;transform:rotate(-1.2deg)}
 .n-hero .n-lede{margin-top:30px;max-width:33ch}
 .n-cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.n-note{margin-top:16px;font-size:15px;color:var(--muted)}
 .n-vis{position:relative;margin:0;padding:0 0 84px}
 .n-q{background:#fff;border:1.5px solid var(--ink);border-radius:var(--r2);padding:22px 24px 24px;box-shadow:10px 10px 0 var(--ink)}
 .n-qh{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:var(--muted);padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:14px}
@@ -322,3 +323,10 @@ html.is-phone .n-setup .desk-only{display:none}
   .doc{padding-top:36px}.doc .toc ol{columns:1}
 }
 @media print{.top,.helpfab,.foot,.n-rule .btn,#srNote{display:none!important}.n-rule{background:none;color:var(--ink)}.n-rule p{color:var(--ink)}.n-q,.n-stage,.n-plans,.cm,.doc .box{box-shadow:none}}
+@media (max-width:360px){
+  .top{padding-left:12px;padding-right:12px;gap:6px}
+  .brand{font-size:14.5px;gap:7px;min-width:0}.brand svg{width:28px;height:28px}
+  .brand span{overflow:hidden;text-overflow:ellipsis}
+  .lnav .btn.sm{padding:8px 10px;font-size:13.5px}
+  .mnav{width:36px;height:36px}
+}

@@ -1395,8 +1395,10 @@ html:not(.embed) .ib.av{border-radius:50%;background:var(--brand);color:#fff;box
 html:not(.embed) .pill{border-radius:4px;border:1.5px solid var(--line);font-size:13px}
 html:not(.embed) .acmenu{border:1.5px solid var(--fg);border-radius:var(--r2);box-shadow:5px 5px 0 var(--fg);padding:6px}
 html:not(.embed) .acmenu button,html:not(.embed) .acmenu a.acm-link{border-radius:4px}
-@media (max-width:560px){
-  html:not(.embed) body.site .tooltabs{display:grid;grid-template-columns:repeat(4,1fr);gap:0;overflow:visible;margin:0 -14px;padding:0;border-top:1px solid var(--line);flex-basis:calc(100% + 28px);max-width:none}
+@media (max-width:800px){
+  html:not(.embed) body.site .top{padding-left:14px;padding-right:14px;height:auto;flex-wrap:wrap}
+  html:not(.embed) body.site .top>.brand{min-height:48px}
+  html:not(.embed) body.site .tooltabs{order:11;display:grid;grid-template-columns:repeat(4,1fr);gap:0;overflow:visible;margin:0 -14px;padding:0;border-top:1px solid var(--line);flex-basis:calc(100% + 28px);max-width:none}
   html:not(.embed) body.site .tt,html:not(.embed) body.site .tt[data-go]{flex-direction:column;justify-content:center;gap:3px;padding:8px 2px 7px;font-size:11.5px;font-stretch:90%;border-radius:0;min-height:48px}
   html:not(.embed) body.site .tt svg{width:18px;height:18px}
   html:not(.embed) .tt[data-tip]::after{display:none}
@@ -1556,3 +1558,21 @@ html:not(.embed) .ak-seg button.on{background:var(--brand);color:#fff;box-shadow
 html:not(.embed) .ak-drop{border:1.5px dashed var(--ctl);border-radius:8px}
 html:not(.embed) .ak-b span,html:not(.embed) .ak-b button{font-family:var(--font)}
 html:not(.embed) .ak-st.on i,html:not(.embed) .ak-msg.ok{color:var(--good)}html:not(.embed) .ak-st.on i{background:var(--good)}
+/* limit screen, rating prompt, upload list */
+html:not(.embed) .paywall{align-items:flex-start;text-align:left;gap:12px;padding:6px 0}
+html:not(.embed) .paywall svg{width:34px;height:34px}
+html:not(.embed) .paywall h2{font-size:30px;line-height:1.02;font-stretch:76%;font-weight:800}
+html:not(.embed) .paywall .muted{font-size:16.5px;max-width:52ch}
+html:not(.embed) .paywall .row{justify-content:flex-start;margin-top:6px}
+html:not(.embed) .paywall .row.eq2{margin-left:0;margin-right:0}
+html:not(.embed) .nudge{border:1.5px solid var(--fg);border-radius:8px;background:var(--hl-soft);padding:14px 16px}
+html:not(.embed) .nudge textarea{border:1.5px solid var(--ctl);border-radius:var(--r1);font-size:16px}
+html:not(.embed) .nudge .nst button{color:#b7c3d4;font-size:26px;padding:4px}
+html:not(.embed) .nudge .nst button.on{color:var(--brand)}
+html:not(.embed) .exqi{background:#fff;border:1.5px solid var(--line);border-radius:var(--r1)}
+html:not(.embed) .exqi.live{border-color:var(--fg)}
+html:not(.embed) #nameGate input{border:1.5px solid var(--ctl)!important;border-radius:var(--r1)!important;font-size:16px!important}
+@media (max-width:1140px){html:not(.embed) .sitelinks a:not(:first-child){display:none}}
+@media (min-width:801px) and (max-width:900px){html:not(.embed) body.site .tt,html:not(.embed) body.site .tt[data-go]{padding:8px 8px;font-size:13.5px;gap:5px}html:not(.embed) .sitelinks{margin-left:0}html:not(.embed) body.site .tooltabs{margin-right:0}}
+html:not(.embed) .tier{border-radius:4px}
+html:not(.embed) .acstat{border-radius:var(--r1)}

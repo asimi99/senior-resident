@@ -50,6 +50,29 @@ for (const p of PAGES) {
   });
 }
 
+for (const h of ['#try', '#exam', '#signup']) {
+  test(`web app ${h}: no accessibility violations, fits a phone and a laptop`, async () => {
+    for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+      const { page, ctx } = await open('app/' + h, vp);
+      await page.waitForTimeout(900);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(wide <= vp.width, `app/${h} is ${wide}px wide on a ${vp.width}px screen`);
+      await page.addScriptTag({ content: AXE });
+      const res = await page.evaluate(async () => (await axe.run({ runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id + ': ' + v.nodes.map(n => n.target.join(' ')).join(', ')));
+      assert.deepEqual(res, [], `app/${h} at ${vp.width}px`);
+      await ctx.close();
+    }
+  });
+}
+
+test('the website does not load the web app stylesheet', () => {
+  for (const p of ['index.html', 'how.html', 'pricing.html', 'support.html']) {
+    const h = fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+    assert.match(h, /assets\/site\.css\?v=\d+/, p);
+    assert.doesNotMatch(h, /app\/app\.css/, p);
+  }
+});
+
 test('end to end: the homepage buttons lead to the coach and the Exam Builder', async () => {
   const { page, ctx } = await open('index.html');
   const hrefs = await page.$$eval('.n-cta a', as => as.map(a => a.getAttribute('href')));
