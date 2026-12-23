@@ -403,7 +403,7 @@ html.is-phone .n-setup .desk-only{display:none}
 .d-dots i:nth-child(2){animation-delay:.15s}.d-dots i:nth-child(3){animation-delay:.3s}
 @keyframes dDot{0%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 @keyframes dIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.d-body>.d-h,.d-opts,.d-take,.d-card{animation:dIn .28s var(--ease) both}
+.d-body>h3.d-h,.d-opts,.d-take,.d-card{animation:dIn .28s var(--ease) both}
 /* image occlusion card */
 .n-occ .occ{position:relative;margin-top:4px}
 .n-occ .occ img{display:block;width:100%;height:auto}
