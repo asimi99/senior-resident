@@ -1576,3 +1576,7 @@ html:not(.embed) #nameGate input{border:1.5px solid var(--ctl)!important;border-
 @media (min-width:801px) and (max-width:900px){html:not(.embed) body.site .tt,html:not(.embed) body.site .tt[data-go]{padding:8px 8px;font-size:13.5px;gap:5px}html:not(.embed) .sitelinks{margin-left:0}html:not(.embed) body.site .tooltabs{margin-right:0}}
 html:not(.embed) .tier{border-radius:4px}
 html:not(.embed) .acstat{border-radius:var(--r1)}
+/* the coach drawer inside the exam screen stays quiet */
+html:not(.embed) .exdpane .card{box-shadow:none;border:1px solid var(--line);padding:16px}
+html:not(.embed) .exdpane .card h2{font-size:19px}
+html:not(.embed) .exdpane .stem{border-width:1px}
