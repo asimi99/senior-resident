@@ -155,18 +155,26 @@ test('security: PDFs are opened with script evaluation turned off', () => {
 test('end to end: the homepage sample question can be worked through to an Anki card', async () => {
   for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
     const { page, ctx, errors } = await open('index.html', vp);
+    const next = '.d-foot .btn:not(.ghost)';
     await page.click('.d-page');
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       await page.waitForSelector('.d-opt');
       await page.click('.d-opt >> nth=0');                       // a wrong pick gets a nudge, never the answer
-      assert.equal(await page.locator('.d-next').count(), 0);
+      assert.ok(await page.locator(next).isDisabled());
+      await page.click('.d-att');                                // the attending gives a hint, not the answer
       await page.click('.d-opt >> nth=1');
-      await page.click('.d-next');
+      await page.click(next);
     }
+    await page.waitForSelector('.d-opt >> nth=4');
+    await page.click('.d-opt >> nth=1');                         // the right choice cannot be crossed out
+    assert.ok(await page.locator(next).isDisabled());
+    for (const k of [0, 2, 3, 4]) await page.click(`.d-opt >> nth=${k}`);
+    await page.click(next);
     await page.click('.d-anki');
-    assert.match(await page.locator('.d-card').innerText(), /Added to your deck/);
+    await page.click('text=Add to my deck');
+    assert.match(await page.locator('.d-added').innerText(), /Added to your deck/);
     assert.equal(await page.locator('.d-end a').getAttribute('href'), 'app/#try');
-    await page.waitForTimeout(600);                               // let the card finish sliding in before reading its colours
+    await page.waitForTimeout(600);
     const r = await page.evaluate(async src => { eval(src); return (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id + ': ' + v.nodes[0].html.slice(0, 120)); }, AXE);
     assert.deepEqual(r, []);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= vp.width);
