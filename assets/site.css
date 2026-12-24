@@ -586,3 +586,116 @@ body{background:var(--page)}
 @media (prefers-reduced-motion:reduce){.n-st *,.n-st.c .ak{animation:none!important;opacity:1!important}.n-st.c .cz .h,.n-st.c .ak-show{display:none}}
 .ak .occ{width:100%}
 .n-hero h1 .k{font-size:15px;line-height:1.3;font-weight:700;font-stretch:100%;letter-spacing:.01em;white-space:normal;color:var(--blue-d);margin-bottom:12px}
+
+/* ---------- Anki windows, drawn closer to the desktop app ---------- */
+.ak{font-family:Arial,"Helvetica Neue",Helvetica,sans-serif;border-color:#8e949c;border-radius:10px}
+.ak-title{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:7px;padding:9px 12px;background:linear-gradient(#ececee,#dcdde0);border-bottom:1px solid #b9bcc2}
+.ak-title i{width:11px;height:11px;border-radius:50%;background:#fe5f57;border:1px solid rgba(0,0,0,.14)}
+.ak-title i:nth-child(2){background:#febc2e}.ak-title i:nth-child(3){background:#28c840}
+.ak-title span,.ak-title span:first-child{position:absolute;left:0;right:0;text-align:center;font-size:13px;font-weight:700;color:#3a3d42;pointer-events:none}
+.ak-bar{gap:26px;padding:9px 12px;background:#fff;border-bottom:1px solid #d9dbdf;font-size:14px;color:#222}
+.ak-card{background:#fff;font-size:20px;line-height:1.45}
+.ak .cz{color:#00f;font-weight:bold}
+.ak-extra{border-top:0;margin-top:14px;padding-top:0;font-size:20px;color:#1b1b1b}
+.ak-extra b{color:#b3261e}
+.ak-foot{display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:10px;background:#ececee;border-top:1px solid #c9cbd0;padding:6px 10px 10px}
+.ak-mid{display:grid;justify-items:center}
+.ak-side{font-size:13.5px;color:#1b1b1b;background:linear-gradient(#fff,#f1f2f4);border:1px solid #b6bac1;border-radius:5px;padding:6px 12px;line-height:20px}
+.ak-count{margin:0 0 5px}
+.ak .ak-show,.ak .e{font-family:inherit;font-size:13.5px;color:#1b1b1b;background:linear-gradient(#fff,#f1f2f4);border:1px solid #b6bac1;border-radius:5px;padding:6px 16px;min-height:34px;line-height:20px}
+.ak-ease .e{display:flex;flex-direction:column;align-items:center;min-width:58px;padding:2px 10px 4px;line-height:1.25}
+.ak-ease small{font-size:11.5px;color:#444}
+.ak-ease{gap:6px}
+.ak.shown .ak-count{visibility:hidden}
+.ak-io .ak-card{padding:14px 18px}
+.ak.shown .occ i.q{background:none;border:2px solid #ff8e8e}
+@media (max-width:860px){.ak-bar{gap:16px;font-size:13px}.ak-card,.ak-extra{font-size:18px}.ak-ease .e{min-width:50px;padding:2px 7px 4px}.ak-side{padding:6px 8px}}
+
+/* ---------- how it works: steps without underline or fill, and two card animations ---------- */
+.n-steps li{animation-name:nOn}
+.n-steps li:nth-child(2){animation-name:nOn2}
+.n-steps li:nth-child(3){animation-name:nOn3}
+@keyframes nOn{0%,32.9%{box-shadow:inset 6px 0 0 var(--blue)}33%,100%{box-shadow:inset 0 0 0 var(--blue)}}
+@keyframes nOn2{0%,32.9%{box-shadow:inset 0 0 0 var(--blue)}33%,65.9%{box-shadow:inset 6px 0 0 var(--blue)}66%,100%{box-shadow:inset 0 0 0 var(--blue)}}
+@keyframes nOn3{0%,65.9%{box-shadow:inset 0 0 0 var(--blue)}66%,100%{box-shadow:inset 6px 0 0 var(--blue)}}
+.n-steps button:hover b{text-decoration:none}
+.n-steps li{transition:transform .16s var(--ease)}
+.n-steps li:hover{transform:translateX(3px)}
+.n-st.c{gap:12px;justify-content:flex-start;padding-top:20px}
+.n-st.c .ak{animation:nAk2 15s infinite;box-shadow:0 8px 22px rgba(20,38,61,.14)}
+.ak-two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch}
+.n-st.c .ak-card{min-height:170px;padding:14px;font-size:16px;line-height:1.4}
+.n-st.c .ak-extra{display:block;font-size:15px;margin-top:10px;opacity:0}
+.n-st.c .ak-title{padding:7px 10px}.n-st.c .ak-title i{width:9px;height:9px}
+.n-st.c .ak-bar{gap:12px;padding:6px 8px;font-size:11.5px}
+.n-st.c .ak-foot{display:grid;grid-template-columns:1fr;justify-items:center;padding:6px 8px 8px}
+.n-st.c .ak-side,.n-st.c .ak-count{display:none}
+.n-st.c .ak-mid>*{grid-area:1/1}
+.n-st.c .ak-show,.n-st.c .e{font-size:12px;min-height:0;padding:5px 12px}
+.n-st.c .ak-ease{display:flex;gap:4px;opacity:0}
+.n-st.c .ak-ease .e{min-width:0;padding:2px 6px 3px}
+.n-st.c .ak-ease small{font-size:10px}
+.n-st.c .cz{display:inline-grid;justify-items:center}
+.n-st.c .cz>*{grid-area:1/1;display:block}
+.n-st.c .cz .a{opacity:0}
+.n-st.c .ak-cloze .ak-show,.n-st.c .ak-cloze .cz .h{animation:nShowA 15s infinite}
+.n-st.c .ak-cloze .ak-ease,.n-st.c .ak-cloze .cz .a,.n-st.c .ak-cloze .ak-extra{animation:nEaseA 15s infinite}
+.n-st.c .ak-io .ak-show{animation:nShowB 15s infinite}
+.n-st.c .ak-io .ak-ease,.n-st.c .ak-io .ak-extra{animation:nEaseB 15s infinite}
+.n-st.c .ak-io .occ i.q{animation:nMaskB 15s infinite}
+.n-st.c .fake{animation:nPress3 15s infinite}
+.n-st.c .done{animation:nDone3 15s infinite}
+@keyframes nPress3{0%,68%{transform:none}69.5%{transform:scale(.96)}71%,100%{transform:none}}
+@keyframes nDone3{0%,70%{opacity:0}72%,100%{opacity:1}}
+@keyframes nAk2{0%,71%{opacity:0;transform:translateY(8px)}74%,100%{opacity:1;transform:none}}
+@keyframes nShowA{0%,78%{opacity:1;transform:none}79%{opacity:1;transform:scale(.95)}80.5%,100%{opacity:0}}
+@keyframes nEaseA{0%,80.5%{opacity:0}82%,100%{opacity:1}}
+@keyframes nShowB{0%,87%{opacity:1;transform:none}88%{opacity:1;transform:scale(.95)}89.5%,100%{opacity:0}}
+@keyframes nEaseB{0%,89.5%{opacity:0}91%,100%{opacity:1}}
+@keyframes nMaskB{0%,89.5%{background:#ff8e8e;border-color:#212121}91%,100%{background:transparent;border-color:#ff8e8e}}
+@media (max-width:860px){.ak-two{grid-template-columns:1fr}.n-stage{min-height:760px}.n-st.c .ak-card{min-height:0}}
+@media (prefers-reduced-motion:reduce){.n-st.c .ak-show{display:none}.n-st.c .occ i.q{background:none!important;border-color:#ff8e8e!important}.n-steps li{box-shadow:none!important}}
+
+/* ---------- the look: deep navy page heads that the product overlaps, colour blocks between sections ---------- */
+:root{--deep:#14263d;--bleed:max(var(--pad),calc(50vw - var(--max)/2))}
+.n-hero.wide,.n-pagehead,.n-how{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);padding-left:var(--bleed);padding-right:var(--bleed);color:#fff}
+.n-hero.wide{background:linear-gradient(var(--deep) 0,var(--deep) calc(100% - 230px),var(--page) calc(100% - 230px));padding-top:52px;padding-bottom:40px}
+.n-hero.wide h1 .hl{background:var(--blue);color:#fff}
+.n-hero.wide h1 .k{color:#a9cdf2}
+.n-hero.wide .n-lede{color:#e3ecf7}
+.n-hero.wide .n-note{color:#b9c9dd}
+.n-hero.wide .n-cta .btn{background:#fff;border-color:#fff;color:var(--ink)}
+.n-hero.wide .n-cta .btn.ghost{background:transparent;border-color:#8fa6c4;color:#fff}
+.n-hero.wide .d-win{box-shadow:10px 10px 0 var(--blue)}
+.n-pagehead{background:var(--deep);padding-top:52px;padding-bottom:124px;margin-bottom:-84px}
+.n-pagehead .n-lede{color:#e3ecf7}
+.n-pagehead+*{position:relative}
+.n-how{background:linear-gradient(var(--deep) 0,var(--deep) calc(100% - 150px),var(--page) calc(100% - 150px));padding-top:52px}
+.n-how .n-lede{color:#e3ecf7}
+.n-how .n-steps li,.n-how .n-stage{color:var(--ink)}
+.n-how .n-steps li{border-color:#fff}
+.n-how .n-stage{box-shadow:10px 10px 0 var(--blue)}
+.n-ankisec{background:var(--navy);color:#fff}
+.n-ankisec .n-split p{color:#dde8f5}
+.n-ankisec .btn.ghost{background:transparent;border-color:#a9bdd8;color:#fff}
+.n-ankisec .n-fine{color:#c3d2e6;margin-top:20px}
+.n-ankisec .ak{box-shadow:0 18px 40px rgba(6,14,26,.45)}
+.n-rows svg{width:44px;height:44px;padding:10px;background:var(--blue-d)}
+.n-rows.ic>*{border-top-width:6px;border-top-color:var(--navy)}
+.n-rows.ic>*:nth-child(2){border-top-color:var(--blue)}.n-rows.ic>*:nth-child(2) svg{background:var(--blue-d)}
+.n-rows.ic>*:nth-child(1) svg,.n-rows.ic>*:nth-child(3) svg{background:var(--navy)}
+.n-rows.ic>*:nth-child(4){border-top-color:var(--blue)}
+@media (hover:hover){
+  .n-hero.wide .n-cta .btn:hover{background:var(--hl);border-color:var(--hl)}
+  .n-hero.wide .n-cta .btn.ghost:hover,.n-ankisec .btn.ghost:hover{background:rgba(255,255,255,.12);border-color:#fff;color:#fff}
+}
+@media (max-width:860px){
+  .n-hero.wide{padding-top:30px;padding-bottom:28px;background:linear-gradient(var(--deep) 0,var(--deep) calc(100% - 320px),var(--page) calc(100% - 320px))}
+  .n-hero.wide .d-win,.n-how .n-stage{box-shadow:6px 6px 0 var(--blue)}
+  .n-pagehead{padding-top:32px;padding-bottom:96px;margin-bottom:-72px}
+  .n-how{padding-top:32px;background:linear-gradient(var(--deep) 0,var(--deep) calc(100% - 200px),var(--page) calc(100% - 200px))}
+}
+@media print{.n-hero.wide,.n-pagehead,.n-how,.n-ankisec{background:none;color:var(--ink)}}
+.n-hero.wide .n-vis{color:var(--ink)}
+.n-how .n-steps li{border-color:var(--ink)}
+@media (max-width:860px){.n-stage{min-height:700px}}

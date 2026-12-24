@@ -186,9 +186,15 @@
 
   build();
 
-  [].forEach.call(document.querySelectorAll('[data-ak]'), function(w){
+  /* Anki windows further down the page: Show Answer, then a rating puts the card back. Until someone clicks, they play by themselves. */
+  var wins = [].slice.call(document.querySelectorAll('[data-ak]')), tick = 0, auto = !calm && wins.length ? setInterval(function(){
+    if (document.hidden) return;
+    var i = tick++ % 4, w = wins[i >> 1]; if (w) w.classList.toggle('shown', !(i & 1));
+  }, 2600) : 0;
+  wins.forEach(function(w){
     w.addEventListener('click', function(e){
       var b = e.target.closest('button'); if (!b) return;
+      if (auto){ clearInterval(auto); auto = 0; }
       if (b.classList.contains('ak-show')){ w.classList.add('shown'); var g = w.querySelector('.ak-ease button:nth-child(3)'); if (g) g.focus({ preventScroll:true }); }
       else { w.classList.remove('shown'); var sh = w.querySelector('.ak-show'); if (sh) sh.focus({ preventScroll:true }); }
     });
