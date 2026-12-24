@@ -542,7 +542,7 @@ async function exQueue(files){
   files = Array.prototype.filter.call(files || [], function(f){ return /\.pdf$/i.test(f.name) || f.type === 'application/pdf'; });
   if (!files.length || (EX.busy && !EX.queue)) return;
   if (!SR.user){
-    if (guestExamOut()){ exSignupModal('That was your free exam', 'Make a free account to add more practice exam PDFs. It takes a few seconds and stays free during the beta.'); return; }
+    if (guestExamOut()){ exSignupModal('That was your free exam', 'Make a free account to add more practice exam PDFs. It takes a few seconds.'); return; }
     var stem0 = exStem(files[0].name); files = files.filter(function(f){ return exStem(f.name) === stem0; }).slice(0, 2);   // one exam: its questions PDF and its answers PDF
     guestBump('ex'); try { srPopup('Guest used the free exam'); } catch (z) {}
   }
@@ -672,7 +672,7 @@ async function examFromPdf(file, quiet){
       var v = await visionParse(keep.slice(0)); if (v.qs.length > qs.length){ qs = v.qs; viaScan = true; var vExp = v.expect, vMiss = v.missing; }
     }
     if (qs.length < 3 && chars >= d.pages * 250){ var tq = parseQuestions(d.lines); if (tq.length < 3) tq = await aiParse(d.lines); if (tq.length > qs.length){ qs = tq; viaScan = false; } }
-    if (qs.length < 1 && capped){ EX.busy = ''; EX.msg = 'This account has converted its ' + EX_CAP + ' scanned exams for the beta. Text PDFs still work.'; renderStage(); return null; }
+    if (qs.length < 1 && capped){ EX.busy = ''; EX.msg = 'This account has converted its ' + EX_CAP + ' scanned exams. Text PDFs still work.'; renderStage(); return null; }
     if (qs.length < 1){ EX.busy = ''; EX.msg = scan ? 'The scanned pages could not be read just now. Try this PDF again in a minute.' : 'No multiple-choice questions were found in this PDF.'; renderStage(); return; }
     if (viaScan){ exBump(); EX.msg = 'Saving the figures'; try { await exLimit(240000, cropFigs(keep, qs)); } catch(e){} }
     var locked = 0, cap = (window.CFG && CFG.TRIAL_EXAM_QS) || 10;
@@ -833,7 +833,7 @@ function incBuild(){
 }
 function exHomeHTML(){
   var h = '', incE = SR.user ? incBuild() : null;
-  if (!SR.user && guestExamOut() && !exams.filter(function(x){ return !x.inc; }).length && !EX.queue) return '<section class="panel hero"><h2>That was your free exam</h2><p class="muted">Make a free account to add more practice exam PDFs. Your exams, scores and Anki cards stay saved. It takes a few seconds and stays free during the beta.</p><div class="row"><button type="button" class="btn" data-acct="signup">Sign up free</button><button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></section>';
+  if (!SR.user && guestExamOut() && !exams.filter(function(x){ return !x.inc; }).length && !EX.queue) return '<section class="panel hero"><h2>That was your free exam</h2><p class="muted">Make a free account to add more practice exam PDFs. Your exams, scores and Anki cards stay saved. It takes a few seconds.</p><div class="row"><button type="button" class="btn" data-acct="signup">Sign up free</button><button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></section>';
   if (!SR.user) h += exGuestBar();
   h += '<section class="panel hero"><h2>Turn a PDF of practice questions into an exam</h2><p class="muted">Sit it timed or in tutor mode. Then review every miss with your senior. Your exams and scores are saved to your account.</p>';
   var dropH = '<label class="drop" id="exDrop"><strong>Drop your PDFs here, or choose files</strong><span class="muted sm">Questions and answers together is fine. So is several exams at once.</span><input type="file" id="exFile" accept="application/pdf" multiple></label>';

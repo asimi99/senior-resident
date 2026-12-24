@@ -139,8 +139,8 @@ var BILLING_TEST = !CFG.BILLING_LIVE && !!lsGet('sr_billing_test', false);
 /* until the live Stripe links are pasted into config.js, checkout uses the test links */
 if (BILLING_TEST || !CFG.BILLING_LIVE || !CFG.STRIPE_LINK){ CFG.STRIPE_LINK = CFG.STRIPE_TEST_LINK; CFG.STRIPE_LINK_CHIEF = CFG.STRIPE_TEST_LINK_CHIEF; }
 function billingLive(){ return !!CFG.BILLING_LIVE || BILLING_TEST; }
-/* free beta: every signed-in account gets the Chief plan and all its features. Turn off with BETA_CHIEF:false in config.js */
-function betaChief(){ if (CFG.BETA && CFG.BETA_CHIEF !== false && !billingLive() && SR.user && plan.name !== 'chief'){ plan.name = 'chief'; plan.trial = false; plan.beta = true; } }
+/* until billing is switched on, every signed-in account keeps the Chief plan and all its features. Turn off with BETA_CHIEF:false in config.js */
+function betaChief(){ if (CFG.BETA_CHIEF !== false && !billingLive() && SR.user && plan.name !== 'chief'){ plan.name = 'chief'; plan.trial = false; plan.beta = true; } }
 function isPro(){ return !billingLive() || plan.name==='pro' || plan.name==='chief'; }
 /* signed out: one coached question to try it, then a free account */
 /* no account: 10 free questions in total (any pace), 1 free exam and 5 free Anki cards, then a free account */
@@ -326,7 +326,7 @@ function errCopy(e){
     rate_limited:'Your senior resident went home for the night. Back at midnight Winnipeg time.',
     pro_only:'That is part of Pro.',
     session_expired:'Your sign-in expired. Sign in again and retry.',
-    exam_cap:'You have added 10 exams, the most an account can add during the beta. Reply to any of our emails if you need more.',
+    exam_cap:'You have added 10 exams, the most an account can add. Reply to any of our emails if you need more.',
     signup_required:'That is the free part done. Make a free account to keep going. It takes a few seconds.',
     upstream_error:'My Senior Resident could not be reached. Try again in a moment.',
     cut_off:'The connection dropped before the steps finished.',

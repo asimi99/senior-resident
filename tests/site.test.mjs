@@ -281,3 +281,17 @@ test('homepage attending: a message about self-harm gets the helpline, not coach
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('pricing: no beta wording, and an organization can ask for a quote', async () => {
+  const { page, ctx, errors } = await open('pricing.html', { width: 390, height: 844 });
+  assert.equal(/\bbeta\b/i.test(await page.locator('main').innerText()), false);
+  assert.match(await page.locator('.n-plans').innerText(), /\$20[\s\S]*\$30/);
+  await page.click('.orgf button');
+  assert.match(await page.locator('.orgmsg').innerText(), /name of your school/);
+  await page.fill('.orgf [name=org]', 'Test College'); await page.fill('.orgf [name=seats]', '40'); await page.fill('.orgf [name=email]', 'dean@example,edu');
+  await page.click('.orgf button');
+  await page.waitForFunction(() => document.querySelector('.orgmsg').textContent.length > 0);   // offline here, so it points to the email address
+  assert.equal(await page.inputValue('.orgf [name=email]'), 'dean@example.edu');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

@@ -1,5 +1,5 @@
 /* ---------- the website pages: Home, How it works (with common questions), Pricing. Stem Coach, Exam Builder and study plan are their own tabs. ---------- */
-var TRIAL_NOTE = 'No charge today. Your card is charged ' + '$' + (window.SR_CONFIG || {}).PRICE_MONTH + ' ' + ((window.SR_CONFIG || {}).CURRENCY || 'CAD')
+var TRIAL_NOTE = 'No charge today. Your card is charged ' + '$' + (window.SR_CONFIG || {}).PRICE_MONTH + ' ' + ((window.SR_CONFIG || {}).CURRENCY || 'CAD') + ' for Resident or $' + (window.SR_CONFIG || {}).PRICE_FELLOW + ' for Chief'
   + ' on day 8 unless you cancel before then, and each month after that until you cancel. Cancel anytime from Manage subscription in your account. One trial per person and per card.';
 var SR_CHECKED = false;
 SR.onAuth(function(){ SR_CHECKED = true; });
@@ -117,7 +117,7 @@ function homeHTML(){
     + '<button type="button" class="btn wide" data-act="buy" data-p="month">Start the 7-day free trial</button></div>'
     + '<div class="hm-plan"><h3>Chief</h3><p class="pk">Everything, plus exams from your PDFs</p><div class="pr">$' + (C.PRICE_FELLOW || 20) + ' <small>a month</small></div>'
     + li([C.CHIEF_MONTHLY + ' questions a month, up to ' + C.CHIEF_DAILY + ' a day', 'Image occlusion, boxed by you or automatically', 'Exam Builder: any PDF becomes a timed practice exam'])
-    + '<button type="button" class="btn ghost wide" data-act="buy" data-p="chief">Get Chief</button></div></div>'
+    + '<button type="button" class="btn ghost wide" data-act="buy" data-p="chief">Start Chief, 7 days free</button></div></div>'
     + cmpTableHTML(C)
     + '<p class="hm-legal"><b>Free trial:</b> ' + esc(TRIAL_NOTE) + '</p>'
     + '<p class="hm-legal"><b>Subscriptions</b> renew automatically each month at the price shown until you cancel. Cancelling stops the next charge, and you keep your plan until the end of the period you paid for. Prices may change with notice.</p>'

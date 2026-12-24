@@ -10,7 +10,7 @@ window.SR_CONFIG = {
      Payment Links below are only used once BILLING_LIVE is true. */
   BILLING_LIVE: false,
   APPLE_SIGNIN: true,   // Sign in with Apple (Services ID com.myseniorresident.web, key MF94L2RLXN, secret renews before June 1 2027)
-  BETA: true,           // free beta: site and app show beta copy, no prices. Set false when paid plans launch.
+  BETA: false,          // the free beta ended Dec 24, 2026. Paid plans are shown with their prices.
   BETA_DAILY: 5,        // beta questions a day before any feedback (the server's BETA_DAILY secret is what counts)
   BETA_PER_FEEDBACK: 5, // extra questions a day for each feedback note of 40+ characters
   BETA_MAX_BONUS: 35,   // most extra a day from feedback, so 40 a day at most
@@ -21,9 +21,9 @@ window.SR_CONFIG = {
   CHIEF_DAILY: 100,
   CHIEF_MONTHLY: 550,
   CURRENCY: 'CAD',
-  PRICE_MONTH: 10,
-  PRICE_FELLOW: 20,
-  TRIAL_DAYS: 7,        // one free trial of the Resident plan, one per card (card needed at Stripe checkout)
+  PRICE_MONTH: 20,
+  PRICE_FELLOW: 30,
+  TRIAL_DAYS: 7,        // one free trial of Resident or Chief, one per card (card needed at Stripe checkout)
   TRIAL_EXAM_QS: 10,    // during a trial, only this many questions of a PDF become an exam
   STRIPE_LINK: 'https://buy.stripe.com/5kQ5kF652abv74y27tb3q01',        // LIVE Resident plan Payment Link (7-day trial, promo codes allowed)
   STRIPE_LINK_CHIEF: 'https://buy.stripe.com/cNi3cx1OM1EZex013pb3q00',  // LIVE Chief plan Payment Link (promo codes allowed)

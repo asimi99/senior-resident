@@ -38,7 +38,7 @@ function money(n){ return '$' + n; }
 function pillHTML(){
   if (SR.user && (plan.name==='pro' || plan.name==='chief')) return '';   // paid members see their tier in the account menu and account page, not the top bar
   if (SR.ready && !SR.user && !EMBED) return guestOut() ? '<button type="button" class="pill out" data-acct="signup">Create free account</button>' : '';
-  if (!billingLive()) return EMBED ? '' : '<button type="button" class="pill beta" data-go="plan">'+(CFG.BETA?'Free beta':'Early access')+'</button>';
+  if (!billingLive()) return EMBED ? '' : (CFG.BETA ? '<button type="button" class="pill beta" data-go="plan">Free beta</button>' : '');
   if (plan.name==='pro' || plan.name==='chief') return '';
   var left = Math.max(0, plan.limit - plan.used);
   return '<button type="button" class="pill'+(left?'':' out')+'" data-go="plan">'+left+' of '+plan.limit+' left today</button>';
@@ -420,7 +420,7 @@ function planCardHTML(){
   var h = '<section class="panel plan"><h2>Plan</h2>';
   if (!billingLive() && plan.name==='free'){
     h += CFG.BETA ? '<p><b>Free beta.</b> Every feature is open while we test. Send feedback to unlock more questions and get founding-member pricing when paid plans launch.</p>'
-      : '<p><b>Early access.</b> Everything is unlocked while My Senior Resident is in early access.</p>'
+      : '<p>Everything is unlocked on this account for now.</p>'
       + '<p class="muted sm">Resident is '+money(CFG.PRICE_MONTH)+' '+CFG.CURRENCY+' a month with a 7-day free trial.</p>'
       + '<div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>';
   } else if (plan.name==='pro' || plan.name==='chief'){
@@ -497,14 +497,14 @@ function pricingHTML(){
   if (CFG.BETA && !billingLive()) return '<div class="sheet" role="dialog" aria-label="Free beta"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
     + '<div class="ph2">'+IC.logo+'<h2>My Senior Resident is in free beta</h2></div><ul class="perks">'+['Every feature is open, Anki cards and exam mode included','Your daily questions grow each time you send feedback','Early testers get founding-member pricing when paid plans launch','No card, nothing to pay'].map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
     + '<button type="button" class="btn wide" data-act="closemodal">Keep studying</button></div>';
-  var perks = [(CFG.PRO_MONTHLY||400)+' questions a month, up to '+(CFG.PRO_DAILY||40)+' a day','Narrowing from your cross-outs','Page the attending','Reasoning profile: where you lose points','One tap Anki cards, cloze or basic, with question IDs'];
+  var perks = [(CFG.PRO_MONTHLY||400)+' questions a month, up to '+(CFG.PRO_DAILY||40)+' a day','Narrowing from your cross-outs','Page the attending','Reasoning profile: where you lose points','One tap cloze Anki cards, with question IDs'];
   var live = !!CFG.STRIPE_LINK;
   return '<div class="sheet" role="dialog" aria-label="My Senior Resident Pro"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
     + '<div class="ph2">'+IC.logo+'<h2>My Senior Resident: Resident plan</h2></div><ul class="perks">'+perks.map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
     + '<div class="prices one"><div class="price"><b>'+money(CFG.PRICE_MONTH)+'</b><span>a month</span><em>Cancel anytime</em></div></div>'
     + '<p class="muted sm c">The Chief plan, '+money(CFG.PRICE_FELLOW||20)+' a month, adds '+(CFG.CHIEF_MONTHLY||550)+' questions a month, image occlusion cards (boxed by you or automatically) and Exam Builder for your PDFs.</p>'
     + '<button type="button" class="btn wide" data-act="buy" data-p="month">'+'Start the 7-day free trial'+'</button>'
-    + (CFG.STRIPE_LINK_CHIEF ? '<button type="button" class="btn ghost wide" data-act="buy" data-p="chief" style="margin-top:8px">Get Chief</button>' : '')
+    + (CFG.STRIPE_LINK_CHIEF ? '<button type="button" class="btn ghost wide" data-act="buy" data-p="chief" style="margin-top:8px">Start Chief, 7 days free</button>' : '')
     + '<p class="muted sm c" id="buymsg">'+esc(TRIAL_NOTE)+' Prices in '+esc(CFG.CURRENCY)+'.'+'</p></div>';
 }
 function openModal(html){ modalEl.innerHTML = html; modalEl.hidden = false; }
@@ -532,6 +532,7 @@ async function buy(period){
   var link = period === 'chief' ? (CFG.STRIPE_LINK_CHIEF || CFG.STRIPE_LINK) : CFG.STRIPE_LINK, msg = document.getElementById('buymsg');
   if (!link){ if (msg) msg.textContent = 'Checkout is not available right now. Try again soon.'; return; }
   if (!SR.user){ closeModal(); view = 'account'; renderAll(); return; }
+  if (!billingLive()){ joinWaitlist(period); if (msg) msg.textContent = 'Paid plans open in the next few days. Your spot is saved and we will email you when your free trial is ready.'; return; }
   window.open(link + (link.indexOf('?')<0?'?':'&') + 'client_reference_id=' + encodeURIComponent(SR.user.id) + '&prefilled_email=' + encodeURIComponent(SR.user.email||''), '_blank', 'noopener');
   if (msg) msg.textContent = 'Checkout opened in a new tab. Come back here when you are done.';
 }

@@ -21,7 +21,7 @@
 <link rel="icon" href="/assets/logo.svg?v=4" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/icon512.png">
 <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=16">
+<link rel="stylesheet" href="/assets/site.css?v=18">
 <script>if(location.hash==='#how')location.replace('/how.html');else if(/^#(pricing|plans)$/.test(location.hash))location.replace('/pricing.html');else if(/^#(coach|plan|exam|stats|try|signin|signup)$/.test(location.hash))location.replace('/app/'+location.hash);</script>
 </head>
 <body class="site">
@@ -42,7 +42,7 @@
 <p class="cm-err" id="cmerr" role="alert"></p>
 <div class="cm-row"><button type="button" class="btn ghost" data-cm-close>Cancel</button><button type="submit" class="btn" id="cms">Send</button></div>
 </form><div class="cm cm-done" id="cmdone" hidden><h2>Message sent</h2><p class="cm-sub">Thanks for writing, we will reply to your email within 24 hours.</p><div class="cm-row"><button type="button" class="btn" data-cm-close>Done</button></div></div></div>
-<script src="/config.js?v=2"></script>
+<script src="/config.js?v=3"></script>
 <script>(function(){
 var back=document.getElementById('cm'),f=document.getElementById('cmf'),done=document.getElementById('cmdone'),err=document.getElementById('cmerr'),btn=document.getElementById('cms');
 function open(e){if(e)e.preventDefault();f.hidden=false;done.hidden=true;err.textContent='';back.hidden=false;setTimeout(function(){document.getElementById('cmt').focus();},30);}

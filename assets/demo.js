@@ -131,12 +131,11 @@
     syncQ(); progress(-1, true); bar.hidden = true; tray.hidden = true; body.textContent = '';
     body.classList.add('idle');
     body.appendChild(el('p', 'd-h', 'Missed this one?'));
-    body.appendChild(el('p', 'd-sub', 'Work it out with your senior in three short steps.'));
+    body.appendChild(el('p', 'd-sub', 'Work it out with your senior in three short steps, then save it as an Anki card.'));
     body.appendChild(el('p', 'd-try', '<span>Try it now</span><svg viewBox="0 0 64 56" width="58" height="50" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6c22 2 38 12 42 38"/><path d="M36 34l12 12 9-15"/></svg>'));
     var b = btn('btn wide d-page', PAGER + 'Page your senior resident', 'demo: page senior');
     b.addEventListener('click', function(){ body.classList.remove('idle'); bar.hidden = false; go(0, true); });
     body.appendChild(b);
-    body.appendChild(el('ol', 'd-prev', '<li><b>Localize</b>Why did the pain move?</li><li><b>Decide</b>Which finding settles it?</li><li><b>Rule out</b>Cross off what the stem excludes</li><li><b>Anki</b>Save the takeaway as a card</li>'));
   }
 
   function go(i, think){
