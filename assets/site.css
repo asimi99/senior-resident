@@ -699,3 +699,8 @@ body{background:var(--page)}
 .n-hero.wide .n-vis{color:var(--ink)}
 .n-how .n-steps li{border-color:var(--ink)}
 @media (max-width:860px){.n-stage{min-height:700px}}
+/* pricing: organizations */
+.n-org{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-top:28px;padding:24px 28px;background:#fff;border:1.5px solid var(--ink);border-radius:var(--r2);border-left:8px solid var(--blue)}
+.n-org h2{font-size:28px;line-height:1.05;font-stretch:78%}
+.n-org p{margin-top:6px;font-size:16.5px;color:var(--muted);max-width:60ch}
+@media (max-width:860px){.n-org{padding:20px 18px}.n-org .btn{width:100%}}
