@@ -6,7 +6,7 @@
   document.addEventListener('submit', function(e){
     var f = e.target; if (!f || !f.classList || !f.classList.contains('sendpc')) return;
     e.preventDefault();
-    var inp = f.querySelector('input'), btn = f.querySelector('button'), msg = f.querySelector('.sendmsg'), em = (inp.value || '').trim();
+    var inp = f.querySelector('input'), btn = f.querySelector('button'), msg = f.querySelector('.sendmsg'), em = (inp.value || '').replace(/\s+/g, '').replace(/,/g, '.'); inp.value = em;
     msg.className = 'sendmsg';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ msg.textContent = 'Check that email address.'; msg.classList.add('bad'); inp.focus(); return; }
     var C = window.SR_CONFIG || {}, lbl = btn.textContent; btn.disabled = true; btn.textContent = 'Sending…';

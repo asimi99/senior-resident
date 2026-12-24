@@ -13,7 +13,25 @@ var IC = {
   logo:'<svg class="lg" viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><g fill="none" stroke="#14263d" stroke-width="2.8" stroke-linecap="round"><path d="M10.5 24.5q-3.6 8.5 0.4 17"/><path d="M5.5 21.5q-5.8 12 0.6 23.5"/><path d="M53.5 21q3.6 8.5-0.4 17"/><path d="M58.5 18q5.8 12-0.6 23.5"/></g><g transform="rotate(-14 32 32)"><rect x="16" y="23.5" width="35" height="24" rx="7" fill="#1f3a5f"/><rect x="36" y="16.5" width="7.5" height="7" rx="2" fill="#3d7fc0"/><rect x="13.5" y="20.5" width="35" height="24" rx="7" fill="#4a8bd0"/><rect x="17.5" y="24.5" width="17" height="10" rx="2.2" fill="#14263d"/><rect x="20" y="27" width="9" height="2.2" rx="1.1" fill="#d4e6f8"/><rect x="20" y="30.6" width="5.5" height="1.9" rx=".95" fill="#d4e6f8" opacity=".7"/><circle cx="41.5" cy="28.5" r="2.5" fill="#14263d"/><rect x="18" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/><rect x="30" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/></g></svg>'
 };
 function fbHtml(cls, text, lab){ return '<div class="fb '+cls+'"><b>'+esc(lab||LABEL[cls])+'</b>'+text+'</div>'; }
-function waitHTML(t, stop){ return '<div class="wait"><span class="dots"><i></i><i></i><i></i></span><span>'+esc(t)+'</span>'+(stop?'<span class="spacer"></span><button type="button" class="btn ghost sm" data-act="stop">Stop</button>':'')+'</div>'; }
+/* A wait names what is being done and moves through its stages, so the time reads as work. Past 15 seconds it says so. */
+var WAIT_STAGES = {
+  'Reading the question': ['Reading the question', 'Finding the clues in the stem', 'Writing your first step'],
+  'Preparing the next step': ['Preparing the next step', 'Checking it against the stem'],
+  'Preparing the explanation': ['Preparing the explanation', 'Writing your takeaway'],
+  'Writing new steps': ['Rereading where you got stuck', 'Writing new steps'],
+  'Paging': ['Paging the attending', 'The attending is reading your question']
+}, waitT0 = {};
+function waitLabel(k){ var st = WAIT_STAGES[k], el = waitT0[k] ? Date.now() - waitT0[k] : 0; return st[Math.min(st.length - 1, Math.floor(el / 3500))] + (el > 15000 ? '. Still working, long questions take a little longer' : ''); }
+setInterval(function(){
+  var seen = {};
+  [].forEach.call(document.querySelectorAll('.wait[data-w]'), function(w){
+    var k = w.getAttribute('data-w'); if (!WAIT_STAGES[k]) return; seen[k] = 1;
+    if (!waitT0[k]) waitT0[k] = Date.now();
+    var lab = w.querySelector('.wl'), txt = waitLabel(k); if (lab && lab.textContent !== txt) lab.textContent = txt;
+  });
+  for (var k in waitT0) if (!seen[k]) delete waitT0[k];
+}, 400);
+function waitHTML(t, stop){ var st = WAIT_STAGES[t]; return '<div class="wait"'+(st?' data-w="'+esc(t)+'"':'')+'><span class="dots"><i></i><i></i><i></i></span>'+(st?'<span class="wl">'+esc(waitLabel(t))+'</span>':'<span>'+esc(t)+'</span>')+(stop?'<span class="spacer"></span><button type="button" class="btn ghost sm" data-act="stop">Stop</button>':'')+'</div>'; }
 function money(n){ return '$' + n; }
 
 /* ---------- top bar ---------- */
@@ -619,13 +637,41 @@ document.addEventListener('click', function(e){
   var g = e.target.closest('[data-go]'); if (!g) return;
   e.preventDefault(); go(g.dataset.go);
 });
+/* ---------- forms: take the input however it is typed, and say what is wrong beside the field as it happens ---------- */
+var EMAIL_FIX = { 'gmial.com':'gmail.com', 'gmai.com':'gmail.com', 'gmal.com':'gmail.com', 'gnail.com':'gmail.com', 'gmail.con':'gmail.com', 'gmail.co':'gmail.com', 'gmail.cmo':'gmail.com', 'gmail.om':'gmail.com',
+  'hotmial.com':'hotmail.com', 'hotmai.com':'hotmail.com', 'hotmail.con':'hotmail.com', 'outlok.com':'outlook.com', 'outloo.com':'outlook.com', 'outlook.con':'outlook.com',
+  'yaho.com':'yahoo.com', 'yahooo.com':'yahoo.com', 'yahoo.con':'yahoo.com', 'icloud.con':'icloud.com', 'iclod.com':'icloud.com', 'icoud.com':'icloud.com' };
+function fixEmail(v){ v = String(v || '').replace(/\s+/g, '').replace(/^mailto:/i, '').replace(/[<>"']/g, ''); var at = v.lastIndexOf('@'); if (at < 0) return v; return v.slice(0, at + 1) + v.slice(at + 1).toLowerCase().replace(/,/g, '.').replace(/\.+$/, ''); }
+function emailOK(v){ return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(v); }
+function emailWhy(v){ if (!v) return 'Enter your email.'; if (v.indexOf('@') < 0) return 'That is missing the @.'; var d = v.split('@').pop(); if (!d) return 'Add the part after the @.'; if (d.indexOf('.') < 0) return 'That is missing a dot, like ' + d + '.com.'; return 'Check the email for a typo.'; }
+function emailGuess(v){ var at = v.lastIndexOf('@'); if (at < 0) return ''; var d = v.slice(at + 1).toLowerCase(); return EMAIL_FIX[d] ? v.slice(0, at + 1) + EMAIL_FIX[d] : ''; }
+function fieldMsg(id, msg, fix){
+  var inp = document.getElementById(id); if (!inp) return;
+  var m = document.getElementById(id + 'M'); if (!m){ m = document.createElement('p'); m.id = id + 'M'; m.className = 'fmsg'; m.setAttribute('role', 'status'); inp.insertAdjacentElement('afterend', m); inp.setAttribute('aria-describedby', m.id); }
+  m.textContent = msg || ''; m.className = 'fmsg' + (msg ? '' : ' none') + (fix ? ' hint' : '');
+  if (msg && !fix) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid');
+  if (fix){ var b = document.createElement('button'); b.type = 'button'; b.className = 'lnk'; b.textContent = 'Use ' + fix; b.addEventListener('click', function(){ inp.value = fix; fieldMsg(id, ''); inp.focus(); }); m.appendChild(document.createTextNode(' ')); m.appendChild(b); }
+}
+function checkEmailField(inp){ var v = fixEmail(inp.value); if (v !== inp.value) inp.value = v; if (!v){ fieldMsg(inp.id, ''); return; } if (!emailOK(v)){ fieldMsg(inp.id, emailWhy(v)); return; } var g = emailGuess(v); fieldMsg(inp.id, g ? 'Did you mean ' + g + '?' : '', g); }
+document.addEventListener('focusout', function(e){
+  var t = e.target; if (!t || !t.id) return;
+  if (t.id === 'aue' || t.id === 'rse') checkEmailField(t);
+  else if (t.id === 'aunf' || t.id === 'aunl') t.value = t.value.replace(/\s+/g, ' ').trim();
+});
+document.addEventListener('input', function(e){
+  var t = e.target; if (!t || !t.id) return;
+  if ((t.id === 'aue' || t.id === 'rse') && t.getAttribute('aria-invalid')){ if (emailOK(fixEmail(t.value))) fieldMsg(t.id, ''); }
+  else if ((t.id === 'aup' && authMode !== 'in') || t.id === 'npw'){ var n = t.value.length; fieldMsg(t.id, n && n < 6 ? (6 - n) + ' more character' + (6 - n === 1 ? '' : 's') + ' needed.' : ''); }
+});
 stage.addEventListener('submit', async function(e){
   if (e.target.id==='resetform'){
     e.preventDefault();
-    var re = document.getElementById('rse').value.trim(), rer = document.getElementById('rserr'), rb = e.target.querySelector('button');
-    rb.disabled = true; rer.textContent = '';
+    var re = fixEmail(document.getElementById('rse').value), rer = document.getElementById('rserr'), rb = e.target.querySelector('button');
+    document.getElementById('rse').value = re;
+    if (!emailOK(re)){ rer.textContent = emailWhy(re); return; }
+    var rl0 = rb.textContent; rb.disabled = true; rb.textContent = 'Sending the link'; rer.textContent = '';
     var rr = await SR.resetPw(re);
-    rb.disabled = false;
+    rb.disabled = false; rb.textContent = rl0;
     if (rr.error && !/rate|seconds/i.test(rr.error.message)){ rer.textContent = rr.error.message; return; }
     if (rr.error){ rer.textContent = 'Please wait a minute before asking for another link.'; return; }
     resetSent = true; renderStage(); return;
@@ -633,9 +679,9 @@ stage.addEventListener('submit', async function(e){
   if (e.target.id==='newpwform'){
     e.preventDefault();
     var np = document.getElementById('npw').value, ner = document.getElementById('npwerr'), nb = e.target.querySelector('button');
-    nb.disabled = true; ner.textContent = '';
+    var nl0 = nb.textContent; nb.disabled = true; nb.textContent = 'Saving'; ner.textContent = '';
     var nr = await SR.newPw(np);
-    nb.disabled = false;
+    nb.disabled = false; nb.textContent = nl0;
     if (nr.error){ ner.textContent = /different/i.test(nr.error.message) ? 'Pick a password different from your old one.' : nr.error.message; return; }
     SR.recovery = false; history.replaceState(null, '', location.pathname + location.search); view = 'coach'; renderAll(); return;
   }
@@ -645,9 +691,12 @@ stage.addEventListener('submit', async function(e){
   var nmF = document.getElementById('aunf'), nmL = document.getElementById('aunl'), nmEl = nmF && !nmF.value.trim() ? nmF : nmL, nm = nmF ? (nmF.value.trim() + ' ' + nmL.value.trim()).replace(/\s+/g, ' ').trim() : '';
   var okEl = document.getElementById('auok'); if (authMode!=='in' && okEl && !okEl.checked){ er.textContent = 'Please accept the Terms of Use and Privacy Policy to create an account.'; return; }
   if (authMode!=='in' && nmF && (!nmF.value.trim() || !nmL.value.trim())){ er.textContent = 'Please enter your first and last name.'; if (nmEl) nmEl.focus(); return; }
-  btn.disabled = true; er.textContent = '';
+  var em2 = fixEmail(em); if (em2 !== em){ em = em2; document.getElementById('aue').value = em; }
+  if (!emailOK(em)){ fieldMsg('aue', emailWhy(em)); document.getElementById('aue').focus(); return; }
+  if (authMode!=='in' && pw.length < 6){ fieldMsg('aup', (6 - pw.length) + ' more character' + (6 - pw.length === 1 ? '' : 's') + ' needed.'); document.getElementById('aup').focus(); return; }
+  var lab0 = btn.textContent; btn.disabled = true; btn.textContent = authMode==='in' ? 'Signing in' : 'Creating your account'; er.textContent = '';
   var r = await (authMode==='in' ? SR.signIn(em, pw) : SR.signUp(em, pw, nm));
-  btn.disabled = false;
+  btn.disabled = false; btn.textContent = lab0;
   if (r.error) er.textContent = /invalid login/i.test(r.error.message) ? 'That email and password do not match.' : (/registered/i.test(r.error.message) ? 'That email already has an account. Sign in instead.' : r.error.message);
 });
 function crossToggle(c, i, k){

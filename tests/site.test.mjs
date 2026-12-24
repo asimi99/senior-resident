@@ -189,3 +189,43 @@ test('end to end: the homepage sample question behaves like the coach, through t
     await ctx.close();
   }
 });
+
+test('sign up form: forgives how an email is typed and says what is wrong beside the field', async () => {
+  const { page, ctx, errors } = await open('app/index.html', { width: 390, height: 844 });
+  await page.waitForSelector('#stage');
+  await page.evaluate(() => { authMode = 'up'; go('account'); });
+  await page.waitForSelector('#aue');
+  await page.fill('#aue', '  Sam@Gmail,com '); await page.locator('#aup').focus();
+  assert.equal(await page.inputValue('#aue'), 'Sam@gmail.com');               // spaces, the comma and the domain case are fixed, not rejected
+  assert.equal(await page.locator('#aueM').innerText(), '');
+  await page.fill('#aue', 'sam@gmailcom'); await page.locator('#aup').focus();
+  assert.match(await page.locator('#aueM').innerText(), /missing a dot/);
+  assert.equal(await page.getAttribute('#aue', 'aria-invalid'), 'true');
+  await page.fill('#aue', 'sam@gmial.com'); await page.locator('#aup').focus();
+  assert.match(await page.locator('#aueM').innerText(), /Did you mean sam@gmail\.com/);
+  await page.click('#aueM button');
+  assert.equal(await page.inputValue('#aue'), 'sam@gmail.com');
+  await page.locator('#aup').pressSequentially('abcd');
+  assert.match(await page.locator('#aupM').innerText(), /2 more characters needed/);
+  await page.locator('#aup').pressSequentially('ef');
+  assert.equal(await page.locator('#aupM').innerText(), '');
+  const r = await page.evaluate(async src => { eval(src); return (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id + ': ' + v.nodes[0].html.slice(0, 120)); }, AXE);
+  assert.deepEqual(r, []);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('waiting: the coach names the stage it is on and moves through them', async () => {
+  const { page, ctx, errors } = await open('app/index.html');
+  await page.waitForSelector('#stage');
+  const seen = await page.evaluate(async () => {
+    const d = document.createElement('div'); d.innerHTML = waitHTML('Reading the question', true) + waitHTML('Reading the PDF'); document.body.appendChild(d);
+    const out = [d.querySelector('.wl').textContent, d.querySelectorAll('.wait')[1].querySelector('span:not(.dots)').outerHTML];
+    await new Promise(r => setTimeout(r, 4300)); out.push(d.querySelector('.wl').textContent); d.remove(); return out;
+  });
+  assert.equal(seen[0], 'Reading the question');
+  assert.equal(seen[1], '<span>Reading the PDF</span>');                       // Exam Builder swaps its own page count into this span
+  assert.equal(seen[2], 'Finding the clues in the stem');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
