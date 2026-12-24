@@ -165,7 +165,11 @@ test('end to end: the homepage sample question behaves like the coach, through t
       assert.equal(await page.locator('.d-opt.crossed').count(), 0);
       await page.click('.d-x >> nth=2');                         // crossing out is its own button
       assert.equal(await page.locator('.d-opt.crossed').count(), 1);
-      await page.click('.d-att');                                // the attending gives a hint, not the answer
+      await page.click('.d-att');                                // paging opens a box to type in
+      await page.fill('.d-ask input', 'why does the pain move?');
+      await page.click('.d-ask button');
+      await page.waitForSelector('.d-bub.ai:not(.live)');           // offline here, so the written hint answers
+      assert.equal(await page.locator('.d-bub.me').innerText(), 'why does the pain move?');
       await page.click('.d-opt >> nth=1');
       assert.match(await page.locator('.d-fb').innerText(), /Correct/);
       await page.click(next);
@@ -177,6 +181,7 @@ test('end to end: the homepage sample question behaves like the coach, through t
     for (const k of [0, 2, 3, 4]) await page.click(`.d-opt >> nth=${k}`);
     assert.match(await page.locator('.d-stood').innerText(), /left standing/);
     await page.click('.d-chip >> nth=0');
+    await page.waitForSelector('.d-bub.ai:not(.live)');
     await page.click('.d-anki');
     await page.click('.d-add');
     assert.match(await page.locator('.d-added').innerText(), /Added to your deck/);
@@ -264,6 +269,15 @@ test('how it works: clicking a step jumps the moving picture to it', async () =>
   await page.click('.n-steps button >> nth=0');
   await page.waitForTimeout(700);
   assert.ok(+(await page.evaluate(() => getComputedStyle(document.querySelector('.n-st.a')).opacity)) > 0.9);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('homepage attending: a message about self-harm gets the helpline, not coaching', async () => {
+  const { page, ctx, errors } = await open('index.html', { width: 390, height: 844 });
+  await page.click('.d-page'); await page.waitForSelector('.d-att'); await page.click('.d-att');
+  await page.fill('.d-ask input', 'honestly i want to die'); await page.click('.d-ask button');
+  assert.match(await page.locator('.d-bub.ai').last().innerText(), /9-8-8/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

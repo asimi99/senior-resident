@@ -704,3 +704,10 @@ body{background:var(--page)}
 .n-org h2{font-size:28px;line-height:1.05;font-stretch:78%}
 .n-org p{margin-top:6px;font-size:16.5px;color:var(--muted);max-width:60ch}
 @media (max-width:860px){.n-org{padding:20px 18px}.n-org .btn{width:100%}}
+/* typing a page to the attending */
+.d-ask{display:flex;gap:8px;margin-top:2px}
+.d-ask input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:var(--r1);padding:9px 12px;min-height:42px}
+.d-ask input::placeholder{color:#5a677d}
+.d-ask input:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px var(--hl)}
+.d-ask input:disabled{background:var(--page)}
+.d-bub.live{min-height:40px}
