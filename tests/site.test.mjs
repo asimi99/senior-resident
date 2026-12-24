@@ -229,3 +229,13 @@ test('waiting: the coach names the stage it is on and moves through them', async
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('first visit: the empty coach offers a sample question, and it starts one', async () => {
+  const { page, ctx, errors } = await open('app/index.html', { width: 390, height: 844 });
+  await page.waitForSelector('.tryone button');
+  await page.click('.tryone button');
+  await page.waitForFunction(() => cases.length === 1 && /McBurney/.test(cases[0].text));
+  assert.equal(await page.locator('.tryone').count(), 0);                      // once a question exists the offer is gone
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

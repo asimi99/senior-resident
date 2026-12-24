@@ -165,7 +165,8 @@ function uploadHTML(){
   }
   h += '<textarea id="qtext" placeholder="Or paste one or more questions with their answer choices">'+esc(up.text)+'</textarea>'
     + '<div class="row"><button type="button" class="btn" data-act="start"'+((up.files.length||up.text.trim())?'':' disabled')+'>Start coaching</button>'
-    + '<span class="muted sm">Leave out patient names and other identifying details.</span></div></section>';
+    + '<span class="muted sm">Leave out patient names and other identifying details.</span></div>'
+    + (!EMBED && !cases.length ? '<p class="tryone">No question handy? <button type="button" class="btn ghost sm" data-snap="sample" data-track="Coach: try a sample question">Try a sample question</button></p>' : '') + '</section>';
   if (!EMBED && !cases.length) h += '<ol class="startsteps"><li><b>It reads the question</b>The stem, the answer choices and any images.</li><li><b>You reason it out</b>It asks guiding questions and never hands you the answer.</li><li><b>It becomes an Anki card</b>One tap saves the takeaway to your own deck.</li></ol>';
   return h;
 }

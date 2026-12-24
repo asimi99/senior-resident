@@ -1586,3 +1586,5 @@ html:not(.embed) .exdpane .stem{border-width:1px}
 .fmsg.hint{color:var(--fg)}
 .fmsg .lnk{display:inline;padding:0;font-size:inherit;font-weight:600}
 .inp[aria-invalid="true"]{border-color:var(--bad)}
+/* first visit with nothing to paste: a ready question to start on */
+.tryone{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
