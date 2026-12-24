@@ -239,3 +239,31 @@ test('first visit: the empty coach offers a sample question, and it starts one',
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('homepage: Anki windows show the answer on click, and the answer panel is gone', async () => {
+  const { page, ctx, errors } = await open('index.html', { width: 390, height: 844 });
+  assert.equal(await page.locator('text=It will not tell you').count(), 0);
+  assert.match(await page.locator('.d-try').innerText(), /Try it now/);
+  const w = page.locator('.ak').first();
+  assert.ok(await w.locator('.cz .h').first().isVisible());
+  await w.locator('.ak-show').click();
+  assert.ok(await w.locator('.cz .a').first().isVisible());
+  assert.ok(await w.locator('.ak-extra').isVisible());
+  await w.locator('.ak-ease button >> nth=2').click();                         // rating the card puts the question back
+  assert.ok(await w.locator('.ak-show').isVisible());
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('how it works: clicking a step jumps the moving picture to it', async () => {
+  const { page, ctx, errors } = await open('how.html', { width: 1280, height: 800 });
+  await page.click('.n-steps button >> nth=2');
+  await page.waitForTimeout(700);
+  assert.ok(+(await page.evaluate(() => getComputedStyle(document.querySelector('.n-st.c')).opacity)) > 0.9);
+  assert.ok(+(await page.evaluate(() => getComputedStyle(document.querySelector('.n-st.a')).opacity)) < 0.1);
+  await page.click('.n-steps button >> nth=0');
+  await page.waitForTimeout(700);
+  assert.ok(+(await page.evaluate(() => getComputedStyle(document.querySelector('.n-st.a')).opacity)) > 0.9);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

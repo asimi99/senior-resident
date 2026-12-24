@@ -71,11 +71,14 @@
   function start(){
     st = { i:-1, sel:[], cross:[{}, {}, {}], first:[], att:[], ruled:{}, solved:false, chat:[], anki:0 };
     syncQ(); progress(-1, true); bar.hidden = true; tray.hidden = true; body.textContent = '';
+    body.classList.add('idle');
     body.appendChild(el('p', 'd-h', 'Missed this one?'));
-    body.appendChild(el('p', 'd-sub', 'Your senior will not hand you the answer. You get three steps that lead you to it.'));
+    body.appendChild(el('p', 'd-sub', 'Work it out with your senior in three short steps.'));
+    body.appendChild(el('p', 'd-try', '<span>Try it now</span><svg viewBox="0 0 64 56" width="58" height="50" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6c22 2 38 12 42 38"/><path d="M36 34l12 12 9-15"/></svg>'));
     var b = btn('btn wide d-page', PAGER + 'Page your senior resident', 'demo: page senior');
-    b.addEventListener('click', function(){ bar.hidden = false; go(0, true); });
+    b.addEventListener('click', function(){ body.classList.remove('idle'); bar.hidden = false; go(0, true); });
     body.appendChild(b);
+    body.appendChild(el('ol', 'd-prev', '<li><b>Localize</b>Where is the pain coming from?</li><li><b>Anatomy</b>What sits under that spot?</li><li><b>Rule out</b>Cross off what the stem excludes</li><li><b>Anki</b>Save the takeaway as a card</li>'));
   }
 
   function go(i, think){
@@ -125,7 +128,7 @@
     var right = el('span', 'd-right');
     if (!fin){ var n = btn('btn sm', 'Continue', 'demo: continue ' + (i + 1)); n.disabled = st.sel[i] === undefined; n.addEventListener('click', function(){ go(i + 1, st.first[i + 1] === undefined); }); right.appendChild(n); }
     else if (st.solved){
-      var redo = btn('btn ghost sm', 'Redo', 'demo: redo'); redo.addEventListener('click', function(){ start(); bar.hidden = false; go(0, true); }); right.appendChild(redo);
+      var redo = btn('btn ghost sm', 'Redo', 'demo: redo'); redo.addEventListener('click', function(){ start(); body.classList.remove('idle'); bar.hidden = false; go(0, true); }); right.appendChild(redo);
       var a = el('a', 'btn sm', 'Try your own question'); a.href = 'app/#try'; a.setAttribute('data-track', 'demo: try your own'); right.appendChild(a);
     }
     f.appendChild(right); body.appendChild(f);
@@ -182,4 +185,12 @@
   }
 
   build();
+
+  [].forEach.call(document.querySelectorAll('[data-ak]'), function(w){
+    w.addEventListener('click', function(e){
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.classList.contains('ak-show')){ w.classList.add('shown'); var g = w.querySelector('.ak-ease button:nth-child(3)'); if (g) g.focus({ preventScroll:true }); }
+      else { w.classList.remove('shown'); var sh = w.querySelector('.ak-show'); if (sh) sh.focus({ preventScroll:true }); }
+    });
+  });
 })();
