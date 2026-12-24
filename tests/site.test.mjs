@@ -251,7 +251,9 @@ test('homepage: Anki windows show the answer on click, and the answer panel is g
   assert.match(await page.locator('.d-try').innerText(), /Try it now/);
   const w = page.locator('.ak').first();
   assert.ok(await w.locator('.cz .h').first().isVisible());
+  const h0 = await w.evaluate(e => e.getBoundingClientRect().height);
   await w.locator('.ak-show').click();
+  assert.equal(await w.evaluate(e => e.getBoundingClientRect().height), h0);   // the window keeps its size when the answer shows
   assert.ok(await w.locator('.cz .a').first().isVisible());
   assert.ok(await w.locator('.ak-extra').isVisible());
   await w.locator('.ak-ease button >> nth=2').click();                         // rating the card puts the question back
