@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 function files(dir, out = []) {
   for (const n of fs.readdirSync(dir)) {
@@ -21,8 +22,13 @@ test('no secret keys are committed', () => {
   assert.deepEqual(bad, []);
 });
 
+// The owner's personal handle is stored as a SHA-256 so this public file does not leak it.
+const PRIVATE_HANDLE = '8bca050abbb905a94fed8081c24584a475cb3ad87abc25e84450b58f1c8159a1';
+const hasPrivateHandle = s => (s.toLowerCase().match(/[a-z0-9]+/g) || [])
+  .some(w => w.length === 15 && createHash('sha256').update(w).digest('hex') === PRIVATE_HANDLE);
+
 test('no personal email or student emails in public files', () => {
-  const bad = ALL.filter(([f, s]) => !f.startsWith('tests') && /private-handle|@myumanitoba\.ca/i.test(s)).map(([f]) => f);
+  const bad = ALL.filter(([f, s]) => hasPrivateHandle(s) || (!f.startsWith('tests') && /@myumanitoba\.ca/i.test(s))).map(([f]) => f);
   assert.deepEqual(bad, []);
 });
 
