@@ -36,11 +36,11 @@ Costs are estimates. Adjust with the secrets PRICE_DEFAULT_IN, PRICE_DEFAULT_OUT
 1. Supabase SQL editor: run `supabase/feedback-portal.sql`.
 2. Open https://myseniorresident.com/app/feedback.html while signed in with an admin email. Every report gets a first read and a back-end check when the page opens. Nothing is closed or deleted except by hand.
 
-## Admin HQ
+## MSR dashboard (admin)
 
 1. Supabase SQL editor: run `supabase/hq.sql`.
 2. Open https://myseniorresident.com/app/hq.html signed in with an admin email. It updates live.
 
 ## Usage analytics
 
-Run `supabase/traffic.sql` once. Every page loads `assets/track.js`, which logs anonymous views, clicks and first clicks to `sr_hits`. HQ shows them.
+Run `supabase/traffic.sql` once. Every page loads `assets/track.js`, which logs anonymous views, clicks and first clicks to `sr_hits`. The MSR dashboard shows them.
