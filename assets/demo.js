@@ -15,20 +15,17 @@
     { t:'Crohn disease', why:'A first presentation builds over weeks, usually with diarrhea and weight loss, not over 18 hours.' },
     { t:'Gastroenteritis', why:'Vomiting and diarrhea lead the story and the abdomen stays soft.' }
   ];
-  var MISS = 0;   // the choice the student got wrong before paging
   var STEPS = [
-    { tag:'Localizing', q:'The pain began around the umbilicus, then moved to the right lower quadrant. What explains the move?', hint:'Think about which nerve fibres carry each kind of pain.',
-      att:'Visceral fibres from the midgut enter at about T10 and cannot localize. Which fibres can point to one spot, and what do they supply?',
-      a:[ { t:'Inflammation has spread from the small bowel to the colon', n:'Where visceral pain is felt follows the embryologic origin of the organ, not which organ sits next door. What changes when a dull ache turns sharp and fixed?' },
-          { t:'Visceral midgut pain has given way to irritation of the parietal peritoneum', ok:1, n:'Yes. Stretch of a midgut organ is felt vaguely at the umbilicus. Once the overlying parietal peritoneum is inflamed, somatic fibres localize it exactly.' },
-          { t:'Referred pain has shifted from the T10 to the L1 dermatome', n:'Referred visceral pain stays in the dermatome it started in. It does not walk down the cord. What new structure is now being irritated?' },
-          { t:'The organ has perforated and decompressed', n:'Perforation tends to bring brief relief and then diffuse pain with a rigid abdomen. This pain became more focal. What does focal, sharp pain mean?' } ] },
-    { tag:'Deciding finding', q:'Which finding in this stem does the most to separate the diagnosis from its closest look-alike?', hint:'Several findings fit more than one choice. Find the one that does not.',
-      att:'Fever and right lower quadrant pain are shared by more than one choice here. Which finding needs an inflamed peritoneal surface to exist?',
-      a:[ { t:'Temperature of 38.6\u00b0C', n:'Fever tells you something is inflamed, but nodes, bowel and appendix can all do that. Which finding is more specific?' },
-          { t:'Guarding and rebound at McBurney point', ok:1, n:'Right. Peritoneal signs at a fixed point need local peritoneal inflammation, which the look-alikes do not produce.' },
-          { t:'Duration of 18 hours', n:'The time course fits, but it fits other acute causes too. Look for the examination finding.' },
-          { t:'The patient is a 19-year-old man', n:'Age shifts the odds and removes a few causes, but it does not decide between what is left. What does the examination add?' } ] }
+    { tag:'Localizing', q:'The pain started at the umbilicus, then moved to the right lower quadrant. Why?', hint:'Think about what is being irritated now.',
+      att:'The gut itself cannot point to where it hurts. What sits next to it that can?',
+      a:[ { t:'The inflammation spread to nearby bowel', n:'Where gut pain is felt depends on the organ, not its neighbours. What changes when a dull ache turns sharp and fixed?' },
+          { t:'The peritoneum over it is now inflamed', ok:1, n:'Yes. The gut gives a vague midline ache. Once the lining beside it is inflamed, the pain becomes sharp and stays in one spot.' },
+          { t:'Referred pain moved to a new dermatome', n:'Referred pain stays where it started. Something new is being irritated. What is it?' } ] },
+    { tag:'Deciding finding', q:'Which finding best separates this from its closest look-alike?', hint:'Two of these fit more than one choice.',
+      att:'Fever and pain in this spot are shared by more than one choice. Which finding needs an inflamed lining?',
+      a:[ { t:'Fever of 38.6\u00b0C', n:'Fever says something is inflamed, but several choices can do that. Which finding is more specific?' },
+          { t:'Guarding and rebound', ok:1, n:'Right. Those need the lining at that spot to be inflamed, and the look-alikes do not do that.' },
+          { t:'Pain for 18 hours', n:'The timing fits, but it fits other sudden causes too. Look at the examination.' } ] }
   ];
   var N = STEPS.length + 1, TAKE = 'Pain that moves from the umbilicus to McBurney point, with fever and rebound, is appendicitis until proven otherwise.';
   var KEEP = 'The stem does not exclude this one. Leave it in play and rule out the others.';
@@ -90,7 +87,7 @@
       pageLive(i, fin, th, function(t){ var l = body.querySelector('.d-chat .live'); if (l && st.i === i && st.busy === i) l.textContent = t; })
         .then(done, function(code){ done(code === 429 ? 'I have been paged a lot today. Here is the short version. ' + fallback : fallback); });
     }
-    var quick = (st.solved ? ['Why is my first pick wrong?', 'Give me a way to remember this'] : ['Give me a hint', 'What am I missing in the stem?']).filter(function(q){ return !th.some(function(m){ return m.content === q; }); });
+    var quick = (st.solved ? ['Why not mesenteric adenitis?', 'Give me a way to remember this'] : ['Give me a hint', 'What am I missing in the stem?']).filter(function(q){ return !th.some(function(m){ return m.content === q; }); });
     if (quick.length && st.busy == null){ var chips = el('div', 'd-chips'); quick.forEach(function(q){ var b = btn('d-chip', q, 'demo: attending quick ask'); b.addEventListener('click', function(){ send(q); }); chips.appendChild(b); }); box.appendChild(chips); }
     var f = el('form', 'd-ask'); f.setAttribute('novalidate', '');
     f.innerHTML = '<input type="text" maxlength="280" autocomplete="off" enterkeyhint="send" aria-label="Your question for the attending" placeholder="Ask the attending about this step"><button type="submit" class="btn sm" data-track="demo: attending typed ask">Send</button>';
@@ -107,10 +104,10 @@
     fig.textContent = '';
     var win = el('div', 'd-win');
     var qb = el('div', 'd-qb');
-    qb.appendChild(el('div', 'd-qbh', '<span>Question 14 of 20</span><span class="d-miss">Incorrect</span>'));
+    qb.appendChild(el('div', 'd-qbh', '<span>Question 14 of 20</span>'));
     qb.appendChild(el('p', 'd-stem', STEM));
     qlist = el('ol', 'd-ch');
-    CHOICES.forEach(function(c, i){ qlist.appendChild(el('li', i === MISS ? 'miss' : '', letter(i) + '<span>' + c.t + '</span>' + (i === MISS ? '<em>Your answer</em>' : ''))); });
+    CHOICES.forEach(function(c, i){ qlist.appendChild(el('li', '', letter(i) + '<span>' + c.t + '</span>')); });
     qb.appendChild(qlist); win.appendChild(qb);
     pane = el('div', 'd-sr');
     pane.appendChild(el('div', 'd-srh', LOGO + '<b>My Senior Resident</b>'));
@@ -130,10 +127,10 @@
     st = { i:-1, sel:[], cross:[{}, {}, {}], first:[], att:[], pages:[], busy:null, ruled:{}, solved:false, anki:0 };
     syncQ(); progress(-1, true); bar.hidden = true; tray.hidden = true; body.textContent = '';
     body.classList.add('idle');
-    body.appendChild(el('p', 'd-h', 'Missed this one?'));
-    body.appendChild(el('p', 'd-sub', 'Work it out with your senior in three short steps, then save it as an Anki card.'));
+    body.appendChild(el('p', 'd-h', 'Stuck?'));
+    body.appendChild(el('p', 'd-sub', 'Do not guess. Page your senior resident.'));
     body.appendChild(el('p', 'd-try', '<span>Try it now</span><svg viewBox="0 0 64 56" width="58" height="50" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6c22 2 38 12 42 38"/><path d="M36 34l12 12 9-15"/></svg>'));
-    var b = btn('btn wide d-page', 'Read the question', 'demo: read the question');
+    var b = btn('btn wide d-page', PAGER + 'Page your senior resident', 'demo: page senior');
     b.addEventListener('click', function(){ body.classList.remove('idle'); bar.hidden = false; go(0, true); });
     body.appendChild(b);
   }
