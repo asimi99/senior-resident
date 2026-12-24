@@ -6,3 +6,17 @@ ios/build/
 ios/DerivedData/
 xcuserdata/
 node_modules/
+
+# Secrets: never commit real values. Names only go in .env.example
+.env
+.env.*
+!.env.example
+
+# Private project notes and old versions. This repo is public and GitHub Pages
+# serves every committed file, so these stay on the Mac only.
+CLAUDE.md
+TODO.md
+docs/
+archive/
+store/
+.DS_Store

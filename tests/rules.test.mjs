@@ -6,7 +6,7 @@ import path from 'node:path';
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 function files(dir, out = []) {
   for (const n of fs.readdirSync(dir)) {
-    if (['node_modules', '.git', 'vendor', 'fonts', 'ios', 'promo'].includes(n)) continue;
+    if (['node_modules', '.git', 'vendor', 'fonts', 'ios', 'promo', 'archive', 'docs', 'store'].includes(n)) continue;
     const f = path.join(dir, n), s = fs.statSync(f);
     if (s.isDirectory()) files(f, out); else if (/\.(html|js|css|sql|ts|json|md)$/.test(n)) out.push(f);
   }
