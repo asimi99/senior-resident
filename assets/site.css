@@ -801,3 +801,16 @@ h1,h2,h3{letter-spacing:-.02em}
 .ak .occ{max-width:290px}
 .n-st.c .ak-card{flex:1 1 auto}
 @media (max-width:860px){.ak-card{height:226px}.ak .occ{max-width:270px}}
+
+/* ---------- hero: one centred column above the sample question ---------- */
+.n-hero.wide{grid-template-columns:1fr;grid-template-areas:"h" "l" "c" "n" "f";justify-items:center;text-align:center;row-gap:0;padding-top:48px}
+.n-hero.wide h1{align-self:auto}
+.n-hero.wide h1 .hl{margin-left:0}
+.n-hero.wide .n-lede{margin-top:18px;max-width:46ch;font-size:18.5px}
+.n-hero.wide .n-cta{margin-top:22px;justify-content:center;align-items:center;gap:16px}
+.n-hero.wide .n-cta .btn{padding:13px 26px;font-size:16.5px}
+.n-alt{color:#fff;font-size:15.5px;font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#8fa6c4}
+.n-alt:hover{text-decoration-color:#fff}
+.n-hero.wide .n-note{margin-top:12px;font-size:14px}
+.n-hero.wide .n-vis{margin-top:32px;width:100%;text-align:left}
+@media (max-width:860px){.n-hero.wide{padding-top:28px}.n-hero.wide .n-cta .btn{flex:0 0 auto}.n-hero.wide .n-lede{font-size:17px}}

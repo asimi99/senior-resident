@@ -133,7 +133,7 @@
     body.appendChild(el('p', 'd-h', 'Missed this one?'));
     body.appendChild(el('p', 'd-sub', 'Work it out with your senior in three short steps, then save it as an Anki card.'));
     body.appendChild(el('p', 'd-try', '<span>Try it now</span><svg viewBox="0 0 64 56" width="58" height="50" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6c22 2 38 12 42 38"/><path d="M36 34l12 12 9-15"/></svg>'));
-    var b = btn('btn wide d-page', PAGER + 'Page your senior resident', 'demo: page senior');
+    var b = btn('btn wide d-page', 'Read the question', 'demo: read the question');
     b.addEventListener('click', function(){ body.classList.remove('idle'); bar.hidden = false; go(0, true); });
     body.appendChild(b);
   }
