@@ -10,7 +10,9 @@ var Field = (function(){
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var DZ = 1.15, TALL = 6, HRS = { 0:'12a', 6:'6a', 12:'noon', 18:'6p' };
   function hourName(h){ return (h % 12 || 12) + (h < 12 ? ' a.m.' : ' p.m.'); }
-  function shade(v, a){ v = Math.round(v); return 'rgba(' + v + ',' + Math.min(255, v + 2) + ',' + Math.min(255, v + 5) + ',' + a + ')'; }
+  /* bars fade toward the page colour with age: today is darkest, two weeks ago is palest */
+  var PAGE = [236, 238, 239];
+  function shade(c, k){ return 'rgb(' + c.map(function(v, i){ return Math.round(PAGE[i] + (v - PAGE[i]) * k); }).join(',') + ')'; }
   function cam(){
     var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), D = 62, zs = DAYS.length * DZ;
     function raw(x, y, z){ x -= 12; z -= zs / 2; var a = x * cy + z * sy, b = -x * sy + z * cy, depth = b * cp + y * sp, k = D / (D - depth); return [a * k, (b * sp - y * cp) * k, depth]; }
@@ -33,24 +35,24 @@ var Field = (function(){
       var x0 = q.x + m, x1 = q.x + 1 - m, z0 = q.z * DZ + m, z1 = q.z * DZ + 1 - m, on = hover && hover.x === q.x && hover.z === q.z, now = q.d.now === q.x;
       var ahead = q.d.now >= 0 && q.x > q.d.now;
       q.f = [P(x0, 0, z0), P(x1, 0, z0), P(x1, 0, z1), P(x0, 0, z1)]; q.b = [x0, x1, z0, z1];
-      poly(q.f, now ? 'rgba(76,195,138,.75)' : on ? 'rgba(255,255,255,.3)' : 'rgba(255,255,255,' + (ahead ? .025 : .065) + ')');
+      poly(q.f, now ? '#6fb591' : on ? '#b9bec3' : ahead ? '#e5e8e9' : '#dcdfe1');
       hits.push({ q:q, p:q.f });
     });
     cells.forEach(function(q){
       if (!q.c.n) return;
-      var b = q.b, h = Math.max(.25, q.c.n / max * TALL) * rise, on = hover && hover.x === q.x && hover.z === q.z, now = q.d.now === q.x, age = .5 + .5 * (q.z / L);
-      var t = [P(b[0], h, b[2]), P(b[1], h, b[2]), P(b[1], h, b[3]), P(b[0], h, b[3])], f = q.f, lift = on ? 1.25 : 1;
-      var side = yaw < 0 ? [f[0], f[3], t[3], t[0]] : [f[1], f[2], t[2], t[1]], front = [f[3], f[2], t[2], t[3]];
-      poly(side, now ? '#256b4a' : shade(Math.min(255, 78 * age * lift), 1));
-      poly(front, now ? '#379a6b' : shade(Math.min(255, 142 * age * lift), 1));
-      poly(t, now ? '#7ee0b0' : shade(Math.min(255, 240 * age * lift), 1));
+      var b = q.b, h = Math.max(.25, q.c.n / max * TALL) * rise, on = hover && hover.x === q.x && hover.z === q.z, now = q.d.now === q.x, age = on ? 1 : .45 + .55 * (q.z / L);
+      var t = [P(b[0], h, b[2]), P(b[1], h, b[2]), P(b[1], h, b[3]), P(b[0], h, b[3])], f = q.f;
+      var side = f[0][2] > f[1][2] ? [f[0], f[3], t[3], t[0]] : [f[1], f[2], t[2], t[1]], front = [f[3], f[2], t[2], t[3]];
+      poly(side, now ? '#1d6b45' : shade([62, 68, 74], age));
+      poly(front, now ? '#2f8c5f' : shade([98, 105, 112], age));
+      poly(t, now ? '#69bd93' : shade([148, 155, 161], age));
       hits.push({ q:q, p:side }, { q:q, p:front }, { q:q, p:t });
     });
-    g.font = '500 11px Inter, system-ui, sans-serif'; g.fillStyle = '#8d939c'; g.textBaseline = 'top'; g.textAlign = 'center';
+    g.font = '500 11px Inter, system-ui, sans-serif'; g.fillStyle = '#5d646b'; g.textBaseline = 'top'; g.textAlign = 'center';
     Object.keys(HRS).forEach(function(x){ var p = P(+x + .5, 0, DAYS.length * DZ + .7); g.fillText(HRS[x], p[0], p[1]); });
     g.textBaseline = 'middle'; g.textAlign = yaw < 0 ? 'left' : 'right';
     var lx = yaw < 0 ? 24.6 : -.6;
-    DAYS.forEach(function(d, z){ if (z !== L && (L - z) % 4) return; var p = P(lx, 0, z * DZ + .5); g.fillStyle = z === L ? '#eceef0' : '#8d939c'; g.fillText(d.label, p[0], p[1]); });
+    DAYS.forEach(function(d, z){ if (z !== L && (L - z) % 4) return; var p = P(lx, 0, z * DZ + .5); g.fillStyle = z === L ? '#2a2e32' : '#5d646b'; g.fillText(d.label, p[0], p[1]); });
   }
   function ask(){ if (!raf) raf = requestAnimationFrame(draw); }
   function size(){ var w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; var dpr = Math.min(2, window.devicePixelRatio || 1); if (w === W && h === H && cv.width === Math.round(w * dpr)) return; W = w; H = h; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); draw(); }
