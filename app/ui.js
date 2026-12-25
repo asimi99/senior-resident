@@ -68,9 +68,9 @@ var HELP_IC = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" strok
 var acctOpen = false;
 /* which kind of member this is: Free, Resident, Resident trial or Chief */
 function tierKey(){ return plan.name==='chief' ? 'chief' : plan.name==='pro' ? (plan.trial ? 'trial' : 'resident') : 'free'; }
-function tierBadge(big){ var k = tierKey(); return '<span class="tier t-'+k+(big?' lg':'')+'">'+(k==='chief'?IC.bolt+'Chief':k==='resident'?IC.bolt+'Resident':k==='trial'?'Resident trial':'Free')+'</span>'; }
+function tierBadge(big){ var k = tierKey(); return '<span class="tier t-'+k+(big?' lg':'')+'">'+(k==='chief'?IC.bolt+(plan.trial?'Chief trial':'Chief'):k==='resident'?IC.bolt+'Resident':k==='trial'?'Resident trial':'Free')+'</span>'; }
 function acctMenuHTML(){
-  var u = SR.user, pl = plan.name==='chief' ? 'Chief' : plan.name==='pro' ? (plan.trial ? 'Resident (free trial)' : 'Resident') : 'Free';
+  var u = SR.user, pl = plan.name==='chief' ? (plan.trial ? 'Chief (free trial)' : 'Chief') : plan.name==='pro' ? (plan.trial ? 'Resident (free trial)' : 'Resident') : 'Free';
   if (!u) return '<div class="acmenu" role="menu"><button type="button" role="menuitem" data-acct="signin">Sign in</button><button type="button" role="menuitem" data-acct="signup">Create account</button><hr role="separator"><button type="button" role="menuitem" data-acct="review">Statistics</button></div>';
   var nm = (u.user_metadata||{}).full_name || '';
   return '<div class="acmenu" role="menu"><div class="achd"><span class="acav t-'+tierKey()+'">'+userInitials(u)+'</span><div>'+(nm?'<b>'+esc(nm)+'</b>':'')+'<span>'+esc(u.email||'')+'</span>'+tierBadge()+'</div></div>'
@@ -290,7 +290,7 @@ function nextFirst(){ var t = new Date(new Date().toLocaleString('en-US', { time
 var MIDNIGHT = 'midnight Winnipeg time';
 function paywallHTML(){
   try { srPopup(!SR.user ? 'Sign-up wall: 10 free questions used' : (vacMonth() ? 'Monthly limit reached' : 'Daily limit reached')); } catch (z) {}
-  if (!SR.user) return '<div class="paywall vac">'+MOON+'<h2>That is your 10 free questions</h2><p class="muted">Make a free account to keep going. Your resident, your exams and your Anki cards stay saved. It takes a few seconds and stays free during the beta.</p>'
+  if (!SR.user) return '<div class="paywall vac">'+MOON+'<h2>That is your 10 free questions</h2><p class="muted">Make a free account to keep going. Your resident, your exams and your Anki cards stay saved. It takes a few seconds.</p>'
     + '<div class="row c'+(SR.user?'':' eq2')+'">'+(SR.user?vacCTA():'<button type="button" class="btn" data-acct="signin">I have an account, sign in</button>'+vacCTA().replace('class="btn"','class="btn ghost"'))+(SR.user?'<button type="button" class="btn ghost" data-acct="signin">Sign in</button>':'')+'</div></div>';
   var beta = CFG.BETA && !billingLive(), paid = !beta && (plan.name==='pro' || plan.name==='chief');
   var head = vacMonth() ? '<h2>Your senior resident is off until '+nextFirst()+'</h2>' : '<h2>Your senior resident went home for the night</h2>';
@@ -451,7 +451,7 @@ function planCardHTML(){
       + '<p class="muted sm">Resident is '+money(CFG.PRICE_MONTH)+' '+CFG.CURRENCY+' a month with a 7 day free trial.</p>'
       + '<div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>';
   } else if (plan.name==='pro' || plan.name==='chief'){
-    var nm = plan.name==='chief' ? 'Chief' : plan.trial ? 'Resident, free trial' : 'Resident';
+    var nm = plan.name==='chief' ? (plan.trial ? 'Chief, free trial' : 'Chief') : plan.trial ? 'Resident, free trial' : 'Resident';
     if (plan.beta){ h += '<p>'+tierBadge(true)+' <b>Every feature is open during the free beta.</b></p><p class="muted sm">Send feedback to help shape it. You will get founding-member pricing when paid plans launch.</p>'; return h + '</section>'; }
     h += (BILLING_TEST?'<p class="muted sm">Stripe test mode</p>':'')+'<p>'+tierBadge(true)+' '+(plan.until?(plan.trial?'Trial ends ':'Renews ')+esc(new Date(plan.until).toLocaleDateString())+'.':'')+'</p>'
       + '<p class="muted sm">Cancel, switch plans, change your card or download receipts.</p>'
@@ -566,6 +566,7 @@ async function buy(period){
   var link = period === 'chief' ? (CFG.STRIPE_LINK_CHIEF || CFG.STRIPE_LINK) : CFG.STRIPE_LINK, msg = document.getElementById('buymsg');
   if (!link){ if (msg) msg.textContent = 'Checkout is not available right now. Try again soon.'; return; }
   if (!SR.user){ closeModal(); view = 'account'; renderAll(); return; }
+  if (billingLive() && isPro()){ closeModal(); view = 'account'; renderAll(); openPortal(document.querySelector('[data-act="portal"]')); return; }   // already paying: switch plans in Stripe, never a second subscription
   if (!billingLive()){ joinWaitlist(period); if (msg) msg.textContent = 'Paid plans open in the next few days. Your spot is saved and we will email you when your free trial is ready.'; return; }
   window.open(link + (link.indexOf('?')<0?'?':'&') + 'client_reference_id=' + encodeURIComponent(SR.user.id) + '&prefilled_email=' + encodeURIComponent(SR.user.email||''), '_blank', 'noopener');
   if (msg) msg.textContent = 'Checkout opened in a new tab. Come back here when you are done.';
@@ -635,7 +636,7 @@ function renderAll(){ renderTop(); renderStage(); }
 function go(v){
   if (!EMBED && SITE_URL[v] !== undefined){ location.href = SITE_URL[v]; return; }
   if (v==='new'){ view = 'coach'; cur = -1; }
-  else if (v==='plan'){ if (billingLive() && plan.name!=='pro'){ openModal(pricingHTML()); return; } view = 'account'; }
+  else if (v==='plan'){ if (billingLive() && !isPro()){ openModal(pricingHTML()); return; } view = 'account'; }
   else view = v;
   renderAll(); window.scrollTo({ top:0 });
 }
@@ -773,6 +774,8 @@ function pick(c, k){
   var fb = stage.querySelector('.fb'); if (fb && fb.scrollIntoView) fb.scrollIntoView({ block:'nearest', behavior:'smooth' });
 }
 function proGate(){ if (isPro()) return true; openModal(pricingHTML()); return false; }
+/* Exam Builder is on Chief. Signed out keeps its one free exam, counted in exam.js. */
+function examGate(){ if (!billingLive() || plan.name==='chief' || !SR.user) return true; openModal(pricingHTML()); return false; }
 stage.addEventListener('click', async function(e){
   var z = e.target.closest('[data-zoomurl]');
   if (z){ document.getElementById('zoomImg').src = z.dataset.zoomurl; zoomEl.hidden = false; return; }

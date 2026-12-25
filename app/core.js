@@ -161,7 +161,7 @@ async function loadPlan(){
   if (SR.user && SR.sb){
     try {
       var r = await SR.sb.from('sr_profiles').select('plan,current_period_end').eq('user_id', SR.user.id).maybeSingle();
-      if (r.data && ['pro','chief','trial'].indexOf(r.data.plan) >= 0 && (!r.data.current_period_end || new Date(r.data.current_period_end) > new Date())){ plan.name = r.data.plan==='chief' ? 'chief' : 'pro'; plan.trial = r.data.plan==='trial'; plan.until = r.data.current_period_end; }
+      if (r.data && ['pro','chief','trial','chief_trial'].indexOf(r.data.plan) >= 0 && (!r.data.current_period_end || new Date(r.data.current_period_end) > new Date())){ plan.name = /^chief/.test(r.data.plan) ? 'chief' : 'pro'; plan.trial = /trial$/.test(r.data.plan); plan.until = r.data.current_period_end; }
     } catch(e){}
   }
   betaChief();

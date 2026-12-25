@@ -859,7 +859,7 @@ function exStartHTML(e){
   var a = e.attempts[0], keyed = e.qs.filter(function(q){ return q.ans; }).length, p = e.paused;
   var h = '<div class="qhead"><button type="button" class="lnk" data-ex="home">All exams</button></div><section class="panel"><h2>' + esc(e.title) + '</h2>'
     + (!SR.user ? exGuestBar() : '')
-    + (e.locked ? '<div class="fb warn"><b>Free trial</b>This exam has the first ' + e.qs.length + ' of ' + (e.qs.length + e.locked) + ' questions. The other ' + e.locked + ' unlock on the PGY3 tier after your trial. Add the PDF again then.</div>' : '')
+    + (e.locked ? '<div class="fb warn"><b>Free trial</b>This exam has the first ' + e.qs.length + ' of ' + (e.qs.length + e.locked) + ' questions. The other ' + e.locked + ' unlock when your trial ends and the plan starts. Add the PDF again then.</div>' : '')
     + '<p class="muted">' + e.qs.length + ' questions' + (e.pages ? ' from ' + e.pages + ' pages' : '') + '. ' + (keyed === e.qs.length ? 'Answer key found.' : keyed ? 'Answer key found for ' + keyed + ' of them.' : 'No answer key in this PDF.') + (e.key === 'ai' ? ' Some answers were keyed by My Senior Resident, not the publisher.' : '') + '</p>';
   if (e.inc) return h + '<p class="muted">One question at a time. A wrong pick gets crossed out and you try again, so you cannot move on until you reach the answer. Your first answer from the original exam is shown beside each one.</p><div class="row"><button type="button" class="btn" data-ex="start">Start</button>' + (a ? '<button type="button" class="btn ghost" data-ex="results">Last result</button>' : '') + '</div></section>';
   var fR = e.qs.filter(function(q){ return q.flag === 'r'; }).map(function(q){ return q.n; }), fY = e.qs.filter(function(q){ return q.flag === 'y'; }).map(function(q){ return q.n; }), ck = [];
@@ -1114,7 +1114,7 @@ document.addEventListener('click', function(ev){
   else if (m === 'end') exFinish();
   else if (m === 'addansdrop'){ try { srTrack('nokey', 'Chose to add the answers PDF'); } catch (z) {} var fd = document.getElementById('exFile'); if (fd) fd.click(); }
   else if (m === 'addans'){ try { srTrack('nokey', 'Chose to add the answers PDF'); } catch (z) {} var f = document.getElementById('exAnsFile'); if (f) f.click(); }
-  else if (m === 'aikey'){ try { srTrack('nokey', 'Chose senior writes the key'); } catch (z) {} var e1 = exGet(); if (e1 && proGate()) aiKey(e1); }
+  else if (m === 'aikey'){ try { srTrack('nokey', 'Chose senior writes the key'); } catch (z) {} var e1 = exGet(); if (e1 && examGate()) aiKey(e1); }
   else if (m === 'nokeygo'){ try { srTrack('nokey', 'Started without answers'); } catch (z) {} EX.noKeyGo = true; exStart(); }
 });
 
@@ -1197,8 +1197,8 @@ document.addEventListener('click', function(ev){
 });
 
 /* ---------- input ---------- */
-stage.addEventListener('change', function(ev){ if (ev.target.id === 'exFile'){ if (!proGate()) return; exQueue(ev.target.files); } else if (ev.target.id === 'exAnsFile'){ var e0 = exGet(); if (e0 && proGate()) answersFromPdf(e0, ev.target.files[0]); } });
-stage.addEventListener('drop', function(ev){ if (ev.target.closest('#exDrop')){ ev.preventDefault(); if (ev.dataTransfer.files.length && proGate()) exQueue(ev.dataTransfer.files); } else if (ev.target.closest('#exAnsDrop')){ ev.preventDefault(); var e1 = exGet(), f1 = ev.dataTransfer.files[0]; if (e1 && f1 && proGate()) answersFromPdf(e1, f1); } });
+stage.addEventListener('change', function(ev){ if (ev.target.id === 'exFile'){ if (!examGate()) return; exQueue(ev.target.files); } else if (ev.target.id === 'exAnsFile'){ var e0 = exGet(); if (e0 && examGate()) answersFromPdf(e0, ev.target.files[0]); } });
+stage.addEventListener('drop', function(ev){ if (ev.target.closest('#exDrop')){ ev.preventDefault(); if (ev.dataTransfer.files.length && examGate()) exQueue(ev.dataTransfer.files); } else if (ev.target.closest('#exAnsDrop')){ ev.preventDefault(); var e1 = exGet(), f1 = ev.dataTransfer.files[0]; if (e1 && f1 && examGate()) answersFromPdf(e1, f1); } });
 ['dragover','dragenter'].forEach(function(n){ stage.addEventListener(n, function(ev){ var d = ev.target.closest('#exDrop, #exAnsDrop'); if (d){ ev.preventDefault(); d.classList.add('over'); } }); });
 stage.addEventListener('contextmenu', function(ev){
   if (view === 'exam' && !EX.run && EX.screen === 'review'){ var ro = ev.target.closest('[data-ex="pick"], [data-xok]'); if (!ro) return; ev.preventDefault(); var re = exGet(), rq = re && re.qs[EX.rev], ra = re && re.attempts[0]; if (!rq || !ra) return; var rk = ro.dataset.k || ro.dataset.xok; ra.cross = ra.cross || {}; var rc = ra.cross[rq.n] = ra.cross[rq.n] || {}; rc[rk] = !rc[rk]; saveExams(); var rkp = nbKeep(); exCrossSync(re, rq, rc); renderStage(); nbRestore(rkp); return; }
@@ -1245,7 +1245,7 @@ stage.addEventListener('click', function(ev){
     else if (qv && act === 'sccheck' && EX.pick2){ buzz(); a0.second[qv.n] = { pick:EX.pick2, ok:EX.pick2 === qv.ans }; EX.pick2 = ''; saveExams(); }
     else if (qv && act === 'scskip'){ a0.second[qv.n] = { pick:'', ok:false, skip:true }; EX.pick2 = ''; saveExams(); }
   }
-  else if (act === 'key'){ if (e && proGate()) aiKey(e); return; }
+  else if (act === 'key'){ if (e && examGate()) aiKey(e); return; }
   else if (act === 'start' || act === 'restart'){ if (e && EXBG[e.id] !== 1) { EXBG[e.id] = 0; setTimeout(function(){ exBgExplain(e); }, 2000); } if (e && !e.inc && !e.qs.some(function(q){ return q.ans; }) && !EX.noKeyGo){ exNoKeyPrompt(e, true); return; } EX.noKeyGo = false; exStart(); return; }
   else if (act === 'results'){ EX.screen = 'results'; }
   else if (act === 'rev'){ EX.rev = Math.max(0, +el.dataset.i); EX.pick2 = ''; EX.screen = 'review'; }

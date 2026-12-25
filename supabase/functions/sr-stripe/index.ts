@@ -32,6 +32,17 @@ function tierOf(sub: any) {
   const items = sub?.items?.data ?? [];
   return chief && items.some((i: any) => i?.price?.id === chief) ? "chief" : "pro";
 }
+// what a subscription is worth right now: free, trial (Resident), chief_trial, pro or chief
+function planOf(sub: any) {
+  if (!["active", "trialing", "past_due"].includes(sub?.status)) return "free";
+  const t = tierOf(sub);
+  return sub.status === "trialing" ? (t === "chief" ? "chief_trial" : "trial") : t;
+}
+// three spare days, so a slow renewal never cuts anyone off
+function endOf(sub: any) {
+  const end = sub?.current_period_end ?? sub?.items?.data?.[0]?.current_period_end;
+  return planOf(sub) !== "free" && end ? new Date((Number(end) + 3 * 86400) * 1000).toISOString() : null;
+}
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("method", { status: 405 });
@@ -45,9 +56,10 @@ Deno.serve(async (req) => {
 
   if (ev.type === "checkout.session.completed" && o.client_reference_id) {
     const sub = o.subscription && SK ? await stripe("subscriptions/" + o.subscription) : null;
+    if (o.subscription && !sub) return new Response("stripe", { status: 500 });   // Stripe sends it again, rather than us guessing the plan
     const { error } = await admin.from("sr_profiles").upsert({
-      user_id: o.client_reference_id, plan: sub ? (sub.status === "trialing" ? "trial" : tierOf(sub)) : "pro",
-      stripe_customer: o.customer ?? null, stripe_sub: o.subscription ?? null, current_period_end: null, updated_at: now,
+      user_id: o.client_reference_id, plan: sub ? planOf(sub) : "pro",
+      stripe_customer: o.customer ?? null, stripe_sub: o.subscription ?? null, current_period_end: endOf(sub), updated_at: now,
     });
     if (error) return new Response("db", { status: 500 });
   } else if (ev.type === "customer.subscription.created" || ev.type === "customer.subscription.updated" || ev.type === "customer.subscription.deleted") {
@@ -65,11 +77,10 @@ Deno.serve(async (req) => {
         if (!seen) await admin.from("sr_trial_cards").insert({ fingerprint: fp, stripe_customer: o.customer });
       }
     }
-    const active = ev.type !== "customer.subscription.deleted" && ["active", "trialing", "past_due"].includes(o.status);
-    const end = o.current_period_end ?? o.items?.data?.[0]?.current_period_end;
+    const gone = ev.type === "customer.subscription.deleted";
     const { error } = await admin.from("sr_profiles").update({
-      plan: !active ? "free" : (o.status === "trialing" ? "trial" : tierOf(o)), stripe_sub: o.id,
-      current_period_end: active && end ? new Date((Number(end) + 3 * 86400) * 1000).toISOString() : null, updated_at: now,
+      plan: gone ? "free" : planOf(o), stripe_sub: o.id,
+      current_period_end: gone ? null : endOf(o), updated_at: now,
     }).eq("stripe_customer", o.customer);
     if (error) return new Response("db", { status: 500 });
   }

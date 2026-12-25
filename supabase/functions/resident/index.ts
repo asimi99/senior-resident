@@ -152,7 +152,7 @@ Deno.serve(async (req) => {
   let plan = "free";
   if (userId && LIVE) {
     const { data } = await admin.from("sr_profiles").select("plan,current_period_end").eq("user_id", userId).maybeSingle();
-    if (["pro", "chief", "trial"].includes(data?.plan) && (!data.current_period_end || new Date(data.current_period_end) > new Date())) plan = data.plan === "chief" ? "chief" : "pro";
+    if (["pro", "chief", "trial", "chief_trial"].includes(data?.plan) && (!data.current_period_end || new Date(data.current_period_end) > new Date())) plan = String(data.plan).startsWith("chief") ? "chief" : "pro";
   }
   let who: string;
   if (userId && plan === "free" && LIVE && email) who = "e:" + await sha(normEmail(email));   // me+1@gmail.com and m.e@gmail.com share one free allowance
