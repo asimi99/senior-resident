@@ -39,15 +39,35 @@ function surveyHTML(){
     return '<div class="fi"><span class="tag' + (m.r && m.r <= 2 ? ' r' : '') + '">' + (m.r ? m.r + ' / 5' : 'No rating') + '</span><span class="ft"><b>' + esc(who) + '</b>' + (used ? '<br><span class="muted sm">Used: ' + esc(used) + '</span>' : '') + (m.fix ? '<br>Fix or add first: ' + esc(m.fix) : '') + (m.rec ? '<br><span class="muted sm">Would recommend: ' + esc(m.rec) + (m.recOther ? ' (' + esc(m.recOther) + ')' : '') + '</span>' : '') + '</span><span class="muted sm">' + ago(h.ts) + '</span></div>'; }).join('') + '</section>';
 }
 /* the database hands back at most 1000 rows per request: read big tables a page at a time, or the dashboard silently stops at the 1000th row */
-async function pg(b, max){ var out = [], i = 0; for (;;){ var r = await b.range(i, i + 999); if (r.error) return out.length ? { data:out } : r; out = out.concat(r.data || []); if (!r.data || r.data.length < 1000 || out.length >= max) return { data:out.slice(0, max) }; i += 1000; } }
+async function pg(make, max){   // make() builds a fresh request, so pages can be asked for side by side: 1, then 6, then 12 at a time
+  var out = [], at = 0, wave = 1;
+  for (;;){
+    var L = []; for (var k = 0; k < wave && at < max; k++, at += 1000) L.push(make().range(at, at + 999));
+    var got = await Promise.all(L), end = at >= max;
+    for (var n = 0; n < got.length; n++){ if (got[n].error) return out.length ? { data:out, part:true } : got[n]; var d = got[n].data || []; out = out.concat(d); if (d.length < 1000){ end = true; break; } }
+    if (end) return { data:out.slice(0, max) };
+    wave = wave === 1 ? 6 : 12;
+  }
+}
+/* every visit since launch is by far the biggest read and only Traffic uses it. It loads on its own, so the rest never waits for it, and after the first time only newer visits are read. */
+var HITS = null, HITTING = null;
+function loadHits(){
+  if (HITTING) return HITTING;
+  var from = HITS && HITS.length ? HITS[0].ts : null;
+  HITTING = pg(function(){ var b = sb.from('sr_hits').select('ts,vid,surface'); return (from ? b.gt('ts', from) : b.gte('ts', LAUNCH.toISOString())).order('ts', { ascending:false }); }, 50000)
+    .catch(function(){ return { error:1 }; })
+    .then(function(r){ HITTING = null; if (r.part) r = { error:1 }; if (!r.error) HITS = (r.data || []).concat(HITS || []); if (D){ D.hitsBad = !!r.error; if (TAB === 'traffic' && !busy()) render(); else stamp(); } });
+  return HITTING;
+}
 var READS = ['usage totals', 'accounts', 'reports', 'exams', 'plans', 'to-do', 'traffic', 'bill', 'AI replies', 'answer reminders', 'extension use', 'extension opens', 'emails', 'coached questions', 'Anki cards', 'free questions', 'visits', 'who is on now', 'exam saves', 'page signals', 'survey', 'visitors on now'];
 async function load(){ try { await read(); } catch (e){ if (!D) main.innerHTML = '<p class="msg">Could not load. Check your connection, then press Refresh.</p>'; else { var st = document.getElementById('stamp'); st.textContent = 'Could not refresh. Showing ' + fTime.format(D.at); st.className = 'stamp off'; } } }
 async function read(){
-  if (FIRST) main.innerHTML = '<p class="msg">Loading</p>';
   var s = (await sb.auth.getSession()).data.session;
-  if (!s){ main.innerHTML = '<p class="msg">Sign in to the app with your admin account in this browser, then come back.<br><a href="./#signin">Sign in</a></p>'; return; }
+  if (!s){ main.innerHTML = '<p class="msg">Sign in to the app with your admin account in this browser, then come back.<br><a href="./#signin">Sign in</a></p>'; document.body.classList.add('noacc'); return; }
+  document.body.classList.remove('noacc');
+  if (FIRST) drawNav(0, 0);
   var ad = await sb.from('sr_admins').select('email');
-  if (ad.error || !ad.data || !ad.data.length){ main.innerHTML = '<p class="msg">' + esc(s.user.email) + ' is not set up as an admin.</p>'; return; }
+  if (ad.error || !ad.data || !ad.data.length){ main.innerHTML = '<p class="msg">' + esc(s.user.email) + ' is not set up as an admin.</p>'; document.body.classList.add('noacc'); return; }
   var res = await Promise.all([
     sb.rpc('sr_admin_summary', { days:30 }),
     sb.rpc('sr_admin_users'),
@@ -57,18 +77,18 @@ async function read(){
     sb.from('sr_admin_todo').select('*').order('pos'),
     sb.rpc('sr_admin_traffic', { days:7 }),
     sb.from('sr_bill').select('day,usd,as_of'),
-    pg(sb.from('sr_events').select('ts,who,feature,ok,surface,user_id,cost').gte('ts', BILL_AT).order('ts', { ascending:false }).limit(50000), 50000),
-    pg(sb.from('sr_hits').select('ts,vid,target').eq('ev', 'nokey').gte('ts', LAUNCH.toISOString()).order('ts', { ascending:false }).limit(5000), 5000),
-    pg(sb.from('sr_events').select('ts,who,user_id,feature,ok,status,cost').eq('surface', 'ext').gte('ts', LAUNCH.toISOString()).order('ts', { ascending:false }).limit(10000), 10000),
-    pg(sb.from('sr_hits').select('ts,vid,ev').eq('surface', 'ext').gte('ts', LAUNCH.toISOString()).order('ts', { ascending:false }).limit(20000), 20000),
+    pg(function(){ return sb.from('sr_events').select('ts,who,feature,ok,status,surface,user_id,cost').gte('ts', BILL_AT).order('ts', { ascending:false }); }, 50000),
+    pg(function(){ return sb.from('sr_hits').select('ts,vid,target').eq('ev', 'nokey').gte('ts', LAUNCH.toISOString()).order('ts', { ascending:false }); }, 5000),
+    pg(function(){ return sb.from('sr_events').select('ts,who,user_id,feature,ok,status,cost').eq('surface', 'ext').gte('ts', LAUNCH.toISOString()).order('ts', { ascending:false }); }, 10000),
+    pg(function(){ return sb.from('sr_hits').select('ts,vid,ev').eq('surface', 'ext').gte('ts', LAUNCH.toISOString()).order('ts', { ascending:false }); }, 20000),
     sb.rpc('sr_admin_emails'),
-    pg(sb.from('stemcoach_history').select('*').limit(10000), 10000),
-    pg(sb.from('sr_events').select('user_id,who,feature').in('feature', ['anki', 'occlusion']).eq('ok', true).gte('ts', new Date(Date.now() - 30 * 864e5).toISOString()).limit(10000), 10000),
-    pg(sb.from('sr_hits').select('vid,meta').eq('ev', 'case_done').gte('ts', LAUNCH.toISOString()).limit(10000), 10000),
-    pg(sb.from('sr_hits').select('ts,vid,surface').gte('ts', LAUNCH.toISOString()).order('ts', { ascending:false }).limit(50000), 50000),
-    pg(sb.from('sr_hits').select('ts,vid,surface,page,meta').gte('ts', new Date(Date.now() - 150000).toISOString()).order('ts', { ascending:false }).limit(5000), 5000),
-    pg(sb.from('sr_exams').select('user_id,updated_at').gte('updated_at', new Date(Date.now() - 14 * 864e5).toISOString()).limit(2000), 2000),
-    pg(sb.from('sr_hits').select('ts,vid,surface,meta').not('meta->u', 'is', null).gte('ts', new Date(Date.now() - 14 * 864e5).toISOString()).order('ts', { ascending:false }).limit(20000), 20000),
+    pg(function(){ return sb.from('stemcoach_history').select('*'); }, 10000),
+    pg(function(){ return sb.from('sr_events').select('user_id,who,feature').in('feature', ['anki', 'occlusion']).eq('ok', true).gte('ts', new Date(Date.now() - 30 * 864e5).toISOString()); }, 10000),
+    pg(function(){ return sb.from('sr_hits').select('vid,meta').eq('ev', 'case_done').gte('ts', LAUNCH.toISOString()); }, 10000),
+    { data:[] },   // visits: see loadHits
+    pg(function(){ return sb.from('sr_hits').select('ts,vid,surface,page,meta').gte('ts', new Date(Date.now() - 150000).toISOString()).order('ts', { ascending:false }); }, 5000),
+    pg(function(){ return sb.from('sr_exams').select('user_id,updated_at').gte('updated_at', new Date(Date.now() - 14 * 864e5).toISOString()); }, 2000),
+    pg(function(){ return sb.from('sr_hits').select('ts,vid,surface,meta').not('meta->u', 'is', null).gte('ts', new Date(Date.now() - 14 * 864e5).toISOString()).order('ts', { ascending:false }); }, 20000),
     sb.from('sr_hits').select('ts,vid,meta').eq('ev', 'survey').order('ts', { ascending:false }).limit(500),
     sb.from('sr_events').select('ts,who,feature,surface').is('user_id', null).gte('ts', new Date(Date.now() - 6 * 60000).toISOString()).order('ts', { ascending:false }).limit(200)
   ]);
@@ -84,7 +104,7 @@ async function read(){
   HIDDEN = hid;
   var allU = (res[1].data || []).filter(function(u){ return !hid[u.id] && !hid[String(u.email || '').toLowerCase()]; }), admIds = {}; allU.forEach(function(u){ if (adm[String(u.email || '').toLowerCase()]) admIds[u.id] = 1; });
   ADMIN_IDS = admIds;
-  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []).filter(function(e){ return !hid[e.who]; }), launchEv:(res[8].data || []).filter(function(e){ return !hid[e.who] && new Date(e.ts) >= LAUNCH; }), surfHits:res[16] && !res[16].error ? (res[16].data || []) : [], liveHits:res[17] && !res[17].error ? (res[17].data || []) : [], exSaves:res[18] && !res[18].error ? (res[18].data || []) : [], seenHits:res[19] && !res[19].error ? (res[19].data || []) : [], emails:res[12] && !res[12].error ? (res[12].data || []) : null, hist:res[13] && !res[13].error ? (res[13].data || []) : [], ankiEv:res[14] && !res[14].error ? (res[14].data || []) : [], cases:res[15] && !res[15].error ? (res[15].data || []) : [], extEv:res[10] && !res[10].error ? (res[10].data || []).filter(function(e){ return !hid[e.who]; }) : [], extHits:res[11] && !res[11].error ? (res[11].data || []) : [], nokey:res[9] && !res[9].error ? (res[9].data || []) : [], anon:(res[8].data || []).filter(function(e){ return !hid[e.who] && !e.user_id && new Date(e.ts) >= LAUNCH; }) };
+  D = { S:S, setup:setup, users:allU.filter(function(u){ return !admIds[u.id]; }), fb:(res[2].data || []), exams:res[3].error ? [] : (res[3].data || []), prof:(res[4].data || []), todo:res[5].error ? null : (res[5].data || []), me:s.user, at:new Date(), T:res[6].error ? null : res[6].data, bill:res[7].error ? [] : (res[7].data || []), allEv:res[8].error ? [] : (res[8].data || []).filter(function(e){ return !hid[e.who]; }), launchEv:(res[8].data || []).filter(function(e){ return !hid[e.who] && new Date(e.ts) >= LAUNCH; }), liveHits:res[17] && !res[17].error ? (res[17].data || []) : [], exSaves:res[18] && !res[18].error ? (res[18].data || []) : [], seenHits:res[19] && !res[19].error ? (res[19].data || []) : [], emails:res[12] && !res[12].error ? (res[12].data || []) : null, hist:res[13] && !res[13].error ? (res[13].data || []) : [], ankiEv:res[14] && !res[14].error ? (res[14].data || []) : [], cases:res[15] && !res[15].error ? (res[15].data || []) : [], extEv:res[10] && !res[10].error ? (res[10].data || []).filter(function(e){ return !hid[e.who]; }) : [], extHits:res[11] && !res[11].error ? (res[11].data || []) : [], nokey:res[9] && !res[9].error ? (res[9].data || []) : [], anon:(res[8].data || []).filter(function(e){ return !hid[e.who] && !e.user_id && new Date(e.ts) >= LAUNCH; }) };
   /* real use since launch: no admin accounts, no deleted test accounts */
   var known = {}; D.users.forEach(function(u){ known[u.id] = 1; });
   D.real = D.launchEv.filter(function(e){ return e.ok && (!e.user_id || known[e.user_id]); });
@@ -92,6 +112,7 @@ async function read(){
   D.guestEv = res[res.length - 1] && !res[res.length - 1].error ? (res[res.length - 1].data || []) : [];
   SURVEY = res[20].error ? [] : (res[20].data || []); SV_NAMES = {}; (res[1].data || []).forEach(function(u){ SV_NAMES[u.id] = u.name || u.email; });
   if (!VER) loadVersions();
+  loadHits();
   render(); FIRST = false;
 }
 
@@ -103,7 +124,7 @@ async function loadVersions(){
   try { var md = await (await fetch('./fixlog.md?nc=' + Date.now(), { cache:'no-store' })).text(), area = '';
     md.split('\n').forEach(function(l){ var a = l.match(/^##\s+(.*)/); if (a) area = a[1]; var c = l.split('|').map(function(x){ return x.trim(); }); if (c.length >= 6 && /^\d{4}-/.test(c[1])) VER.fixes.push({ area:area, date:c[1], what:c[2], fix:c[4] }); }); } catch(e){}
   try { var r = await fetch('https://api.github.com/repos/asimi99/senior-resident/commits?per_page=12'); if (r.ok) VER.commits = (await r.json()).map(function(c){ return { ts:c.commit.author.date, msg:c.commit.message.split('\n')[0], sha:c.sha.slice(0, 7) }; }); } catch(e){}
-  render();
+  if (TAB === 'site' && !busy()) render();
 }
 
 function render(){
@@ -129,7 +150,7 @@ function render(){
 
   var P = { home:'', users:'', cost:'', reports:'', exams:'', traffic:'' };
   var h = '<div class="kpis">'
-    + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '') + kpi(newL.length, 'New since launch', new7.length + ' in the last 7 days', '', '#signups')
+    + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '') + kpi(newL.length, 'New since launch', new7.length + ' in the last 7 days')
     + kpi(anonList().length, 'Free tries, no account', 'since launch', '', '#freetries')
     + kpi(Object.keys(usedToday).length, 'Used it today') + kpi(activeWeek, 'Students this week')
     + '</div>'; P.cost = '<div class="kpis">' + launchCostKPI() + startCostKPI() + paceKPI() + '</div>';
@@ -158,11 +179,10 @@ function render(){
   /* to-dos */
   TODO_HTML = '<section><h2>To-do <small>edits save instantly</small></h2>' + (D.todo ? todoHTML() : '<p class="muted">To-do lists are not set up yet. ' + esc(D.todoErr || '') + '</p>') + '</section>';
 
-  /* new users */
-  h += peopleHTML(rows) + '<section id="signups"><h2>New sign-ups <small>last 7 days</small></h2>' + (new7.length ? '<table><tbody>' + new7.map(function(u){ var a = acc[u.id]; return '<tr class="go" data-uid="' + esc(u.id) + '"><td>' + liveDot(a) + '<b>' + esc(u.name || '') + '</b><br><span class="muted sm">' + esc(u.email) + '</span></td><td>' + esc(u.provider || '') + '</td><td>' + when(u.created_at) + '</td><td class="n">' + (a.calls ? a.calls + ' AI replies · ' + a.exams + ' exams' : '<span class="muted">not used yet</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No new sign-ups this week.</p>') + '</section>' + triesH;
+  h += peopleHTML(rows, openFb, realFb) + triesH;
 
   /* feedback */
-  P.reports += '<section id="reports"><h2>Reports waiting on you <small><a href="feedback.html">open the Feedback portal</a></small></h2>' + (openFb.length ? openFb.slice(0, 10).map(function(f){ var t = f.triage; return '<div class="fi"><span class="tag' + (t && ['real', 'likely'].indexOf(t.verdict) >= 0 ? ' r' : '') + '">' + esc(t ? ({ real:'Looks real', likely:'Probably real', unsure:'Unsure', not:'Probably not', expected:'As intended' })[t.verdict] || t.verdict : 'No first read') + '</span><span class="ft"><b>' + esc((acc[f.user_id] || {}).name || (acc[f.user_id] || {}).email || f.email || 'Signed-out visitor') + ':</b> ' + esc((t && t.summary) || String(f.body || '').slice(0, 140)) + '<span class="racts"><button type="button" class="lnk" data-copy="' + f.id + '">Copy for Claude</button><a href="feedback.html#r=' + f.id + '&go=1">Look into it</a><a href="feedback.html#r=' + f.id + '">Open</a></span></span><span class="muted sm">' + ago(f.ts) + '</span></div>'; }).join('') : '<p class="muted">Nothing waiting.</p>') + '</section>' + surveyHTML();
+  P.reports += '<section id="reports"><h2>Waiting on you <small><a href="feedback.html">open the Feedback portal</a></small></h2>' + (openFb.length ? realFb.concat(openFb.filter(function(f){ return realFb.indexOf(f) < 0; })).slice(0, 12).map(function(f){ var u = acc[f.user_id] || {}, real = realFb.indexOf(f) >= 0; return repRow(f, real, u.name || u.email || f.email || 'Signed-out visitor'); }).join('') + (openFb.length > 12 ? '<p class="rest"><a href="feedback.html">' + (openFb.length - 12) + ' more</a></p>' : '') : '<p class="muted">Nothing waiting.</p>') + '</section>' + surveyHTML();
 
   /* charts */
   var dk = []; for (var j = 29; j >= 0; j--){ var t0 = new Date(Date.now() - j * 864e5); if (fDay.format(t0) >= fDay.format(LAUNCH)) dk.push(t0); }
@@ -177,22 +197,25 @@ function render(){
   if (T){
     var tt = T.totals || {}, fu = T.funnel || {}, pct = function(a, b){ return b ? Math.round(a / b * 100) + '%' : '-'; };
     var lbl = { site:'Website', app:'Web app', ext:'Extension' };
-    var tab = function(rows, cols){ return rows && rows.length ? '<table><thead><tr>' + cols.map(function(c){ return '<th' + (c[2] ? ' class="n"' : '') + '>' + c[1] + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function(r){ return '<tr>' + cols.map(function(c){ var v = r[c[0]]; if (c[0] === 'surface') v = lbl[v] || v; return '<td' + (c[2] ? ' class="n"' : '') + '>' + esc(v == null ? '' : v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Nothing yet.</p>'; };
+    /* each column: [key, heading, is a number, detail underneath] */
+    var tab = function(rows, cols){ return rows && rows.length ? '<table class="st"><thead><tr>' + cols.map(function(c){ return '<th' + (c[2] ? ' class="n"' : '') + '>' + c[1] + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function(r){ return '<tr>' + cols.map(function(c){ var v = r[c[0]]; if (c[0] === 'surface') v = lbl[v] || v; return '<td' + (c[2] ? ' class="n"' : '') + '>' + two(esc(v == null ? '' : v), c[3] ? esc(c[3](r)) : '', c[2] ? c[1].toLowerCase() : '') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Nothing yet.</p>'; };
+    var at = function(r){ return (lbl[r.surface] || r.surface || '') + (r.page ? ', ' + (r.page === '/' ? 'home page' : r.page) : ''); }, wh = function(r){ return lbl[r.surface] || r.surface || ''; };
     P.traffic += '<section><h2>Traffic <small>last 7 days · anonymous usage only</small></h2><div class="kpis">'
       + kpi(tt.live || 0, 'On the site right now') + kpi(tt.today || 0, 'Visitors today') + kpi(tt.visitors || 0, 'Visitors this week', (tt.new || 0) + ' first-time') + kpi(tt.views || 0, 'Pages viewed', (tt.clicks || 0) + ' clicks')
       + '</div><div class="funnel">' + [['Saw the website', fu.site], ['Clicked something there', fu.clicked, pct(fu.clicked, fu.site)], ['Opened the app or extension', fu.app], ['Signed in', fu.signed, pct(fu.signed, fu.app)]].map(function(x){ return '<div><b>' + (x[1] || 0) + '</b><span>' + x[0] + (x[2] ? ' · ' + x[2] : '') + '</span></div>'; }).join('<i>›</i>') + '</div>'
-      + '<div class="two"><div><h3>First thing people click</h3>' + tab(T.first, [['surface','Where'],['page','Page'],['target','First click'],['n','Times',1],['secs','Seconds in',1]]) + '</div>'
-      + '<div><h3>Most clicked</h3><div class="scroll">' + tab(T.clicks, [['surface','Where'],['target','Button or link'],['n','Clicks',1],['people','People',1]]) + '</div></div></div>'
-      + '<div class="two"><div><h3>Pages and screens</h3>' + tab(T.pages, [['surface','Where'],['page','Page'],['visitors','People',1],['views','Views',1],['secs','Avg seconds',1],['scroll','Scrolled %',1]]) + '</div>'
-      + '<div><h3>Where they came from</h3>' + tab(T.refs, [['source','Source'],['visitors','People',1]]) + '<h3>Devices</h3>' + tab(T.devices, [['dev','Device'],['os','System'],['br','Browser'],['visitors','People',1]]) + '<h3>By surface</h3>' + tab(T.surfaces, [['surface','Where'],['visitors','People',1],['views','Views',1]])
-      + ((T.errors || []).length ? '<h3>App errors</h3>' + tab(T.errors, [['surface','Where'],['target','Error'],['src','File'],['n','Times',1]]) : '') + '</div></div></section>';
+      + '<div class="two"><div><h3>First thing people click</h3>' + tab(T.first, [['target','First click',0,at],['n','Times',1],['secs','Seconds in',1]]) + '</div>'
+      + '<div><h3>Most clicked</h3><div class="scroll">' + tab(T.clicks, [['target','Button or link',0,wh],['n','Clicks',1],['people','People',1]]) + '</div></div></div>'
+      + '<div class="two"><div><h3>Pages and screens</h3>' + tab(T.pages, [['page','Page',0,wh],['visitors','People',1,function(r){ return num(+r.views || 0, 'view'); }],['secs','Avg seconds',1],['scroll','Scrolled %',1]]) + '</div>'
+      + '<div><h3>Where they came from</h3>' + tab(T.refs, [['source','Source'],['visitors','People',1]]) + '<h3>Devices</h3>' + tab(T.devices, [['dev','Device',0,function(r){ return [r.os, r.br].filter(Boolean).join(', '); }],['visitors','People',1]]) + '<h3>By surface</h3>' + tab(T.surfaces, [['surface','Where'],['visitors','People',1],['views','Views',1]])
+      + ((T.errors || []).length ? '<h3>App errors</h3>' + tab(T.errors, [['target','Error',0,function(r){ return [wh(r), r.src].filter(Boolean).join(', '); }],['n','Times',1]]) : '') + '</div></div></section>';
   } else P.traffic += '<section><h2>Traffic</h2><p class="muted">Traffic tracking is not set up yet.</p></section>';
 
   /* exams across accounts */
-  var ex = D.exams.map(function(x){ return { who:ADMIN_IDS[x.user_id] ? 'Me' : (acc[x.user_id] || {}).name || (acc[x.user_id] || {}).email || '', title:x.title, n:x.n, exp:x.expect, miss:x.missing, ans:x.answered, red:x.red, yel:x.yellow, tries:x.attempts, ts:x.updated_at }; });
-  var exBad = ex.filter(function(e){ return e.miss || e.red || e.yel || e.ans < e.n; }).length;
-  P.exams += '<section id="exams"><h2>Exams saved <small>' + ex.length + ' across all accounts · ' + exBad + ' with something to check</small></h2><div class="scroll"><table><thead><tr><th>Account</th><th>Exam</th><th class="n">Questions</th><th class="n">Answers</th><th class="n">Not in file</th><th class="n">Red</th><th class="n">Yellow</th><th class="n">Attempts</th><th>Saved</th></tr></thead><tbody>'
-    + ex.map(function(e){ var bad = e.miss || e.red || e.yel || e.ans < e.n; return '<tr' + (bad ? ' class="flag"' : '') + '><td>' + esc(e.who) + '</td><td>' + esc(e.title) + '</td><td class="n">' + e.n + (e.exp && e.exp !== e.n ? ' / ' + e.exp : '') + '</td><td class="n">' + e.ans + '</td><td class="n">' + (e.miss || '') + '</td><td class="n">' + (e.red || '') + '</td><td class="n">' + (e.yel || '') + '</td><td class="n">' + (e.tries || '') + '</td><td>' + ago(e.ts) + '</td></tr>'; }).join('') + '</tbody></table></div></section>';
+  var ex = D.exams.map(function(x){ var no = Math.max(0, x.n - x.answered), c = [x.missing ? x.missing + ' not in the file' : '', no ? no + ' without an answer' : '', x.red ? x.red + ' flagged red' : '', x.yellow ? x.yellow + ' flagged yellow' : ''].filter(Boolean);
+    return { who:ADMIN_IDS[x.user_id] ? 'Me' : (acc[x.user_id] || {}).name || (acc[x.user_id] || {}).email || '', title:x.title, n:x.n, exp:x.expect, tries:x.attempts, ts:x.updated_at, c:c, bad:x.missing || x.red }; });
+  var exBad = ex.filter(function(e){ return e.c.length; }), exL = XFILT === 'bad' ? exBad : ex;
+  P.exams += '<section id="exams"><h2>Exams saved</h2>' + pills('xf', XFILT, [['all', 'All', ex.length], ['bad', 'To check', exBad.length]])
+    + (exL.length ? '<table class="st"><thead><tr><th>Exam</th><th>Questions</th><th>To check</th><th>Saved</th></tr></thead><tbody>' + exL.map(function(e){ return '<tr><td>' + two(esc(e.title), esc(e.who)) + '</td><td>' + two(e.n + (e.exp && e.exp !== e.n ? ' of ' + e.exp : ''), e.tries ? num(e.tries, 'attempt') : '', 'questions') + '</td><td class="acts">' + (e.c.length ? '<span class="chk"><i class="' + (e.bad ? 'r' : 'w') + '"></i>' + e.c.join(', ') + '</span>' : '') + '</td><td>' + ago(e.ts) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Nothing here.</p>') + '</section>';
 
   /* versions */
   var V = VER || { files:{}, fixes:[], commits:[] };
@@ -207,19 +230,62 @@ function render(){
     + '<div class="kpis">' + kpi(Object.keys(usedToday).length, 'Used it today', '', '', '#users') + kpi(D.users.length, 'Accounts', new7.length ? '+' + new7.length + ' this week' : '', '', '#users') + launchCostKPI() + paceKPI() + '</div>'
     + '<div class="two"><div>' + needsHTML(openFb, realFb, acc) + daysH + '</div>' + feedH + '</div>';
 
+  var was = MOVE && main.dataset.tab === TAB ? rowTops() : null; MOVE = false;
   /* redraw without losing your place: the search box, and how far each list was scrolled */
   var a0 = document.activeElement, qf = a0 && a0.id === 'q', same = main.dataset.tab === TAB, tops = same ? [].map.call(main.querySelectorAll('.feed,.scroll'), function(x){ return x.scrollTop; }) : [];
-  document.getElementById('nav').innerHTML = tabsHTML(openFb.length, realFb.length);
+  drawNav(openFb.length, realFb.length);
   main.dataset.tab = TAB;
   main.innerHTML = (D.setup ? '<p class="bar">Setup is not finished. Run supabase/hq.sql in Supabase to see full 30-day totals, the exam table and the to-do lists.</p>' : '') + '<h1 class="ttl">' + TABS[TAB] + '</h1>' + P[TAB];
   if (same) [].forEach.call(main.querySelectorAll('.feed,.scroll'), function(x, i){ x.scrollTop = tops[i] || 0; });
   [].forEach.call(main.querySelectorAll('.go:not(a)'), function(x){ x.tabIndex = 0; });
   if (TAB === 'home') mountField();
   if (qf){ var q = document.getElementById('q'); if (q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
-  var st = document.getElementById('stamp');
-  st.textContent = (LIVE === 'live' ? 'Live' : LIVE === 'poll' ? 'Refreshing every 30 s' : 'Connecting') + ', updated ' + fTime.format(D.at) + (D.miss.length ? ' (could not load: ' + D.miss.join(', ') + ')' : '');
-  st.className = 'stamp ' + (D.miss.length ? 'off' : LIVE);
+  stamp(); roll(same); if (was) travel(was);
 }
+function stamp(){
+  var st = document.getElementById('stamp');
+  var miss = D.miss.concat(D.hitsBad ? ['visits'] : []);
+  st.textContent = (LIVE === 'live' ? 'Live' : LIVE === 'poll' ? 'Refreshing every 30 s' : 'Connecting') + ', updated ' + fTime.format(D.at) + (miss.length ? ' (could not load: ' + miss.join(', ') + ')' : '');
+  st.className = 'stamp ' + (miss.length ? 'off' : LIVE);
+}
+/* Motion only where it explains something: a figure that counts to its new value, rows that travel when you sort. Short, and off when the system asks for less. */
+var CALM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), SEENV = {}, MOVE = false;
+function roll(same){
+  [].forEach.call(main.querySelectorAll('.big b, .kpi b'), function(b){
+    var key = b.parentNode.textContent.replace(b.textContent, '').slice(0, 24), txt = b.textContent, m = txt.match(/^(\D*)([\d,]+(?:\.\d+)?)(\D*)$/); if (!m) return;
+    var to = +m[2].replace(/,/g, ''), dp = (m[2].split('.')[1] || '').length, first = !(key in SEENV), from = first ? 0 : SEENV[key]; SEENV[key] = to;
+    if (CALM || from === to || (!first && !same) || document.visibilityState !== 'visible') return;
+    var t0 = performance.now(), comma = m[2].indexOf(',') > 0;
+    (function step(t){ if (!b.isConnected) return; var p = Math.min(1, Math.max(0, (t - t0) / 450)), v = from + (to - from) * (1 - Math.pow(1 - p, 3)); if (p < 1){ b.textContent = m[1] + (comma ? Math.round(v).toLocaleString('en-CA') : v.toFixed(dp)) + m[3]; requestAnimationFrame(step); } else b.textContent = txt; })(t0);
+  });
+}
+function rowTops(){ var o = {}; [].forEach.call(main.querySelectorAll('#people tr[data-uid], #people tr[data-vid], #people tr[data-who]'), function(t){ o[t.dataset.uid || t.dataset.vid || t.dataset.who] = t.getBoundingClientRect().top; }); return o; }
+function travel(was){ if (CALM) return; var now = rowTops(); [].forEach.call(main.querySelectorAll('#people tr[data-uid], #people tr[data-vid], #people tr[data-who]'), function(t){ var k = t.dataset.uid || t.dataset.vid || t.dataset.who; if (!t.animate) return; if (was[k] == null) t.animate([{ opacity:0 }, { opacity:1 }], { duration:180 }); else if (was[k] !== now[k]) t.animate([{ transform:'translateY(' + (was[k] - now[k]) + 'px)' }, { transform:'none' }], { duration:240, easing:'cubic-bezier(.2,.8,.2,1)' }); }); }
+/* table cells: the main fact, the detail that belongs with it underneath. unit shows on a phone, where there are no headings. */
+function two(main, sub, unit){ return (main === '' || main == null ? '' : '<b>' + main + (unit ? '<i class="u"> ' + unit + '</i>' : '') + '</b>') + (sub ? '<span class="sub">' + sub + '</span>' : ''); }
+function num(n, one, many){ return n + ' ' + (n === 1 ? one : many || one + 's'); }
+/* what to do about it, not what is wrong with it. Only the small mark carries colour: r = broken, w = worth a look */
+function act(label, mark, at, tip){ var a = /href=/.test(at); return '<' + (a ? 'a' : 'button type="button"') + ' class="act" ' + at + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + (mark ? '<i class="' + mark + '"></i>' : '') + label + '</' + (a ? 'a' : 'button') + '>'; }
+function more(at, name){ return '<td class="more"><button type="button" class="dots" ' + at + ' aria-haspopup="menu" aria-label="More for ' + esc(name) + '">⋯</button></td>'; }
+function firstName(n){ return String(n || '').split(' ')[0]; }
+/* the ⋯ menu: one for the whole page, filled when it opens */
+function closeMenu(){ var m = document.getElementById('menu'); if (m){ m.remove(); return true; } }
+function openMenu(btn, items){
+  closeMenu(); var m = document.createElement('div'); m.id = 'menu'; m.setAttribute('role', 'menu');
+  items.filter(Boolean).forEach(function(x){ var b = document.createElement(x.href ? 'a' : 'button'); b.textContent = x.l; b.setAttribute('role', 'menuitem'); if (x.href) b.href = x.href; b.addEventListener('click', function(){ closeMenu(); if (x.f) x.f(); }); m.appendChild(b); });
+  document.body.appendChild(m); var q = btn.getBoundingClientRect(); m.style.left = Math.max(8, q.right - m.offsetWidth) + 'px'; m.style.top = (q.bottom + m.offsetHeight + 8 > innerHeight ? q.top - m.offsetHeight - 4 : q.bottom + 4) + 'px'; m.style.transformOrigin = 'right ' + (q.bottom + m.offsetHeight + 8 > innerHeight ? 'bottom' : 'top'); if (CALM) m.style.animation = 'none'; m.firstChild.focus({ preventScroll:true });
+  m.addEventListener('keydown', function(e){ var L = [].slice.call(m.children), i = L.indexOf(document.activeElement); if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); L[(i + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length].focus(); } if (e.key === 'Escape' || e.key === 'Tab'){ e.stopPropagation(); closeMenu(); btn.focus(); } });
+}
+window.addEventListener('scroll', closeMenu, true);
+document.addEventListener('click', function(e){ if (!e.target.closest) return;
+  var see = e.target.closest('[data-see]'); if (see) return showPerson({ uid:see.dataset.see }); var sw = e.target.closest('[data-seewho]'); if (sw) return showPerson({ who:sw.dataset.seewho });
+  var dm = e.target.closest('#dmore'); if (dm) return openMenu(dm, [].concat.apply([], GROUPS).filter(function(k){ return !DOCK[k]; }).map(function(k){ return { l:TABS[k], f:function(){ goTab(k); } }; }));
+  var b = e.target.closest('.dots'); if (!b){ if (!e.target.closest('#menu')) closeMenu(); return; }
+  if (b.dataset.rep){ var id = +b.dataset.rep, rp = D.fb.filter(function(x){ return x.id === id; })[0]; return openMenu(b, [{ l:'Open report', href:'feedback.html#r=' + id }, rp && rp.user_id && !ADMIN_IDS[rp.user_id] && { l:'See their activity', f:function(){ showPerson({ uid:rp.user_id }); } }, rp && { l:'Copy for Claude', f:function(){ navigator.clipboard.writeText(brief(rp)); } }]); }
+  var u = D.users.filter(function(x){ return x.id === b.dataset.uid; })[0], fb = D.fb.filter(function(f){ return f.user_id === b.dataset.uid; })[0];
+  openMenu(b, [{ l:'See activity', f:function(){ showPerson({ uid:b.dataset.uid, who:b.dataset.who || '' }); } }, fb && { l:'Open latest report', href:'feedback.html#r=' + fb.id },
+    u && u.email && { l:'Write an email', href:'mailto:' + u.email + '?subject=' + encodeURIComponent('Your senior resident') }, u && u.email && { l:'Copy email address', f:function(){ navigator.clipboard.writeText(u.email); } }]);
+});
 function kpi(v, l, sub, cls, href){ var tag = href ? 'a' : 'div', at = href ? ' href="' + href + '"' + (/^http/.test(href) ? ' target="_blank" rel="noopener"' : '') : ''; return '<' + tag + at + ' class="kpi' + (cls ? ' ' + cls : '') + (href ? ' go' : '') + '"><b>' + v + '</b><span>' + l + '</span>' + (sub ? '<em>' + esc(sub) + '</em>' : '') + '</' + tag + '>'; }
 
 /* to-dos: each has a status, who it is on, and a short note on where it stands */
@@ -254,7 +320,7 @@ async function todoSave(id, patch){ var r = await sb.from('sr_admin_todo').updat
 async function todoAdd(list, text){ var pos = Math.max.apply(null, [0].concat(D.todo.filter(function(t){ return t.list === list; }).map(function(t){ return t.pos; }))) + 1; var r = await sb.from('sr_admin_todo').insert({ list:list, text:text, pos:pos }).select('*'); if (r.error){ alert('Could not add: ' + r.error.message); return; } D.todo.push(r.data[0]); render(); var i = document.querySelector('[data-add="' + list + '"]'); if (i) i.focus(); }
 
 function brief(r){ var t = r.triage || {}; return 'Look into this report from My Senior Resident (repo asimi99/senior-resident, site myseniorresident.com).\n\nReport #' + r.id + ' from ' + ((D.users.filter(function(u){ return u.id === r.user_id; })[0] || {}).name || r.email || 'a signed-out visitor') + ', sent ' + r.ts + ', kind ' + r.kind + (r.meta && r.meta.code ? ', code ' + r.meta.code : '') + '\nWhat came in:\n' + (r.body || '(no text)') + '\n\nDetails sent with it:\n' + JSON.stringify(r.meta || {}, null, 1) + '\n' + (t.impression ? '\nFirst read: ' + t.impression + '\n' : '') + (t.checked ? 'Back-end check: ' + t.checked + '\n' : '') + (t.facts ? 'Raw facts:\n' + t.facts + '\n' : '') + (t.deep ? '\nEarlier deeper look:\n' + t.deep.text + '\n' : '') + '\nFind the cause in the code. If it is a real bug: fix it, add a regression test, add a row to app/fixlog.md, push, and tell me in plain words what was wrong and what changed. If it is not a bug, tell me why. Do not change the report status yourself.'; }
-main.addEventListener('click', function(e){ var ef = e.target.closest('[data-ef]'); if (ef){ EFILT = ef.dataset.ef; render(); return; } var cp = e.target.closest('[data-copy]'); if (cp){ var r = D.fb.filter(function(x){ return x.id === +cp.dataset.copy; })[0]; if (r) navigator.clipboard.writeText(brief(r)).then(function(){ cp.textContent = 'Copied'; setTimeout(function(){ cp.textContent = 'Copy for Claude'; }, 1800); }); return; } var t = e.target.closest('th[data-k]'); if (!t) return; var k = t.dataset.k; SORT = { k:k, d:SORT.k === k ? -SORT.d : (/^(name|provider|plan)$/.test(k) ? 1 : -1) }; render(); });
+main.addEventListener('click', function(e){ var ef = e.target.closest('[data-ef]'); if (ef){ EFILT = ef.dataset.ef; MOVE = true; render(); return; } var xf = e.target.closest('[data-xf]'); if (xf){ XFILT = xf.dataset.xf; render(); return; } var cp = e.target.closest('[data-copy]'); if (cp){ var r = D.fb.filter(function(x){ return x.id === +cp.dataset.copy; })[0]; if (r) navigator.clipboard.writeText(brief(r)).then(function(){ cp.textContent = 'Copied'; setTimeout(function(){ cp.textContent = 'Copy for Claude'; }, 1800); }); return; } var t = e.target.closest('th[data-k]'); if (!t) return; var k = t.dataset.k; SORT = { k:k, d:SORT.k === k ? -SORT.d : (/^(name|provider|plan)$/.test(k) ? 1 : -1) }; MOVE = true; render(); });
 main.addEventListener('input', function(e){ if (e.target.id === 'q'){ Q = e.target.value; render(); } });
 main.addEventListener('change', function(e){ var c = e.target.dataset.tdc, ts = e.target.dataset.tds;
   if (c){ var d = e.target.checked, t = D.todo.filter(function(x){ return x.id === +c; })[0], p = { done:d, done_at:d ? new Date().toISOString() : null }; if (t && 'status' in t) p.status = d ? 'done' : 'todo'; todoSave(+c, p).then(render); }
@@ -266,17 +332,17 @@ main.addEventListener('keydown', function(e){
 main.addEventListener('focusout', function(e){ var ds = e.target.dataset || {}; if (ds.tdw || ds.tdn){ var k = ds.tdw ? 'who' : 'note', iid = +(ds.tdw || ds.tdn), tt = D.todo.filter(function(x){ return x.id === iid; })[0], vv = e.target.textContent.trim(); if (tt && vv !== (tt[k] || '')){ var pp = {}; pp[k] = vv; todoSave(iid, pp); } return; } var id = e.target.dataset && e.target.dataset.td; if (!id) return; var t = D.todo.filter(function(x){ return x.id === +id; })[0], v = e.target.textContent.trim(); if (t && v !== t.text){ if (!v){ if (confirm('Remove this task?')) sb.from('sr_admin_todo').delete().eq('id', +id).then(function(){ D.todo = D.todo.filter(function(x){ return x.id !== +id; }); render(); }); else render(); } else todoSave(+id, { text:v }); } });
 
 /* live: realtime pushes when it can, a 30 second refresh always. Never re-render while you are typing. */
-function busy(){ if (Field.dragging()) return true; var a = document.activeElement; return a && (a.isContentEditable || (a.tagName === 'INPUT' && a.type === 'text')); }
+function busy(){ if (Field.dragging() || document.getElementById('menu')) return true; var a = document.activeElement; return a && (a.isContentEditable || (a.tagName === 'INPUT' && a.type === 'text')); }
 var due = null; function soon(){ clearTimeout(due); due = setTimeout(function(){ if (busy()) return soon(); load(); }, 1500); }
 function goLive(){
   var ch = sb.channel('hq');
   ['sr_events', 'sr_feedback', 'sr_exams', 'sr_admin_todo'].forEach(function(t){ ch.on('postgres_changes', { event:'*', schema:'public', table:t }, soon); });
-  ch.subscribe(function(st){ LIVE = st === 'SUBSCRIBED' ? 'live' : 'poll'; if (D) render(); });
+  ch.subscribe(function(st){ LIVE = st === 'SUBSCRIBED' ? 'live' : 'poll'; if (D) stamp(); });
 }
 setInterval(function(){ if (!busy() && document.visibilityState === 'visible') load(); }, 30000);
 setInterval(function(){ VER = null; }, 10 * 60000);
 document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') load(); });
-document.getElementById('reload').onclick = function(){ VER = null; load(); };
+document.getElementById('reload').onclick = function(){ VER = null; if (!HITTING) HITS = null; load(); };
 load().then(goLive);
 
 /* Anthropic bill since launch: real daily totals from the Anthropic console (UTC days), kept in sr_bill */
@@ -298,8 +364,8 @@ function anonList(){
 function anonHTML(){
   var L = anonList();
   if (!L.length) return '<p class="muted">No free tries since launch yet.</p>';
-  return '<table><thead><tr><th>Visitor</th><th>Where</th><th>Questions</th><th>Used</th><th>Last seen</th><th>First seen</th></tr></thead><tbody>' + L.map(function(x, i){
-    return '<tr class="go" data-who="' + esc(x.who) + '"><td>' + liveDot({ last:x.last }) + '<b>Visitor ' + (L.length - i) + '</b><br><span class="muted sm">' + esc(String(x.who).slice(-6)) + '</span></td><td>' + Object.keys(x.surf).join(', ') + '</td><td>' + x.q + (x.fails ? ' <span class="tag r">' + x.fails + ' failed</span>' : '') + '</td><td class="sm">' + esc(Object.keys(x.feats).join(', ')) + '</td><td>' + ago(x.last) + '</td><td>' + ago(x.first) + '</td></tr>'; }).join('') + '</tbody></table>';
+  return '<table class="st"><thead><tr><th>Visitor</th><th>Last seen</th><th>Questions</th><th>Trouble</th></tr></thead><tbody>' + L.map(function(x, i){
+    return '<tr class="go" data-who="' + esc(x.who) + '"><td>' + two('Visitor ' + (L.length - i), Object.keys(x.surf).join(', ')) + '</td><td>' + two(liveDot({ last:x.last }) + ago(x.last), x.calls > 1 ? 'First ' + ago(x.first) : '') + '</td><td>' + two(x.q, esc(Object.keys(x.feats).filter(function(f){ return f !== FEAT.coach; }).join(', ')), x.q === 1 ? 'question' : 'questions') + '</td><td class="acts">' + (x.fails ? '<span class="chk"><i class="w"></i>' + x.fails + ' did not go through</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>';
 }
 
 /* what everyone except the owner has cost since going live: summed from the token counts Anthropic returned on each call.
@@ -316,13 +382,27 @@ function paceKPI(){
 
 /* the menu on the left (along the top on a phone) */
 var TABS = { home:'Overview', users:'People', ext:'Extension', emails:'Emails', stems:'Stem Coach', exams:'Exams', traffic:'Traffic', cost:'Cost', reports:'Reports', todo:'To-do', site:'Versions and fixes' };
-var ANCHOR = { signups:'users', freetries:'users', people:'users' };   // sections inside a tab that a link can jump to
-function tabsHTML(rep, real){
-  var open = (D.todo || []).filter(function(t){ return tst(t) !== 'done'; }).length, n = { reports:rep, todo:open };
-  return [['home'], ['users', 'ext', 'emails'], ['stems', 'exams', 'traffic'], ['cost'], ['reports', 'todo', 'site']].map(function(g){ return '<div>' + g.map(function(k){
-    return '<button type="button" data-hqtab="' + k + '"' + (TAB === k ? ' class="on" aria-current="page"' : '') + '>' + TABS[k] + (n[k] ? '<span' + (k === 'reports' && real ? ' class="r"' : '') + '>' + n[k] + '</span>' : '') + '</button>'; }).join('') + '</div>'; }).join('');
+var ANCHOR = { freetries:'users', people:'users' };   // sections inside a tab that a link can jump to
+var GROUPS = [['home'], ['users', 'ext', 'emails'], ['stems', 'exams', 'traffic'], ['cost'], ['reports', 'todo', 'site']];
+/* on a phone: the four you open most, within reach of a thumb, and More for the rest */
+var DOCK = { home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>', users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 2.5-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.3.7 3.5 2.6 3.5 5.5"/>', cost:'<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.3c-.5-.9-1.5-1.3-2.8-1.3-1.6 0-2.7.7-2.7 1.9 0 2.8 5.6 1.3 5.6 4.2 0 1.2-1.2 2-2.9 2-1.4 0-2.5-.5-3-1.5M12 6.3v11.4"/>', reports:'<path d="M4 5h16v11h-8l-4.5 4v-4H4z"/>', more:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>' };
+/* the menu is built once and then only updated, so the highlight can slide from one tab to the next */
+function drawNav(rep, real){
+  var nav = document.getElementById('nav'), dock = document.getElementById('dock');
+  if (!nav.firstChild){
+    var b = function(k, inner){ return '<button type="button" data-hqtab="' + k + '">' + (inner || '') + '<em>' + TABS[k] + '</em><span></span></button>'; };
+    nav.innerHTML = '<i class="pill"></i>' + GROUPS.map(function(g){ return '<div>' + g.map(function(k){ return b(k); }).join('') + '</div>'; }).join('');
+    var ic = function(k){ return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' + DOCK[k] + '</svg>'; };
+    dock.innerHTML = '<i class="pill"></i>' + Object.keys(DOCK).map(function(k){ return k === 'more' ? '<button type="button" id="dmore" aria-haspopup="menu">' + ic(k) + '<em>More</em><span></span></button>' : b(k, ic(k)); }).join('');
+  }
+  var n = { reports:rep, todo:((D && D.todo) || []).filter(function(t){ return tst(t) !== 'done'; }).length };
+  [].forEach.call(document.querySelectorAll('[data-hqtab]'), function(x){ var k = x.dataset.hqtab, sp = x.lastChild; x.classList.toggle('on', k === TAB); if (k === TAB) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); sp.textContent = n[k] || ''; sp.className = k === 'reports' && real ? 'r' : ''; });
+  document.getElementById('dmore').classList.toggle('on', !DOCK[TAB]);
+  slide();
 }
-function goTab(k, sec){ TAB = k; try { history.replaceState(null, '', '#' + k); } catch (e) {} if (D) render(); var el = sec && document.getElementById(sec); if (el) el.scrollIntoView(); else window.scrollTo(0, 0); var b = document.querySelector('#nav .on'); if (b && b.scrollIntoView && innerWidth <= 860) b.scrollIntoView({ inline:'center', block:'nearest' }); }
+function slide(){ ['nav', 'dock'].forEach(function(id){ var w = document.getElementById(id), on = w.querySelector('.on'), p = w.firstChild; if (!on || !on.offsetWidth) return; p.style.cssText = 'transform:translate(' + on.offsetLeft + 'px,' + on.offsetTop + 'px);width:' + on.offsetWidth + 'px;height:' + on.offsetHeight + 'px'; if (!w.classList.contains('go')) requestAnimationFrame(function(){ requestAnimationFrame(function(){ w.classList.add('go'); }); }); }); }
+window.addEventListener('resize', slide); if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ if (document.getElementById('nav').firstChild) slide(); });
+function goTab(k, sec){ TAB = k; try { history.replaceState(null, '', '#' + k); } catch (e) {} if (D) render(); else drawNav(0, 0); var el = sec && document.getElementById(sec); if (el) el.scrollIntoView(); else window.scrollTo(0, 0); }
 if (TABS[location.hash.slice(1)]) TAB = location.hash.slice(1);
 window.addEventListener('hashchange', function(){ var k = location.hash.slice(1); if (TABS[k] && k !== TAB) goTab(k); });
 document.addEventListener('click', function(e){ if (!e.target.closest) return; var b = e.target.closest('[data-hqtab]'); if (b) return goTab(b.dataset.hqtab);
@@ -364,11 +444,12 @@ function showHour(day, h){
 /* Overview: only what needs Asim, or one line saying nothing does */
 function needsHTML(openFb, realFb, acc){
   var L = [];
-  realFb.concat(openFb.filter(function(f){ return realFb.indexOf(f) < 0; })).slice(0, 4).forEach(function(f){ var t = f.triage; L.push('<a class="fi" href="feedback.html#r=' + f.id + '"><span class="tag' + (realFb.indexOf(f) >= 0 ? ' r' : '') + '">' + (realFb.indexOf(f) >= 0 ? 'Looks real' : 'Report') + '</span><span class="ft">' + esc((t && t.summary) || String(f.body || '').slice(0, 120)) + '</span><span class="muted sm">' + ago(f.ts) + '</span></a>'); });
-  if (openFb.length > 4) L.push('<p><a href="#reports">All ' + openFb.length + ' reports</a></p>');
-  unusual().slice(0, 3).forEach(function(f){ L.push('<div class="fi go"' + (f.uid ? ' data-uid="' + esc(f.uid) + '"' : ' data-who="' + esc(f.who) + '"') + '><span class="tag w">Unusual use</span><span class="ft"><b>' + esc(f.name) + '</b> ' + esc(f.why) + '</span></div>'); });
-  (D.emails || []).filter(function(e){ return e.status >= 300 && Date.now() - new Date(e.ts) < 7 * 864e5; }).slice(0, 2).forEach(function(e){ L.push('<a class="fi" href="#emails"><span class="tag r">Email failed</span><span class="ft">' + esc(e.kind) + ' to ' + esc(e.name || e.to_email || 'a visitor') + '</span><span class="muted sm">' + ago(e.ts) + '</span></a>'); });
-  return '<section><h2>Needs you</h2>' + (L.join('') || '<p class="muted">Nothing. No open reports, failed emails or unusual use.</p>') + '</section>';
+  realFb.concat(openFb.filter(function(f){ return realFb.indexOf(f) < 0; })).slice(0, 4).forEach(function(f){ var u = acc[f.user_id] || {}; L.push(repRow(f, realFb.indexOf(f) >= 0, u.name || u.email || f.email || 'Signed-out visitor')); });
+  if (openFb.length > 4) L.push('<p class="rest"><a href="#reports">' + (openFb.length - 4) + ' more reports</a></p>');
+  var row = function(b, sub, a){ return '<div class="fi rp"><span class="ft"><b>' + b + '</b><span class="sub">' + sub + '</span></span>' + a + '</div>'; };
+  unusual().slice(0, 3).forEach(function(f){ L.push(row(esc(f.name), esc(f.why), act('Check use', 'w', f.uid ? 'data-see="' + esc(f.uid) + '"' : 'data-seewho="' + esc(f.who) + '"'))); });
+  (D.emails || []).filter(function(e){ return e.status >= 300 && Date.now() - new Date(e.ts) < 7 * 864e5; }).slice(0, 2).forEach(function(e){ L.push(row(esc(e.kind) + ' email failed', esc(e.name || e.to_email || 'A visitor') + ', ' + ago(e.ts), act('Check email', 'r', 'href="#emails"'))); });
+  return '<section class="needs"><h2>Needs you</h2>' + (L.join('') || '<p class="muted">Nothing. No open reports, failed emails or unusual use.</p>') + '</section>';
 }
 /* US dollars to Canadian: live rate, 1.37 if the rate service is down */
 fetch('https://open.er-api.com/v6/latest/USD').then(function(r){ return r.json(); }).then(function(j){ var r = j && j.rates && +j.rates.CAD; if (r > 1 && r < 2){ FX = r; if (D) render(); } }).catch(function(){});
@@ -405,24 +486,42 @@ function guestsNow(){
 }
 function isOn(a){ return onNow(a.id) || !!(a.last && Date.now() - new Date(a.last) < 3 * 60000); }
 function whereNow(a){ var lh = liveOf(a.id); return lh ? ((lh.meta && lh.meta.d) || SURF[lh.surface] || lh.surface) : savingNow(a.id) ? 'in an exam' : SURF[seenOf(a.id).surf] || ''; }
-var EFILT = 'all';
+var EFILT = 'all', XFILT = 'all';
+function pills(key, on, L){ return '<div class="efl">' + L.map(function(x){ return '<button type="button" data-' + key + '="' + x[0] + '" aria-pressed="' + (on === x[0]) + '"' + (on === x[0] ? ' class="on"' : '') + '>' + x[1] + ' <span>' + x[2] + '</span></button>'; }).join('') + '</div>'; }
 var SURF = { app:'web app', ext:'extension', site:'website' };
+/* what each person needs from you, as things to do */
+function todosFor(rows, openFb, realFb){
+  var odd = {}, err = {}, wk = Date.now() - 7 * 864e5; unusual().forEach(function(f){ if (f.uid) odd[f.uid] = f.why; });
+  (D.launchEv || []).forEach(function(e){ if (e.user_id && !e.ok && +e.status !== 429 && +e.status !== 401 && new Date(e.ts) > wk) err[e.user_id] = (err[e.user_id] || 0) + 1; });
+  rows.forEach(function(a){ var L = [], mine = openFb.filter(function(f){ return f.user_id === a.id; }), real = mine.filter(function(f){ return realFb.indexOf(f) >= 0; });
+    if (mine.length) L.push(act(mine.length > 1 ? 'Read ' + mine.length + ' reports' : 'Read report', real.length ? 'r' : '', 'href="feedback.html#r=' + (real[0] || mine[0]).id + '"', real.length ? 'Looks like a real bug' : ''));
+    else if (err[a.id]) L.push(act('Check errors', 'r', 'data-see="' + esc(a.id) + '"', num(err[a.id], 'error') + ' in the last 7 days'));
+    if (odd[a.id]) L.push(act('Check use', 'w', 'data-see="' + esc(a.id) + '"', odd[a.id]));
+    if ((D.emails || []).some(function(e){ return e.status >= 300 && e.to_email === a.email && new Date(e.ts) > wk; })) L.push(act('Check email', 'r', 'href="#emails"', 'An email to them failed'));
+    a.acts = L; a.todo = L.length; });
+}
 /* one list of people: filter, search and sort. Whoever is on right now stays at the top. */
-function peopleHTML(rows){
-  var day = Date.now() - 864e5, wk = Date.now() - 7 * 864e5, G = guestsNow();
+function peopleHTML(rows, openFb, realFb){
+  var wk = Date.now() - 7 * 864e5, G = guestsNow(); todosFor(rows, openFb, realFb);
   rows.forEach(function(a){ a.on = isOn(a); a.seen = [seenOf(a.id).ts, a.last, a.signin, exSaveAt(a.id)].filter(Boolean).sort().pop() || ''; });
-  var F = { all:['Everyone', function(){ return true; }], now:['On now', function(a){ return a.on; }], day:['Last 24 hours', function(a){ return a.on || new Date(a.seen || 0) > day; }], week:['Last 7 days', function(a){ return a.on || new Date(a.seen || 0) > wk; }], none:['Never used the AI', function(a){ return !a.calls; }] };
-  var cols = [['name','Name'],['seen','Last seen'],['joined','Signed up'],['plan','Plan'],['q','Coached',1],['steps','Steps',1],['anki','Anki cards',1],['reads','Exam reads',1],['exams','Exams',1],['fb','Reports',1],['fails','Failed',1]];
+  var F = { all:['Everyone', function(){ return true; }], todo:['Needs you', function(a){ return a.todo; }], now:['On now', function(a){ return a.on; }], week:['Last 7 days', function(a){ return a.on || new Date(a.seen || 0) > wk; }], fresh:['New this week', function(a){ return new Date(a.joined) > wk; }], none:['Never used the AI', function(a){ return !a.calls; }] };
+  var cols = [['name','Person'],['seen','Last seen'],['q','Questions'],['exams','Exams'],['todo','To do']], gOk = { all:1, now:1, week:1 };
   var list = rows.filter((F[EFILT] || F.all)[1]).filter(function(a){ return !Q || (a.name + ' ' + a.email).toLowerCase().indexOf(Q.toLowerCase()) >= 0; });
   list.sort(function(a, b){ if (a.on !== b.on) return a.on ? -1 : 1; var x = a[SORT.k], y = b[SORT.k]; if (typeof x === 'string') x = x.toLowerCase(); if (typeof y === 'string') y = y.toLowerCase(); if (x == null) x = typeof y === 'number' ? 0 : ''; if (y == null) y = typeof x === 'number' ? 0 : ''; return (x > y ? 1 : x < y ? -1 : 0) * SORT.d; });
-  var guests = EFILT === 'none' || Q ? [] : G;
-  return '<section id="people"><h2>Everyone <small>click a heading to sort, a row for details</small><input id="q" type="search" aria-label="Search people" placeholder="Search name or email" value="' + esc(Q) + '"></h2>'
-    + '<div class="efl">' + Object.keys(F).map(function(k){ return '<button type="button" data-ef="' + k + '"' + (EFILT === k ? ' class="on"' : '') + '>' + F[k][0] + ' <span>' + (rows.filter(F[k][1]).length + (k === 'none' ? 0 : G.length)) + '</span></button>'; }).join('') + '</div>'
-    + '<div class="wide"><table><thead><tr>' + cols.map(function(c){ var on = SORT.k === c[0]; return '<th data-k="' + c[0] + '" tabindex="0"' + (c[2] ? ' class="n"' : '') + (on ? ' aria-sort="' + (SORT.d > 0 ? 'ascending' : 'descending') + '"' : '') + '>' + c[1] + (on ? (SORT.d > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '</tr></thead><tbody>'
-    + guests.map(function(g){ return '<tr class="go" ' + (g.fromEv ? 'data-who' : 'data-vid') + '="' + esc(g.vid) + '"><td><i class="live"></i><b>Visitor without an account</b><br><span class="muted sm">' + esc(String(g.vid || '').slice(-6)) + '</span></td><td colspan="10"><b class="ok">On now</b> <span class="muted">' + esc(g.where) + '</span></td></tr>'; }).join('')
-    + list.map(function(a){ return '<tr class="go' + (a.limits > 5 ? ' flag' : '') + '" data-uid="' + esc(a.id) + '"><td>' + (a.on ? '<i class="live"></i>' : '') + '<b>' + esc(a.name || a.email || 'No name') + '</b><br><span class="muted sm">' + esc(a.email || '') + (a.provider && a.provider !== 'email' ? ', ' + esc(a.provider) : '') + '</span></td><td>' + (a.on ? '<b class="ok">On now</b><br><span class="muted sm">' + esc(whereNow(a)) + '</span>' : ago(a.seen)) + '</td><td>' + (a.joined ? fShort.format(new Date(a.joined)) : '') + '</td><td>' + esc(a.plan) + '</td><td class="n">' + (a.q || '') + '</td><td class="n">' + (a.steps || '') + '</td><td class="n">' + (a.anki || '') + '</td><td class="n">' + (a.reads || '') + '</td><td class="n">' + (a.exams || '') + '</td><td class="n">' + (a.fb || '') + '</td><td class="n">' + (a.fails || '') + '</td></tr>'; }).join('')
-    + (list.length || guests.length ? '' : '<tr><td colspan="11" class="muted">Nobody matches.</td></tr>') + '</tbody></table></div></section>';
+  var guests = !gOk[EFILT] || Q ? [] : G, paid = { resident:'Resident plan', chief:'Chief plan', pro:'Pro plan' };
+  return '<section id="people"><div class="tools"><input id="q" type="search" aria-label="Search people" placeholder="Search name or email" value="' + esc(Q) + '">' + pills('ef', EFILT, Object.keys(F).map(function(k){ return [k, F[k][0], rows.filter(F[k][1]).length + (gOk[k] ? G.length : 0)]; })) + '</div>'
+    + '<table class="st"><thead><tr>' + cols.map(function(c){ var on = SORT.k === c[0]; return '<th data-k="' + c[0] + '" tabindex="0"' + (on ? ' aria-sort="' + (SORT.d > 0 ? 'ascending' : 'descending') + '"' : '') + '>' + c[1] + (on ? (SORT.d > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '<th><span class="vh">More</span></th></tr></thead><tbody>'
+    + guests.map(function(g){ return '<tr class="go" ' + (g.fromEv ? 'data-who' : 'data-vid') + '="' + esc(g.vid) + '"><td>' + two('No account', 'Visitor ' + esc(String(g.vid || '').slice(-6))) + '</td><td>' + two('<span class="ok"><i class="live"></i>On now</span>', esc(g.where)) + '</td><td></td><td></td><td class="acts"></td><td class="more"></td></tr>'; }).join('')
+    + list.map(function(a){ var st = [a.steps ? num(a.steps, 'step') : '', a.anki ? num(a.anki, 'Anki card') : ''].filter(Boolean).join(', ');
+      return '<tr class="go" data-uid="' + esc(a.id) + '"><td>' + two(esc(a.name || a.email || 'No name'), (a.name ? esc(a.email || '') : '') + (paid[a.plan] ? ', ' + paid[a.plan] : '')) + '</td>'
+        + '<td>' + (a.on ? two('<span class="ok"><i class="live"></i>On now</span>', esc(whereNow(a))) : two(ago(a.seen), a.joined ? 'Joined ' + fShort.format(new Date(a.joined)) : '')) + '</td>'
+        + '<td>' + (a.q || st ? two(a.q || 0, st, a.q === 1 ? 'question' : 'questions') : '') + '</td>'
+        + '<td>' + (a.exams || a.reads ? two(a.exams || 0, a.reads ? num(a.reads, 'page read', 'pages read') : '', a.exams === 1 ? 'exam' : 'exams') : '') + '</td>'
+        + '<td class="acts">' + a.acts.join('') + '</td>' + more('data-uid="' + esc(a.id) + '"', a.name || a.email || 'this person') + '</tr>'; }).join('')
+    + (list.length || guests.length ? '' : '<tr><td colspan="6" class="muted">' + (EFILT === 'todo' && !Q ? 'Nobody needs you right now.' : 'Nobody matches.') + '</td></tr>') + '</tbody></table></section>';
 }
+/* one report, in Reports and on the Overview: what happened, who and when underneath, what to do about it */
+function repRow(f, real, who){ var t = f.triage; return '<div class="fi rp"><span class="ft"><b>' + esc((t && t.summary) || String(f.body || '').slice(0, 140) || 'No text') + '</b><span class="sub">' + esc(who) + ', ' + ago(f.ts) + '</span></span>' + act(real ? 'Look into bug' : 'Read report', real ? 'r' : '', 'href="feedback.html#r=' + f.id + (real ? '&go=1' : '') + '"') + '<button type="button" class="dots" data-rep="' + f.id + '" aria-haspopup="menu" aria-label="More for this report">⋯</button></div>'; }
 
 /* click anything in the feed or a table row: a panel with what happened, in plain words, and that person's recent activity */
 var STATUS = { 429:['Hit the limit', 'They used up their allowance (the free try, or the daily cap). Not a bug. It means they wanted more.'],
@@ -436,7 +535,7 @@ var STATUS = { 429:['Hit the limit', 'They used up their allowance (the free try
   504:['Timed out', 'The answer took too long and was cut off. Often a big PDF page.'],
   529:['AI overloaded', 'Anthropic was overloaded for a moment. Usually brief, on their side.'] };
 function stWord(e){ if (e.ok) return ['Worked', '']; var x = STATUS[+e.status]; return x || ['Error ' + (e.status || ''), 'Something went wrong. Worth a look.']; }
-function openPanel(html){ var m = document.getElementById('hqpanel'); if (!m){ m = document.createElement('div'); m.id = 'hqpanel'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Details'); document.body.appendChild(m); m.addEventListener('click', function(e){ if (e.target === m || (e.target.closest && e.target.closest('[data-close]'))) m.classList.remove('on'); }); }
+function openPanel(html){ var m = document.getElementById('hqpanel'); if (!m){ m = document.createElement('div'); m.id = 'hqpanel'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Details'); document.body.appendChild(m); m.offsetWidth; m.addEventListener('click', function(e){ if (e.target === m || (e.target.closest && e.target.closest('[data-close]'))) m.classList.remove('on'); }); }
   m.innerHTML = '<div class="pn"><button type="button" class="hb pnx" data-close="1" aria-label="Close">✕</button>' + html + '</div>'; m.classList.add('on'); }
 async function showPerson(o){
   var u = o.uid ? (D.users.filter(function(x){ return x.id === o.uid; })[0] || null) : null, me = o.uid && ADMIN_IDS[o.uid];
@@ -456,7 +555,9 @@ async function showPerson(o){
   var ok = ev.filter(function(e){ return e.ok; }), bad = ev.filter(function(e){ return !e.ok; });
   if (ev.length){ var fs = ev[ev.length - 1].ts, ls = ev[0].ts, fl = function(t){ return new Date(t).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }); }; h += '<p class="muted">Started ' + fl(fs) + ' · last active ' + ago(ls) + (Date.now() - new Date(ls) < 10 * 60000 ? ' <i class="live"></i>' : '') + (ev.some(function(e){ return e.surface === 'ext'; }) ? ' · uses the extension' : '') + (ev.some(function(e){ return e.surface !== 'ext'; }) ? ' · uses the website' : '') + '</p>'; }
   h += '<div class="pnk"><div><b>' + ok.filter(function(e){ return e.feature === 'coach'; }).length + '</b><span>Questions</span></div><div><b>' + ok.length + '</b><span>AI replies</span></div><div><b>' + bad.length + '</b><span>Problems</span></div><div><b>CA$' + (ev.reduce(function(a, e){ return a + (+e.cost || 0); }, 0) * FX).toFixed(2) + '</b><span>Cost</span></div></div>';
-  h += '<h3>Recent activity <small class="muted sm">tap a question for details</small></h3>' + (ev.length ? '<table><thead><tr><th>When</th><th>What</th><th>Where</th><th>Steps</th><th>Anki</th><th>Result</th></tr></thead><tbody>' + ev.map(function(e){ var w = stWord(e), A = e.ok && e.feature === 'coach' ? att(e) : null; return '<tr class="' + (e.ts === o.at ? 'flag ' : '') + (A ? 'pnq' : '') + '"' + (A ? ' data-det="' + esc(JSON.stringify({ t:A.h ? A.h.title : '', s:A.h ? A.h.steps : null, a:A.h ? A.h.answered : null, sl:A.h ? A.h.slips : null, k:A.anki })) + '"' : '') + '><td>' + new Date(e.ts).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) + '</td><td>' + esc(FEAT[e.feature] || e.feature) + '</td><td>' + (e.surface === 'ext' ? 'Extension' : 'Web') + '</td><td>' + (A ? (A.h ? (A.h.answered != null ? A.h.answered + (A.h.steps ? ' of ' + A.h.steps : '') : 'Finished') : '<span class="muted">0</span>') : '') + '</td><td>' + (A ? (A.anki || '<span class="muted">0</span>') : '') + '</td><td>' + (e.ok ? '<span class="tag">Worked</span>' : '<span class="tag r" title="' + esc(w[1]) + '">' + esc(w[0]) + '</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No AI activity yet.</p>');
+  h += '<h3>Recent activity <small class="muted sm">tap a question for details</small></h3>' + (ev.length ? '<table><thead><tr><th>What</th><th>How it went</th><th>When</th></tr></thead><tbody>' + ev.map(function(e){ var w = stWord(e), A = e.ok && e.feature === 'coach' ? att(e) : null;
+    var how = !e.ok ? '<span class="' + (+e.status === 429 ? 'wrn' : 'bad') + '" title="' + esc(w[1]) + '">' + esc(w[0]) + '</span>' : A ? two(A.h ? (A.h.answered != null ? A.h.answered + (A.h.steps ? ' of ' + A.h.steps : '') + ' steps' : 'Finished') : '', A.anki ? num(A.anki, 'Anki card') : '') || '<span class="muted">Not worked through</span>' : '';
+    return '<tr class="' + (e.ts === o.at ? 'flag ' : '') + (A ? 'pnq' : '') + '"' + (A ? ' data-det="' + esc(JSON.stringify({ t:A.h ? A.h.title : '', s:A.h ? A.h.steps : null, a:A.h ? A.h.answered : null, sl:A.h ? A.h.slips : null, k:A.anki })) + '"' : '') + '><td>' + two(esc(FEAT[e.feature] || e.feature), e.surface === 'ext' ? 'Extension' : 'Web') + '</td><td>' + how + '</td><td>' + when(e.ts) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No AI activity yet.</p>');
   /* exactly what they did on screen: every page and click, newest first */
   var hq2 = o.uid ? sb.from('sr_hits').select('ts,surface,page,ev,target,meta').eq('meta->>u', o.uid) : o.vid ? sb.from('sr_hits').select('ts,surface,page,ev,target,meta').eq('vid', o.vid) : null;
   if (hq2){ var hh = ((await hq2.order('ts', { ascending:false }).limit(150)).data || []).filter(function(x){ return x.ev !== 'beat' || (x.meta && x.meta.d); });
@@ -496,9 +597,9 @@ function extHTML(){
   var qs = since.reduce(function(a, x){ return a + x.q; }, 0), today = fDay.format(new Date()), tq = ev.filter(function(e){ return e.ok && e.feature === 'coach' && fDay.format(new Date(e.ts)) === today; }).length;
   var h = '<div class="kpis">' + kpi(since.length, 'People using the extension', 'since launch') + kpi(now.length, 'Using it right now') + kpi(Object.keys(opens).length, 'Opened the panel', 'since launch, includes people who only looked')
     + kpi(signed + ' / ' + (since.length - signed), 'Signed in / no account') + kpi(qs, 'Questions coached on it', 'since launch') + kpi(tq, 'Questions today') + kpi('CA$' + (since.reduce(function(a, x){ return a + x.cost; }, 0) * FX).toFixed(2), 'Extension cost since launch') + '</div>';
-  h += '<section><h2>People on the extension <small>everyone since launch, green means on it right now, click a row for details</small></h2>' + (P.length ? '<table><thead><tr><th>Who</th><th>Questions</th><th>AI replies</th><th>Hit the limit</th><th>Errors</th><th>Last used</th><th>First used</th></tr></thead><tbody>' + P.map(function(x){
-    var u = x.uid ? (D.users.filter(function(z){ return z.id === x.uid; })[0] || {}) : null, nm = u ? (u.name || u.email || 'A student') : 'Visitor without an account';
-    return '<tr class="go" ' + (x.uid ? 'data-uid="' + esc(x.uid) + '"' : 'data-who="' + esc(x.who) + '"') + '><td>' + liveDot({ id:x.uid, last:x.last }) + '<b>' + esc(nm) + '</b>' + (u && u.email ? '<br><span class="muted sm">' + esc(u.email) + '</span>' : '') + '</td><td>' + x.q + '</td><td>' + x.rep + '</td><td>' + (x.lim || '') + '</td><td>' + (x.err ? '<span class="tag r">' + x.err + '</span>' : '') + '</td><td>' + ago(x.last) + '</td><td>' + ago(x.first) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Nobody has used the extension yet.</p>') + '</section>';
+  h += '<section><h2>People on the extension <small>everyone since launch, green means on it right now, click a row for details</small></h2>' + (P.length ? '<table class="st"><thead><tr><th>Person</th><th>Last used</th><th>Questions</th><th>Trouble</th></tr></thead><tbody>' + P.map(function(x){
+    var u = x.uid ? (D.users.filter(function(z){ return z.id === x.uid; })[0] || {}) : null, tr = [x.err ? num(x.err, 'error') : '', x.lim ? 'hit the limit ' + (x.lim === 1 ? 'once' : x.lim + ' times') : ''].filter(Boolean).join(', ');
+    return '<tr class="go" ' + (x.uid ? 'data-uid="' + esc(x.uid) + '"' : 'data-who="' + esc(x.who) + '"') + '><td>' + two(esc(u ? u.name || u.email || 'A student' : 'No account'), esc(u ? (u.name ? u.email || '' : '') : 'Visitor ' + String(x.who).slice(-6))) + '</td><td>' + two(liveDot({ id:x.uid, last:x.last }) + ago(x.last), 'First ' + ago(x.first)) + '</td><td>' + two(x.q, num(x.rep, 'AI reply', 'AI replies'), x.q === 1 ? 'question' : 'questions') + '</td><td class="acts">' + (tr ? '<span class="chk"><i class="' + (x.err ? 'r' : 'w') + '"></i>' + tr + '</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Nobody has used the extension yet.</p>') + '</section>';
   return h;
 }
 
@@ -508,10 +609,9 @@ function costPeopleHTML(rows){
   anonList().forEach(function(x){ var c = (D.anon || []).filter(function(e){ return e.who === x.who; }).reduce(function(t, e){ return t + (+e.cost || 0); }, 0); if (c) L.push({ who:x.who, name:'Visitor without an account', email:'', q:x.q, rep:x.calls, cost:c, last:x.last }); });
   L.sort(function(a, b){ return b.cost - a.cost; });
   var tot = L.reduce(function(t, x){ return t + x.cost; }, 0);
-  return '<section><h2>Cost per person <small>last 30 days, highest first, click a row for details</small></h2>' + (L.length ? '<table><thead><tr><th>Person</th><th>Questions</th><th>AI replies</th><th>Cost</th><th>Share</th><th>Last active</th><th></th></tr></thead><tbody>' + L.map(function(x){
+  return '<section><h2>Cost per person <small>last 30 days, highest first, click a row for details</small></h2>' + (L.length ? '<table class="st"><thead><tr><th>Person</th><th>Cost</th><th>Questions</th><th>Last active</th><th><span class="vh">More</span></th></tr></thead><tbody>' + L.map(function(x){
     var pct = tot ? Math.round(x.cost / tot * 100) : 0;
-    return '<tr class="go" ' + (x.uid ? 'data-uid="' + esc(x.uid) + '"' : 'data-who="' + esc(x.who) + '"') + '><td>' + liveDot({ id:x.uid, last:x.last }) + '<b>' + esc(x.name) + '</b>' + (x.email ? '<br><span class="muted sm">' + esc(x.email) + '</span>' : '') + '</td><td>' + x.q + '</td><td>' + x.rep + '</td><td><b>CA$' + (x.cost * FX).toFixed(2) + '</b></td><td><div class="share"><i style="width:' + pct + '%"></i></div><span class="muted sm">' + pct + '%</span></td><td>' + ago(x.last) + '</td><td>'
-      + (x.email ? '<a class="hb sm" href="mailto:' + esc(x.email) + '?subject=' + encodeURIComponent('Your senior resident') + '&body=' + encodeURIComponent('Hey ' + String(x.name).split(' ')[0] + ',\n\nI saw you have been using My Senior Resident a lot, thank you! Would you be up for telling me what is working and what is not? As a thank you, ') + '">Email</a>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No usage yet.</p>') + '</section>';
+    return '<tr class="go" ' + (x.uid ? 'data-uid="' + esc(x.uid) + '"' : 'data-who="' + esc(x.who) + '"') + '><td>' + two(esc(x.uid ? x.name : 'No account'), esc(x.uid ? (x.email === x.name ? '' : x.email) : 'Visitor ' + String(x.who).slice(-6))) + '</td><td>' + two('CA$' + (x.cost * FX).toFixed(2), '<span class="share"><i style="width:' + pct + '%"></i></span>' + pct + '%') + '</td><td>' + two(x.q, num(x.rep, 'AI reply', 'AI replies'), x.q === 1 ? 'question' : 'questions') + '</td><td>' + liveDot({ id:x.uid, last:x.last }) + ago(x.last) + '</td>' + more(x.uid ? 'data-uid="' + esc(x.uid) + '"' : 'data-who="' + esc(x.who) + '"', x.name) + '</tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No usage yet.</p>') + '</section>';
 }
 
 /* Emails tab: every email sent, who got it, when, and whether it went out */
@@ -520,9 +620,9 @@ function emailsHTML(){
   if (!L) return '<section><h2>Emails</h2><p class="muted">The email log turns on after the setup query is run in Supabase.</p></section>';
   var by = {}; L.forEach(function(e){ by[e.kind] = (by[e.kind] || 0) + 1; });
   var h = '<div class="kpis">' + kpi(L.length, 'Emails sent') + Object.keys(by).map(function(k){ return kpi(by[k], esc(k)); }).join('') + '</div>';
-  return h + '<section><h2>Every email <small>newest first</small></h2>' + (L.length ? '<table><thead><tr><th>When</th><th>Who</th><th>Email</th><th>Result</th></tr></thead><tbody>' + L.map(function(e){
+  return h + '<section><h2>Every email <small>newest first, all went out unless it says so</small></h2>' + (L.length ? '<table class="st"><thead><tr><th>Sent to</th><th>Email</th><th>When</th></tr></thead><tbody>' + L.map(function(e){
     var ok = (e.status && e.status < 300) || (!e.status && Date.now() - new Date(e.ts) > 10 * 60000);
-    return '<tr><td>' + new Date(e.ts).toLocaleString('en-CA', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) + '</td><td>' + (e.to_email ? '<b>' + esc(e.name || e.to_email) + '</b>' + (e.name ? '<br><span class="muted sm">' + esc(e.to_email) + '</span>' : '') : '<span class="muted">Visitor (address not kept)</span>') + '</td><td>' + esc(e.kind) + '</td><td>' + (ok ? '<span class="tag">Sent</span>' : e.status ? '<span class="tag r">Failed (' + e.status + ')</span>' : '<span class="muted sm">Sending</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No emails yet.</p>') + '</section>';
+    return '<tr><td>' + (e.to_email ? two(esc(e.name || e.to_email), e.name ? esc(e.to_email) : '') : two('Visitor', 'Address not kept')) + '</td><td>' + two(esc(e.kind), ok ? '' : e.status ? '<span class="bad">Failed, code ' + esc(e.status) + '</span>' : 'Sending') + '</td><td>' + when(e.ts) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No emails yet.</p>') + '</section>';
 }
 /* Stem Coach tab: steps clicked through and Anki cards, per person */
 function stemsHTML(rows){
@@ -531,8 +631,8 @@ function stemsHTML(rows){
   var tq = R.reduce(function(t, a){ return t + (a.q || 0); }, 0), ts = R.reduce(function(t, a){ return t + (a.steps || 0); }, 0), ta = R.reduce(function(t, a){ return t + (a.anki || 0); }, 0);
   var gSteps = gs.reduce(function(t, x){ return t + (+(x.meta || {}).answered || 0); }, 0);
   var h = '<div class="kpis">' + kpi(tq, 'Questions coached', 'signed-in students, 30 days') + kpi(ts, 'Steps clicked through') + kpi(tq ? (ts / tq).toFixed(1) : '0', 'Steps per question') + kpi(ta, 'Anki cards made') + kpi(tq ? (ta / tq).toFixed(2) : '0', 'Anki cards per question') + kpi(gs.length + ' / ' + gSteps, 'No-account questions / steps', 'since launch') + '</div>';
-  return h + '<section><h2>Per person <small>click a row for details</small></h2>' + (R.length ? '<table><thead><tr><th>Person</th><th>Questions</th><th>Steps</th><th>Steps per question</th><th>Anki cards</th><th>Cards per question</th><th>Last active</th></tr></thead><tbody>' + R.map(function(a){
-    return '<tr class="go" data-uid="' + esc(a.id) + '"><td>' + liveDot(a) + '<b>' + esc(a.name || a.email || '') + '</b></td><td>' + (a.q || 0) + '</td><td>' + (a.steps || 0) + '</td><td>' + (a.q ? ((a.steps || 0) / a.q).toFixed(1) : '') + '</td><td>' + (a.anki || 0) + '</td><td>' + (a.q ? ((a.anki || 0) / a.q).toFixed(2) : '') + '</td><td>' + ago(a.last) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No Stem Coach use yet.</p>') + '<p class="muted sm">Steps count when a question is finished. Questions from before steps were tracked show 0.</p></section>';
+  return h + '<section><h2>Per person <small>click a row for details</small></h2>' + (R.length ? '<table class="st"><thead><tr><th>Person</th><th>Last active</th><th>Questions</th><th>Steps</th><th>Anki cards</th></tr></thead><tbody>' + R.map(function(a){ var per = function(n){ return a.q && n ? (n / a.q).toFixed(1) + ' per question' : ''; };
+    return '<tr class="go" data-uid="' + esc(a.id) + '"><td>' + two(esc(a.name || a.email || ''), '') + '</td><td>' + liveDot(a) + ago(a.last) + '</td><td>' + two(a.q || 0, '', a.q === 1 ? 'question' : 'questions') + '</td><td>' + (a.steps ? two(a.steps, per(a.steps), 'steps') : '') + '</td><td>' + (a.anki ? two(a.anki, per(a.anki), a.anki === 1 ? 'Anki card' : 'Anki cards') : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No Stem Coach use yet.</p>') + '<p class="muted sm">Steps count when a question is finished. Questions from before steps were tracked show 0.</p></section>';
 }
 
 /* tap a coached question in the panel: what happened on it */
@@ -546,7 +646,7 @@ document.addEventListener('click', function(e){
   else if (d.t) lines.push('Finished. This one is from before steps were counted.');
   else lines.push('No steps clicked. The question was read and coached but never worked through.');
   lines.push(d.k ? d.k + ' Anki card' + (d.k > 1 ? 's' : '') + ' made' : 'No Anki cards made');
-  var row = document.createElement('tr'); row.className = 'pndet'; row.innerHTML = '<td colspan="6">' + lines.join('<br>') + '</td>'; tr.after(row);
+  var row = document.createElement('tr'); row.className = 'pndet'; row.innerHTML = '<td colspan="3">' + lines.join('<br>') + '</td>'; tr.after(row);
 });
 
 document.addEventListener('click', function(e){
@@ -558,7 +658,8 @@ document.addEventListener('click', function(e){
 
 /* Traffic: people on the website, the web app and the extension, side by side */
 function surfHTML(){
-  var H = D.surfHits || [], today = fDay.format(new Date()), wk = Date.now() - 7 * 864e5;
+  if (!HITS) return '<section><h2>Website, web app and extension</h2>' + (D.hitsBad ? '<p class="muted">Could not load the visits. Press Refresh to try again.</p>' : '<div class="sk" style="height:120px" role="status" aria-label="Counting visits"></div>') + '</section>';
+  var H = HITS, today = fDay.format(new Date()), wk = Date.now() - 7 * 864e5;
   var S = { site:['Website', 'People who visited the site'], app:['Web app', 'People who opened the app in a browser'], ext:['Extension', 'People who opened the Chrome extension'] };
   var out = {}; Object.keys(S).forEach(function(k){ out[k] = { l:{}, t:{}, w:{}, a:{} }; });
   (D.liveHits || []).forEach(function(r){ if (out[r.surface]) out[r.surface].l[r.vid] = 1; });

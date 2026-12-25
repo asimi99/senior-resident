@@ -48,7 +48,7 @@ var Field = (function(){
       poly(t, now ? '#69bd93' : shade([148, 155, 161], age));
       hits.push({ q:q, p:side }, { q:q, p:front }, { q:q, p:t });
     });
-    g.font = '500 11px Inter, system-ui, sans-serif'; g.fillStyle = '#5d646b'; g.textBaseline = 'top'; g.textAlign = 'center';
+    g.font = '500 12px Inter, system-ui, sans-serif'; g.fillStyle = '#5d646b'; g.textBaseline = 'top'; g.textAlign = 'center';
     Object.keys(HRS).forEach(function(x){ var p = P(+x + .5, 0, DAYS.length * DZ + .7); g.fillText(HRS[x], p[0], p[1]); });
     g.textBaseline = 'middle'; g.textAlign = yaw < 0 ? 'left' : 'right';
     var lx = yaw < 0 ? 24.6 : -.6;
