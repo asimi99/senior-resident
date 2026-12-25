@@ -25,8 +25,8 @@ window.SR_CONFIG = {
   PRICE_FELLOW: 30,
   TRIAL_DAYS: 7,        // one free trial of Resident or Chief, one per card (card needed at Stripe checkout)
   TRIAL_EXAM_QS: 10,    // during a trial, only this many questions of a PDF become an exam
-  STRIPE_LINK: 'https://buy.stripe.com/5kQ5kF652abv74y27tb3q01',        // LIVE Resident plan Payment Link (7-day trial, promo codes allowed)
-  STRIPE_LINK_CHIEF: 'https://buy.stripe.com/cNi3cx1OM1EZex013pb3q00',  // LIVE Chief plan Payment Link (promo codes allowed)
+  STRIPE_LINK: 'https://buy.stripe.com/dRmdRb1OM0AV9cGbI3b3q03',        // LIVE Resident plan Payment Link (7-day trial, promo codes allowed)
+  STRIPE_LINK_CHIEF: 'https://buy.stripe.com/cNi5kFbpm3N7gF89zVb3q02',  // LIVE Chief plan Payment Link (7-day trial, promo codes allowed)
   /* Stripe test mode. Open the app with ?billing=test to turn billing on in this browser only
      (pay with Stripe's test card 4242 4242 4242 4242). ?billing=off turns it back off. */
   STRIPE_TEST_LINK: 'https://buy.stripe.com/test_fZu8wIcYicSSeul1arfAc00',

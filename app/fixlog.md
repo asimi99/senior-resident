@@ -211,4 +211,5 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-25 | Billing: a Chief trial only got Resident | The payment step saved every trial as a Resident trial. Chief trials now get Chief. Needs `supabase/chief-trial.sql` and new `sr-stripe` and `resident` functions. |
 | 2026-12-25 | Billing: a paying student could buy a second plan | A Chief member was shown the price list, and buying again started a second subscription. Paying members now go to Manage subscription. |
 | 2026-12-25 | Billing: Exam Builder opened for Resident | It is on Chief, as the Pricing page says. The signed-out free exam and 5 free Anki cards keep working once billing is on. |
+| 2026-12-25 | Billing: checkout small print still said $15 and $25 | That text cannot be edited on an existing payment link, so both plans have new links at $20 and $30 CAD with a 7 day trial. Stripe shows each buyer their own currency. The Pricing cards now say "CAD a month". |
 | 2026-12-25 | Beta wording left on the sign-up wall | "stays free during the beta" is gone. |
