@@ -22,6 +22,7 @@ const PRO_DAILY = Number(Deno.env.get("PRO_DAILY") ?? 20);
 const PRO_MONTHLY = Number(Deno.env.get("PRO_MONTHLY") ?? 400);
 const CHIEF_DAILY = Number(Deno.env.get("CHIEF_DAILY") ?? 40);
 const CHIEF_MONTHLY = Number(Deno.env.get("CHIEF_MONTHLY") ?? 550);
+const GUEST_SIDE_DAILY = Number(Deno.env.get("GUEST_SIDE_DAILY") ?? 400);   // signed-out side calls (attending, sorting pasted text), apart, so one visitor paging a lot never locks out questions
 const GUEST_ALL_DAILY = Number(Deno.env.get("GUEST_ALL_DAILY") ?? 400);   // every signed-out call together, so faked IPs and device ids cannot run up the bill   // at about CA$0.05 a question, every plan stays above cost at its cap
 const GUEST_READS_DAILY = Number(Deno.env.get("GUEST_READS_DAILY") ?? 400);   // the same ceiling for the page reads of signed-out free exams
 const NTFY_TOPIC = Deno.env.get("NTFY_TOPIC") ?? "msr-1ea63d48e6dfab0969d5";
@@ -237,10 +238,10 @@ Deno.serve(async (req) => {
   const isRead = feature === "exam_read" || feature === "exam_answers";
   let owner = false;
   if (email) {   // admins are never limited
-    const { data: ad } = await admin.from("sr_admins").select("email").ilike("email", email).maybeSingle();
-    owner = !!ad;
+    const { data: ad } = await admin.from("sr_admins").select("email");
+    owner = (ad ?? []).some((r: any) => String(r.email ?? "").toLowerCase() === email.toLowerCase());   // compared here, because an address can hold the wildcard signs a database match would follow
   }
-  const limit = owner ? 100000 : isQuestion ? ((!userId || throwaway) ? ANON_NET : qLimit) : isRead ? ((!userId || throwaway) ? ANON_NET * 10 : EXAM_DAILY) : (!userId || throwaway) ? ANON_NET * 12 : qLimit * 12;
+  const limit = owner ? 100000 : isQuestion ? ((!userId || throwaway) ? ANON_NET : qLimit) : isRead ? ((!userId || throwaway) ? ANON_NET * 10 : EXAM_DAILY) : (!userId || throwaway) ? ANON_NET * 3 : qLimit * 12;
   const { data: n, error } = await admin.rpc("bump_usage", { k: (isQuestion ? "srq:" : isRead ? "srx:" : "sra:") + who });
   if (error) return fail(500, "usage");
   const meter: Record<string, string> = { "x-sr-used": String(n), "x-sr-limit": String(limit), "x-sr-plan": LIVE ? plan : "pro", "x-sr-period": "day", ...(beta ? { "x-sr-beta": "1", "x-sr-bonus": String(bonus) } : {}) };
@@ -293,8 +294,8 @@ Deno.serve(async (req) => {
       const total = (rows ?? []).reduce((a: number, r: any) => a + (r.n ?? 0), 0);
       if (!de && total > cap){ logRow({ ok: false, status: 429, plan: planName }); return fail(isQuestion ? 429 : 403, isQuestion ? "limit" : "signup_required", { ...meter, "x-sr-used": String(total), "x-sr-limit": String(cap), "x-sr-period": "total" }); }
     }
-    const { data: ga, error: ge } = await admin.rpc("bump_usage", { k: isRead ? "guest:reads" : "guest:all" });   // one scanned exam is up to 100 reads, so reads have their own ceiling and never lock out questions
-    if (!ge && (ga as number) > (isRead ? GUEST_READS_DAILY : GUEST_ALL_DAILY)){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", meter); }
+    const { data: ga, error: ge } = await admin.rpc("bump_usage", { k: isRead ? "guest:reads" : isQuestion ? "guest:all" : "guest:side" });   // one scanned exam is up to 100 reads, so reads have their own ceiling and never lock out questions
+    if (!ge && (ga as number) > (isRead ? GUEST_READS_DAILY : isQuestion ? GUEST_ALL_DAILY : GUEST_SIDE_DAILY)){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", meter); }
   }
   if (isVideo) {
     if (!owner && (!userId || throwaway)) return fail(403, "signup_required");

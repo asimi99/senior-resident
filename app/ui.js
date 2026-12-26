@@ -238,12 +238,12 @@ function attPickHTML(){
 }
 function pageHTML(c, i){
   var st = c.st, th = (st.pages && st.pages[i]) || [], open = st.pageOpen && st.pageOpen[i];
-  if (!open) return '<button type="button" class="pagebtn" data-act="pageopen">'+IC.pager+'<span><b>Still stuck?</b> '+(onVacation() ? 'The attending went home' : 'Page the attending')+'</span></button>';
-  var h = '<div class="pagebox"><div class="pagehd">'+IC.pager+'<b>Attending</b>'+attTag() + attGear() + '<span class="spacer"></span><button type="button" class="lnk" data-act="pageopen">Hide</button></div>' + attPickHTML();
+  if (!open) return '<button type="button" class="pagebtn" data-act="pageopen">'+IC.pager+'<span><b>Still stuck?</b> '+(attOut(c) ? 'The attending went home' : 'Page the attending')+'</span></button>';
+  var h = '<div class="pagebox"><div class="pagehd">'+IC.pager+'<b>Attending</b>'+attTag(c) + attGear() + '<span class="spacer"></span><button type="button" class="lnk" data-act="pageopen">Hide</button></div>' + attPickHTML();
   th.forEach(function(m){ h += '<div class="pg '+(m.role==='user'?'me':'att')+'">'+(m.role==='user'?'':'<i>Attending</i>')+'<span>'+esc(m.content)+'</span></div>'; });
   h += '<div class="pg att" id="pageLive"'+(c.pageBusy?'':' hidden')+'><i>Attending</i><span>'+esc(c.pageLive||'')+'</span></div>';
   if (c.pageBusy && !c.pageLive) h += waitHTML('Paging');
-  h += (onVacation() && !c.pageBusy ? attVacHTML() : '<div class="askrow"><textarea id="pageTxt" rows="1" placeholder="What is confusing you on this step?"></textarea><button type="button" class="btn ghost sm" data-act="pagesend"'+(c.pageBusy?' disabled':'')+'>Page</button></div>') + '</div>';
+  h += (attOut(c) && !c.pageBusy ? attVacHTML() : '<div class="askrow"><textarea id="pageTxt" rows="1" placeholder="What is confusing you on this step?"></textarea><button type="button" class="btn ghost sm" data-act="pagesend"'+(c.pageBusy?' disabled':'')+'>Page</button></div>') + '</div>';
   return h;
 }
 function narbarHTML(c){
@@ -271,15 +271,17 @@ function revealHTML(c){
 }
 var CHIPS = ['Why is my first pick wrong?','Give me a way to remember this','Quiz me with a similar question'];
 function chatHTML(c){
-  var h = '<div class="chat"><div class="pagehd">'+IC.pager+'<b>Attending</b>'+attTag() + attGear() + '</div>' + attPickHTML();
+  var h = '<div class="chat"><div class="pagehd">'+IC.pager+'<b>Attending</b>'+attTag(c) + attGear() + '</div>' + attPickHTML();
   c.chat.forEach(function(m){ h += '<div class="bub '+(m.role==='user'?'me':'ai')+'">'+esc(m.content)+'</div>'; });
   h += '<div class="bub ai" id="chatLive"'+(c.chatBusy?'':' hidden')+'>'+esc(c.chatLive||'')+'</div>';
-  h += (onVacation() && !c.chatBusy ? attVacHTML() : '<div class="askrow"><textarea id="chatTxt" rows="1" placeholder="Still have a question? Page the attending"></textarea><button type="button" class="btn ghost" data-act="ask"'+(c.chatBusy?' disabled':'')+'>Page</button></div>')
+  h += (attOut(c) && !c.chatBusy ? attVacHTML() : '<div class="askrow"><textarea id="chatTxt" rows="1" placeholder="Still have a question? Page the attending"></textarea><button type="button" class="btn ghost" data-act="ask"'+(c.chatBusy?' disabled':'')+'>Page</button></div>')
     + '<p class="muted sm">For the full explanation, read the one in your question bank.</p></div>';
   return h;
 }
 /* Out of questions: the senior resident and the attending go home until the allowance comes back. */
 function onVacation(){ return guestOut() || (!!SR.user && !!plan.metered && plan.limit > 0 && plan.used >= plan.limit); }
+/* a question already started today keeps its attending. The limit is on new questions. */
+function attOut(c){ var d = new Date(c && c.ts || 0), n = new Date(); return onVacation() && !(c && c.steps && c.steps.length && d.toDateString() === n.toDateString()); }
 function vacMonth(){ return plan.period==='month'; }
 function vacCTA(sm){
   var b = 'btn' + (sm ? ' sm' : '');
@@ -294,6 +296,7 @@ function nextFirst(){ var t = new Date(new Date().toLocaleString('en-US', { time
 var MIDNIGHT = 'midnight Winnipeg time';
 function paywallHTML(){
   try { srPopup(!SR.user ? 'Sign-up wall: 10 free questions used' : (vacMonth() ? 'Monthly limit reached' : 'Daily limit reached')); } catch (z) {}
+  if (!SR.user && guestLeft() > 0) return '<div class="paywall vac">'+MOON+'<h2>Too many visitors today</h2><p class="muted">A free account gets its own questions, starting now.</p><div class="row c">'+vacCTA()+'</div></div>';
   if (!SR.user) return '<div class="paywall vac">'+MOON+'<h2>That is your 10 free questions</h2><p class="muted">Make a free account to keep going. Your resident, your exams and your Anki cards stay saved. It takes a few seconds.</p>'
     + '<div class="row c'+(SR.user?'':' eq2')+'">'+(SR.user?vacCTA():'<button type="button" class="btn" data-acct="signin">I have an account, sign in</button>'+vacCTA().replace('class="btn"','class="btn ghost"'))+(SR.user?'<button type="button" class="btn ghost" data-acct="signin">Sign in</button>':'')+'</div></div>';
   var beta = CFG.BETA && !billingLive(), paid = !beta && (plan.name==='pro' || plan.name==='chief');
@@ -308,7 +311,7 @@ function attVacHTML(){
   var when = !SR.user ? ' Sign up to page them.' : (vacMonth() ? ' Back on '+nextFirst()+'.' : ' Back at '+MIDNIGHT+'.');
   return '<div class="attvac"><p><b>Gone home.</b>'+when+'</p>'+vacCTA(true)+'</div>';
 }
-function attTag(){ return onVacation() ? '<span class="off">gone home</span>' : '<span>on call</span>'; }
+function attTag(c){ return attOut(c) ? '<span class="off">gone home</span>' : '<span>on call</span>'; }
 function optKey(o, k){ var m = String(o.t||'').match(/^\s*([A-J])[.)]\s+/); return m ? m[1] : String.fromCharCode(65 + k); }
 function optText(o){ return String(o.t||'').replace(/^\s*[A-J][.)]\s+/, ''); }
 function cardHTML(c){
@@ -488,7 +491,7 @@ function accountHTML(){
   var R = [['US','American'],['CA','Canadian'],['UK','British']];
   if (u) h += '<section class="panel"><h2>Preferences</h2>'
     + (EMBED ? '<div class="pref"><span>Colour</span>'+themesHTML()+'</div>' : '')
-    + '<p class="muted sm keysonly">Keys: press an option letter to pick it, Enter continues, Backspace goes back. Right-click an option to cross it out.</p>'
+    + '<p class="muted sm keysonly">Keys: press an option letter to pick it, Enter continues, Backspace goes back. Shift and the letter, or right-click, crosses it out.</p>'
     + (EMBED ? '' : '<button type="button" class="lnk" data-act="delacct">Delete my account</button>') + '</section>';
   h += '<p class="legal"><a href="../privacy.html" target="_blank" rel="noopener">Privacy</a><a href="../terms.html" target="_blank" rel="noopener">Terms</a><span>Study aid only. Not medical advice. Independent and not affiliated with any question bank, app or exam body. Follow the terms of the services you use.</span></p>';
   return h;
@@ -552,8 +555,27 @@ addEventListener('scroll', footStuck, { passive:true }); addEventListener('resiz
 new MutationObserver(footStuck).observe(stage, { childList:true, subtree:true });
 /* statistics, takeaways and video slides are kept only in this browser, and signing out clears it */
 function signOutAsk(){
-  if (!(stats.done || pearls.length || (window.vids && vids.length))){ SR.signOut(); return; }
+  if (!(stats.done || pearls.length || (window.vids && vids.length))){ signOutGo(); return; }
   openModal('<div class="sheet" role="dialog" aria-modal="true" aria-label="Sign out"><h2>Sign out?</h2><p>Your statistics, takeaways and video slides are saved only in this browser. Signing out erases them. Your exams and study plan stay on your account.</p><div class="row"><button type="button" class="btn" data-act="closemodal">Stay signed in</button><button type="button" class="btn ghost" data-act="signoutgo">Sign out and erase</button></div></div>');
+}
+async function signOutGo(){
+  openModal('<div class="sheet" role="dialog" aria-modal="true" aria-label="Signing out">' + waitHTML('Saving your work') + '</div>');
+  if (await SR.saved()){ closeModal(); SR.signOut(); return; }
+  openModal('<div class="sheet" role="dialog" aria-modal="true" aria-label="Not saved"><h2>Your latest work is not saved yet</h2><p>Your account could not be reached. Check your connection and try again. Signing out now erases what has not been saved.</p><div class="row"><button type="button" class="btn" data-act="signoutgo">Try again</button><button type="button" class="btn ghost" data-act="signoutany">Sign out anyway</button><button type="button" class="btn ghost" data-act="closemodal">Stay signed in</button></div></div>');
+}
+/* a key pressed on a button, a link or a list belongs to that control. except: the choice already picked, where Enter goes on. */
+function keyOnControl(ev, except){
+  var b = (ev.key === 'Enter' || ev.key === ' ') && ev.target && ev.target.closest && ev.target.closest('button,a,summary,select,label,[role="button"]');
+  return !!b && !(except && b.matches(except));
+}
+/* drawing a screen again keeps the keyboard where it was, or puts it on the first choice of the new one */
+function keepFocus(draw){
+  var a = document.activeElement, on = a && a.matches && stage.contains(a) && a.matches('button:focus-visible') ? a : null;
+  var id = on && ['act', 'ex', 'k', 'i', 'id', 'm', 'a', 'spd', 'sps', 'sp'].filter(function(k){ return on.dataset[k] != null; }).map(function(k){ return '[data-' + k + '="' + CSS.escape(on.dataset[k]) + '"]'; }).join('');
+  draw();
+  if (!id || stage.contains(document.activeElement)) return;
+  var t = stage.querySelector('button' + id + ':not([disabled])') || stage.querySelector('button.opt, button[data-ex="pick"], [data-ex="pick"]');
+  if (t && t.focus) t.focus({ preventScroll:true, focusVisible:true });
 }
 function delAcctHTML(){
   return '<div class="sheet" role="dialog" aria-modal="true" aria-label="Delete account"><h2>Delete your account?</h2><p>This erases your account, exams and study plan for good, and cancels any subscription right away. It cannot be undone.</p><div class="fld"><label for="delok">Type DELETE to confirm</label><input class="inp" id="delok" autocomplete="off" autocapitalize="characters"></div><p class="er" id="delerr" role="alert"></p><div class="row"><button type="button" class="btn ghost" data-act="closemodal">Keep my account</button><button type="button" class="btn danger" data-act="delacctgo">Delete my account</button></div></div>';
@@ -606,7 +628,8 @@ function progress(c){
   if (view!=='coach') return;
   if (!c.steps[c.st.i] || (c.reveal && c.st.solved && !c.revealShown)) renderStage(); else renderBar(c);
 }
-function renderStage(){
+function renderStage(){ keepFocus(drawStage); }
+function drawStage(){
   renderTabs();
   if (!EMBED) srHist();
   var hm = typeof showHome === 'function' && showHome(); document.body.classList.toggle('home', !!hm);
@@ -698,7 +721,8 @@ zoomEl.addEventListener('click', function(){ zoomEl.hidden = true; });
 modalEl.addEventListener('click', function(e){
   if (e.target===modalEl || e.target.closest('[data-act="closemodal"]')){ closeModal(); return; }
   var b = e.target.closest('[data-act="buy"]'); if (b) buy(b.dataset.p);
-  if (e.target.closest('[data-act="signoutgo"]')){ closeModal(); SR.signOut(); }
+  if (e.target.closest('[data-act="signoutgo"]')) signOutGo();
+  if (e.target.closest('[data-act="signoutany"]')){ closeModal(); SR.signOut(); }
   var dg = e.target.closest('[data-act="delacctgo"]'); if (dg) delAcct(dg);
 });
 document.addEventListener('click', function(e){
@@ -882,10 +906,11 @@ document.addEventListener('keydown', function(e){
   var tg = e.target, typing = tg && (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName) || tg.isContentEditable);
   if (typing){ if ((tg.id==='chatTxt' || tg.id==='pageTxt') && e.key==='Enter' && !e.shiftKey){ e.preventDefault(); var b = stage.querySelector(tg.id==='chatTxt' ? '[data-act="ask"]' : '[data-act="pagesend"]'); if (b) b.click(); } return; }
   if (e.metaKey || e.ctrlKey || e.altKey || view!=='coach' || !modalEl.hidden) return;
+  if (keyOnControl(e, '.opt.sel')) return;
   var c = cases[cur]; if (!c || !c.steps[c.st.i]) return;
   var os = c.steps[c.st.i].opts;
   if (/^[1-9]$/.test(e.key)){ var k = +e.key - 1; if (os[k]){ e.preventDefault(); pick(c, k); } }
-  else if (/^[a-j]$/i.test(e.key)){ var L = e.key.toUpperCase(), ix = os.findIndex(function(o, j){ return optKey(o, j)===L; }); if (ix>=0){ e.preventDefault(); pick(c, ix); } }
+  else if (/^[a-j]$/i.test(e.key)){ var L = e.key.toUpperCase(), ix = os.findIndex(function(o, j){ return optKey(o, j)===L; }); if (ix>=0){ e.preventDefault(); if (e.shiftKey) crossToggle(c, c.st.i, ix); else pick(c, ix); } }
   else if (e.key==='Enter' || e.key==='ArrowRight'){ var n = stage.querySelector('[data-act="next"]:not([disabled])'); if (n){ e.preventDefault(); n.click(); } }
   else if (e.key==='Backspace' || e.key==='ArrowLeft'){ var bk = stage.querySelector('.foot [data-act="back"]:not([disabled])'); if (bk){ e.preventDefault(); bk.click(); } }
 });

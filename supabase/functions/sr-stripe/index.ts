@@ -19,9 +19,9 @@ async function verify(payload: string, header: string, secret: string) {
 }
 
 const SK = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
-async function stripe(path: string, form?: Record<string, string>) {
+async function stripe(path: string, form?: Record<string, string>, method = form ? "POST" : "GET") {
   const r = await fetch("https://api.stripe.com/v1/" + path, {
-    method: form ? "POST" : "GET",
+    method,
     headers: { authorization: "Bearer " + SK, "content-type": "application/x-www-form-urlencoded" },
     body: form ? new URLSearchParams(form) : undefined,
   });
@@ -57,6 +57,18 @@ Deno.serve(async (req) => {
   if (ev.type === "checkout.session.completed" && o.client_reference_id) {
     const sub = o.subscription && SK ? await stripe("subscriptions/" + o.subscription) : null;
     if (o.subscription && !sub) return new Response("stripe", { status: 500 });   // Stripe sends it again, rather than us guessing the plan
+    // paid twice (an old tab, a phone and a laptop): one plan is kept, the newer one, and the other stops billing before it is lost from view
+    if (o.subscription) {
+      const { data: prior } = await admin.from("sr_profiles").select("stripe_sub").eq("user_id", o.client_reference_id).maybeSingle();
+      if (prior?.stripe_sub && prior.stripe_sub !== o.subscription) {
+        const old = await stripe("subscriptions/" + prior.stripe_sub);
+        if (old && planOf(old) !== "free") {
+          const late = Number(old.created ?? 0) > Number(sub?.created ?? 0);   // this message arrived after a newer purchase
+          if (!(await stripe("subscriptions/" + (late ? o.subscription : prior.stripe_sub), undefined, "DELETE"))) return new Response("stripe", { status: 500 });
+          if (late) return new Response("ok");
+        }
+      }
+    }
     const { error } = await admin.from("sr_profiles").upsert({
       user_id: o.client_reference_id, plan: sub ? planOf(sub) : "pro",
       stripe_customer: o.customer ?? null, stripe_sub: o.subscription ?? null, current_period_end: endOf(sub), updated_at: now,

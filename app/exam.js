@@ -23,6 +23,15 @@ async function exPush(){
     if (gone.length){ await SR.sb.from('sr_exams').delete().eq('user_id', uid).in('id', gone); gone.forEach(function(id){ delete exSynced[id]; }); }
   } catch(e){}
 }
+/* everything sent and stored? asked before signing out, because signing out clears this browser */
+SR.flush.push(async function(){
+  if (!exams.some(function(e){ return !e.inc; })) return true;
+  clearTimeout(exSyncT); if (EX.run && EX.screen === 'run') exSnap();
+  if (!exPulled) await exPull(); clearTimeout(exSyncT);
+  if (!exPulled) return false;
+  await exPush();
+  return exams.every(function(e){ return e.inc || exSynced[e.id]; });
+});
 async function exPull(){
   if (!(SR.sb && SR.user)) return;
   try {
@@ -851,6 +860,7 @@ function exFinish(){
   var ans = {}, k; for (k in r.answers) ans[k] = r.answers[k]; for (k in r.first) ans[k] = r.first[k];
   if (r.mode === 'inc') e.qs.forEach(function(q){ var d = (r.dead[q.n] || [])[0]; if (d) ans[q.n] = d; else if (r.shown[q.n]) ans[q.n] = q.ans; });
   var a = { ts:Date.now(), secs:Math.round((Date.now() - r.start) / 1000), answers:ans, flags:r.flags, cross:r.cross || {}, mode:r.mode, sc:r.mode === 'inc' ? false : EX.sc, second:{}, hl:r.hl || {}, extra:r.extra || 0, tries:r.tries || {}, qt:r.qt || {} };
+  if (e.inc) e.qs.forEach(function(q){ var x = q.src && exams.filter(function(y){ return y.id === q.src.id; })[0]; if (!x || !q.ans || ans[q.n] !== q.ans) return; (x.got = x.got || {})[q.src.n] = a.ts; if (x.toInc) delete x.toInc[q.src.n]; });   // right the first time: it leaves the list
   a.score = exScore(e, a); e.attempts.unshift(a); e.attempts = e.attempts.slice(0, 5); delete e.paused; saveExams();
   EX.run = null; EX.screen = 'results'; EX.rev = -1; renderStage(); window.scrollTo({ top:0 });
   var need = exMissed(e, a).filter(function(q){ return !q.why || !woHas(q); });
@@ -897,14 +907,18 @@ function incBuild(){
   var qs = [];
   exams.slice().reverse().forEach(function(x){
     if (x.inc || !x.attempts.length) return; var a = x.attempts[0];   // the newest sitting: a question got right since then is off the list
-    var want = x.toInc || {};
-    x.qs.filter(function(q){ return (q.ans && a.answers[q.n] !== q.ans) || want[q.n]; }).forEach(function(q){ qs.push({ n:qs.length + 1, stem:q.stem, opts:q.opts, ans:q.ans, why:q.why, whyo:q.whyo, ai:q.ai, page:q.page, fig:q.fig, figp:q.figp, src:{ id:x.id, n:q.n, title:x.title }, firstPick:a.answers[q.n] || '' }); });
+    var want = x.toInc || {}, got = x.got || {};   // got: answered right in Retest later since that sitting
+    x.qs.filter(function(q){ return (q.ans && a.answers[q.n] !== q.ans && !(got[q.n] > a.ts)) || want[q.n]; }).forEach(function(q){ qs.push({ n:qs.length + 1, stem:q.stem, opts:q.opts, ans:q.ans, why:q.why, whyo:q.whyo, ai:q.ai, page:q.page, fig:q.fig, figp:q.figp, src:{ id:x.id, n:q.n, title:x.title }, firstPick:a.answers[q.n] || '' }); });
   });
   var cur = exams.filter(function(x){ return x.inc; })[0];
   if (!qs.length){ if (cur){ exams = exams.filter(function(x){ return !x.inc; }); saveExams(); } return null; }
   if (cur && cur.title !== 'Retest later') cur.title = 'Retest later';
   if (!cur){ cur = { id:'inc', inc:true, title:'Retest later', ts:Date.now(), qs:[], key:'pdf', attempts:[] }; exams.push(cur); }
-  if (!(EX.run && EX.id === 'inc')) cur.qs = qs;
+  if (!(EX.run && EX.id === 'inc')){
+    var sig = function(l){ return l.map(function(q){ return q.src.id + ':' + q.src.n; }).join(); };
+    if (sig(cur.qs) !== sig(qs)){ cur.attempts = []; delete cur.pg; }   // a different set of questions: the old result no longer lines up with it
+    cur.qs = qs;
+  }
   return cur;
 }
 function exHomeHTML(){
@@ -936,7 +950,7 @@ function exStartHTML(e){
     + (!SR.user ? exGuestBar() : '')
     + (e.locked ? '<div class="fb warn"><b>Free trial</b>This exam has the first ' + e.qs.length + ' of ' + (e.qs.length + e.locked) + ' questions. The other ' + e.locked + ' unlock when your trial ends and the plan starts. Add the PDF again then.</div>' : '')
     + '<p class="muted">' + e.qs.length + ' questions' + (e.pages ? ' from ' + e.pages + ' pages' : '') + '. ' + (keyed === e.qs.length ? 'Answer key found.' : keyed ? 'Answer key found for ' + keyed + ' of them.' : 'No answer key in this PDF.') + (e.key === 'ai' ? ' Some answers were keyed by My Senior Resident, not the publisher.' : '') + '</p>';
-  if (e.inc) return h + '<p class="muted">One question at a time. A wrong pick gets crossed out and you try again, so you cannot move on until you reach the answer. Your first answer from the original exam is shown beside each one.</p><div class="row"><button type="button" class="btn" data-ex="start">Start</button>' + (a ? '<button type="button" class="btn ghost" data-ex="results">Last result</button>' : '') + '</div></section>';
+  if (e.inc) return h + '<p class="muted">One question at a time. A wrong pick gets crossed out and you try again. Right the first time and it leaves this list. Your first answer from the original exam is shown beside each one.</p><div class="row"><button type="button" class="btn" data-ex="start">Start</button>' + (a ? '<button type="button" class="btn ghost" data-ex="results">Last result</button>' : '') + '</div></section>';
   var fR = e.qs.filter(function(q){ return q.flag === 'r'; }).map(function(q){ return q.n; }), fY = e.qs.filter(function(q){ return q.flag === 'y'; }).map(function(q){ return q.n; }), ck = [];
   if ((e.missing || []).length) ck.push('<p><i class="r"></i>' + esc(exCountText(e)) + ' ' + (e.cntAck === 'ok' ? 'You confirmed this.' : e.cntAck === 'no' ? 'You reported this.' : '<button type="button" class="lnk" data-ex="cnt">Confirm or report</button>') + ' ' + (EX.busy === 'read' ? '<span id="exMsg">' + esc(EX.msg || '') + '</span>' : '<button type="button" class="lnk" data-ex="refill">Read again</button>') + '</p>');
   if (fR.length) ck.push('<p><i class="r"></i>Likely wrong: question' + (fR.length === 1 ? ' ' : 's ') + fR.join(', ') + '. Check your PDF.</p>');
@@ -1210,7 +1224,7 @@ var NBPG = { open:false, busy:false, live:'', draft:'', key:'' };
 function nbPagerHTML(e, q, ok){
   if (!ok || !q || !q.ans){ NBPG.open = false; return ''; }
   var k = exAnkiKey(e, q); if (NBPG.key !== k){ NBPG.key = k; NBPG.draft = ''; }
-  var th = ((e.pages || {})[q.n]) || [];
+  var th = ((e.pg || {})[q.n]) || [];   // e.pages is the number of pages in the PDF
   var h = '<button type="button" class="nb-pager' + (NBPG.open ? ' on' : '') + '" data-ex="pgopen" aria-label="Page the attending" title="Page the attending">' + NB_PAGER + '</button>';
   if (!NBPG.open) return h;
   h += '<div class="nb-pg" role="dialog" aria-label="Page the attending"><div class="nb-pgh"><b>Page the attending</b><span>Question ' + (e.qs.indexOf(q) + 1) + '</span><button type="button" class="nb-pgx" data-ex="pgclose" aria-label="Close">&#10005;</button></div><div class="nb-pglog" id="nbPgLog">';
@@ -1223,7 +1237,7 @@ function nbPagerHTML(e, q, ok){
 function nbPgScroll(){ var lg = document.getElementById('nbPgLog'); if (lg) lg.scrollTop = lg.scrollHeight; }
 async function nbPage(e, q, msg){
   msg = String(msg || '').trim(); if (!msg || NBPG.busy || !e || !q) return;
-  e.pages = e.pages || {}; var th = e.pages[q.n] = e.pages[q.n] || [];
+  e.pg = e.pg || {}; var th = e.pg[q.n] = e.pg[q.n] || [];
   var a = e.attempts[0] || {}, pick = a.answers ? a.answers[q.n] : '', sec = (a.second || {})[q.n];
   th.push({ role:'user', content:msg }); NBPG.busy = true; NBPG.live = ''; NBPG.draft = ''; NBPG.open = true;
   var kp = nbKeep(); renderStage(); nbRestore(kp); nbPgScroll();
@@ -1353,11 +1367,12 @@ stage.addEventListener('click', function(ev){
 document.addEventListener('keydown', function(ev){
   if (view !== 'exam' || EX.screen !== 'run' || !EX.run || ev.metaKey || ev.ctrlKey || ev.altKey) return;
   var tg = ev.target; if (tg && /^(INPUT|TEXTAREA)$/.test(tg.tagName)) return;
-  if (!modalEl.hidden) return;
+  if (!modalEl.hidden || (!(EX.calc && EX.run.mode === 'timed') && keyOnControl(ev, '.sel'))) return;   // with the calculator open, Enter is its equals sign
   var e = exGet(), r = EX.run, q = e.qs[r.i];
   if (r.mode === 'timed' && EX.calc){ var ck = ev.key === 'Enter' ? '=' : ev.key === 'Backspace' ? 'back' : ev.key; if (/^([\d.+*\/=-]|back)$/.test(ck)){ ev.preventDefault(); txKey(ck); return; } }
   if (r.mode === 'timed' && EX.rvs) return;
-  if (/^[a-t]$/i.test(ev.key)){ var k = ev.key.toUpperCase(); if (q.opts.some(function(o){ return o.k === k; }) && !(r.mode !== 'timed' && r.shown[q.n]) && r.first[q.n] !== k && (r.dead[q.n] || []).indexOf(k) < 0){ r.answers[q.n] = k; renderStage(); } }
+  if (ev.shiftKey && /^[a-t]$/i.test(ev.key)){ var xk = ev.key.toUpperCase(); if (q.opts.some(function(o){ return o.k === xk; }) && !(r.mode !== 'timed' && r.shown[q.n])){ var xc = r.cross[q.n] = r.cross[q.n] || {}; xc[xk] = !xc[xk]; exCrossSync(e, q, xc); renderStage(); exSnapSoon(); } return; }
+  if (/^[a-t]$/i.test(ev.key)){ var k = ev.key.toUpperCase(); if (q.opts.some(function(o){ return o.k === k; }) && !(r.mode !== 'timed' && r.shown[q.n]) && r.first[q.n] !== k && (r.dead[q.n] || []).indexOf(k) < 0){ r.answers[q.n] = k; renderStage(); exSnapSoon(); } }
   else if (ev.key === 'Enter' || ev.key === 'ArrowRight'){ var b = stage.querySelector('[data-ex="check"]:not([disabled]),[data-ex="next"]'); if (b){ ev.preventDefault(); b.click(); } }
   else if (ev.key === 'ArrowLeft'){ var p = stage.querySelector('[data-ex="prev"]:not([disabled])'); if (p) p.click(); }
 });

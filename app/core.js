@@ -130,6 +130,13 @@ SR.signUpRaw = async function(email, pw, name){
   if (r.error || (r.data && r.data.session)) return r;
   return SR.sb.auth.signInWithPassword({ email:email, password:pw });
 };
+/* what still has to reach the account before this browser is cleared. Each returns false when it could not. */
+SR.flush = [];
+SR.saved = async function(){
+  var late = new Promise(function(res){ setTimeout(function(){ res([false]); }, 8000); });
+  var all = await Promise.race([late, Promise.all(SR.flush.map(function(f){ return f().catch(function(){ return false; }); }))]);
+  return all.every(function(x){ return x !== false; });
+};
 SR.signOut = async function(){ var r = await SR.sb.auth.signOut(); SR.wipeLocal(); try { localStorage.removeItem('sr_owner'); } catch(e){} setTimeout(function(){ location.reload(); }, 50); return r; };
 
 /* ---------- plan and allowance ---------- */

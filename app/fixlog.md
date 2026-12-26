@@ -6,6 +6,17 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 
 | Date | What went wrong | Cause | Fix |
 |---|---|---|---|
+| 2026-12-26 | Pages to the attending inside an exam vanished | The thread was stored where the page count lives | Its own place on the exam |
+| 2026-12-26 | Enter on a focused button moved to the next step | The shortcut ignored what was focused | A focused button gets its own key. Focus survives a redraw, and Shift with a letter crosses out |
+| 2026-12-26 | Signing out right after an exam lost the result | The browser was cleared before the account was written | Signing out waits, and warns when it cannot save |
+| 2026-12-26 | Retest later kept questions already recovered and mixed up old results | Questions were renumbered under old results | Right the first time leaves the list, and a new set starts clean |
+| 2026-12-26 | Shift the plan scheduled written practice exams again | They were not taken off | Only the ones left are placed |
+| 2026-12-26 | The attending went home during the last question of the day | The check looked at questions started | It stays for questions started today |
+| 2026-12-26 | A long study plan made every request heavier | The whole plan rides in the sign-in | A year is now under 5 KB |
+| 2026-12-26 | An address with wildcard signs could pass as an admin | The database matched patterns | Compared exactly. Needs a function deploy |
+| 2026-12-26 | One visitor paging a lot could lock out new visitors | One shared count | Side calls have their own. Needs a function deploy |
+| 2026-12-26 | Paying twice left one subscription billing out of sight | The second purchase replaced the first in the records | The older one is stopped. Needs a function deploy |
+| 2026-12-26 | A card that already had a trial was promised no charge today | The rule was not written down | Pricing, Terms and the plan window say it is charged right away |
 | 2026-12-26 | Exam Builder lost questions when the PDF skipped a number or had two blocks | Only the exact next number started a question | Jumps and restarts count when choices follow, and any gap is reported to the student |
 | 2026-12-26 | A wrong answer could be read from an explained answer key | Any number and letter in the text matched, so "at least 4. A clot" became question 4 | Only pairs at the start of a line, in rising order |
 | 2026-12-26 | A paused second sitting could not be resumed | The exam opened on old results | It opens on Resume |

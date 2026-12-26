@@ -95,3 +95,22 @@ test('retries are free only for questions really asked, and exam reading needs t
     assert.equal((await g.post(ask({ kind: 'aux', feat: 'exam_read' }))).status, want, plan);
   }
 });
+
+test('an address made of wildcard signs is not an admin', async () => {
+  student.email = '%@test.dev';
+  try { const f = await load('resident', { user: student, out: ok, db: { sr_admins: [{ email: 'boss@test.dev' }] } }); let n = 0; for (let i = 0; i < 5; i++) if ((await f.post(ask())).status === 200) n++; assert.equal(n, 3); } finally { student.email = 'student@test.dev'; }
+});
+test('one visitor paging a lot does not lock out questions for everyone', async () => {
+  const f = await load('resident', { user: null, out: ok });
+  for (let i = 0; i < 450; i++) await f.post(ask({ kind: 'aux', feat: 'attending' }), { 'x-forwarded-for': '10.0.0.' + (i % 20) });
+  assert.equal((await f.post(ask(), { 'x-forwarded-for': '10.0.1.1' })).status, 200);
+});
+test('paying twice: the older subscription is stopped, whichever message arrives first', async () => {
+  for (const [first, want] of [['sub_new', 'sub_old'], ['sub_old', 'sub_new']]) {
+    const gone = [], subs = { sub_old: 1, sub_new: 2 }, out = (u, o) => { const id = u.split('/').pop(); if (o.method === 'DELETE') gone.push(id); return Response.json({ id, status: 'active', created: subs[id], items: { data: [] } }); };
+    const f = await load('sr-stripe', { out, db: { sr_profiles: [{ user_id: 'u1', plan: 'pro', stripe_customer: 'c0', stripe_sub: want }] } });
+    const body = JSON.stringify({ type: 'checkout.session.completed', data: { object: { client_reference_id: 'u1', customer: 'c1', subscription: first } } }), t = Math.floor(Date.now() / 1000);
+    assert.equal((await f.post(body, { 'stripe-signature': 't=' + t + ',v1=' + createHmac('sha256', 'wh').update(t + '.' + body).digest('hex') })).status, 200);
+    assert.deepEqual(gone, ['sub_old']); assert.equal(f.DB.sr_profiles[0].stripe_sub, 'sub_new');
+  }
+});

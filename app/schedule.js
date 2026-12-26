@@ -26,17 +26,22 @@ function spLoad(){
   /* a plan built before signing up comes along with the new account */
   if (SR.user && !SP){ var an = lsGet('sr_plan_v2_anon', null); if (an){ SP = an; lsSet('sr_plan_v2_anon', null); spSave(); } }
 }
-/* the account copy travels with every sign-in, so it has to stay small: each day is its kind, its count and a number pointing at its text */
+/* the account copy travels with every sign-in, so it has to stay small: days that read the same share one line, and a check-in is one letter */
 function spPack(p){
   if (!p) return null;
-  var w = [], c = Object.assign({}, p, { k:1, w:w });
-  c.days = p.days.map(function(x){ var i = w.indexOf(x.what); if (i < 0) i = w.push(x.what) - 1; return [x.date, x.kind, x.n || 0, i, x.study ? 1 : 0]; });
+  var w = [], seen = {}, c = Object.assign({}, p, { k:2, w:w, from:p.days.length ? p.days[0].date : '', log:'', at:{} });
+  c.days = p.days.map(function(x){ var t = [x.kind, x.n || 0, x.study ? 1 : 0, x.what], s = t.join('|'); if (seen[s] == null) seen[s] = w.push(t) - 1; return seen[s]; });
+  c.log = p.days.map(function(x){ return ({ done:'d', half:'h', miss:'m' })[(p.log || {})[x.date]] || '-'; }).join('').replace(/-+$/, '');
+  Object.keys(p.at || {}).sort(function(a, b){ return p.at[b] - p.at[a]; }).slice(0, 40).forEach(function(d){ c.at[d] = p.at[d]; });   // only the newest taps matter when two devices meet
   return c;
 }
 function spUnpack(c){
   if (!c || !c.k) return c || null;
-  var p = Object.assign({}, c); delete p.k; delete p.w;
-  p.days = c.days.map(function(d){ var x = { date:d[0], study:!!d[4], kind:d[1], what:c.w[d[3]] }; if (d[1] === 'q' || d[2]) x.n = d[2]; return x; });
+  var p = Object.assign({}, c, { log:{} }), d0 = spDate(c.from || '2020-01-01'); delete p.k; delete p.w; delete p.from;
+  p.days = c.days.map(function(j, i){
+    var t = c.w[j], x = { date:spIso(new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + i)), study:!!t[2], kind:t[0], what:t[3] }; if (t[0] === 'q' || t[1]) x.n = t[1];
+    var s = ({ d:'done', h:'half', m:'miss' })[c.log.charAt(i)]; if (s) p.log[x.date] = s; return x;
+  });
   return p;
 }
 /* two devices, one plan: the newer copy wins, and check-ins made on either one are both kept. at holds when each day was checked. */
@@ -64,8 +69,14 @@ async function spPull(){
 function spSave(){
   if (SP) SP.saved = Date.now();
   lsSet(spKey(), SP);
-  if (SR.user && SR.sb){ clearTimeout(spSave.t); spSave.t = setTimeout(async function(){ await spPull(); SR.sb.auth.updateUser({ data:{ sr_plan2:spPack(SP), sr_plan:null } }).then(function(){}, function(){}); }, 800); }   // pick up the other device's check-ins before writing over them
+  if (SR.user && SR.sb){ clearTimeout(spSave.t); spSave.due = true; spSave.t = setTimeout(spSend, 800); }   // pick up the other device's check-ins before writing over them
 }
+async function spSend(){
+  clearTimeout(spSave.t); if (!spSave.due) return true;
+  await spPull();
+  try { var r = await SR.sb.auth.updateUser({ data:{ sr_plan2:spPack(SP), sr_plan:null } }); if (r && r.error) return false; spSave.due = false; return true; } catch(e){ return false; }
+}
+SR.flush.push(spSend);
 SR.onAuth(function(){ spLoad(); spPull(); });
 spLoad();
 
@@ -176,11 +187,12 @@ function spApplyNote(recs, note){
 }
 
 /* ---------- step 3: build the days ---------- */
-function spBuild(o, recs){
+function spBuild(o, recs, formsDone){
   var start = spDate(o.start), exam = spDate(o.exam), days = [];
   for (var d = new Date(start); d < exam; d.setDate(d.getDate() + 1)) days.push({ date:spIso(d), study:o.week[d.getDay()] });
   var study = days.filter(function(x){ return x.study; });
-  var forms0 = o.forms || 0, review0 = o.review || 0;
+  formsDone = formsDone || 0;   // practice exams already written, when the rest of a plan is moved
+  var forms0 = Math.max(0, (o.forms || 0) - formsDone), review0 = o.review || 0;
   var review = Math.min(review0, Math.max(0, study.length - 1)), forms = Math.min(forms0, Math.max(0, study.length - review - 1));
   var keep = recs.filter(function(r){ return r.ok && +r.n > 0; }), total = keep.reduce(function(a, r){ return a + (+r.n); }, 0);
   var qDays = study.length - review - forms, warn = '';
@@ -200,7 +212,7 @@ function spBuild(o, recs){
         x.what = parts.join(', ');
       }
       if (!n){ x.kind = 'rest'; x.what = 'Catch up or rest'; }
-    } else if (i < qDays + forms){ fi++; x.kind = 'form'; x.what = 'Practice exam ' + fi + ', then review every question'; }
+    } else if (i < qDays + forms){ fi++; x.kind = 'form'; x.what = 'Practice exam ' + (formsDone + fi) + ', then review every question'; }
     else { x.kind = 'review'; x.what = 'Review only: misses, flagged topics, light questions'; }
   });
   days.forEach(function(x){ if (!x.study){ x.kind = 'off'; x.what = 'Day off'; } });
@@ -317,9 +329,10 @@ document.addEventListener('click', function(e){
     var doneN = spDone(), recs = SP.recs.map(function(r){ return Object.assign({}, r); });
     recs.forEach(function(r){ if (!r.ok || !(+r.n)) return; var take = Math.min(+r.n, doneN); r.n = +r.n - take; doneN -= take; });
     o.start = from; SPW = { note:SP.note };
-    var nu = spBuild(o, recs); 
+    var fDone = past.filter(function(x){ return x.kind === 'form' && keepLog[x.date] === 'done'; }).length;
+    var nu = spBuild(o, recs, fDone);
     /* what was not done on a past day has moved forward, so that day keeps only what was done */
-    past = past.map(function(x){ if (x.kind !== 'q') return x; var s = keepLog[x.date], n = s === 'done' ? x.n : s === 'half' ? Math.round(x.n / 2) : 0; if (n) keepLog[x.date] = 'done'; return Object.assign({}, x, { n:n, what:n ? x.what : 'Moved to later days' }); });
+    past = past.map(function(x){ if (x.kind === 'form' && keepLog[x.date] !== 'done') return Object.assign({}, x, { kind:'rest', what:'Moved to later days' }); if (x.kind !== 'q') return x; var s = keepLog[x.date], n = s === 'done' ? x.n : s === 'half' ? Math.round(x.n / 2) : 0; if (n) keepLog[x.date] = 'done'; return Object.assign({}, x, { n:n, what:n ? x.what : 'Moved to later days' }); });
     nu.days = past.concat(nu.days); nu.log = keepLog; nu.o.start = SP.o.start; nu.recs = SP.recs; nu.total = SP.total; nu.at = {}; nu.made = Date.now();
     SP = nu; SPW = null; spSave(); renderStage();
   }
