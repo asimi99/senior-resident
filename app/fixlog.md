@@ -94,6 +94,8 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-26 | A questions PDF was dropped when its answers PDF had another name | Two files picked together are paired. |
 | 2026-12-26 | A refused page to the attending vanished and filled the question count | The limit is said in the thread and the count stays. |
 | 2026-12-26 | Exported Anki files lost the red key words | The colour is in the file. |
+| 2026-12-26 | Homepage planner picture showed questions and a practice exam on one day | It follows the real planner: the exam has its own day. |
+| 2026-12-26 | Nobody knew who owned the gut diagram | Replaced with licensed drawings, credited on Disclaimers. |
 | 2026-12-01 | Upload failed on scanned PDFs | Scans with a hidden text layer were sent to the text parser | `pdfIsPictures`: picture-based PDFs always go to the page reader |
 | 2026-12-01 | Fewer questions than the exam has (42 or 48 of 50) | A misread item number made two questions merge and one overwrite the other | Questions merge only when stem and choices match (`vqTwin`, `vqSameQ`). Numbering follows page order (`vqNumber`) |
 | 2026-12-01 | A re-read question was dropped | Order within a page used read order, not the printed number | Within a page, sort by the printed number |

@@ -39,7 +39,7 @@ function cmpTableHTML(C){
     + '</tbody></table></div>';
 }
 /* How it works visuals: looping CSS animations, no reading needed */
-var HEART = '<img class="ht" src="../assets/colon.jpg?v=1" alt="">';
+var HEART = '<img class="ht" src="../assets/colon.jpg?v=2" alt="">';
 function stepVizHTML(){
   var ck = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4L18 8"/></svg>';
   var days = ['M','T','W','T','F','S','S'], hs = [70,48,82,60,40,74,30];

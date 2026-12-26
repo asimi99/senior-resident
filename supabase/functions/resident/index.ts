@@ -57,7 +57,7 @@ const VIDEO_PRO_SECONDS = Number(Deno.env.get("VIDEO_PRO_SECONDS") ?? 3600);   /
 const VIDEO_ALL_DAILY = Number(Deno.env.get("VIDEO_ALL_DAILY") ?? 100);   // everyone together, so the Google bill has a ceiling
 
 // Google's stream, rewritten as the events the app already reads. Pings keep the connection open while Google watches the video.
-function videoStream(id: string, ask: string, done: (r: Record<string, unknown>) => Promise<unknown>) {
+function videoStream(id: string, ask: string, clip: { startOffset: string; endOffset: string } | null, done: (r: Record<string, unknown>) => Promise<unknown>) {
   const stop = new AbortController(), enc = new TextEncoder();
   let ping = 0;
   return new ReadableStream({
@@ -72,7 +72,7 @@ function videoStream(id: string, ask: string, done: (r: Record<string, unknown>)
           method: "POST", signal: stop.signal,
           headers: { "content-type": "application/json", "x-goog-api-key": Deno.env.get("GEMINI_API_KEY") ?? "" },
           body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ fileData: { fileUri: "https://www.youtube.com/watch?v=" + id, mimeType: "video/*" }, videoMetadata: { fps: VIDEO_FPS } }, { text: ask }] }],
+            contents: [{ role: "user", parts: [{ fileData: { fileUri: "https://www.youtube.com/watch?v=" + id, mimeType: "video/*" }, videoMetadata: { fps: VIDEO_FPS, ...(clip ?? {}) } }, { text: ask }] }],
             generationConfig: { maxOutputTokens: 32000, mediaResolution: "MEDIA_RESOLUTION_LOW", thinkingConfig: { thinkingLevel: "minimal" } },
           }),
         });
@@ -315,7 +315,10 @@ Deno.serve(async (req) => {
     if (!owner && (vn as number) > cap) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); return fail(429, "limit", meter); }
     const { data: va, error: ae } = await admin.rpc("bump_usage", { k: "srv:all" });
     if (ae || (va as number) > VIDEO_ALL_DAILY) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); return fail(429, "limit", meter); }
-    return new Response(videoStream(body.video.id, body.ask.slice(0, 6000), async (r) => {
+    // one stretch of a long video, for the owner only until its cost and timing are measured
+    const a = Math.floor(Number(body.video.a)), b = Math.floor(Number(body.video.b));
+    const clip = owner && a >= 0 && b > a ? { startOffset: a + "s", endOffset: b + "s" } : null;
+    return new Response(videoStream(body.video.id, body.ask.slice(0, 6000), clip, async (r) => {
       // a video that gave no slides is not a video used. The shared ceiling only gets it back when Google read nothing, because that is what it pays for
       if (!r.ok && !r.tout && !r.left) await giveBack([(more ? "srvm:" : "srv:") + who, ...(r.tin ? [] : ["srv:all"])]);
       const { left: _left, ...row } = r; await logRow({ plan: planName, model: VIDEO_MODEL, ...row });

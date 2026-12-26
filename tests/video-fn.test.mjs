@@ -75,3 +75,8 @@ test('video: one that gave no slides does not use up the day, one that did alway
   const out = []; for (const g of [() => new Response('no', { status: 403 }), () => new Response('down', { status: 500 }), sse({ promptFeedback: { blockReason: 'X' }, usageMetadata: { promptTokenCount: 9 } }), sse(say('x', 'STOP'))]) { await f.ask({ video: { id: 'abcdefghijk', from: 0, len: 60 } }, g); await new Promise(r => setTimeout(r, 5)); out.push(n().join()); }
   assert.deepEqual(out, ['0,0', '0,0', '0,1', '1,2']);
 });
+test('video: one stretch of a video is for the owner only', async () => {
+  const f = await load({}, { id: 'u1', email: 'a@b.co' });
+  await f.ask({ video: { id: 'abcdefghijk', from: 0, a: 1800, b: 3600 } }, sse(say('x', 'STOP')));
+  assert.deepEqual(f.sent[0].body.contents[0].parts[0].videoMetadata, { fps: 0.2 });
+});
