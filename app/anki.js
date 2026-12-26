@@ -277,7 +277,7 @@ async function ioAuto(){
   if (!want){ io.msg = 'Write what should be hidden first, for example every label.'; renderStage(); return; }
   io.auto = true; io.msg = ''; renderStage();
   try {
-    var blob = await (await fetch(io.src)).blob();
+    var blob = toBlob(io.src);   // the page's security policy does not let fetch read a data: address
     var r = await sample('You place image occlusion boxes for an Anki card. Look at the image and find every region that matches this request: "' + want.replace(/"/g, "'") + '".\n'
       + 'Return ONLY a JSON array, no other text. One object per region: {"x":left,"y":top,"w":width,"h":height}, each a fraction of the full image width or height between 0 and 1. '
       + 'Each box covers one item (one label, one word group, one structure) tightly with a small margin, in reading order top to bottom, left to right. At most 40 boxes. If nothing matches, return [].',

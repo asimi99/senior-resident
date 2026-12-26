@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // A signed-in student with a paid plan, in a real browser, with stand-ins for the account server. Nothing leaves the machine.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -252,4 +253,28 @@ test('Retest later: a refresh keeps the place, and a changed list keeps the answ
     const x = exams.find(e => !e.inc); x.got = { [first]: Date.now() + 5000 }; incBuild(); const q = exams.find(e => e.inc).paused; return [...a, Object.keys(q.shown).join(), JSON.stringify(q.dead), q.i]; })()`);
   assert.deepEqual(r, [2, true, '1', '{"1":["C"]}', 1]);
   await ctx.close();
+});
+test('exams: adding the same PDF again keeps the sitting, and later questions are not misses', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(() => {
+    const q = n => ({ n, ans: 'A', opts: [] }), a = { ts: 1, answers: { 1: 'A', 2: 'B' }, second: {}, only: [1, 2] }, e = { qs: [1, 2, 3, 4].map(q) };
+    const o = { ans: 'D', ai: true, why: 'D fits', whyo: { A: 'no' } }, same = { ans: 'B', ai: true, why: 'B fits' }; exOfficial(o, 'B'); exOfficial(same, 'B');
+    return [exScore(e, a), exMissed(e, a).map(x => x.n).join(), exScore(e, { ...a, only: undefined }).keyed, o, same,
+      ['Cardio questions answers.pdf', 'Cardio questions - answer key.pdf', 'Cardio answers.pdf', 'Cardio questions and answers.pdf', 'questions-with-key.pdf', 'Cardio questions.pdf'].map(exIsAns).map(Number).join('')];
+  });
+  assert.deepEqual(r, [{ keyed: 2, ok: 1, pct: 50 }, '2', 4, { ans: 'B', ai: false }, { ans: 'B', ai: false, why: 'B fits' }, '111000']);
+  await ctx.close();
+});
+test('Stem Coach: what does not fit in one batch is handed back, and signing out clears it', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(async () => {
+    const real = sample; sample = async () => ({ text: JSON.stringify(Array.from({ length: 25 }, (_, i) => 'Q' + (i + 1))) }); const a = await splitText('A. x\nA. y\n'.repeat(9)); const long = await splitText(('A. word\nA. two\n\n').repeat(3000)); sample = real;
+    lsSet('sr_qdraft', { t: 'x', at: Date.now() }); lsSet('sr_plan_v2_someone', {}); SR.wipeLocal();
+    return [a.length, a.rest, long.rest.length > 14000, localStorage.getItem('sr_qdraft'), localStorage.getItem('sr_plan_v2_someone')];
+  });
+  assert.deepEqual(r, [20, 'Q21\n\nQ22\n\nQ23\n\nQ24\n\nQ25', true, null, null]);
+  await ctx.close();
+});
+test('the page is allowed to reach Anki on this computer', () => {
+  assert.match(readFileSync(new URL('../app/index.html', import.meta.url), 'utf8'), /connect-src[^;]*http:\/\/127\.0\.0\.1:8765/);
 });

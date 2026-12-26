@@ -40,8 +40,9 @@ function pillHTML(){
   if (SR.ready && !SR.user && !EMBED) return guestOut() ? '<button type="button" class="pill out" data-acct="signup">Create free account</button>' : '';
   if (!billingLive()) return EMBED ? '' : (CFG.BETA ? '<button type="button" class="pill beta" data-go="plan">Free beta</button>' : '');
   if (plan.name==='pro' || plan.name==='chief') return '';
+  if (!SR.user) return '<button type="button" class="pill'+(guestLeft()?'':' out')+'" data-go="plan">'+numHTML('left',guestLeft())+' free left</button>';   // signed out, the count is per browser and in total
   var left = Math.max(0, plan.limit - plan.used);
-  return '<button type="button" class="pill'+(left?'':' out')+'" data-go="plan">'+numHTML('left',left)+' of '+plan.limit+' left today</button>';
+  return '<button type="button" class="pill'+(left?'':' out')+'" data-go="plan">'+numHTML('left',left)+' of '+plan.limit+' left '+(vacMonth()?'this month':'today')+'</button>';
 }
 /* a number that rolls: only the digits that changed since it was last on screen move. The text itself is always the new number */
 var NUMS = {};
@@ -195,6 +196,7 @@ function uploadHTML(){
     if (up.mode==='custom') h += '<input type="text" id="groups" class="inp" placeholder="Screenshot numbers, for example 1+2, 3, 4+5" value="'+esc(up.groups)+'">';
   }
   if (upMsg) h += '<p class="er" role="alert">' + (upMsg==='pdf' ? 'PDFs go in <button type="button" class="lnk" data-go="exam">Exam Builder</button>. For one question, add a screenshot of it.' : 'That file is not a screenshot. Use a PNG, JPG or WebP image.') + '</p>';
+  if (up.text && up.more) h += '<p class="muted sm">These did not fit in the last batch.</p>';
   h += '<textarea id="qtext" placeholder="Or paste one or more questions with their answer choices">'+esc(up.text)+'</textarea>'
     + '<div class="row"><button type="button" class="btn" data-act="start"'+((up.files.length||up.text.trim())?'':' disabled')+'>Start coaching</button>'
     + '<span class="muted sm">Leave out patient names and other identifying details.</span></div>'
@@ -464,7 +466,7 @@ function planCardHTML(){
       + '<p class="muted sm">Cancel, switch plans, change your card or download receipts.</p>'
       + '<div class="row"><button type="button" class="btn ghost" data-act="portal">Manage subscription</button></div><p class="er" id="portalerr"></p>';
   } else {
-    h += !SR.user ? '<p>'+(guestLeft() ? guestLeft()+' free question'+(guestLeft()===1?'':'s')+' left without an account.' : 'Your free questions are used up. Make a free account to keep going.')+'</p><div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>' : '<p><b>Free.</b> '+plan.limit+' questions a day. '+Math.max(0,plan.limit-plan.used)+' left today.</p><div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>';
+    h += !SR.user ? '<p>'+(guestLeft() ? guestLeft()+' free question'+(guestLeft()===1?'':'s')+' left without an account.' : 'Your free questions are used up. Make a free account to keep going.')+'</p><div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>' : '<p><b>Free.</b> '+plan.limit+' questions a '+(vacMonth()?'month':'day')+'. '+Math.max(0,plan.limit-plan.used)+' left '+(vacMonth()?'this month':'today')+'.</p><div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>';
   }
   return h + '</section>';
 }
@@ -871,7 +873,9 @@ stage.addEventListener('click', async function(e){
     if (!jobs.length) return;
     var made = jobs.map(function(j){ var c = newCase({ files:j.files, text:j.text, level:lvl, queued:true }); cases.push(c); return c; });
     cur = cases.length - made.length;
-    renderStage(); window.scrollTo({top:0}); await persistNow(); try { localStorage.removeItem('sr_qdraft'); } catch(x){}   // the typed text is let go only once the questions themselves are saved
+    if (texts.rest){ up.text = texts.rest; up.more = true; lsSet('sr_qdraft', { t:up.text, at:Date.now() }); var moreMsg = 'The first ' + texts.length + ' question' + (texts.length === 1 ? ' was' : 's were') + ' added. The rest is waiting in Stem Coach, under New.'; }
+    renderStage(); window.scrollTo({top:0}); await persistNow(); if (!texts.rest) try { localStorage.removeItem('sr_qdraft'); } catch(x){}   // the typed text is let go only once the questions themselves are saved
+    if (texts.rest){ made[0].note = moreMsg; renderStage(); setTimeout(function(){ if (made[0].note === moreMsg){ made[0].note = ''; renderStage(); } }, 15000); }
     for (var q=0;q<made.length;q++){ if (cases.indexOf(made[q]) < 0) continue; made[q].queued=false; await gen(made[q]); }   // one closed while it waited is never sent
     return;
   }

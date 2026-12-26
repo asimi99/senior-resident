@@ -503,15 +503,17 @@ function exAnsLetter(q, ans, anst){
   return exOptByText(q, anst) || (raw.length > 2 ? exOptByText(q, raw.replace(/^\(?[A-T][.):]\s+/, '')) : '');
 }
 /* typed answer keys: lines the other passes could not use, such as "5.b" or "29) Pyloric stenosis" with no letter */
+/* an answer from the student's own PDF. An explanation written for another letter goes with the letter it explained. */
+function exOfficial(q, a){ if (q.ans && q.ans !== a){ delete q.why; delete q.whyo; } q.ans = a; q.ai = false; delete q.aiAlt; delete q.aiChecked; }
 function exKeyLines(e, lines, start){
   var hit = 0, nm = function(t){ return String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); };
-  e.qs.filter(function(q){ return !q.ans; }).forEach(function(q){
+  e.qs.filter(function(q){ return !q.ans || q.ai; }).forEach(function(q){
     for (var li = (start > 0 ? start : 0); li < (lines || []).length; li++){
       var mm = String(lines[li].t || '').match(/^\s*(\d{1,3})\s*[.):\-]\s*(.+)$/); if (!mm || +mm[1] !== q.n) continue;
       var rest = mm[2].trim(), k = '', lm = rest.match(/^\(?([A-Ta-t])\)?(?:[.):]|\s|$)/);
       if (lm && (rest.length <= 2 || /^\(?[A-Ta-t]\)?[.):\s]/.test(rest)) && q.opts.some(function(x){ return x.k === lm[1].toUpperCase(); })){ var tail = nm(rest.replace(/^\(?[A-Ta-t]\)?[.):]?\s*/, '')), ot = nm((q.opts.filter(function(x){ return x.k === lm[1].toUpperCase(); })[0] || {}).t); if (!tail || rest.length <= 3 || tail.indexOf(ot) >= 0 || ot.indexOf(tail) >= 0 || /^[a-t]$/.test(lm[1])) k = lm[1].toUpperCase(); }
       if (!k){ var t = nm(rest), full = q.opts.filter(function(x){ var o = nm(x.t); return o.length >= 4 && (t === o || t.indexOf(o) === 0); }); if (full.length === 1) k = full[0].k; }
-      if (k){ q.ans = k; q.ai = false; hit++; break; }
+      if (k){ exOfficial(q, k); hit++; break; }
     }
   });
   return hit;
@@ -528,7 +530,7 @@ function applyAnswers(e, items){
     if (!q) return;
     lastN = q.n; a = exAnsLetter(q, o.ans, o.anst);
     if (!gotT[q.n] && (o.ex || o.opts)){ q.whyo = {}; gotT[q.n] = 1; }
-    if (/^[A-T]$/.test(a) && q.opts.some(function(x){ return x.k === a; }) && (!q.ans || q.ai || !gotA[q.n])){ if (!gotA[q.n]) hit++; q.ans = a; q.ai = false; gotA[q.n] = 1; }
+    if (/^[A-T]$/.test(a) && q.opts.some(function(x){ return x.k === a; }) && (!q.ans || q.ai || !gotA[q.n])){ if (!gotA[q.n]) hit++; exOfficial(q, a); gotA[q.n] = 1; }
     if (o.ex && (!q.why || q.whyAi || !gotW[q.n] || String(o.ex).length > q.why.length + 40)){ q.why = String(o.ex).slice(0, 1200); q.whyAi = false; gotW[q.n] = 1; }
     if (o.opts && typeof o.opts === 'object'){ q.whyo = q.whyo || {}; Object.keys(o.opts).forEach(function(k){ var K = k.toUpperCase().charAt(0), t = String(o.opts[k] || '').slice(0, 400); if (t && q.opts.some(function(x){ return x.k === K; }) && (!q.whyo[K] || t.length > q.whyo[K].length)) q.whyo[K] = t; }); }
   });
@@ -611,7 +613,7 @@ async function answersFromPdf(e, file, quiet){
   EX.busy = 'ans'; EX.msg = 'Opening the answers'; renderStage();
   try {
     var buf = await file.arrayBuffer(), d = await pdfLines(buf.slice(0)), pics = await pdfIsPictures(buf.slice(0)), k = pics ? { key:{} } : parseKey(d.lines, e.qs.length), km = pics ? {} : keyFor(k, e.qs), hit = 0;
-    if (Object.keys(km).length){ e.qs.forEach(function(q){ var a = km[q.n]; if (a && q.opts.some(function(x){ return x.k === a; })){ q.ans = a; hit++; } }); 
+    if (Object.keys(km).length){ e.qs.forEach(function(q){ var a = km[q.n]; if (a && q.opts.some(function(x){ return x.k === a; })){ exOfficial(q, a); hit++; } }); 
       if ((k.parts || []).length < 2) hit += exKeyLines(e, d.lines, k.start);
     }
     else {
@@ -625,7 +627,7 @@ async function answersFromPdf(e, file, quiet){
         hit += applyAnswers(e, r2.items.filter(function(o){ return gaps.indexOf(Math.round(+o.n)) >= 0; })); v.items = v.items.concat(r2.items);
       }
     }
-    if (hit && (k.parts || []).length < 2 && e.qs.some(function(q){ return !q.ans; })) hit += exKeyLines(e, d.lines, 0);
+    if (hit && (k.parts || []).length < 2 && e.qs.some(function(q){ return !q.ans || q.ai; })) hit += exKeyLines(e, d.lines, 0);
     if (hit){
       var blank = e.qs.filter(function(q){ return !q.ans; });
       if (blank.length && blank.length <= 12){ EX.msg = 'Working out ' + blank.length + ' answer' + (blank.length === 1 ? '' : 's') + ' the PDF does not give'; var em = document.getElementById('exMsg'); if (em) em.textContent = EX.msg; try { await aiKey(e, blank, true); } catch(z){} exGapNote(e, blank); }
@@ -645,7 +647,8 @@ function exClean(name){
 function exTitle(name){ var t = exClean(name); if (/[a-z0-9]/i.test(t)) return t; t = String(name || '').replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Practice exam'; }
 function exStem(name){ return exClean(name).toLowerCase().split(' ').map(function(w){ return w.length > 3 ? w.replace(/s$/, '') : w; }).join(' '); }
 /* "Form 3 answers" is an answer sheet. "Form 3 questions and answers" and "Form 3 with key" hold the questions too */
-function exIsAns(name){ name = name.replace(/\.pdf$/i, '').replace(/_/g, ' '); return /(answer|explanation|solution|\bkey\b)/i.test(name) && !/question/i.test(name) && !/\b(with|w)\b[\s\/]*(the\s+)?(answer|explanation|solution|key)/i.test(name); }
+function exIsAns(name){ name = name.replace(/\.pdf$/i, '').replace(/_/g, ' '); if (/questions?[\s\-(\[]*(answers?|answer key|answer sheet|key|explanations?|solutions?)[\s)\]]*$/i.test(name)) return true;   // "Cardio questions answers"
+  return /(answer|explanation|solution|\bkey\b)/i.test(name) && !/question/i.test(name) && !/\b(with|w)\b[\s\/]*(the\s+)?(answer|explanation|solution|key)/i.test(name); }
 /* the name says answers, but the text may still hold the whole exam. Text only, so this costs nothing */
 async function exHasQs(file){ try { return parseQuestions((await pdfLines(await file.arrayBuffer())).lines).length >= 3; } catch(e){ return false; } }
 /* two exams are the same one when most of their questions match, never because of the file name alone */
@@ -669,7 +672,7 @@ async function exQueue(files){
   }
   var by = {}, order = [];
   files.forEach(function(f){ var k = exStem(f.name); if (!by[k]){ by[k] = { stem:k, name:'', q:null, a:null, st:'Waiting' }; order.push(k); } if (exIsAns(f.name)) by[k].a = f; else { if (by[k].q){ k = k + '|' + order.length; by[k] = { stem:exStem(f.name), name:exRaw(f.name), q:f, a:null, st:'Waiting' }; order.push(k); return; } by[k].q = f; by[k].name = exClean(f.name); } });
-  var items = order.map(function(k){ var it = by[k]; if (!it.name) it.name = exTitle(it.a ? it.a.name : k); return it; });
+  var items = order.map(function(k){ var it = by[k]; if (!/[a-z0-9]/i.test(it.name)) it.name = exTitle(it.q ? it.q.name : it.a ? it.a.name : k); return it; });
   items.sort(function(x, y){ return x.name.localeCompare(y.name, undefined, { numeric:true }); });
   /* more files dropped while a batch is being read join the end of the same list */
   if (EX.queue){
@@ -688,9 +691,12 @@ async function exQueue(files){
     if (it.q){
       var old = exams.filter(function(x){ return !x.inc && exStem(x.title) === it.stem; })[0] || null;
       it.st = 'Reading the questions'; renderStage(); e = await examFromPdf(it.q, true); if (!e){ it.st = EX.msg || 'Could not be read'; EX.msg = ''; continue; }
-      if (old && old !== e && !exSame(old, e)){ e.title = exRaw(it.q.name) === old.title ? old.title + ' 2' : exRaw(it.q.name); it.name = e.title; it.stem = exStem(e.title); saveExams(); }   // a different exam that happens to share the name: keep both
+      if (old && old !== e && (!exSame(old, e) || e.qs.length < old.qs.length * 0.8)){ e.title = exRaw(it.q.name) === old.title ? old.title + ' 2' : exRaw(it.q.name); it.name = e.title; it.stem = exStem(e.title); saveExams(); }   // a different exam that happens to share the name, or a shorter read of it: keep both
       else if (old && old !== e){
         e.title = old.title; e.attempts = old.attempts || []; e.key = e.key || old.key;
+        ['toInc','got','pg'].forEach(function(k){ if (old[k]) e[k] = old[k]; });
+        if (old.paused){ e.paused = old.paused; if (e.paused.limit && e.qs.length > old.qs.length) e.paused.limit += (e.qs.length - old.qs.length) * 90; }   // a sitting left halfway goes on, with time for the added questions
+        if (e.qs.length > old.qs.length) e.attempts.forEach(function(a){ if (!a.only) a.only = old.qs.map(function(q){ return q.n; }); });   // questions added later were never in those sittings
         e.qs.forEach(function(q){ var o2 = old.qs.filter(function(x){ return x.n === q.n && vqSame(x.stem, q.stem); })[0] || old.qs.filter(function(x){ return vqSameQ(x, q.stem, q.opts); })[0]; if (o2){ if (!q.ans && o2.ans){ q.ans = o2.ans; q.ai = o2.ai; } if (!q.why && o2.why){ q.why = o2.why; q.whyAi = o2.whyAi; } if (!q.whyo && o2.whyo) q.whyo = o2.whyo; } });
         exams = exams.filter(function(x){ return x !== old; }); try { idbDel && idbDel(old.id); } catch(z){}
         saveExams();
@@ -880,8 +886,10 @@ async function showPage(e, p){
 }
 
 /* ---------- sitting it ---------- */
-function exScore(e, a){ var keyed = e.qs.filter(function(q){ return q.ans; }), ok = keyed.filter(function(q){ return a.answers[q.n] === q.ans; }).length; return { keyed:keyed.length, ok:ok, pct:keyed.length ? Math.round(100 * ok / keyed.length) : null }; }
-function exMissed(e, a){ return e.qs.filter(function(q){ return q.ans && a.answers[q.n] !== q.ans; }); }
+/* only: the questions a sitting had, when more were added to the exam afterwards */
+function exIn(a, q){ return !a.only || a.only.indexOf(q.n) >= 0; }
+function exScore(e, a){ var keyed = e.qs.filter(function(q){ return q.ans && exIn(a, q); }), ok = keyed.filter(function(q){ return a.answers[q.n] === q.ans; }).length; return { keyed:keyed.length, ok:ok, pct:keyed.length ? Math.round(100 * ok / keyed.length) : null }; }
+function exMissed(e, a){ return e.qs.filter(function(q){ return q.ans && exIn(a, q) && a.answers[q.n] !== q.ans; }); }
 function exNextRetry(e, a, from){ var m = exMissed(e, a).filter(function(q){ return !a.second[q.n]; }); if (!m.length) return -1; var later = m.filter(function(q){ return e.qs.indexOf(q) > from; })[0] || m[0]; return e.qs.indexOf(later); }
 function exClock(s){ s = Math.max(0, Math.round(s)); var m = Math.floor(s / 60), h = Math.floor(m / 60); return (h ? h + ':' + ('0' + (m % 60)).slice(-2) : m) + ':' + ('0' + (s % 60)).slice(-2); }
 function exStart(resume){
@@ -963,7 +971,7 @@ function incBuild(){
   exams.slice().reverse().forEach(function(x){
     if (x.inc || !x.attempts.length) return; var a = x.attempts[0];   // the newest sitting: a question got right since then is off the list
     var want = x.toInc || {}, got = x.got || {};   // got: answered right in Retest later since that sitting
-    x.qs.filter(function(q){ return (q.ans && a.answers[q.n] !== q.ans && !(got[q.n] > a.ts)) || want[q.n]; }).forEach(function(q){ qs.push({ n:qs.length + 1, stem:q.stem, opts:q.opts, ans:q.ans, why:q.why, whyo:q.whyo, ai:q.ai, page:q.page, fig:q.fig, figp:q.figp, src:{ id:x.id, n:q.n, title:x.title }, firstPick:a.answers[q.n] || '' }); });
+    x.qs.filter(function(q){ return (q.ans && exIn(a, q) && a.answers[q.n] !== q.ans && !(got[q.n] > a.ts)) || want[q.n]; }).forEach(function(q){ qs.push({ n:qs.length + 1, stem:q.stem, opts:q.opts, ans:q.ans, why:q.why, whyo:q.whyo, ai:q.ai, page:q.page, fig:q.fig, figp:q.figp, src:{ id:x.id, n:q.n, title:x.title }, firstPick:a.answers[q.n] || '' }); });
   });
   var cur = exams.filter(function(x){ return x.inc; })[0];
   if (!qs.length){ if (cur){ exams = exams.filter(function(x){ return !x.inc; }); saveExams(); } return null; }
@@ -1100,7 +1108,7 @@ function nbHTML(e, rv){
     }
   } else {
     a.second = a.second || {};
-    var p0 = a.answers[q.n], miss = q.ans && p0 !== q.ans, sec = a.second[q.n], hold = a.sc && miss && !sec;
+    var p0 = a.answers[q.n], miss = q.ans && exIn(a, q) && p0 !== q.ans, sec = a.second[q.n], hold = a.sc && miss && !sec;
     body += exFlagHTML(q) + '<div class="exstem nb-stem">' + ((a.hl || {})[q.n] || exStemHTML(q.stem)) + '</div>' + figHTML(e, q);
     if (hold){
       body += nbOpts(e, q, { picked:EX.pick2, reveal:false, cross:(a.cross || {})[q.n], dead:p0 ? [p0] : [], first:p0, live:true });
@@ -1213,17 +1221,17 @@ stage.addEventListener('keydown', function(ev){ if (ev.target.id !== 'txGo' || e
 function exResultsHTML(e){
   var a = e.attempts[0]; if (!a) return exStartHTML(e);
   a.second = a.second || {};
-  var s = a.score, missed = exMissed(e, a), blank = e.qs.filter(function(q){ return !a.answers[q.n]; }).length;
+  var s = a.score, missed = exMissed(e, a), blank = e.qs.filter(function(q){ return exIn(a, q) && !a.answers[q.n]; }).length, added = e.qs.filter(function(q){ return !exIn(a, q); }).length;
   var tried = missed.filter(function(q){ return a.second[q.n]; }), won = tried.filter(function(q){ return a.second[q.n].ok; }).length, left = a.sc ? missed.length - tried.length : 0;
   var h = '<div class="qhead"><button type="button" class="lnk" data-ex="home">All exams</button><span class="spacer"></span><button type="button" class="lnk" data-ex="restart">Sit it again</button></div>';
-  h += '<section class="panel exres"><div class="ring" style="--p:' + (s.pct === null ? 0 : s.pct) + '"><b>' + (s.pct === null ? '-' : s.pct + '%') + '</b></div><div><h2>' + esc(e.title) + '</h2><p class="muted">' + (s.pct === null ? 'No answer key, so there is no score.' : s.ok + ' of ' + s.keyed + ' correct') + ' · ' + exClock(a.secs) + (function(){ var v = Object.keys(a.qt || {}).map(function(k){ return a.qt[k]; }); return v.length ? ', about ' + exClock(Math.round(v.reduce(function(x, y){ return x + y; }, 0) / v.length)) + ' a question' : ''; })() + (blank ? ' · ' + blank + ' left blank' : '') + '</p>'
+  h += '<section class="panel exres"><div class="ring" style="--p:' + (s.pct === null ? 0 : s.pct) + '"><b>' + (s.pct === null ? '-' : s.pct + '%') + '</b></div><div><h2>' + esc(e.title) + '</h2><p class="muted">' + (s.pct === null ? 'No answer key, so there is no score.' : s.ok + ' of ' + s.keyed + ' correct') + ' · ' + exClock(a.secs) + (function(){ var v = Object.keys(a.qt || {}).map(function(k){ return a.qt[k]; }); return v.length ? ', about ' + exClock(Math.round(v.reduce(function(x, y){ return x + y; }, 0) / v.length)) + ' a question' : ''; })() + (blank ? ' · ' + blank + ' left blank' : '') + '</p>' + (added ? '<p class="muted sm">' + added + ' question' + (added === 1 ? ' was' : 's were') + ' added after this sitting. Sit it again to do ' + (added === 1 ? 'it' : 'them') + '.</p>' : '')
     + (a.sc && tried.length ? '<p class="scline"><b>' + (s.ok + won) + ' of ' + s.keyed + '</b> after second chance. ' + won + ' of ' + tried.length + ' misses recovered.</p>' : '')
     + (e.key === 'ai' ? '<p class="muted sm">* Some answers were written by your senior because no answer sheet was added. Each one was checked twice, but My Senior Resident can\u2019t guarantee the accuracy of answers that weren\u2019t provided with the exam.</p>' : '') + '</div></section>';
   h += '<section class="panel"><h2>Review</h2>'
     + (missed.length && !e.inc ? '<button type="button" class="sctog' + (a.sc ? ' on' : '') + '" role="switch" aria-checked="' + !!a.sc + '" data-ex="sc"><i></i><span><b>Second chance</b><em>Missed questions keep the answer hidden, so you get one more try before it is shown. Your score keeps your first answer.</em></span></button>' : '')
     + '<div class="row exacts"><button type="button" class="btn" data-ex="rev" data-i="0">Review exam</button></div>'
     + '<div class="exgrid">' + e.qs.map(function(q, k){
-      var p = a.answers[q.n], st = !q.ans ? 'nk' : (p === q.ans ? 'ok' : (a.second[q.n] && a.second[q.n].ok ? 'sc' : (p ? 'no' : 'bl')));
+      var p = a.answers[q.n], st = !q.ans ? 'nk' : !exIn(a, q) ? 'bl' : (p === q.ans ? 'ok' : (a.second[q.n] && a.second[q.n].ok ? 'sc' : (p ? 'no' : 'bl')));
       return '<button type="button" class="' + st + (a.flags[q.n] ? ' flg' : '') + '" data-ex="rev" data-i="' + k + '">' + (k + 1) + '</button>'; }).join('') + '</div><p class="legend"><i class="ok"></i>Correct<i class="sc"></i>Second chance<i class="no"></i>Missed<i class="bl"></i>Blank<i class="nk"></i>No key</p></section>';
   return h;
 }

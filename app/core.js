@@ -88,8 +88,8 @@ var SR = { sb:null, user:null, ready:false, listeners:[] };
 /* a saved session is often read before the later scripts load, so a listener that arrives late is told who is signed in straight after its own script */
 SR.onAuth = function(f){ SR.listeners.push(f); if (SR.known) Promise.resolve().then(function(){ if (!SR.wiping) f(SR.user); }); };
 /* what this browser keeps is one person's: a different account signing in, or signing out, clears it so the next person never sees it */
-var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_used','sr_tried','sr_guest','sr_plan_v2_anon','sr_plan_seen','sr_want'];
-SR.wipeLocal = function(){ SR.wiping = true; SR_MINE.forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} }); try { if (window.exams) exams.length = 0; if (window.cases) cases.length = 0; } catch(e){} try { indexedDB.deleteDatabase('sr_pdfs'); } catch(e){} };
+var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_used','sr_tried','sr_guest','sr_plan_v2_anon','sr_plan_seen','sr_want','sr_qdraft'];
+SR.wipeLocal = function(){ SR.wiping = true; SR_MINE.concat(Object.keys(localStorage).filter(function(k){ return /^sr_plan_v2_/.test(k); })).forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} }); up.text = ''; try { if (window.exams) exams.length = 0; if (window.cases) cases.length = 0; } catch(e){} try { indexedDB.deleteDatabase('sr_pdfs'); } catch(e){} };
 SR.onAuth(function(u){
   var id = u ? u.id : '', prev = ''; try { prev = localStorage.getItem('sr_owner') || ''; } catch(e){}
   if (!id) return;
@@ -372,15 +372,19 @@ function groupFiles(u){
   }
   return f.map(function(x){ return [x]; });
 }
+/* 20 questions at a time, and one read holds about 28,000 characters. What does not fit is handed back in .rest */
 async function splitText(t){
+  var rest = '';
+  if (t.length > 28000){ var at = t.lastIndexOf('\n\n', 28000); if (at < 14000) at = t.lastIndexOf('\n', 28000); if (at < 14000) at = 28000; rest = t.slice(at).trim(); t = t.slice(0, at); }
+  var done = function(a){ if (a.length > 20) rest = a.slice(20).join('\n\n') + (rest ? '\n\n' + rest : ''); a = a.slice(0, 20); a.rest = rest; return a; };
   var sets = (t.match(/(?:^|\s)\(?A\s*[.)]\s+\S/g) || []).length;
-  if (sets === 1 || (!sets && t.length < 400)) return [t];   // one set of choices is one question, so there is nothing to wait for
+  if (sets === 1 || (!sets && t.length < 400)) return done([t]);   // one set of choices is one question, so there is nothing to wait for
   try {
     var r = await sample('Split the text below into separate exam questions. Each question is its stem plus its own answer choices. Output only a JSON array of strings, one string per question, keeping the original wording. If it is a single question, output an array with one string.\n\n' + t, { feat:'split', modelTier:'quick' });
     var m = r.text.match(/\[[\s\S]*\]/); var a = m ? JSON.parse(m[0]) : null;
-    if (Array.isArray(a) && a.length) return a.filter(function(x){ return typeof x==='string' && x.trim(); }).slice(0,20);
+    if (Array.isArray(a) && a.length) return done(a.filter(function(x){ return typeof x==='string' && x.trim(); }));
   } catch(e){}
-  return [t];
+  return done([t]);
 }
 
 /* ---------- side reasoning, follow-up, extra help ---------- */

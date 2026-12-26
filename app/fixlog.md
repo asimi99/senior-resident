@@ -60,6 +60,12 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-26 | Exam Builder: Retest later lost on refresh, no score after a key was written, dead answers button | Resume works, the score is worked out again, and the file picker opens from every screen. |
 | 2026-12-26 | Exam Builder: second chance had no keyboard, tutor answers could be changed after the reveal | Letters, Enter and arrows work in review. A revealed question is locked. |
 | 2026-12-26 | Help assistant had old facts, storage notice covered the page | Facts rewritten from how the product works now. The notice is one slim bar. |
+| 2026-12-26 | Anki: the website could never reach Anki, and "Box it for me" always failed | The page's own security policy blocked both. Cards and image occlusion now go straight into Anki from the website. |
+| 2026-12-26 | Exam Builder: adding the same PDF again wiped a paused sitting | The sitting, Retest later picks and attending chats carry over. Questions added later are not counted as misses. |
+| 2026-12-26 | Exam Builder: an official key after a written one marked everything as likely wrong | The PDF's answers replace the written ones, and an explanation for another letter goes with it. Files named "questions answers" are read as answers. |
+| 2026-12-26 | Stem Coach: questions past the first 20 vanished | They stay in the box, and a note says so. |
+| 2026-12-26 | Wrong allowance numbers in the side panel and at the monthly limit, pasted text left after signing out | Fixed. |
+| 2026-12-26 | Phone: the help button covered text | It steps aside while you scroll down. |
 | 2026-12-01 | Upload failed on scanned PDFs | Scans with a hidden text layer were sent to the text parser | `pdfIsPictures`: picture-based PDFs always go to the page reader |
 | 2026-12-01 | Fewer questions than the exam has (42 or 48 of 50) | A misread item number made two questions merge and one overwrite the other | Questions merge only when stem and choices match (`vqTwin`, `vqSameQ`). Numbering follows page order (`vqNumber`) |
 | 2026-12-01 | A re-read question was dropped | Order within a page used read order, not the printed number | Within a page, sort by the printed number |

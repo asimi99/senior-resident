@@ -281,6 +281,7 @@ html.embed .card h2{font-size:calc(17*var(--tx))}
 .pal{color:var(--brand)}
 @keyframes palwig{0%,100%{transform:rotate(0)}25%{transform:rotate(-10deg)}60%{transform:rotate(8deg)}}
 @media (prefers-reduced-motion:reduce){.helpfab .bd,.helpfab .arc{animation:none}}
+@media(max-width:700px){.helpfab{transition:transform .2s,opacity .2s}.helpfab.away:not(:focus-visible){transform:translateY(90px);opacity:0;pointer-events:none}}
 html.embed .helpfab{padding:8px}html.embed .helpfab span{display:none}
 .sheet.help{max-width:460px;gap:12px}
 .hlog{display:flex;flex-direction:column;gap:8px;max-height:44vh;min-height:90px;overflow:auto;padding:2px}
