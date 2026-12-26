@@ -306,7 +306,7 @@ test('homepage sample: dragging marks the stem yellow, a click removes the mark,
 test('statistics: lives in the account menu, not in the tabs, and its link still works', async () => {
   const { page, ctx, errors } = await open('app/index.html', { width: 390, height: 844 });
   await page.waitForSelector('.toolbtn'); await page.click('.toolbtn');
-  assert.deepEqual((await page.locator('.toolmenu button').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')), ['Stem Coach', 'Exam Builder', 'Study planner', 'Video Slides']);
+  assert.deepEqual((await page.locator('.toolmenu button').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')), ['Stem Coach', 'Exam Builder', 'QBank planner', 'Video Slides']);
   await page.keyboard.press('Escape');
   await page.click('[data-acct=toggle]'); await page.click('.acmenu [data-acct=review]');
   assert.deepEqual(await page.evaluate(() => [view, location.hash]), ['review', '#stats']);
@@ -800,10 +800,10 @@ test('tools menu: one button beside the account, names the open tool, and closes
     await page.click('.toolbtn'); await page.click('.toolmenu [data-go=schedule]');
     assert.equal(await page.evaluate(() => view), 'schedule');
     assert.equal(await page.locator('.toolmenu').count(), 0);
-    assert.equal(await page.locator('.toolbtn').innerText(), 'Study planner');
+    assert.equal(await page.locator('.toolbtn').innerText(), 'QBank planner');
     assert.ok(await page.locator('#top').evaluate(e => e.offsetHeight) <= 57, `one row at ${viewport.width}`);
     await page.click('.toolbtn');
-    assert.equal(await page.locator('.toolmenu [aria-current=page]').innerText(), 'Study planner');
+    assert.equal(await page.locator('.toolmenu [aria-current=page]').innerText(), 'QBank planner');
     await page.keyboard.press('Escape');
     assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('.toolmenu').length, document.activeElement.className]), [0, 'toolbtn']);
     await page.click('.toolbtn'); await page.mouse.click(100, 300);
@@ -877,7 +877,7 @@ test('the laptop story on a phone: whole laptop at the start, middle and end, re
     const times = [10, 60, 215, 340, 470, 560, 728, 795, 875, 905, 983, 1105], mid = {};
     for (const t of times) { await to(t); mid[t] = await look(); await page.waitForTimeout(250); assert.equal(await look(), mid[t], 'still moving at ' + t); }
     for (const t of times.reverse()) { await to(t); assert.equal(await look(), mid[t], 'different on the way back at ' + t); }
-    await to(380); await page.click('.g2'); await page.waitForFunction(() => /Study planner/.test((document.querySelector('.st-cap.at h2') || {}).textContent)); 
+    await to(380); await page.click('.g2'); await page.waitForFunction(() => /QBank planner/.test((document.querySelector('.st-cap.at h2') || {}).textContent)); 
     await to(1170); await page.click('.s-go'); await page.waitForURL(/pricing\.html$/); await page.goBack(); await page.waitForSelector('.st-lap');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= viewport.width); assert.deepEqual(errors, []); await ctx.close();
   }
@@ -885,7 +885,7 @@ test('the laptop story on a phone: whole laptop at the start, middle and end, re
 
 test('the laptop story on a phone: turning it sideways and back keeps the feature on screen and leaves nothing stretched', async () => {
   const { page, ctx, errors } = await open('index.html', { width: 390, height: 664 });
-  for (const [t, name] of [[215, 'Stem Coach'], [690, 'Study planner'], [1040, 'Video  Slides']]) {
+  for (const [t, name] of [[215, 'Stem Coach'], [690, 'QBank planner'], [1040, 'Video  Slides']]) {
     await page.evaluate(t => scrollTo({ top: document.querySelector('.st').getBoundingClientRect().top + scrollY - 56 + (t + 40) / 100 * innerHeight, behavior: 'instant' }), t); await page.waitForTimeout(150);
     await page.setViewportSize({ width: 844, height: 340 }); await page.waitForTimeout(500);
     const card = await page.evaluate(() => [...document.querySelectorAll('.fx-box h2')].map(h => [h.textContent.trim(), h.getBoundingClientRect().top]).find(x => x[1] > 56 && x[1] < innerHeight)); assert.equal(card && card[0], name);
@@ -902,7 +902,7 @@ test('the laptop story: every spread-out window opens its own feature, by mouse 
   const cap = () => page.evaluate(() => (document.querySelector('.st-cap.at h2') || {}).textContent.trim());
   const rest = async () => { let y = -1; for (;;) { const n = await page.evaluate(() => scrollY); if (n === y) return; y = n; await page.waitForTimeout(200); } };
   const look = () => page.evaluate(() => [...document.querySelectorAll('.s-win')].map(e => getComputedStyle(e).transform).join());
-  await to(380); const spread = await look(), want = ['Stuck on a question?', 'Anki cards', 'Study planner', 'Exam Builder', 'Video  Slides'];
+  await to(380); const spread = await look(), want = ['Stuck on a question?', 'Anki cards', 'QBank planner', 'Exam Builder', 'Video  Slides'];
   for (let k = 0; k < 5; k++) {
     await to(380); assert.equal(await look(), spread);
     if (k % 2) { await page.locator('.g' + k).focus(); await page.keyboard.press('Enter'); } else await page.click('.g' + k);
