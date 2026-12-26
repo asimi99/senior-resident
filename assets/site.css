@@ -1233,3 +1233,25 @@ main>.n-hero[hidden]{display:none}
 @media (hover:hover){.d-x{opacity:0}.d-row:hover .d-x,.d-x:focus-visible,.d-x.on{opacity:1}}
 @media (max-width:860px){.d-pop .d-qb{max-height:38svh}.d-qno,.d-qf,.d-qt .r{display:none}.d-pop .d-qt{height:44px;padding-right:60px}.d-qp{padding:14px 16px}.d-qp .d-stem{font-size:15px}.d-pop .d-srh{height:44px;padding-right:16px}.d-pop .d-qb{border-radius:0 0 8px 8px}.d-pop .d-sr{border-radius:8px 8px 0 0}.d-pop .d-sr::after{display:none}.d-pop:not(.org-pop) .d-close{top:2px;right:8px}.d-tab{display:none}.d-pop .d-bar{padding:10px 12px}.d-pop .d-body:not(.idle){margin:0 12px;padding:14px 14px 12px}.d-pop .d-foot{margin:0 12px 12px;padding:10px 14px 12px}}
 @media (min-width:861px){.d-pop:not(.org-pop) .d-body:not(.idle){padding:14px 18px 10px}.d-pop .d-att{margin:10px 0 0}.d-pop .d-sub{margin-bottom:10px}.d-pop:not(.org-pop) .d-foot{margin-bottom:10px}}
+
+/* The story on a phone: the caption on top, the laptop under it at full size (1280 by 800), and a camera (story.js) that moves it. What is on the
+   laptop's screen is laid out narrower here, so it can be read. */
+@media (max-width:1100px){
+.st-ph .st-in{inset:0;display:flex;flex-direction:column;gap:0;padding:0}
+.st-ph .st-caps{flex:none;height:96px;z-index:2;background:var(--paper)}.st-ph .st-cap{inset:0;height:auto;margin:0;padding:12px 16px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;align-items:center;gap:4px 12px}
+.st-ph .st-cap h2{font-size:clamp(19px,6vw,32px);line-height:42px;white-space:nowrap}.st-ph .st-cap h2{grid-area:1/1}.st-ph .st-cap p{grid-area:2/1/3/3;margin:0;font-size:16px;line-height:1.35;max-width:none}.st-ph .st-cap .btn{grid-area:1/2;width:auto;margin:0;padding:9px 14px;font-size:15px;min-height:42px;box-sizing:border-box}
+.st-ph .st-lapbox{flex:1;min-height:0;display:block;margin:0 0 30px;padding:0;overflow:hidden;overflow:clip}
+.st-ph .st-lap{--k:1;position:absolute;left:-14px;top:-14px;width:1308px;margin:0;transform-origin:14px 14px}
+.st-ph .st-rail{height:30px;gap:0;align-items:center}.st-ph .st-rail>i{display:none}.st-ph .st-rail a{display:grid;place-items:center;width:30px;height:30px;padding:0;font-size:0}.st-ph .st-rail a svg{display:none}.st-ph .st-rail a::before{content:"";width:8px;height:8px;border-radius:4px;background:#b4c0d0}.st-ph .st-rail a.on::before{width:22px;background:var(--navy)}
+.st-ph .s-page{width:560px;padding:16px 24px;font-size:17.5px;line-height:1.42}.st-ph .s-page p{margin-bottom:11px}.st-ph .q-op li{height:33px}.st-ph .q-end{margin-top:11px;height:52px}
+.st-ph .w-anki{left:340px;width:600px}.st-ph .k-nav{gap:24px}.st-ph .k-tb{width:552px}.st-ph .k-tb>div{grid-template-columns:1fr 66px 66px 66px}.st-ph .k1{padding:18px 26px 0;font-size:25px;line-height:1.45}.st-ph .k1 .h{left:26px;right:26px}.st-ph .k2{width:552px;height:335px;margin-left:-276px;top:52px}.st-ph .k-ease{width:368px;margin-left:-184px;gap:8px}.st-ph .k-side{left:14px;width:76px}.st-ph .k-side.r{left:auto;right:14px}
+.st-ph .w-plan{left:320px;width:640px}.st-ph .w-plan table{font-size:20px}.st-ph .w-plan th{padding:15px 10px;font-size:16px}.st-ph .w-plan td{padding:0 10px;white-space:nowrap}.st-ph .w-plan td:first-child,.st-ph .w-plan th:first-child{padding-left:18px}.st-ph .w-plan .n{padding-right:16px}.st-ph .w-plan em{margin-left:7px;padding:3px 6px;font-size:13px}.st-ph .w-plan .ck{width:34px;height:36px;margin-right:4px}
+.st-ph .s-ask{left:340px;right:340px;top:300px;font-size:86px}
+.st-ph .w-up{left:360px;width:560px}.st-ph .u-box{inset:72px 26px 34px}.st-ph .u-t{font-size:21px}.st-ph .u-bar{left:42px;width:420px}
+.st-ph .w-exam{left:340px;top:84px;width:600px;height:640px}.st-ph .x-q{height:498px;padding:24px 28px;font-size:19.5px;line-height:1.4}.st-ph .x-q p{margin-bottom:16px}.st-ph .x-q li{height:40px}.st-ph .x-top,.st-ph .x-ft{padding:0 18px}.st-ph .x-ft{gap:20px}
+.st-ph .w-vid{left:340px;top:40px;width:600px;height:740px}.st-ph .s-vid .v-mock{padding:14px 18px}.st-ph .s-vid .v-link{margin-bottom:12px;font-size:16px}.st-ph .s-vid .v-two{grid-template-columns:minmax(0,1fr);gap:12px}.st-ph .s-vid .v-side .v-pl{height:240px}.st-ph .s-vid .v-side:last-child{height:290px}
+.st-ph .v-side .v-sl h3{padding:8px 18px 9px;font-size:29px}.st-ph .v-side .v-sl ul{padding:6px 18px}.st-ph .v-side .v-sl li{padding:3px 0 3px 26px;font-size:22px}.st-ph .v-side .v-sl li::before{top:calc(3px + .42em)}.st-ph .v-side .v-sl p{padding:7px 18px 8px;font-size:19px}
+.st-ph .s-hit span{padding:8px 20px;border-radius:12px;font-size:40px}.st-ph .s-hit .arr{width:34px;height:34px;vertical-align:-5px}.st-ph .g1{left:760px;width:304px}.st-ph .g2,.st-ph .g3,.st-ph .g4{top:480px;height:290px}.st-ph .g2{left:122px;width:280px}.st-ph .g3{left:500px;width:280px}.st-ph .g4{left:866px;width:304px}.st-ph .g0,.st-ph .g1{height:370px}
+.st-ph .s-go{top:310px;width:720px;height:190px;margin-left:-360px;border-radius:28px;font-size:84px}
+.st-now #srh,.st-now .helpfab{visibility:hidden}
+}

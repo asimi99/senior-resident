@@ -331,8 +331,9 @@ test('study plan form: paired boxes sit level on a computer, and every answer is
   await ctx.close();
 });
 
+// The feature cards are what a phone on its side gets, where the story does not fit.
 test('homepage: Anki windows show the answer on click, and the answer panel is gone', async () => {
-  const { page, ctx, errors } = await open('index.html', { width: 390, height: 844 });
+  const { page, ctx, errors } = await open('index.html', { width: 844, height: 390 });
   assert.equal(await page.locator('text=It will not tell you').count(), 0);
   await page.click('[data-track="demo: open"]'); assert.match(await page.locator('.d-try').innerText(), /Try it now/); await page.click('.d-close');
   const w = page.locator('.ak').first();
@@ -351,13 +352,14 @@ test('homepage: Anki windows show the answer on click, and the answer panel is g
   await ctx.close();
 });
 
-test('homepage: one card per feature on a phone, in the order of the story, each with its own way in', async () => {
+test('homepage with reduced motion: one card per feature on a phone, in the order of the story, each with its own way in', async () => {
   const { page, ctx, errors } = await open('index.html', { width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.reload();
   assert.deepEqual(await page.locator('.fx-box').evaluateAll(a => a.map(e => e.parentNode.id)), ['chrome-extension', 'stem-coach', 'anki-cards', 'study-plan', 'exam-builder', 'video-slides']);
   const links = await page.locator('.fx-box .n-vh a').evaluateAll(a => a.map(e => e.getAttribute('href')));
   assert.deepEqual(links.map(h => h.replace(/^https.*/, 'store')), ['store', 'app/#try', 'app/#try', 'app/#plan', 'app/#exam', 'app/#try']);
   assert.equal(await page.locator('.fx-end a').getAttribute('href'), 'pricing.html');                         // it ends on the plans, as shapes only
-  assert.equal(await page.locator('.st').count(), 0);                                                          // the laptop is for wide screens
+  assert.equal(await page.locator('.st').count(), 0);                                                          // no laptop for people who ask for less motion
   assert.deepEqual(errors, []); await ctx.close();
 });
 
@@ -762,7 +764,7 @@ test('signed in: the story keeps its captions, and its buttons open the app', as
 });
 
 test('homepage: a sample Anki card shows its answer about five seconds after it comes into view', async () => {
-  const { page, ctx, errors } = await open('index.html', { width: 900, height: 1000 });
+  const { page, ctx, errors } = await open('index.html', { width: 900, height: 430 });
   const shown = () => page.locator('.ak-pair .ak.shown').count();
   await page.waitForTimeout(5600); assert.equal(await shown(), 0);                                               // still off screen, so still a question
   await page.locator('.ak-pair').evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -860,6 +862,24 @@ test('the laptop story: fits whole, starts unanswered, holds where the scroll st
   }
 });
 
+test('the laptop story on a phone: whole laptop at the start, middle and end, readable in between, holds and runs backwards', async () => {
+  for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 560 }, { width: 430, height: 780 }, { width: 820, height: 1100 }]) {
+    const { page, ctx, errors } = await open('index.html', viewport);
+    const to = async t => { await page.evaluate(t => scrollTo({ top: document.querySelector('.st').getBoundingClientRect().top + scrollY - 56 + (t > 23 ? t + 40 : t) / 100 * innerHeight, behavior: 'instant' }), t); await page.waitForTimeout(150); };
+    const look = () => page.evaluate(() => [...document.querySelectorAll('.st-cap,.s-win,.s-panel,.s-cur,.r-t .y,.gl,.st-lap,.s-go,.k-decks,.s-pdf,.u-bar i')].map(e => { const c = getComputedStyle(e); return c.opacity + c.transform; }).join());
+    const stage = await page.locator('.st-lapbox').evaluate(e => e.clientHeight), inside = async (sel, name) => { const b = await page.locator(sel).first().boundingBox(), top = viewport.height - 30 - stage; assert.ok(b.x >= -1 && b.x + b.width <= viewport.width + 1 && b.y >= top - 1 && b.y + b.height <= viewport.height - 29, name + ' ' + JSON.stringify([viewport, b])); };
+    for (const t of [2, 380, 1150]) { await to(t); await inside('.st-lid', 'laptop at ' + t); }                   // the whole laptop
+    for (const [t, sel] of [[200, '.p-card'], [500, '.w-anki'], [690, '.w-plan'], [840, '.w-up'], [930, '.w-exam'], [1040, '.w-vid']]) { await to(t); await inside(sel, sel); }
+    for (let i = 0; i < 8; i++) assert.ok(await page.locator('.st-cap').nth(i).evaluate(c => { const h = c.querySelector('h2'), b = c.querySelector('.btn'); if (!h) return true; const r = document.createRange(); r.selectNodeContents(h); const x = r.getBoundingClientRect(); return x.right <= (b ? b.getBoundingClientRect().left : innerWidth) && (!b || b.offsetHeight >= 40); }).catch(() => true), 'caption ' + i + ' at ' + viewport.width);
+    const times = [10, 60, 215, 340, 470, 560, 728, 795, 875, 905, 983, 1105], mid = {};
+    for (const t of times) { await to(t); mid[t] = await look(); await page.waitForTimeout(250); assert.equal(await look(), mid[t], 'still moving at ' + t); }
+    for (const t of times.reverse()) { await to(t); assert.equal(await look(), mid[t], 'different on the way back at ' + t); }
+    await to(380); await page.click('.g2'); await page.waitForFunction(() => /Study planner/.test((document.querySelector('.st-cap.at h2') || {}).textContent)); 
+    await to(1170); await page.click('.s-go'); await page.waitForURL(/pricing\.html$/); await page.goBack(); await page.waitForSelector('.st-lap');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= viewport.width); assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
 test('the laptop story: every spread-out window opens its own feature, by mouse and by keyboard', async () => {
   const { page, ctx, errors } = await open('index.html', { width: 1440, height: 750 });
   const to = async t => { await page.evaluate(t => scrollTo({ top: document.querySelector('.st').getBoundingClientRect().top + scrollY - 56 + t / 100 * innerHeight, behavior: 'instant' }), t); await page.waitForTimeout(150); };
@@ -892,7 +912,7 @@ test('the laptop banner preview: the real heading and button sit on the screen, 
 });
 
 test('features: the Stem Coach picture plays once, answers no click and keeps its size', async () => {
-  for (const viewport of [{ width: 900, height: 1000 }, { width: 390, height: 844 }]) {
+  for (const viewport of [{ width: 900, height: 430 }, { width: 390, height: 430 }]) {
     const { page, ctx, errors } = await open('index.html', viewport); await page.locator('.n-stage').evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
     const size = () => page.locator('.n-stage').evaluate(e => e.offsetHeight), h = await size();
     assert.equal(await page.locator('.n-st').evaluateAll(a => a.filter(e => getComputedStyle(e).pointerEvents !== 'none' || e.querySelector('a,button,input')).length), 0);
@@ -913,7 +933,7 @@ test('homepage with reduced motion: no laptop story, every feature card at rest'
 });
 
 test('video sample on a phone: the bar and the time move with the slides, and nothing answers a click', async () => {
-  const { page, ctx, errors } = await open('index.html', { width: 390, height: 844 });
+  const { page, ctx, errors } = await open('index.html', { width: 390, height: 430 });
   assert.equal(await page.locator('.v-mock').evaluate(e => getComputedStyle(e).pointerEvents), 'none');
   await page.locator('.v-pl').evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const at = () => page.evaluate(() => [parseFloat(document.querySelector('.v-bar i').style.width) || 0, document.querySelector('.v-time').textContent]);
