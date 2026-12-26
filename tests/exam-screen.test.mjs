@@ -125,3 +125,19 @@ test('timed: fits a phone and a laptop, no accessibility violations', async () =
     await ctx.close();
   }
 });
+
+test('time in tutor never eats the timed clock, and minutes added late count from now', async () => {
+  const { page, ctx, errors } = await sit('tutor');
+  const left = () => page.evaluate(() => Math.round(EX.run.limit - (Date.now() - EX.run.start) / 1000));
+  await page.evaluate(() => { EX.run.start -= 3600e3; });
+  await page.click('[data-ex=gear]'); await page.click('[data-ex=tmode][data-m=timed]');
+  assert.ok(await left() > 20 * 90 - 10); assert.equal(await page.locator('[data-exm=more]').count(), 0);
+  await page.evaluate(() => { EX.run.start -= 3 * 3600e3; });
+  await page.click('[data-exm=more]'); assert.ok(await left() > 280 && await left() <= 300);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test('six sittings: the first one is kept', async () => {
+  const { page, ctx } = await sit('tutor');
+  assert.deepEqual(await page.evaluate(() => exKeep([7, 6, 5, 4, 3, 2, 1])), [7, 6, 5, 4, 1]); await ctx.close();
+});

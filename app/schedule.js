@@ -57,6 +57,11 @@ function spTake(m){
     newer = Object.assign({}, newer, { log:Object.assign({}, newer.log), at:Object.assign({}, newer.at) });
     Object.keys(older.at || {}).forEach(function(d){ if ((older.at[d] || 0) > (newer.at[d] || 0)){ newer.at[d] = older.at[d]; newer.log[d] = older.log[d] || ''; } });
   }
+  /* a day checked in on the old plan after this one was built still counts, as long as it is the same exam */
+  else if (newer.o && older.o && newer.o.ex === older.o.ex && newer.o.subject === older.o.subject){
+    var late = Object.keys(older.at || {}).filter(function(d){ return older.at[d] > id(newer) && older.at[d] > ((newer.at || {})[d] || 0) && newer.days.some(function(x){ return x.date === d; }); });
+    if (late.length){ newer = Object.assign({}, newer, { log:Object.assign({}, newer.log), at:Object.assign({}, newer.at) }); late.forEach(function(d){ newer.at[d] = older.at[d]; newer.log[d] = older.log[d] || ''; }); }
+  }
   SP = newer; lsSet(spKey(), SP); return JSON.stringify(SP) !== before;
 }
 /* the saved sign-in can be days old, so the account is asked for the plan as it is now */
@@ -71,16 +76,20 @@ async function spPull(){
 }
 function spSave(){
   if (SP) SP.saved = Date.now();
+  spSave.n = (spSave.n || 0) + 1;
   lsSet(spKey(), SP);
-  if (SR.user && SR.sb){ clearTimeout(spSave.t); spSave.due = true; spSave.t = setTimeout(spSend, 800); }   // pick up the other device's check-ins before writing over them
+  if (SR.user && SR.sb){ clearTimeout(spSave.t); spDue(true); spSave.t = setTimeout(spSend, 800); }   // pick up the other device's check-ins before writing over them
 }
+/* still to be sent to the account. Kept in the browser, so a check-in made offline survives a refresh */
+function spDue(on){ if (on === undefined) return !!lsGet('sr_plan_due', 0); lsSet('sr_plan_due', on ? 1 : 0); }
 async function spSend(){
-  clearTimeout(spSave.t); if (!spSave.due) return true;
-  await spPull();
-  try { var r = await SR.sb.auth.updateUser({ data:{ sr_plan2:SP ? spPack(SP) : { gone:lsGet('sr_plan_gone', 0) }, sr_plan:null } }); if (r && r.error) return false; spSave.due = false; return true; } catch(e){ return false; }
+  clearTimeout(spSave.t); if (!spDue() || !SR.user) return true;
+  await spPull(); var n = spSave.n;
+  try { var r = await SR.sb.auth.updateUser({ data:{ sr_plan2:SP ? spPack(SP) : { gone:lsGet('sr_plan_gone', 0) }, sr_plan:null } }); if (r && r.error) return false; if (n === spSave.n) spDue(false); return true; } catch(e){ return false; }
 }
 SR.flush.push(spSend);
-SR.onAuth(function(){ spLoad(); spPull(); });
+SR.onAuth(function(){ spLoad(); if (spDue()) spSend(); else spPull(); });
+window.addEventListener('online', function(){ if (spDue()) spSend(); });
 spLoad();
 
 function spIso(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -137,7 +146,10 @@ function spRecommend(o){
   t.forEach(function(x){ x.score = x.mid + (o.weakAll.indexOf(x.t) >= 0 ? 6 : 0) - (o.strongAll.indexOf(x.t) >= 0 ? 6 : 0); });
   t.sort(function(a, b){ return b.score - a.score || a.i - b.i; });
   var prev = SPW.recs || (SP && SP.recs) || [];
-  t.forEach(function(x){ var p = prev.find(function(y){ return y.t === x.t; }); if (p){ x.n = p.n; } });
+  t.forEach(function(x){ var p = prev.find(function(y){ return y.t === x.t; }); if (p){ x.n = p.n; x.ok = p.ok !== false; } });
+  /* nothing that ranks the topics changed: the order they were left in stays */
+  var at = function(x){ return prev.findIndex(function(y){ return y.t === x.t; }); };
+  if (prev.length === t.length && t.every(function(x){ var i = at(x); return i >= 0 && prev[i].score === x.score; })) t.sort(function(a, b){ return at(a) - at(b); });
   return t;
 }
 function spWhy(o, recs){
@@ -372,7 +384,7 @@ document.addEventListener('click', function(e){
   else if (k === 'back1'){ spSync2(); SPW.step = 1; renderStage(); window.scrollTo(0, 0); }
   else if (k === 'delask'){ SPW = { delAsk:true }; renderStage(); }
   else if (k === 'delno'){ SPW = null; renderStage(); }
-  else if (k === 'del'){ SP = null; SPW = null; lsSet('sr_plan_gone', Date.now()); lsSet(spKey(), null); if (SR.user && SR.sb){ spSave.due = true; spSend(); } renderStage(); }
+  else if (k === 'del'){ SP = null; SPW = null; lsSet('sr_plan_gone', Date.now()); lsSet(spKey(), null); if (SR.user && SR.sb){ spDue(true); spSend(); } renderStage(); }
   else if (k === 'build'){
     spSync2();
     var er = document.getElementById('sperr');

@@ -85,6 +85,15 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-26 | With paid plans off, the account page showed Manage subscription after one question | It keeps saying every feature is open. |
 | 2026-12-26 | A sixth sitting of an exam erased the first score, which Statistics uses | The first sitting is always kept. |
 | 2026-12-26 | Planner made people wait 3 seconds after each edit, and two windows stacked after adding PDFs | No wait on edits, one window at a time. |
+| 2026-12-26 | Signing out on one device could stop an exam from saving on another | Signing out covers that device only, and an exam keeps saving in the browser if the sign-in runs out. |
+| 2026-12-26 | Two tabs erased each other's video slides and Anki cards | Tabs share one list. |
+| 2026-12-26 | Edit my plan brought back topics left out, and check-ins could vanish | Topics and their order stay. Check-ins made offline or on an old plan are kept. |
+| 2026-12-26 | Signing out erased Anki cards waiting for export with no warning | The box names them. |
+| 2026-12-26 | My senior writes the key did only the first of several exams | It does every exam named. |
+| 2026-12-26 | Switching from tutor to timed could end the exam at once | Tutor time no longer counts against the clock. |
+| 2026-12-26 | A questions PDF was dropped when its answers PDF had another name | Two files picked together are paired. |
+| 2026-12-26 | A refused page to the attending vanished and filled the question count | The limit is said in the thread and the count stays. |
+| 2026-12-26 | Exported Anki files lost the red key words, and Pricing said cards use the trap | The colour is in the file and the line is corrected. |
 | 2026-12-01 | Upload failed on scanned PDFs | Scans with a hidden text layer were sent to the text parser | `pdfIsPictures`: picture-based PDFs always go to the page reader |
 | 2026-12-01 | Fewer questions than the exam has (42 or 48 of 50) | A misread item number made two questions merge and one overwrite the other | Questions merge only when stem and choices match (`vqTwin`, `vqSameQ`). Numbering follows page order (`vqNumber`) |
 | 2026-12-01 | A re-read question was dropped | Order within a page used read order, not the printed number | Within a page, sort by the printed number |

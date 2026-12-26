@@ -3,6 +3,7 @@ var ANKI = { status:'unknown', queue: lsGet('sr_anki_q', []), sent: lsGet('sr_an
 var ANKI_DECK = 'My Senior Resident', ankiSeq = 0, ankiWait = {};
 ANKI.queue = ANKI.queue.map(function(n){ return n.fields ? n : { type:'basic', fields:{ Front:n.front || '', Back:n.back || '', Source:'' }, tags:n.tags || ['SeniorResident'] }; });
 function ankiSave(){ lsSet('sr_anki_q', ANKI.queue); lsSet('sr_anki_sent', ANKI.sent); }
+window.addEventListener('storage', function(e){ if (SR.wiping) return; if (e.key === 'sr_anki_q') ANKI.queue = lsGet('sr_anki_q', []) || []; else if (e.key === 'sr_anki_sent') ANKI.sent = lsGet('sr_anki_sent', 0) || 0; });   // cards made in another tab
 
 /* shelf deck look: cream card, bold title, a table of facts with one blank per row, red for the highest yield. Restyle any time in Anki under Tools, Manage Note Types. */
 var SR_CSS = '/*sr-v2*/.card{font-family:-apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-size:23px;line-height:1.55;text-align:left;background:#faf7f0!important;color:#1f2a24!important;padding:6px 8px}'
@@ -106,7 +107,7 @@ function ankiCfgHTML(c){
   TYPES.forEach(function(t){ h += '<label class="ak-opt"><input type="radio" name="aktype" data-anki="type" value="' + t[0] + '"' + ((t[0] === 'io' ? ANKI.mode === 'img' : ANKI.mode !== 'img' && ANKI.type === t[0]) ? ' checked' : '') + '><span><b>' + t[1] + (t[3] ? ' <i class="ak-rec">Recommended</i>' : '') + '</b><small>' + t[2] + '</small></span></label>'; });
   var can = isPro();
   h += '<label class="ak-chk' + (can ? '' : ' dis') + '"><input type="checkbox" data-anki="qid"' + (ANKI.qid && can ? ' checked' : '') + (can ? '' : ' disabled') + '> Add the question ID to each card' + (can ? '' : ' <span class="muted sm">Paid plans</span>') + '</label>';
-  return h + '<p class="muted sm">Cards use the My Senior Resident note types. Restyle them any time in Anki under Tools, Manage Note Types.</p></div>';
+  return h + '<p class="muted sm">Cards sent to Anki use the My Senior Resident note types. Restyle them any time in Anki under Tools, Manage Note Types. Exported files use the types Anki comes with.</p></div>';
 }
 function ankiIOHTML(){
   var io = ANKI.io;
@@ -340,7 +341,7 @@ stage.addEventListener('dragover', function(e){ if (e.target.closest && e.target
 stage.addEventListener('drop', function(e){ if (e.target.closest && e.target.closest('.ak-drop')){ e.preventDefault(); ioLoad(e.dataTransfer.files[0]); } });
 /* export: Anki's own Cloze and Basic note types, so the file imports anywhere. The question ID goes in the extra field, small. */
 function ankiFile(cards){
-  function cell(s){ return String(s || '').replace(/[\t\r\n]+/g, ' '); }
+  function cell(s){ return String(s || '').replace(/[\t\r\n]+/g, ' ').replace(/class="red"/g, 'class="red" style="color:#c0392b;font-weight:700"'); }
   function src(n){ return n.fields.Source ? '<div style="margin-top:12px;font-size:12px;color:#8a97a8;text-align:right">' + n.fields.Source + '</div>' : ''; }
   var out = '', cl = cards.filter(function(n){ return n.type === 'cloze'; }), ba = cards.filter(function(n){ return n.type !== 'cloze'; });
   if (cl.length) out += '#separator:tab\n#html:true\n#notetype:Cloze\n#deck:' + ANKI_DECK + '\n#tags column:3\n' + cl.map(function(n){ return [cell(n.fields.Text), cell(n.fields.Extra + src(n)), cell(n.tags.join(' '))].join('\t'); }).join('\n') + '\n';

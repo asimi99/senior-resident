@@ -89,7 +89,7 @@ var SR = { sb:null, user:null, ready:false, listeners:[] };
 /* a saved session is often read before the later scripts load, so a listener that arrives late is told who is signed in straight after its own script */
 SR.onAuth = function(f){ SR.listeners.push(f); if (SR.known) Promise.resolve().then(function(){ if (!SR.wiping) f(SR.user); }); };
 /* what this browser keeps is one person's: a different account signing in, or signing out, clears it so the next person never sees it */
-var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_used','sr_tried','sr_guest','sr_plan_v2_anon','sr_plan_seen','sr_want','sr_qdraft','sr_plan_gone','sr_exams_hold','sr_ex_gone'];
+var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_used','sr_tried','sr_guest','sr_plan_v2_anon','sr_plan_seen','sr_want','sr_qdraft','sr_plan_gone','sr_exams_hold','sr_ex_gone','sr_plan_due'];
 SR.wipeLocal = function(){ SR.wiping = true; SR_MINE.concat(Object.keys(localStorage).filter(function(k){ return /^sr_plan_v2_/.test(k); })).forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} }); up.text = ''; try { if (window.exams) exams.length = 0; if (window.cases) cases.length = 0; } catch(e){} try { indexedDB.deleteDatabase('sr_pdfs'); } catch(e){} };
 SR.onAuth(function(u){
   var id = u ? u.id : '', prev = ''; try { prev = localStorage.getItem('sr_owner') || ''; } catch(e){}
@@ -138,7 +138,8 @@ SR.saved = async function(){
   var all = await Promise.race([late, Promise.all(SR.flush.map(function(f){ return f().catch(function(){ return false; }); }))]);
   return all.every(function(x){ return x !== false; });
 };
-SR.signOut = async function(){ var r = await SR.sb.auth.signOut(); SR.wipeLocal(); try { localStorage.removeItem('sr_owner'); } catch(e){} setTimeout(function(){ location.reload(); }, 50); return r; };
+SR.signOut = async function(){ var r = await SR.sb.auth.signOut({ scope:'local' });   /* this device only: an exam open on another one keeps saving */
+   SR.wipeLocal(); try { localStorage.removeItem('sr_owner'); } catch(e){} setTimeout(function(){ location.reload(); }, 50); return r; };
 
 /* ---------- plan and allowance ---------- */
 var plan = { name:'free', used:0, limit:CFG.FREE_DAILY||3, until:null, period:'day' };
@@ -431,11 +432,12 @@ async function ask(c, q){
       c.chatLive = u.text; var el=document.getElementById('chatLive'); if (el && cases[cur]===c){ el.hidden=false; el.textContent=u.text; }
     }});
     c.chat.push({ role:'assistant', content:r.text.trim() });
-  } catch(e){ if (e && e.code==='rate_limited'){ plan.metered = true; plan.used = Math.max(plan.used, plan.limit); c.chat.pop(); } else c.chat.push({ role:'assistant', content:(e&&e.text)||'Could not answer that right now. Try again in a moment.' }); }
+  } catch(e){ if (e && e.code==='rate_limited') c.chat.push({ role:'assistant', content:PAGE_LIMIT }); else c.chat.push({ role:'assistant', content:(e&&e.text)||'Could not answer that right now. Try again in a moment.' }); }
   c.chatBusy = false; c.chatLive = '';
   if (cases[cur]===c) renderStage();
   persist();
 }
+var PAGE_LIMIT = 'You have hit the limit for today. Pages open up again tomorrow.';   // follow-ups have their own allowance, so the question count stays as it is
 async function pageAttending(c, i, msg){
   var st = c.st, s = c.steps[i]; if (!s || c.pageBusy) return;
   st.pages = st.pages || {}; var th = st.pages[i] = st.pages[i] || [];
@@ -459,7 +461,7 @@ async function pageAttending(c, i, msg){
       c.pageLive = u.text; var el = document.getElementById('pageLive'); if (el && cases[cur]===c && c.st.i===i){ el.hidden = false; el.lastChild.textContent = u.text; }
     }});
     th.push({ role:'assistant', content:r.text.trim() });
-  } catch(e){ if (e && e.code==='rate_limited'){ plan.metered = true; plan.used = Math.max(plan.used, plan.limit); th.pop(); } else th.push({ role:'assistant', content:'The page did not go through. Try again in a moment.' }); }
+  } catch(e){ if (e && e.code==='rate_limited') th.push({ role:'assistant', content:PAGE_LIMIT }); else th.push({ role:'assistant', content:'The page did not go through. Try again in a moment.' }); }
   c.pageBusy = false; c.pageLive = '';
   if (cases[cur]===c) renderStage();
   persist();

@@ -4,7 +4,15 @@ var VD = { id:'', i:0, url:'', msg:'', busy:'', err:'', del:'', yt:null, ready:f
 var VD_IC = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M10.5 8v5l4-2.5zM8 21h8"/></svg>';
 var VD_RES = 3600;   // the longest video on the Resident plan, in seconds. Free has none, Chief has no limit. The function checks it too (VIDEO_PRO_SECONDS)
 var vids = lsGet('sr_vids_v1', []);
-function vdSave(){ vids = vids.slice(0, 40); lsSet('sr_vids_v1', vids); }
+var VD_FULL = 'Your browser ran out of room, so your oldest video was removed.';
+function vdSave(){ if (vids.length > 100){ vids = vids.slice(0, 100); VD.msg = VD_FULL; } while (!lsSet('sr_vids_v1', vids) && vids.length > 1){ vids.pop(); VD.msg = VD_FULL; } }
+/* another tab made or removed a video: take its list, keeping the one being written or watched here */
+window.addEventListener('storage', function(e){ if (e.key !== 'sr_vids_v1' || SR.wiping) return;
+  var mine = vids, got = lsGet('sr_vids_v1', []) || [];
+  vids = got.map(function(v){ return mine.filter(function(x){ return x.id === v.id && (VD.busy === v.id || VD.id === v.id); })[0] || v; });
+  mine.forEach(function(x){ if (VD.busy === x.id && vids.indexOf(x) < 0) vids.unshift(x); });
+  if (view === 'video' && !VD.id && !VD.busy) renderStage();
+});
 function vdGet(){ return vids.filter(function(v){ return v.id === VD.id; })[0]; }
 function vdTime(s){ s = Math.max(0, Math.floor(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = ('0' + s % 60).slice(-2); return h ? h + ':' + ('0' + m).slice(-2) + ':' + x : m + ':' + x; }
 

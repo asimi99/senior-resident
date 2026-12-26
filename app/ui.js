@@ -563,8 +563,9 @@ addEventListener('scroll', footStuck, { passive:true }); addEventListener('resiz
 new MutationObserver(footStuck).observe(stage, { childList:true, subtree:true });
 /* statistics, takeaways and video slides are kept only in this browser, and signing out clears it */
 function signOutAsk(){
-  if (!(stats.done || pearls.length || (window.vids && vids.length))){ signOutGo(); return; }
-  openModal('<div class="sheet" role="dialog" aria-modal="true" aria-label="Sign out"><h2>Sign out?</h2><p>Your statistics, takeaways and video slides are saved only in this browser. Signing out erases them. Your exams and study plan stay on your account.</p><div class="row"><button type="button" class="btn" data-act="closemodal">Stay signed in</button><button type="button" class="btn ghost" data-act="signoutgo">Sign out and erase</button></div></div>');
+  var nq = ANKI.queue.length;
+  if (!(stats.done || pearls.length || nq || (window.vids && vids.length))){ signOutGo(); return; }
+  openModal('<div class="sheet" role="dialog" aria-modal="true" aria-label="Sign out"><h2>Sign out?</h2><p>Your statistics, takeaways and video slides are saved only in this browser. Signing out erases them.' + (nq ? ' <b>' + nq + ' Anki card' + (nq === 1 ? ' is' : 's are') + ' still waiting to be exported.</b>' : '') + ' Your exams and study plan stay on your account.</p><div class="row"><button type="button" class="btn" data-act="closemodal">Stay signed in</button><button type="button" class="btn ghost" data-act="signoutgo">Sign out and erase</button></div></div>');
 }
 async function signOutGo(){
   openModal('<div class="sheet" role="dialog" aria-modal="true" aria-label="Signing out">' + waitHTML('Saving your work') + '</div>');
