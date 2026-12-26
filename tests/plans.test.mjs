@@ -278,3 +278,33 @@ test('Stem Coach: what does not fit in one batch is handed back, and signing out
 test('the page is allowed to reach Anki on this computer', () => {
   assert.match(readFileSync(new URL('../app/index.html', import.meta.url), 'utf8'), /connect-src[^;]*http:\/\/127\.0\.0\.1:8765/);
 });
+test('exams: results from two devices are both kept, and one sitting handed in twice counts once', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(() => {
+    const qs = [1, 2].map(n => ({ n, ans: 'A', stem: 'Question number ' + n + ' about a patient with chest pain', opts: [] })), at = (ts, run, answers) => ({ ts, run, answers, second: {} });
+    const lap = { id: 'x', mod: 9, qs, attempts: [at(5, 1, { 1: 'B' })], paused: { run: 2, at: 8, answers: {} } }, phone = { id: 'x', mod: 7, qs, attempts: [at(6, 2, { 1: 'A', 2: 'A' })] };
+    const m = exMerge(lap, phone, true), twice = exTidy({ attempts: [at(9, 2, { 1: 'B' }), at(6, 2, { 1: 'A', 2: 'A' })] });
+    return [m.attempts.map(a => a.ts).join(), !!m.paused, twice.attempts.length, twice.attempts[0].ts];
+  });
+  assert.deepEqual(r, ['6,5', false, 1, 6]);
+  await ctx.close();
+});
+test('Stem Coach: two tabs keep each other\'s questions, and a closed one stays closed', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(async () => {
+    const mk = t => newCase({ files: [], text: t, level: 'clerk' }), ids = () => lsGet(SKEY, {}).cases.map(c => c.text).join(); cases.length = 0; cur = -1;
+    cases.push(mk('mine')); await persistNow(); const d = lsGet(SKEY, {}), other = { ...d.cases[0], id: 'other', text: 'theirs', ts: Date.now() + 5 }; lsSet(SKEY, { ...d, cases: [...d.cases, other] });
+    cases[0].title = 'changed'; await persistNow(); const a = ids(); cases.push(mk('second')); await persistNow(); cases.splice(0, 1); await persistNow(); return [a, ids()];
+  });
+  assert.deepEqual(r, ['mine,theirs', 'second,theirs']);
+  await ctx.close();
+});
+test('study planner: a deleted plan stays deleted when another device still has it', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(() => {
+    const at = n => { const d = new Date(); d.setDate(d.getDate() + n); return spIso(d); }, mk = made => Object.assign(spBuild({ ex: 'Exam', start: at(0), exam: at(9), week: [1, 1, 1, 1, 1, 1, 1], mode: 'random' }, [{ t: 'Heart', n: 50, ok: true }]), { made });
+    SP = mk(1000); spTake({ gone: 2000 }); const a = SP; spTake(mk(1500)); const b = SP; spTake(mk(3000)); return [a, b, SP.made];
+  });
+  assert.deepEqual(r, [null, null, 3000]);
+  await ctx.close();
+});

@@ -80,6 +80,7 @@ var SR = { sb:null, user:null, ready:false, listeners:[] };
   if (!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && window.supabase)) return;
   SR.ready = true;
   SR.recovery = /type=recovery/.test(location.hash);
+  SR.linkBad = /error_code=otp_expired|error=access_denied/.test(location.hash + location.search);   // an email link that ran out
   SR.sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth:{ persistSession:true, detectSessionInUrl:true } });
   function fire(){ SR.known = true; SR.listeners.every(function(f){ try { f(SR.user); } catch(e){} return !SR.wiping; }); }
   SR.sb.auth.getSession().then(function(r){ SR.user = r.data.session ? r.data.session.user : null; fire(); });
@@ -88,7 +89,7 @@ var SR = { sb:null, user:null, ready:false, listeners:[] };
 /* a saved session is often read before the later scripts load, so a listener that arrives late is told who is signed in straight after its own script */
 SR.onAuth = function(f){ SR.listeners.push(f); if (SR.known) Promise.resolve().then(function(){ if (!SR.wiping) f(SR.user); }); };
 /* what this browser keeps is one person's: a different account signing in, or signing out, clears it so the next person never sees it */
-var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_used','sr_tried','sr_guest','sr_plan_v2_anon','sr_plan_seen','sr_want','sr_qdraft'];
+var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_used','sr_tried','sr_guest','sr_plan_v2_anon','sr_plan_seen','sr_want','sr_qdraft','sr_plan_gone','sr_exams_hold'];
 SR.wipeLocal = function(){ SR.wiping = true; SR_MINE.concat(Object.keys(localStorage).filter(function(k){ return /^sr_plan_v2_/.test(k); })).forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} }); up.text = ''; try { if (window.exams) exams.length = 0; if (window.cases) cases.length = 0; } catch(e){} try { indexedDB.deleteDatabase('sr_pdfs'); } catch(e){} };
 SR.onAuth(function(u){
   var id = u ? u.id : '', prev = ''; try { prev = localStorage.getItem('sr_owner') || ''; } catch(e){}
@@ -513,7 +514,7 @@ async function moreHelp(c){
   var st = c.st, f = c.steps.findIndex(function(x){ return x.type==='final'; }); if (f<0) return;
   var left = c.steps[f].opts.map(function(o){ return o.t; });
   var asked = c.steps.slice(0, f).map(function(x){ return x.q; }).filter(Boolean);
-  c.helpBusy = true; renderStage();
+  c.helpBusy = true; delete st.helpErr; c.ctl = new AbortController(); var sig = c.ctl.signal; renderStage();
   var prompt = 'You are a clinical reasoning coach. A student is stuck choosing between the last answer choices of a question.\n' + ctxText(c)
     + '\nChoices still in play: ' + left.join(' | ')
     + '\nSteps already asked (do not repeat them or ask the same thing in other words): ' + (asked.join(' | ') || 'none')
@@ -522,7 +523,7 @@ async function moreHelp(c){
     + '\nExactly 3 options per step, one good. No giveaways: the question and hint must not contain any word, synonym or idea that fits only one option (for example asking about urine when only one option is the kidney). All 3 options must fit the question wording equally, so only reasoning from the stem picks the right one. Keep every step as short as the earlier steps: the question is ONE plain sentence of 18 words or fewer, "sub" is 12 words or fewer, each option is one idea of 12 words or fewer with no "so" or "because" clause, and all 3 options are about the same length so the good one is never the longest. Feedback is ONE sentence of 25 words or fewer pointing to a specific stem clue. ' + SPELL[REGION] + ' No em dashes or semicolons.';
   var add = [];
   try {
-    var r = await sample(prompt, { modelTier:'default', feat:'morehelp' });
+    var r = await sample(prompt, { modelTier:'default', feat:'morehelp', signal:sig });
     r.text.split('\n').forEach(function(l){
       l = l.trim(); if (l.charAt(0)!=='{') return;
       var o; try { o = JSON.parse(l); } catch(e){ return; }
@@ -534,7 +535,8 @@ async function moreHelp(c){
     });
   } catch(e){}
   c.helpBusy = false;
-  if (!add.length){ st.otherFb[f] = 'Could not write more steps right now. Try again in a moment.'; renderStage(); return; }
+  if (sig.aborted){ renderStage(); return; }
+  if (!add.length){ st.helpErr = f + 1; renderStage(); return; }
   add = add.slice(0, 3);
   ['sel','first','pick1','cross','other','otherOpen','otherFb','otherBusy','pages','pageOpen'].forEach(function(key){
     var m = st[key]; if (!m) return; var nm = {};
@@ -561,6 +563,7 @@ function streak(){
 function saveDone(c){
   SR.solvedNow = SR.solvedNow || {}; SR.solvedNow[c.id] = 1;
   if (c.saved) return; c.saved = true;
+  stats = lsGet('sr_stats_v1', stats); hist = lsGet('sr_hist_v1', hist); pearls = lsGet('sr_pearls_v1', pearls);   // another tab may have added to them
   var clean = true, dk = today(), a = stats.acc[dk] = stats.acc[dk] || { n:0, ok:0, q:0, c:0 };
   c.steps.forEach(function(s, i){
     var f = c.st.first[i]; if (f===undefined) return;
@@ -577,7 +580,7 @@ function saveDone(c){
   if (r.pearl){ pearls.unshift({ id:c.id, title:entry.title, topic:entry.topic, pearl:r.pearl, trap:r.trap||'', answer:r.headline||'', ts:entry.ts }); pearls = pearls.slice(0, 400); lsSet('sr_pearls_v1', pearls); }
   try { foLog(c); } catch(e){}   // focus.js: which steps were missed
   var nSteps = (c.steps || []).length, nAns = 0, nSlip = 0; (c.steps || []).forEach(function(s0, i){ var f = c.st.first[i]; if (f !== undefined){ nAns++; if (f !== 'good') nSlip++; } });
-  try { srTrack('case_done', String(entry.title).slice(0, 60), { steps:nSteps, answered:nAns, slips:nSlip, signed:!!SR.user }); } catch (z) {}
+  try { srTrack('case_done', '', { steps:nSteps, answered:nAns, slips:nSlip, signed:!!SR.user }); } catch (z) {}
   if (SR.user && SR.sb){ SR.sb.from('stemcoach_history').insert({ title:entry.title, tries:entry.tries, steps:nSteps, answered:nAns, slips:nSlip }).then(function(r){ if (r && r.error) SR.sb.from('stemcoach_history').insert({ title:entry.title, tries:entry.tries }).then(function(){}, function(){}); }, function(){}); }
 }
 
@@ -586,13 +589,28 @@ var SKEY = 'sr_cases_v1', lastSaved = '', persistT = null;
 function b64(blob){ return new Promise(function(res){ var r = new FileReader(); r.onload = function(){ res(r.result); }; r.onerror = function(){ res(''); }; r.readAsDataURL(blob); }); }
 function toBlob(u){ try { var p = u.split(','), m = (p[0].match(/:(.*?);/)||[])[1]||'image/png', b = atob(p[1]), a = new Uint8Array(b.length); for (var i=0;i<b.length;i++) a[i]=b.charCodeAt(i); return new Blob([a],{type:m}); } catch(e){ return null; } }
 function persist(){ clearTimeout(persistT); persistT = setTimeout(persistNow, 250); }
+/* what this tab last read or wrote for each question, so a second tab's work is never written over */
+var caseBase = {}, caseSeen = {};
+function caseOut(c){ return { id:c.id, title:c.title, qid:c.qid, mine:c.mine||'', exq:c.exq||'', num:c.num, struck:c.struck||[], src:c.src, text:c.text, level:c.level, meta:c.meta, steps:c.steps, reveal:c.reveal, st:c.st, chat:c.chat, error:c.error, generating:c.generating, queued:c.queued, counted:c.counted, saved:c.saved, tries:c.tries, ts:c.ts, key:c.key, exam:c.exam, filesData:c.filesData }; }
+function caseMerge(out){
+  var had = (lsGet(SKEY, null) || {}).cases || [], mine = {}; out.forEach(function(o, i){ mine[o.id] = i; });
+  had.forEach(function(s){
+    var i = mine[s.id], j = JSON.stringify(s);
+    if (i === undefined){ if (!caseSeen[s.id]) out.push(s); return; }   // made in the other tab
+    if (caseBase[s.id] && j !== caseBase[s.id] && JSON.stringify(out[i]) === caseBase[s.id]) out[i] = s;   // worked on in the other tab, untouched in this one
+  });
+  cases.forEach(function(c){ caseSeen[c.id] = 1; }); out.forEach(function(o){ if (mine[o.id] !== undefined) caseBase[o.id] = JSON.stringify(o); });
+  return out.sort(function(a, b){ return (a.ts || 0) - (b.ts || 0); }).slice(-20);
+}
 async function persistNow(){
+  if (SR.wiping) return;
   var keep = cases.slice(-20), out = [];
   for (var i=0;i<keep.length;i++){
     var c = keep[i];
     if (!c.filesData) c.filesData = await Promise.all((c.files||[]).map(function(f){ return b64(f.blob); }));
-    out.push({ id:c.id, title:c.title, qid:c.qid, mine:c.mine||'', exq:c.exq||'', num:c.num, struck:c.struck||[], src:c.src, text:c.text, level:c.level, meta:c.meta, steps:c.steps, reveal:c.reveal, st:c.st, chat:c.chat, error:c.error, generating:c.generating, queued:c.queued, counted:c.counted, saved:c.saved, tries:c.tries, ts:c.ts, key:c.key, exam:c.exam, filesData:c.filesData });
+    out.push(caseOut(c));
   }
+  out = caseMerge(out);
   var j; try { j = JSON.stringify({ cur: cases[cur] ? cases[cur].id : '', cases: out }); } catch(e){ return; }
   if (j === lastSaved) return;
   try { localStorage.setItem(SKEY, j); lastSaved = j; }
@@ -611,6 +629,7 @@ function restore(){
   });
   var ix = cases.findIndex(function(c){ return c.id === d.cur; });
   cur = ix >= 0 ? ix : (EMBED ? cases.length - 1 : -1);
+  cases.forEach(function(c){ caseSeen[c.id] = 1; caseBase[c.id] = JSON.stringify(caseOut(c)); });
 }
 
 /* an open tab picks up a new build when the student comes back to it, never mid-exam or mid-question */

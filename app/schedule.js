@@ -46,7 +46,10 @@ function spUnpack(c){
 }
 /* two devices, one plan: the newer copy wins, and check-ins made on either one are both kept. at holds when each day was checked. */
 function spTake(m){
-  if (!m || !m.days) return false;
+  var gone = lsGet('sr_plan_gone', 0), made = function(p){ return p.made || Date.parse(p.built) || 0; };
+  if (m && m.gone > gone) lsSet('sr_plan_gone', gone = m.gone);
+  if (SP && gone && made(SP) <= gone){ SP = null; lsSet(spKey(), null); return true; }   // deleted on another device
+  if (!m || !m.days || (gone && made(m) <= gone)) return false;
   if (!SP){ SP = m; lsSet(spKey(), SP); return true; }
   var id = function(p){ return p.made || Date.parse(p.built) || 0; }, before = JSON.stringify(SP);   // a rebuilt or shifted plan beats an old one, whatever was tapped last
   var newer = (id(m) - id(SP) || (m.saved || 0) - (SP.saved || 0)) > 0 ? m : SP, older = newer === m ? SP : m;
@@ -74,7 +77,7 @@ function spSave(){
 async function spSend(){
   clearTimeout(spSave.t); if (!spSave.due) return true;
   await spPull();
-  try { var r = await SR.sb.auth.updateUser({ data:{ sr_plan2:spPack(SP), sr_plan:null } }); if (r && r.error) return false; spSave.due = false; return true; } catch(e){ return false; }
+  try { var r = await SR.sb.auth.updateUser({ data:{ sr_plan2:SP ? spPack(SP) : { gone:lsGet('sr_plan_gone', 0) }, sr_plan:null } }); if (r && r.error) return false; spSave.due = false; return true; } catch(e){ return false; }
 }
 SR.flush.push(spSend);
 SR.onAuth(function(){ spLoad(); spPull(); });
@@ -368,7 +371,7 @@ document.addEventListener('click', function(e){
   else if (k === 'back1'){ spSync2(); SPW.step = 1; renderStage(); window.scrollTo(0, 0); }
   else if (k === 'delask'){ SPW = { delAsk:true }; renderStage(); }
   else if (k === 'delno'){ SPW = null; renderStage(); }
-  else if (k === 'del'){ SP = null; SPW = null; lsSet(spKey(), null); if (SR.user && SR.sb) SR.sb.auth.updateUser({ data:{ sr_plan:null, sr_plan2:null } }).then(function(){}, function(){}); renderStage(); }
+  else if (k === 'del'){ SP = null; SPW = null; lsSet('sr_plan_gone', Date.now()); lsSet(spKey(), null); if (SR.user && SR.sb){ spSave.due = true; spSend(); } renderStage(); }
   else if (k === 'build'){
     spSync2();
     var er = document.getElementById('sperr');
@@ -386,7 +389,7 @@ document.addEventListener('click', function(e){
 });
 function spSync2(){
   if (!SPW || SPW.step !== 2) return;
-  document.querySelectorAll('[data-spn]').forEach(function(inp){ SPW.recs[+inp.dataset.spn].n = inp.value; });
+  document.querySelectorAll('[data-spn]').forEach(function(inp){ SPW.recs[+inp.dataset.spn].n = inp.value.trim() === '' ? '' : Math.min(20000, Math.max(0, Math.round(+inp.value) || 0)); });
   var n = document.getElementById('spNote'); if (n) SPW.note = n.value.trim();
 }
 document.addEventListener('input', function(e){
@@ -417,7 +420,11 @@ document.addEventListener('submit', function(e){
   function mark(id, m){ var x = document.getElementById(id); if (x){ (x.closest('.spweek') || x).classList.add('spbad'); bad.push(x); } msg.push(m); }
   if (!o.ex) mark('spEx', 'the exam');
   if (o.ex && SP_EXAMS[o.ex] && !o.subject) mark(((document.getElementById('spSub') || {}).value === 'other') ? 'spSubOther' : 'spSub', 'the subject');
+  var lim = new Date(); lim.setFullYear(lim.getFullYear() + 2);
   if (!o.exam) mark('spExam', 'your exam date');
+  else if (o.exam <= spIso(new Date())) mark('spExam', 'an exam date that is still to come');
+  else if (o.exam > spIso(lim)) mark('spExam', 'an exam date within two years');
+  else if (o.start && (Date.parse(o.exam) - Date.parse(o.start)) / 864e5 > 1000) mark('spStart', 'a start date closer to the exam');
   else if (o.start && o.exam <= o.start){ mark('spExam', 'an exam date after the start date'); document.getElementById('spStart').classList.add('spbad'); }
   if (!o.week.some(Boolean)){ var wk = document.querySelector('.spweek'); if (wk){ wk.classList.add('spbad'); bad.push(wk); } msg.push('at least one study day'); }
   if (msg.length){ er.textContent = 'Still needed: ' + msg.join(', ') + '.'; try { bad[0].scrollIntoView({ block:'center', behavior:'smooth' }); if (bad[0].focus) bad[0].focus({ preventScroll:true }); } catch(z){} return; }

@@ -25,7 +25,7 @@ const CHIEF_MONTHLY = Number(Deno.env.get("CHIEF_MONTHLY") ?? 550);
 const GUEST_SIDE_DAILY = Number(Deno.env.get("GUEST_SIDE_DAILY") ?? 400);   // signed-out side calls (attending, sorting pasted text), apart, so one visitor paging a lot never locks out questions
 const GUEST_ALL_DAILY = Number(Deno.env.get("GUEST_ALL_DAILY") ?? 400);   // every signed-out call together, so faked IPs and device ids cannot run up the bill   // at about CA$0.05 a question, every plan stays above cost at its cap
 const GUEST_READS_DAILY = Number(Deno.env.get("GUEST_READS_DAILY") ?? 400);   // the same ceiling for the page reads of signed-out free exams
-const NTFY_TOPIC = Deno.env.get("NTFY_TOPIC") ?? "msr-1ea63d48e6dfab0969d5";
+const NTFY_TOPIC = Deno.env.get("NTFY_TOPIC") ?? "";   // the name works like a password, so it is only ever a secret. Without it no alert is sent
 const EARLY_DAILY = Number(Deno.env.get("EARLY_DAILY") ?? 150);
 // Free beta (billing off): a small daily allowance that grows with real feedback.
 // Feedback counts when it is an idea, problem or other note of at least BETA_MIN_CHARS characters
@@ -176,7 +176,7 @@ Deno.serve(async (req) => {
     const at = em.indexOf("@");
     const masked = at > 0 ? em.slice(0, Math.min(2, at)) + "\u2022\u2022\u2022" + em.slice(at) : "(no email)";
     const flag = at > 0 && disposable(em) ? " (throwaway inbox)" : "";
-    await fetch("https://ntfy.sh", {
+    if (NTFY_TOPIC) await fetch("https://ntfy.sh", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ topic: NTFY_TOPIC, title: "Sign-up failed", priority: 4, tags: ["warning"],

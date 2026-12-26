@@ -346,6 +346,7 @@ function cardHTML(c){
   var p = st.sel[i];
   if (p!==undefined){ var o = s.opts[p]; h += fbHtml(o.v==='good'?'good':(o.v==='warn'?'warn':'bad'), esc(o.fb), o.lab); }
   if (st.otherFb[i]) h += fbHtml('note', esc(st.otherFb[i]), 'On your reasoning');
+  if (st.helpErr === i + 1 && !c.helpBusy && !st.solved) h += fbHtml('warn', 'Could not write more steps right now. Try again in a moment.', 'Need more help');
   if (c.helpBusy) h += '<div class="skel" style="margin-top:12px"><i style="width:38%"></i><i style="width:92%"></i><i style="width:74%"></i><b></b><b></b></div>' + waitHTML('Writing new steps', true);
   if (!(st.solved && s.type==='final')) h += pageHTML(c, i);
   if (st.solved && s.type==='final'){
@@ -479,7 +480,7 @@ function accountHTML(){
   else if (u){
     h += '<section class="panel"><h2>Account</h2><div class="acstat"><span>Status</span>'+tierBadge(true)+'</div>'+((u.user_metadata||{}).full_name?'<p><b>'+esc(u.user_metadata.full_name)+'</b></p>':'')+'<p>'+esc(u.email||'')+'</p><div class="row"><button type="button" class="btn ghost" data-act="signout">Sign out</button></div></section>';
   } else {
-    if (authMode==='reset') h += '<section class="panel auth"><h2>Reset your password</h2><p class="muted">Enter your email and we will send you a link to set a new password.</p>'
+    if (authMode==='reset') h += '<section class="panel auth"><h2>Reset your password</h2>'+(SR.linkBad?'<p class="er">That link has expired or was already used. Send yourself a new one.</p>':'')+'<p class="muted">Enter your email and we will send you a link to set a new password.</p>'
       + (resetSent ? '<p class="ok">Check your email for the reset link. It can take a minute, and check spam too.</p>' : '<form id="resetform"><div class="fld"><label for="rse">Email</label><input class="inp" id="rse" type="email" autocomplete="email" required></div><button type="submit" class="btn">Send reset link</button><p class="er" id="rserr"></p></form>')
       + '<button type="button" class="lnk" data-act="authin">Back to sign in</button></section>';
     else h += '<section class="panel auth"><h2>'+(authMode==='in'?'Sign in':'Create your account')+'</h2><p class="muted">'+(authMode==='in'?'Your plan, exams and study plan follow you to any device.':'Takes a few seconds.')+'</p>'
@@ -591,8 +592,17 @@ async function delAcct(btn){
     closeModal(); SR.signOut();
   } catch(e){ btn.disabled = false; er.textContent = 'Your account was not deleted. Try again in a minute, or email hello@myseniorresident.com.'; }
 }
-function openModal(html){ modalEl.innerHTML = html; modalEl.hidden = false; }
-function closeModal(){ modalEl.hidden = true; modalEl.innerHTML = ''; }
+/* statistics from another open tab */
+window.addEventListener('storage', function(e){ if (e.key === 'sr_stats_v1') stats = lsGet('sr_stats_v1', stats); else if (e.key === 'sr_hist_v1') hist = lsGet('sr_hist_v1', hist); else if (e.key === 'sr_pearls_v1') pearls = lsGet('sr_pearls_v1', pearls); });
+/* a window takes the keyboard while it is open and gives it back when it closes */
+var modalFrom = null, FOCUSABLE = 'button:not([disabled]),a[href],input:not([disabled]):not([type=hidden]),textarea,select,[tabindex="0"]';
+function openModal(html){ if (modalEl.hidden) modalFrom = document.activeElement; modalEl.innerHTML = html; modalEl.hidden = false; var s = modalEl.firstElementChild; if (s && !modalEl.contains(document.activeElement)){ s.tabIndex = -1; s.style.outline = 'none'; s.focus({ preventScroll:true }); } }
+function closeModal(){ var had = !modalEl.hidden && (modalEl.contains(document.activeElement) || document.activeElement === document.body); modalEl.hidden = true; modalEl.innerHTML = ''; if (had && modalFrom && document.contains(modalFrom)) modalFrom.focus({ preventScroll:true }); modalFrom = null; }
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Tab' || modalEl.hidden || modalEl.querySelector('.sheet.help')) return;   // Help sits beside the page, not over it
+  var f = [].filter.call(modalEl.querySelectorAll(FOCUSABLE), function(x){ return x.offsetParent; }); if (!f.length) return;
+  var at = f.indexOf(document.activeElement); if (at < 0 || (e.shiftKey ? at === 0 : at === f.length - 1)){ e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+});
 async function joinWaitlist(period){
   waitlisted = true; lsSet('sr_waitlist', true);
   if (SR.user && SR.sb){ try { await SR.sb.from('sr_waitlist').insert({ email:SR.user.email, period:period||'' }); } catch(e){} }
@@ -856,8 +866,8 @@ stage.addEventListener('click', async function(e){
     window.parent.postMessage({ type:'sr-google', clientId:CFG.GOOGLE_CLIENT_ID, nonce:await sha256hex(gr) }, '*'); return;
   }
   if (act==='appleext'){ ssoBusy(el, 'Opening Apple'); el.disabled = true; var ae = document.getElementById('auerr'); if (ae) ae.textContent = ''; window.parent.postMessage({ type:'sr-apple' }, '*'); return; }
-  if (act==='appleauth'){ SR.sb.auth.signInWithOAuth({ provider:'apple', options:{ redirectTo: location.href.split('#')[0] } }); return; }
-  if (act==='goauth'){ SR.sb.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: location.href.split('#')[0] } }); return; }
+  if (act==='appleauth'){ exHold(); SR.sb.auth.signInWithOAuth({ provider:'apple', options:{ redirectTo: location.href.split('#')[0] } }); return; }
+  if (act==='goauth'){ exHold(); SR.sb.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: location.href.split('#')[0] } }); return; }
   if (act==='copypearls'){ try { await navigator.clipboard.writeText(pearlsText()); el.textContent = 'Copied'; el.classList.remove('ok-pulse','swap-in'); void el.offsetWidth; el.classList.add('ok-pulse','swap-in'); } catch(x){ el.textContent = 'Copy blocked'; } return; }
   if (act==='exportpearls'){
     if (!proGate()) return;
@@ -892,7 +902,7 @@ stage.addEventListener('click', async function(e){
     var txt = (document.getElementById('otherTxt').value||'').trim(); if (!txt) return;
     st.other[i] = { text:txt, saved:true }; st.otherOpen[i] = true; checkOther(c2, i, txt);
   }
-  else if (act==='next'){ if (el.disabled) return; st.i++; renderStage(); window.scrollTo({top:0}); persist(); }
+  else if (act==='next'){ if (el.disabled) return; delete st.helpErr; st.i++; renderStage(); window.scrollTo({top:0}); persist(); }
   else if (act==='back'){ if (st.i>0){ st.i--; renderStage(); } }
   else if (act==='morehelp'){ if (proGate()) moreHelp(c2); }
   else if (act==='restart'){ c2.st = fresh(); renderStage(); window.scrollTo({top:0}); }
@@ -1006,6 +1016,7 @@ function nameGate(){
   };
   setTimeout(function(){ var i = document.getElementById('ngName'); if (i) i.focus(); }, 50);
 }
+if (SR.linkBad && !SR.recovery){ authMode = 'reset'; resetSent = false; view = 'account'; history.replaceState(null, '', location.pathname + '#account'); }
 SR.onAuth(function(){ setTimeout(nameGate, 400); setTimeout(signedOutBar, 600); if (SR.recovery && SR.user) view = 'account'; else if (SR.user && !wasUser && view==='account') view = 'coach'; wasUser = SR.user; loadPlan(); renderAll(); });
 renderAll();
 if (EMBED && window.parent !== window) window.parent.postMessage({ type:'sr-ready' }, '*');

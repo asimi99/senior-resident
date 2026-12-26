@@ -66,6 +66,13 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-26 | Stem Coach: questions past the first 20 vanished | They stay in the box, and a note says so. |
 | 2026-12-26 | Wrong allowance numbers in the side panel and at the monthly limit, pasted text left after signing out | Fixed. |
 | 2026-12-26 | Phone: the help button covered text | It steps aside while you scroll down. |
+| 2026-12-26 | Exam Builder: a second device could erase a finished result | Results from both devices are kept, and nothing is saved over a copy that was not read first. |
+| 2026-12-26 | Two open tabs wrote over each other's questions and statistics | Both are kept. |
+| 2026-12-26 | A guest's exam was lost when signing up with Google or Apple | It is waiting after sign-up. |
+| 2026-12-26 | Study planner: a deleted plan came back, and a date in 2207 froze the page | Deleting holds on every device. Dates must be within two years. |
+| 2026-12-26 | Phone alerts: the channel name and an email were in shipped files | The name is only a secret now, the alerts carry no email, and Privacy names the service. |
+| 2026-12-26 | Question titles were sent with analytics | They are not sent any more. |
+| 2026-12-26 | Expired reset link said nothing, Stop did nothing in Need more help, windows did not take the keyboard | Fixed. |
 | 2026-12-01 | Upload failed on scanned PDFs | Scans with a hidden text layer were sent to the text parser | `pdfIsPictures`: picture-based PDFs always go to the page reader |
 | 2026-12-01 | Fewer questions than the exam has (42 or 48 of 50) | A misread item number made two questions merge and one overwrite the other | Questions merge only when stem and choices match (`vqTwin`, `vqSameQ`). Numbering follows page order (`vqNumber`) |
 | 2026-12-01 | A re-read question was dropped | Order within a page used read order, not the printed number | Within a page, sort by the printed number |

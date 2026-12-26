@@ -68,14 +68,12 @@ declare
 begin
   select coalesce(sum(cost),0), count(*), count(distinct who) into spend, calls, people from sr_events where ts >= d0 and ts < d1 and ok;
   select count(*) into limits from sr_events where ts >= d0 and ts < d1 and not ok and status = 429;
-  select coalesce(email, 'signed out') || ' $' || to_char(sum(cost), 'FM990.00') into top
+  select to_char(sum(cost), 'FM990.00') into top
     from sr_events where ts >= d0 and ts < d1 group by who, email order by sum(cost) desc limit 1;
   select count(*) into signups from auth.users where created_at >= d0 and created_at < d1;
-  perform net.http_post(url := 'https://ntfy.sh',
-    body := jsonb_build_object('topic', 'msr-1ea63d48e6dfab0969d5', 'title', 'Yesterday on My Senior Resident', 'tags', jsonb_build_array('bar_chart'),
-      'message', '$' || to_char(spend, 'FM990.00') || ' spent, ' || people || ' people, ' || calls || ' AI calls, ' || signups || ' new sign-ups, ' || limits || ' hit the daily limit. Top: ' || coalesce(top, 'nobody'),
-      'click', 'https://myseniorresident.com/app/admin.html'),
-    headers := '{"Content-Type": "application/json"}'::jsonb);
+  perform public.sr_ntfy('Yesterday on My Senior Resident',   -- in alerts.sql, which reads the topic from the vault
+    '$' || to_char(spend, 'FM990.00') || ' spent, ' || people || ' people, ' || calls || ' AI calls, ' || signups || ' new sign-ups, ' || limits || ' hit the daily limit. Most used by one account: $' || coalesce(top, '0'),
+    'bar_chart', 'https://myseniorresident.com/app/admin.html');
 end $$;
 select cron.unschedule('sr-daily-digest') where exists (select 1 from cron.job where jobname = 'sr-daily-digest');
 select cron.schedule('sr-daily-digest', '0 13 * * *', 'select public.sr_daily_digest()');

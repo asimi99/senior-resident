@@ -11,12 +11,42 @@ function saveExams(){
   try { idbPut('__exams', JSON.parse(JSON.stringify(exams))); } catch(e){}
   exSyncSoon();
 }
-var exSynced = {}, exSyncT = 0, exPulled = false;
+/* one exam, two devices. Results from both are kept, the newer copy decides the rest, and a sitting already handed in is not open any more */
+function exTidy(e){
+  var by = {}, n = function(a){ return Object.keys(a.answers || {}).length; };
+  e.attempts = (e.attempts || []).filter(function(a){ if (!a.run) return true; var o = by[a.run]; if (!o){ by[a.run] = a; return true; } if (n(a) > n(o)) Object.keys(a).forEach(function(k){ o[k] = a[k]; }); return false; });   // the same sitting handed in twice counts once, as the fuller one
+  if (e.paused && e.paused.run && by[e.paused.run]) delete e.paused;
+  return e;
+}
+function exMerge(a, b, aNew){
+  var x = aNew ? a : b, o = aNew ? b : a, e = Object.assign({}, x), seen = {};
+  e.attempts = (x.attempts || []).map(function(t){ seen[t.ts] = 1; var u = (o.attempts || []).filter(function(y){ return y.ts === t.ts; })[0]; return u ? Object.assign({}, t, { second:Object.assign({}, u.second, t.second) }) : t; })
+    .concat((o.attempts || []).filter(function(t){ return !seen[t.ts]; })).sort(function(p, q){ return q.ts - p.ts; });
+  if (!e.paused && o.paused && o.paused.run && (o.paused.at || 0) > (x.mod || 0)) e.paused = o.paused;
+  e.got = Object.assign({}, o.got, x.got);
+  e.qs = x.qs.map(function(q){ var y = o.qs.filter(function(z){ return z.n === q.n; })[0]; return !q.ans && y && y.ans && vqSame(y.stem, q.stem) ? Object.assign({}, q, { ans:y.ans, ai:y.ai, why:q.why || y.why, whyo:q.whyo || y.whyo }) : q; });
+  exTidy(e); e.attempts = e.attempts.slice(0, 5); return e;
+}
+function exPut(e){ var i = exams.findIndex(function(x){ return x.id === e.id; }); if (i < 0) exams.push(e); else exams[i] = e; }
+var exSynced = {}, exAt = {}, exSyncT = 0, exPulled = false;
 function exSyncSoon(){ clearTimeout(exSyncT); exSyncT = setTimeout(exPush, 1500); }
 async function exPush(){
   if (!(SR.sb && SR.user) || !exPulled) return;
   var uid = SR.user.id, rows = [], ids = {};
-  exams.forEach(function(e){ if (e.inc) return; ids[e.id] = 1; var s = JSON.stringify(e); if (exSynced[e.id] !== s){ e.mod = Date.now(); s = JSON.stringify(e); rows.push({ user_id:uid, id:e.id, data:e, updated_at:new Date().toISOString() }); exSynced[e.id] = s; } });
+  exams.forEach(function(e){ if (!e.inc) exTidy(e); });
+  /* another device may have saved the same exam since this one last looked: take its results in before writing over them */
+  var due = exams.filter(function(e){ return !e.inc && exSynced[e.id] && exSynced[e.id] !== JSON.stringify(e); }).map(function(e){ return e.id; });
+  if (due.length) try {
+    var now = await SR.sb.from('sr_exams').select('id,updated_at').eq('user_id', uid).in('id', due); if (now.error) throw now.error;
+    var moved = now.data.filter(function(r){ return Date.parse(r.updated_at) !== exAt[r.id]; }).map(function(r){ return r.id; });
+    if (moved.length){
+      var got = await SR.sb.from('sr_exams').select('id,data,updated_at').eq('user_id', uid).in('id', moved); if (got.error) throw got.error;
+      got.data.forEach(function(r){ var l = exams.filter(function(x){ return x.id === r.id; })[0]; if (l){ exPut(exMerge(l, r.data, true)); exAt[r.id] = Date.parse(r.updated_at); } });
+      lsSet('sr_exams_v1', exams) || lsSet('sr_exams_v1', exLight()); if (view === 'exam' && !EX.run && !EX.busy) renderStage();
+    }
+  } catch(z){ clearTimeout(exSyncT); exSyncT = setTimeout(exPush, 20000); return; }   // nothing is written until the account copy could be read
+  if (!SR.user || SR.user.id !== uid) return;
+  exams.forEach(function(e){ if (e.inc) return; ids[e.id] = 1; var s = JSON.stringify(e); if (exSynced[e.id] !== s){ e.mod = Date.now(); s = JSON.stringify(e); var up = new Date(); rows.push({ user_id:uid, id:e.id, data:e, updated_at:up.toISOString() }); exSynced[e.id] = s; exAt[e.id] = +up; } });
   var gone = Object.keys(exSynced).filter(function(id){ return !ids[id]; });
   try {
     for (var i = 0; i < rows.length; i++){ var r = await SR.sb.from('sr_exams').upsert(rows[i]); if (r.error){ delete exSynced[rows[i].id]; try { srTrack('exam_sync_fail', String(r.error.message || r.error.code || '').slice(0, 70)); } catch (z) {} } else { var ok1 = exams.filter(function(x){ return x.id === rows[i].id; })[0]; if (ok1) ok1.sv = 1; } }
@@ -35,17 +65,16 @@ SR.flush.push(async function(){
 async function exPull(){
   if (!(SR.sb && SR.user)) return;
   try {
-    var r = await SR.sb.from('sr_exams').select('id,data').eq('user_id', SR.user.id);
+    var r = await SR.sb.from('sr_exams').select('id,data,updated_at').eq('user_id', SR.user.id);
     if (r.error){ return; }
     var mine = {}, there = {}; exams.forEach(function(e){ mine[e.id] = e; }); (r.data || []).forEach(function(row){ there[row.id] = 1; });
     /* an exam this device already sent to the account but the account no longer has was removed elsewhere: drop it here too */
     /* only an exam the account confirmed it stored (sv) can count as removed elsewhere. One that never reached the account stays. */
     exams = exams.filter(function(e){ return e.inc || !e.sv || there[e.id]; });
     (r.data || []).forEach(function(row){
-      var d = row.data, l = mine[row.id]; d.sv = 1; exSynced[row.id] = JSON.stringify(d);
+      var d = row.data, l = mine[row.id]; d.sv = 1; exSynced[row.id] = JSON.stringify(d); exAt[row.id] = Date.parse(row.updated_at);
       if (!l){ exams.push(d); return; }
-      var la = (l.attempts || []).length, ra = (d.attempts || []).length;
-      if (ra > la || (ra === la && (d.mod || 0) > (l.mod || 0))) exams[exams.indexOf(l)] = d;
+      if (JSON.stringify(l) !== exSynced[row.id]) exams[exams.indexOf(l)] = exMerge(l, d, (l.mod || 0) >= (d.mod || 0));
     });
     exams.sort(function(a, b){ return (b.ts || 0) - (a.ts || 0); });
   } catch(e){}
@@ -54,7 +83,10 @@ async function exPull(){
 }
 idbGet('__exams').then(function(v){ if (Array.isArray(v) && v.length){ var have = {}; exams.forEach(function(e){ have[e.id] = e; }); v.forEach(function(e){ if (!have[e.id] || JSON.stringify(have[e.id]).length < JSON.stringify(e).length) { if (have[e.id]) exams[exams.indexOf(have[e.id])] = e; else exams.push(e); } }); } }, function(){});
 var exOwner = false;
-function exWho(u){ exPulled = false; exSynced = {}; exOwner = false; if (!u) return; exPull(); try { SR.sb.rpc('sr_is_admin').then(function(r){ exOwner = !!(r && r.data === true); }, function(){}); } catch(e){} }
+/* a guest who leaves for Google or Apple comes back to the exam they made */
+function exHold(){ if (SR.user || !exams.length) return; var h = { at:Date.now(), exams:exams }; if (!lsSet('sr_exams_hold', h)) lsSet('sr_exams_hold', { at:h.at, exams:exLight() }); }
+function exUnhold(){ var h = lsGet('sr_exams_hold', null); if (!h) return; try { localStorage.removeItem('sr_exams_hold'); } catch(z){} if (Date.now() - h.at < 36e5) (h.exams || []).forEach(function(e){ if (!e.inc && !exams.some(function(x){ return x.id === e.id; })) exams.unshift(e); }); }
+function exWho(u){ if (u) exUnhold(); exPulled = false; exSynced = {}; exAt = {}; exOwner = false; if (!u) return; exPull(); try { SR.sb.rpc('sr_is_admin').then(function(r){ exOwner = !!(r && r.data === true); }, function(){}); } catch(e){} }
 SR.onAuth(exWho);
 function exGet(){ return exams.filter(function(e){ return e.id===EX.id; })[0] || null; }
 
@@ -897,14 +929,14 @@ function exStart(resume){
   if (!resume && !e.inc && (e.missing || []).length && !e.cntAck){ if (exCounts.indexOf(e.id) < 0) exCounts.push(e.id); exCountShow(); return; }
   var md = e.inc ? 'inc' : EX.mode;
   if (resume && e.paused){ EX.run = e.paused; EX.run.start = Date.now() - (EX.run.used || 0) * 1000; EX.mode = EX.run.mode; }
-  else EX.run = { i:0, answers:{}, flags:{}, cross:{}, shown:{}, first:{}, second:{}, hl:{}, dead:{}, tries:{}, sc:false, start:Date.now(), limit:md === 'timed' ? e.qs.length * 90 : 0, mode:md };
+  else EX.run = { i:0, answers:{}, flags:{}, cross:{}, shown:{}, first:{}, second:{}, hl:{}, dead:{}, tries:{}, sc:false, run:Date.now(), start:Date.now(), limit:md === 'timed' ? e.qs.length * 90 : 0, mode:md };
   if (!resume) delete e.paused;
   saveExams();   // a resumed sitting stays saved until it is finished
   EX.rvs = false; EX.only = ''; EX.calc = false; EX.help = false; TXC = { show:'0', acc:null, op:'', fresh:true };
   EX.screen = 'run'; renderStage();
 }
 /* the sitting is saved as it goes, so a closed tab or another device can pick it up */
-function exSnap(){ var e = exGet(), r = EX.run; if (!e || !r) return; var s = JSON.parse(JSON.stringify(r)); s.used = Math.round((Date.now() - r.start) / 1000); e.paused = s; saveExams(); }
+function exSnap(){ var e = exGet(), r = EX.run; if (!e || !r) return; var s = JSON.parse(JSON.stringify(r)); s.used = Math.round((Date.now() - r.start) / 1000); s.at = Date.now(); e.paused = s; saveExams(); }
 /* every change is saved a moment later, and once more as the page goes away, so a refresh loses nothing */
 var exSnapT = 0;
 function exSnapSoon(){ clearTimeout(exSnapT); exSnapT = setTimeout(function(){ if (EX.screen === 'run') exSnap(); }, 600); }
@@ -914,9 +946,9 @@ function exFinish(){
   var e = exGet(), r = EX.run; if (!e || !r) return;
   var ans = {}, k; for (k in r.answers) ans[k] = r.answers[k]; for (k in r.first) ans[k] = r.first[k];
   if (r.mode === 'inc') e.qs.forEach(function(q){ var d = (r.dead[q.n] || [])[0]; if (d) ans[q.n] = d; else if (r.shown[q.n]) ans[q.n] = q.ans; });
-  var a = { ts:Date.now(), secs:Math.round((Date.now() - r.start) / 1000), answers:ans, flags:r.flags, cross:r.cross || {}, mode:r.mode, sc:r.mode === 'inc' ? false : EX.sc, second:{}, hl:r.hl || {}, extra:r.extra || 0, tries:r.tries || {}, qt:r.qt || {} };
+  var a = { ts:Date.now(), run:r.run, secs:Math.round((Date.now() - r.start) / 1000), answers:ans, flags:r.flags, cross:r.cross || {}, mode:r.mode, sc:r.mode === 'inc' ? false : EX.sc, second:{}, hl:r.hl || {}, extra:r.extra || 0, tries:r.tries || {}, qt:r.qt || {} };
   if (e.inc) e.qs.forEach(function(q){ var x = q.src && exams.filter(function(y){ return y.id === q.src.id; })[0]; if (!x || !q.ans || ans[q.n] !== q.ans) return; (x.got = x.got || {})[q.src.n] = a.ts; if (x.toInc) delete x.toInc[q.src.n]; });   // right the first time: it leaves the list
-  a.score = exScore(e, a); e.attempts.unshift(a); e.attempts = e.attempts.slice(0, 5); delete e.paused; saveExams();
+  a.score = exScore(e, a); e.attempts.unshift(a); delete e.paused; exTidy(e); a = e.attempts[0]; e.attempts = e.attempts.slice(0, 5); saveExams();
   EX.run = null; EX.screen = 'results'; EX.rev = -1; renderStage(); window.scrollTo({ top:0 });
   var need = exMissed(e, a).filter(function(q){ return !q.why || !woHas(q); });
   if (need.length && !e.inc){ EX.writing = true; aiKey(e, need, true); }
@@ -989,6 +1021,7 @@ function exHomeHTML(){
   if (!SR.user && guestExamOut() && !exams.filter(function(x){ return !x.inc; }).length && !EX.queue) return '<section class="panel hero"><h2>That was your free exam</h2><p class="muted">' + exMoreText() + '</p><div class="row"><button type="button" class="btn" data-acct="signup">Sign up free</button><button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></section>';
   if (!SR.user) h += exGuestBar();
   h += '<section class="panel hero"><h2>Turn a PDF of practice questions into an exam</h2><p class="muted">Sit it timed or in tutor mode. Then review every miss with your senior. Your exams and scores are saved to your account.</p>';
+  if (SR.user && billingLive() && !isChief()) h += '<div class="fb note"><b>Chief plan</b>Exam Builder comes with Chief. <button type="button" class="lnk" data-act="upgrade">See plans</button></div>';
   var dropH = '<label class="drop" id="exDrop"><strong>Drop your PDFs here, or choose files</strong><span class="muted sm">Questions and answers together is fine. So is several exams at once.</span><input type="file" id="exFile" accept="application/pdf" multiple></label>';
   if (EX.queue) h += exQueueHTML() + dropH.replace('Drop your PDFs here, or choose files', 'Add more PDFs');
   else if (EX.busy === 'read') h += waitHTML(EX.msg || 'Reading the PDF').replace('<span>', '<span id="exMsg">');
@@ -1284,7 +1317,7 @@ function exPickAns(){
 function exNoKeyPrompt(e, atStart){
   if (!e) return;
   if (!atStart){ if (e.noKeyAsked) return; e.noKeyAsked = true; try { saveExams(); } catch (z) {} }
-  try { srTrack('nokey', atStart ? 'Reminded again at Start' : 'Reminded to add the answers PDF', { exam:String(e.title || '').slice(0, 60), n:e.qs.length }); } catch (z) {}
+  try { srTrack('nokey', atStart ? 'Reminded again at Start' : 'Reminded to add the answers PDF', { n:e.qs.length }); } catch (z) {}
   try { srPopup(atStart ? 'Answers PDF reminder at Start' : 'Answers PDF reminder'); } catch (z) {}
   nbModal('<h3>Add the answers PDF</h3><p>This PDF has the ' + e.qs.length + ' questions but no answers. Add the answers PDF too, so every question gets graded and explained.</p>'
     + '<div class="row"><button type="button" class="btn" data-nbm="addans">Add the answers PDF</button><button type="button" class="btn ghost" data-nbm="aikey">My senior writes the key</button></div>'
@@ -1329,7 +1362,7 @@ async function nbPage(e, q, msg){
     th.push({ role:'assistant', content:r.text.trim() });
   } catch (z){ if (z && z.code === 'rate_limited') th.push({ role:'assistant', content:'You have hit the limit for today. Pages open up again tomorrow.' }); else if (z && z.code === 'signup_required') th.push({ role:'assistant', content:'Make a free account to page the attending.' }); else th.push({ role:'assistant', content:'The page did not go through. Try again in a moment.' }); }
   NBPG.busy = false; NBPG.live = ''; saveExams();
-  try { srTrack('attending', 'Paged from Exam Builder', { exam:String(e.title || '').slice(0, 60), n:q.n }); } catch (z2) {}
+  try { srTrack('attending', 'Paged from Exam Builder', { n:q.n }); } catch (z2) {}
   if (view === 'exam' && exGet() === e){ var kp2 = nbKeep(); renderStage(); nbRestore(kp2); nbPgScroll(); }
 }
 function nbPgQ(){ var e = exGet(); if (!e) return null; var i = EX.run ? EX.run.i : EX.rev; return e.qs[i] || null; }
