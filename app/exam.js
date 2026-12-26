@@ -18,6 +18,8 @@ function exTidy(e){
   if (e.paused && e.paused.run && by[e.paused.run]) delete e.paused;
   return e;
 }
+/* the newest four sittings and the very first, because Statistics counts the first one as the honest score */
+function exKeep(l){ return l.length > 5 ? l.slice(0, 4).concat(l[l.length - 1]) : l; }
 function exMerge(a, b, aNew){
   var x = aNew ? a : b, o = aNew ? b : a, e = Object.assign({}, x), seen = {};
   e.attempts = (x.attempts || []).map(function(t){ seen[t.ts] = 1; var u = (o.attempts || []).filter(function(y){ return y.ts === t.ts; })[0]; return u ? Object.assign({}, t, { second:Object.assign({}, u.second, t.second) }) : t; })
@@ -30,10 +32,12 @@ function exMerge(a, b, aNew){
   }
   e.got = Object.assign({}, o.got, x.got);
   e.qs = x.qs.map(function(q){ var y = o.qs.filter(function(z){ return z.n === q.n; })[0]; return !q.ans && y && y.ans && vqSame(y.stem, q.stem) ? Object.assign({}, q, { ans:y.ans, ai:y.ai, why:q.why || y.why, whyo:q.whyo || y.whyo }) : q; });
-  exTidy(e); e.attempts = e.attempts.slice(0, 5); return e;
+  exTidy(e); e.attempts = exKeep(e.attempts); return e;
 }
 function exPut(e){ var i = exams.findIndex(function(x){ return x.id === e.id; }); if (i < 0) exams.push(e); else exams[i] = e;
   var r = EX.run, p = e.paused; if (r && p && EX.id === e.id && r.run && r.run === p.run) ['answers','shown','first','second'].forEach(function(k){ r[k] = Object.assign({}, p[k], r[k]); }); }   // the sitting on screen takes in what the other device answered
+/* a removed exam is remembered until the account has let go of it, so a refresh or a dropped connection never brings it back */
+function exGone(id){ var g = lsGet('sr_ex_gone', {}); if (id){ g[id] = Date.now(); lsSet('sr_ex_gone', g); } return g; }
 var exSynced = {}, exAt = {}, exSyncT = 0, exPulled = false;
 function exSyncSoon(){ clearTimeout(exSyncT); exSyncT = setTimeout(exPush, 1500); }
 async function exPush(){
@@ -55,10 +59,10 @@ async function exPush(){
   } catch(z){ clearTimeout(exSyncT); exSyncT = setTimeout(exPush, 20000); return; }   // nothing is written until the account copy could be read
   if (!SR.user || SR.user.id !== uid) return;
   exams.forEach(function(e){ if (e.inc) return; ids[e.id] = 1; var s = JSON.stringify(e); if (exSynced[e.id] !== s){ e.mod = Date.now(); s = JSON.stringify(e); var up = new Date(); rows.push({ user_id:uid, id:e.id, data:e, updated_at:up.toISOString() }); exSynced[e.id] = s; exAt[e.id] = +up; } });
-  var gone = Object.keys(exSynced).filter(function(id){ return !ids[id]; });
+  var gone = Object.keys(Object.assign({}, exGone(), exSynced)).filter(function(id){ return !ids[id]; });
   try {
     for (var i = 0; i < rows.length; i++){ var r = await SR.sb.from('sr_exams').upsert(rows[i]); if (r.error){ delete exSynced[rows[i].id]; try { srTrack('exam_sync_fail', String(r.error.message || r.error.code || '').slice(0, 70)); } catch (z) {} } else { var ok1 = exams.filter(function(x){ return x.id === rows[i].id; })[0]; if (ok1) ok1.sv = 1; } }
-    if (gone.length){ await SR.sb.from('sr_exams').delete().eq('user_id', uid).in('id', gone); gone.forEach(function(id){ delete exSynced[id]; }); }
+    if (gone.length){ var dl = await SR.sb.from('sr_exams').delete().eq('user_id', uid).in('id', gone); if (dl.error) gone.forEach(function(id){ exGone(id); }); else { var g0 = exGone(); gone.forEach(function(id){ delete exSynced[id]; delete g0[id]; }); lsSet('sr_ex_gone', g0); } }
   } catch(e){}
 }
 /* everything sent and stored? asked before signing out, because signing out clears this browser */
@@ -75,6 +79,7 @@ async function exPull(){
   try {
     var r = await SR.sb.from('sr_exams').select('id,data,updated_at').eq('user_id', SR.user.id);
     if (r.error){ return; }
+    var rid = exGone(); r.data = (r.data || []).filter(function(row){ return !rid[row.id]; });
     var mine = {}, there = {}; exams.forEach(function(e){ mine[e.id] = e; }); (r.data || []).forEach(function(row){ there[row.id] = 1; });
     /* an exam this device already sent to the account but the account no longer has was removed elsewhere: drop it here too */
     /* only an exam the account confirmed it stored (sv) can count as removed elsewhere. One that never reached the account stays. */
@@ -89,7 +94,7 @@ async function exPull(){
   exPulled = true; saveExams();
   if (typeof view !== 'undefined' && (view === 'review' || view === 'exam' && !EX.run && !EX.busy)) renderStage();   // Statistics counts exams too
 }
-idbGet('__exams').then(function(v){ if (Array.isArray(v) && v.length){ var have = {}; exams.forEach(function(e){ have[e.id] = e; }); v.forEach(function(e){ if (!have[e.id] || JSON.stringify(have[e.id]).length < JSON.stringify(e).length) { if (have[e.id]) exams[exams.indexOf(have[e.id])] = e; else exams.push(e); } }); } }, function(){});
+idbGet('__exams').then(function(v){ if (Array.isArray(v) && v.length){ var have = {}; exams.forEach(function(e){ have[e.id] = e; }); var rm = exGone(); v.forEach(function(e){ if (rm[e.id]) return; if (!have[e.id] || JSON.stringify(have[e.id]).length < JSON.stringify(e).length) { if (have[e.id]) exams[exams.indexOf(have[e.id])] = e; else exams.push(e); } }); } }, function(){});
 var exOwner = false;
 /* a guest who leaves for Google or Apple comes back to the exam they made */
 function exHold(){ if (SR.user || !exams.length) return; var h = { at:Date.now(), exams:exams }; if (!lsSet('sr_exams_hold', h)) lsSet('sr_exams_hold', { at:h.at, exams:exLight() }); }
@@ -758,6 +763,7 @@ async function exQueue(files){
   if (noKey.length){ EX.id = noKey[0].id; noKey.forEach(function(x){ x.noKeyAsked = true; }); saveExams(); setTimeout(function(){ exNoKeyList(noKey); }, 300); }
 }
 function exNoKeyList(list){
+  if (document.getElementById('exCnt') || document.getElementById('exGap')){ setTimeout(function(){ exNoKeyList(list); }, 400); return; }   // one window at a time
   try { srPopup('Answers PDF reminder after upload'); srTrack('nokey', 'Reminded to add the answers PDF', { n:list.length }); } catch (z) {}
   nbModal('<h3>Add the answers PDF' + (list.length > 1 ? 's' : '') + '</h3><p>' + (list.length > 1 ? 'These have the questions but no answers: <b>' + list.map(function(x){ return esc(x.title); }).join('</b>, <b>') + '</b>.' : '<b>' + esc(list[0].title) + '</b> has the questions but no answers.') + ' Add the answers PDF so every question gets graded and explained. Drop it in with the same name and it matches up on its own.</p>'
     + '<div class="row"><button type="button" class="btn" data-nbm="addansdrop">Add the answers PDF' + (list.length > 1 ? 's' : '') + '</button><button type="button" class="btn ghost" data-nbm="aikey">My senior writes the key</button></div>'
@@ -960,14 +966,14 @@ function exFinish(){
   if (r.mode === 'inc') e.qs.forEach(function(q){ var d = (r.dead[q.n] || [])[0]; if (d) ans[q.n] = d; else if (r.shown[q.n]) ans[q.n] = q.ans; });
   var a = { ts:Date.now(), run:r.run, secs:Math.round((Date.now() - r.start) / 1000), answers:ans, flags:r.flags, cross:r.cross || {}, mode:r.mode, sc:r.mode === 'inc' ? false : EX.sc, second:{}, hl:r.hl || {}, extra:r.extra || 0, tries:r.tries || {}, qt:r.qt || {} };
   if (e.inc) e.qs.forEach(function(q){ var x = q.src && exams.filter(function(y){ return y.id === q.src.id; })[0]; if (!x || !q.ans || ans[q.n] !== q.ans) return; (x.got = x.got || {})[q.src.n] = a.ts; if (x.toInc) delete x.toInc[q.src.n]; });   // right the first time: it leaves the list
-  a.score = exScore(e, a); e.attempts.unshift(a); delete e.paused; exTidy(e); a = e.attempts[0]; e.attempts = e.attempts.slice(0, 5); saveExams();
+  a.score = exScore(e, a); e.attempts.unshift(a); delete e.paused; exTidy(e); a = e.attempts[0]; e.attempts = exKeep(e.attempts); saveExams();
   EX.run = null; EX.screen = 'results'; EX.rev = -1; renderStage(); window.scrollTo({ top:0 });
   var need = exMissed(e, a).filter(function(q){ return !q.why || !woHas(q); });
   if (need.length && !e.inc){ EX.writing = true; aiKey(e, need, true); }
 }
 document.addEventListener('click', function(ev){
   var b = ev.target.closest('[data-exm]'); if (!b || !EX.run) return;
-  if (b.dataset.exm === 'more'){ var m = Math.max(1, Math.min(60, Math.round(+((document.getElementById('exMoreMin') || {}).value) || 5))); EX.run.limit += m * 60; EX.run.extra = (EX.run.extra || 0) + m; EX.run.asked = false; closeModal(); }
+  if (b.dataset.exm === 'more'){ var m = Math.max(1, Math.min(60, Math.round(+((document.getElementById('exMoreMin') || {}).value) || 5))); EX.run.limit = Math.max(EX.run.limit, Math.floor((Date.now() - EX.run.start) / 1000)) + m * 60; EX.run.extra = (EX.run.extra || 0) + m; EX.run.asked = false; closeModal(); }
   else { closeModal(); exFinish(); }
 });
 setInterval(function(){
@@ -1429,7 +1435,7 @@ stage.addEventListener('click', function(ev){
   var keep = nbKeep();
   if (act !== 'gear' && act !== 'tmode' && act !== 'treset' && act !== 'tadd') EX.gear = false;
   if (act === 'open'){ setTimeout(function(){ exBgExplain(exGet()); exNotice(exGet()); }, 1500); EX.id = el.dataset.id; if (EX.id === 'inc') incBuild(); EX.screen = exGet() && exGet().attempts.length && !exGet().paused ? 'results' : 'start'; EX.rev = -1; EX.msg = ''; }
-  else if (act === 'del'){ exams = exams.filter(function(x){ return x.id !== el.dataset.id; }); saveExams(); idbDel(el.dataset.id); }
+  else if (act === 'del'){ exGone(el.dataset.id); exams = exams.filter(function(x){ return x.id !== el.dataset.id; }); saveExams(); idbDel(el.dataset.id); }
   else if (act === 'home'){ EX.screen = 'home'; EX.msg = ''; }
   else if (act === 'mode'){ EX.mode = el.dataset.m; }
   else if (act === 'sc'){ var at = e && e.attempts[0]; EX.sc = at ? !at.sc : !EX.sc; if (at){ at.sc = EX.sc; saveExams(); } try { localStorage.setItem('sr_second', EX.sc ? '1' : '0'); } catch(x){} }

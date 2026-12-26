@@ -78,6 +78,13 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-26 | Typing was cut off when a reply arrived, and Anki instructions were erased in review | The words and the cursor stay. |
 | 2026-12-26 | Text with no question in it used up a daily question | It is given back, up to 5 times a day. |
 | 2026-12-26 | Highlighting by finger did nothing until the next tap | It marks as soon as the selection rests. |
+| 2026-12-26 | A paying Resident was offered a free Chief trial that does not exist | Members see Switch to Chief, with no trial wording. |
+| 2026-12-26 | Phone: Coach me through it inside an exam opened out of sight | The coach scrolls to the top once it is written. |
+| 2026-12-26 | A removed exam came back after a refresh or a lost connection | The removal is remembered until the account confirms it. |
+| 2026-12-26 | Add time did nothing when the clock had run out long ago | Minutes count from now. |
+| 2026-12-26 | With paid plans off, the account page showed Manage subscription after one question | It keeps saying every feature is open. |
+| 2026-12-26 | A sixth sitting of an exam erased the first score, which Statistics uses | The first sitting is always kept. |
+| 2026-12-26 | Planner made people wait 3 seconds after each edit, and two windows stacked after adding PDFs | No wait on edits, one window at a time. |
 | 2026-12-01 | Upload failed on scanned PDFs | Scans with a hidden text layer were sent to the text parser | `pdfIsPictures`: picture-based PDFs always go to the page reader |
 | 2026-12-01 | Fewer questions than the exam has (42 or 48 of 50) | A misread item number made two questions merge and one overwrite the other | Questions merge only when stem and choices match (`vqTwin`, `vqSameQ`). Numbering follows page order (`vqNumber`) |
 | 2026-12-01 | A re-read question was dropped | Order within a page used read order, not the printed number | Within a page, sort by the printed number |

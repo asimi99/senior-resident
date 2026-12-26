@@ -89,7 +89,7 @@ var SR = { sb:null, user:null, ready:false, listeners:[] };
 /* a saved session is often read before the later scripts load, so a listener that arrives late is told who is signed in straight after its own script */
 SR.onAuth = function(f){ SR.listeners.push(f); if (SR.known) Promise.resolve().then(function(){ if (!SR.wiping) f(SR.user); }); };
 /* what this browser keeps is one person's: a different account signing in, or signing out, clears it so the next person never sees it */
-var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_used','sr_tried','sr_guest','sr_plan_v2_anon','sr_plan_seen','sr_want','sr_qdraft','sr_plan_gone','sr_exams_hold'];
+var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_used','sr_tried','sr_guest','sr_plan_v2_anon','sr_plan_seen','sr_want','sr_qdraft','sr_plan_gone','sr_exams_hold','sr_ex_gone'];
 SR.wipeLocal = function(){ SR.wiping = true; SR_MINE.concat(Object.keys(localStorage).filter(function(k){ return /^sr_plan_v2_/.test(k); })).forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} }); up.text = ''; try { if (window.exams) exams.length = 0; if (window.cases) cases.length = 0; } catch(e){} try { indexedDB.deleteDatabase('sr_pdfs'); } catch(e){} };
 SR.onAuth(function(u){
   var id = u ? u.id : '', prev = ''; try { prev = localStorage.getItem('sr_owner') || ''; } catch(e){}
@@ -252,7 +252,7 @@ async function sample(input, o){
   }
   var hu = res.headers.get('x-sr-used'), hl = res.headers.get('x-sr-limit'), hp = res.headers.get('x-sr-plan');
   if (hp){ plan.name = hp==='chief' ? 'chief' : hp==='pro' ? 'pro' : 'free'; betaChief(); }
-  if (hu!=null && hl!=null && body.kind==='coach'){ plan.metered = true; plan.used = +hu; plan.limit = +hl; plan.period = res.headers.get('x-sr-period') || 'day'; plan.beta = res.headers.get('x-sr-beta')==='1'; plan.bonus = +(res.headers.get('x-sr-bonus')||0); lsSet('sr_used', { day:today(), n:plan.used }); if (window.onPlan) window.onPlan(); }
+  if (hu!=null && hl!=null && body.kind==='coach'){ plan.metered = true; plan.used = +hu; plan.limit = +hl; plan.period = res.headers.get('x-sr-period') || 'day'; plan.beta = res.headers.get('x-sr-beta')==='1' || (!billingLive() && !!SR.user && CFG.BETA_CHIEF !== false); plan.bonus = +(res.headers.get('x-sr-bonus')||0); lsSet('sr_used', { day:today(), n:plan.used }); if (window.onPlan) window.onPlan(); }
   if (!res.ok){
     var m = ''; try { m = await res.text(); } catch(e){}
     if (!SR.user && res.headers.get('x-sr-period') === 'total'){ var gs = guestState(); if (body.kind === 'coach') gs.t = GUEST_FREE; else if (/^exam/.test(body.feat)) gs.ex = GUEST_EXAMS; else if (body.feat === 'anki') gs.cards = GUEST_CARDS; lsSet('sr_guest', gs); }

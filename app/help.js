@@ -109,7 +109,7 @@ window.addEventListener('unhandledrejection', function(e){ var r = e && e.reason
   var y0 = 0, down = false, t = 0, hits = function(){
     var r = { l:innerWidth - 70, t:innerHeight - 70 };
     return [].some.call(document.querySelectorAll('#stage button, #stage a, #stage input, #stage textarea, #stage select'), function(x){ var q = x.getBoundingClientRect(); return q.width && q.right > r.l && q.bottom > r.t && q.left < innerWidth && q.top < innerHeight; });
-  }, place = function(){ t = 0; if (innerWidth <= 1000) b.classList.toggle('away', down || hits()); }, soon = function(){ if (!t) t = setTimeout(place, 120); };
+  }, place = function(){ t = 0; if (innerWidth <= 1000) b.classList.toggle('away', down || document.documentElement.classList.contains('nbon') || hits()); }, soon = function(){ if (!t) t = setTimeout(place, 120); };
   window.addEventListener('scroll', function(){ var y = Math.max(0, window.scrollY); if (Math.abs(y - y0) >= 8){ down = y > y0 && y > 40; y0 = y; } soon(); }, { passive:true });
   window.addEventListener('resize', soon); soon();
   var st = document.getElementById('stage'); if (st && window.MutationObserver) new MutationObserver(soon).observe(st, { childList:true, subtree:true }); })();   // in the side panel Help lives in the top bar, so nothing covers Continue

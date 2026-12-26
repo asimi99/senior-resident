@@ -334,6 +334,7 @@ function spCookHTML(lines){
   return '<section class="panel sp spcook"><div class="spcookic"><i></i><i></i><i></i></div><ul>' + lines.map(function(l, i){ return '<li style="animation-delay:' + (i * 0.55) + 's">' + esc(l) + '</li>'; }).join('') + '</ul></section>';
 }
 function spCook(lines, then){
+  if (SP){ then(); renderStage(); window.scrollTo(0, 0); return; }   // changing a plan has nothing to wait for
   SPW.cooking = lines; renderStage(); window.scrollTo(0, 0);
   setTimeout(function(){ SPW.cooking = null; then(); renderStage(); window.scrollTo(0, 0); }, 600 + lines.length * 550);
 }

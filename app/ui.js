@@ -540,6 +540,11 @@ function pricingHTML(want){
   var perks = [(CFG.PRO_MONTHLY||400)+' questions a month, up to '+(CFG.PRO_DAILY||20)+' a day','Narrowing from your cross-outs','Page the attending','Reasoning profile: where you lose points','One tap cloze Anki cards, with question IDs'];
   var ch = want === 'chief', price = ch ? (CFG.PRICE_FELLOW||30) : CFG.PRICE_MONTH;
   if (ch) perks = ['Everything in Resident',(CFG.CHIEF_MONTHLY||550)+' questions a month, up to '+(CFG.CHIEF_DAILY||40)+' a day','Exam Builder for your PDFs','Image occlusion Anki cards','Video to slides, any length'];
+  if (billingLive() && isPro() && !plan.beta) return '<div class="sheet upg" role="dialog" aria-label="Plans"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'   // already a member: a switch, never a new trial
+    + '<div class="ph2">'+IC.logo+'<h2>'+(isChief() ? 'You are on Chief' : 'Switch to Chief')+'</h2></div><ul class="perks">'+['Everything in Resident',(CFG.CHIEF_MONTHLY||550)+' questions a month, up to '+(CFG.CHIEF_DAILY||40)+' a day','Exam Builder for your PDFs','Image occlusion Anki cards','Video to slides, any length'].map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
+    + '<div class="prices one"><div class="price"><b>'+money(CFG.PRICE_FELLOW||30)+'</b><span>a month</span><em>Cancel anytime</em></div></div>'
+    + '<button type="button" class="btn wide" data-act="buy" data-p="chief">'+(isChief() ? 'Manage subscription' : 'Switch to Chief')+'</button>'
+    + '<p class="muted sm c" id="buymsg">'+(isChief() ? '' : 'You see what you pay before you confirm. ')+'Prices in '+esc(CFG.CURRENCY)+'.</p></div>';
   var live = !!CFG.STRIPE_LINK;
   return '<div class="sheet upg" role="dialog" aria-label="Plans"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
     + '<div class="ph2">'+IC.logo+'<h2>My Senior Resident: '+(ch?'Chief':'Resident')+' plan</h2></div><ul class="perks">'+perks.map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
@@ -657,7 +662,8 @@ function drawStage(){
     stage.innerHTML = typeof examHTML === 'function' ? examHTML() : '';
     if (nk && typeof nbRestore === 'function') nbRestore(nk);
     var nrp = document.querySelector('.nb-rp'); if (nrp && ry) nrp.scrollTop = ry;
-    if (window.EX && EX.dscroll){ EX.dscroll = 0; var dp = document.getElementById('exdpane'); if (dp) dp.scrollIntoView({ block:'start', behavior:'smooth' }); }
+    if (window.EX && EX.dscroll){ var dc = cases[cur]; if (!dc || dc.steps.length || dc.error) EX.dscroll = 0;   /* still being written: too short to reach the top, so look again on the next draw */
+      var dp = document.getElementById('exdpane'); if (dp) dp.scrollIntoView({ block:'start' }); }
     return;
   }
   if (view==='account'){ stage.innerHTML = accountHTML(); mountGoogle(); return; }

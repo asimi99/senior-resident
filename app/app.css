@@ -1877,3 +1877,5 @@ html:not(.embed) .toolmenu .on{background:var(--brand);color:#fff}
 .prof em{white-space:nowrap}
 @media (max-width:720px){.prof div{grid-template-columns:96px minmax(0,1fr) 48px 22px}}
 @media (max-width:720px){.nb-opts li .T,.tx .nb-opts li .T{flex:1 1 120px}.nb-opts li:not(.correct):not(.wrong){flex-wrap:nowrap}}
+/* phone: with the coach open in an exam, its own attending button is right there, so the floating one leaves */
+@media (max-width:720px){.nb:has(#exdpane) .nb-pager,.nbx:has(#exdpane) .nb-pager,.nb-rp:has(#exdpane) ~ .nb-pager{display:none}}
