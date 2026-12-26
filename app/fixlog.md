@@ -6,6 +6,16 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 
 | Date | What went wrong | Cause | Fix |
 |---|---|---|---|
+| 2026-12-26 | The answer and explanation printed after a question showed inside it | Lines after the answer were added to the question | They become the explanation, shown only after answering. Many wordings of the answer line are read |
+| 2026-12-26 | Two-column PDFs were scrambled | Lines at the same height were joined | Each column is read on its own. Repeated headers and footers are dropped |
+| 2026-12-26 | An answers PDF in blocks filled only the first block | Only the first part of the key was used | Each block uses its own part |
+| 2026-12-26 | PDFs over 200 pages were cut without a word | A fixed limit | 400 pages, and the student is told |
+| 2026-12-26 | A 61st exam silently deleted the oldest | The list was trimmed | It asks to remove one first |
+| 2026-12-26 | Only 12 coached questions survived a refresh | The list was trimmed to 12 | 20, the most one paste can hold |
+| 2026-12-26 | Editing a study plan undid finished days | The whole plan was rebuilt | Finished work stays, the rest is laid out from today |
+| 2026-12-26 | Start looked dead on a long paste | An extra AI call ran first with nothing on screen | One question starts at once, and the button says it is reading |
+| 2026-12-26 | Privacy said analytics are never tied to you, but the account id was sent, and so were clicked answer choices | The page was out of date | Choices are no longer sent, and the page says what is |
+| 2026-12-26 | A student paying from an odd inbox was held to visitor limits | The inbox check ignored the plan | A paid plan wins. Needs a function deploy |
 | 2026-12-26 | Pages to the attending inside an exam vanished | The thread was stored where the page count lives | Its own place on the exam |
 | 2026-12-26 | Enter on a focused button moved to the next step | The shortcut ignored what was focused | A focused button gets its own key. Focus survives a redraw, and Shift with a letter crosses out |
 | 2026-12-26 | Signing out right after an exam lost the result | The browser was cleared before the account was written | Signing out waits, and warns when it cannot save |

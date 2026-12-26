@@ -30,7 +30,7 @@
 <nav class="lnav" aria-label="Account"><a class="lk" href="app/#signup">Sign up</a><a class="btn sm" href="app/#try">Try it free</a><button type="button" class="mnav" aria-label="Menu" aria-expanded="false" onclick="var h=this.closest('header');h.classList.toggle('mopen');this.setAttribute('aria-expanded',h.classList.contains('mopen'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path class="m1" d="M4 7h16"/><path class="m2" d="M4 12h16"/><path class="m3" d="M4 17h16"/></svg></button></nav></header>
 <main class="doc">
 <h1>Privacy policy</h1>
-<p class="d">Updated December 25, 2026. This covers the My Senior Resident website, web app and Chrome extension.</p>
+<p class="d">Updated December 26, 2026. This covers the My Senior Resident website, web app and Chrome extension.</p>
 <div class="box"><b>The short version.</b> We use your information only to run My Senior Resident and make it better. Questions you ask us to coach are not stored. We never sell your data, never show ads and never use your data to train AI. You can delete your account any time.</div>
 <div class="toc"><b>Contents</b><ol>
 <li><a href="#who">Who we are</a></li><li><a href="#collect">What we collect</a></li><li><a href="#cookies">Cookies and browser storage</a></li><li><a href="#questions">Questions you coach</a></li><li><a href="#ext">The Chrome extension</a></li><li><a href="#use">How we use it</a></li><li><a href="#email">Emails we send</a></li><li><a href="#forms">Forms</a></li><li><a href="#share">Who helps us run it</a></li><li><a href="#keep">How long we keep it</a></li><li><a href="#choices">Your choices</a></li><li><a href="#patients">Patient information</a></li><li><a href="#age">Age</a></li><li><a href="#changes">Changes</a></li><li><a href="#contact">Contact</a></li></ol></div>
@@ -42,7 +42,7 @@
 <ul><li><b>Account details.</b> Your name and email, from the sign-up form or from Google or Apple if you sign in with them. Passwords are handled by our sign-in provider and we never see them.</li>
 <li><b>Your study data.</b> Exams you save, your study plan and short titles of questions you finished, so they follow you between devices. Your statistics, takeaways and video slides stay in the browser you made them in.</li>
 <li><b>Usage records.</b> For each AI feature you use: which feature, when, whether it worked and how much it cost to run. These never include the question or the reply. If you are not signed in, they are tied to a scrambled device code, not to you.</li>
-<li><b>Anonymous site analytics.</b> Which pages and buttons are used, time on page, device type, browser and the site you came from. These are tied to a random code in your browser, never your name or email.</li>
+<li><b>Site analytics.</b> Which pages and buttons are used, time on page, device type, browser and the site you came from. These are tied to a random code in your browser, and to your account while you are signed in. They never include your name, your email or the text of a question.</li>
 <li><b>Messages.</b> Feedback and help messages you send us, with your email if you include it.</li>
 <li><b>Quote requests.</b> If you ask for a quote for a school or organization: your name, work email, organization, number of seats, message, and phone number if you add it. We use these only to reply about the quote.</li>
 <li><b>Send to my computer.</b> If you ask us to email you the link, we use your email once to send it, and keep only a scrambled version to stop repeat sends.</li></ul>
@@ -94,13 +94,13 @@
 <h2 id="choices">11. Your choices</h2>
 <ul><li>See, correct or download your information, or ask us questions about it, by emailing us.</li>
 <li>Delete your account any time from your account settings.</li>
-<li>Clear your browser storage to reset the anonymous analytics code.</li></ul>
+<li>Clear your browser storage to reset the analytics code.</li></ul>
 
 <h2 id="patients">12. Patient information</h2>
 <p>Please never enter information that could identify a real patient. My Senior Resident is for exam practice only.</p>
 
 <h2 id="age">13. Age</h2>
-<p>My Senior Resident is made for medical students and is not meant for anyone under 16. If you think a child has given us information, email us and we will delete it.</p>
+<p>My Senior Resident is made for medical students and is not meant for anyone under 18. If you think a child has given us information, email us and we will delete it.</p>
 
 <h2 id="changes">14. Changes</h2>
 <p>If we change this policy in a way that matters, we will tell you in the app or by email before it applies.</p>
@@ -141,7 +141,7 @@ btn.disabled=false;});
 })();</script>
 <a class="helpfab" href="app/#help" title="Page us for help" aria-label="Help and feedback"><svg class="pgr" viewBox="0 0 64 64" width="38" height="38" aria-hidden="true"><g class="arc" fill="none" stroke="#14263d" stroke-width="2.8" stroke-linecap="round"><path d="M10.5 24.5q-3.6 8.5 0.4 17"/><path d="M5.5 21.5q-5.8 12 0.6 23.5"/><path d="M53.5 21q3.6 8.5-0.4 17"/><path d="M58.5 18q5.8 12-0.6 23.5"/></g><g class="bd"><g transform="rotate(-14 32 32)"><rect x="16" y="23.5" width="35" height="24" rx="7" fill="#1f3a5f"/><rect x="36" y="16.5" width="7.5" height="7" rx="2" fill="#3d7fc0"/><rect x="13.5" y="20.5" width="35" height="24" rx="7" fill="#4a8bd0"/><rect x="17.5" y="24.5" width="17" height="10" rx="2.2" fill="#14263d"/><rect x="20" y="27" width="9" height="2.2" rx="1.1" fill="#d4e6f8"/><rect x="20" y="30.6" width="5.5" height="1.9" rx=".95" fill="#d4e6f8" opacity=".7"/><circle cx="41.5" cy="28.5" r="2.5" fill="#14263d"/><rect x="18" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/><rect x="30" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/></g></g></svg></a>
 <script src="assets/signedin.js?v=13"></script>
-<script src="assets/track.js?v=9"></script>
-<script src="assets/notice.js?v=2"></script>
+<script src="assets/track.js?v=10"></script>
+<script src="assets/notice.js?v=3"></script>
 </body>
 </html>

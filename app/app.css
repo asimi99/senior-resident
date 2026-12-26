@@ -1872,3 +1872,7 @@ html:not(.embed) .toolmenu .on{background:var(--brand);color:#fff}
   .nb-rp,.nb-q{padding-bottom:84px}
   .nb-pager{bottom:102px}.nb-pg{bottom:160px}
 }
+/* phone: a percentage stays on one line, and the cross stays beside its choice */
+.prof em{white-space:nowrap}
+@media (max-width:720px){.prof div{grid-template-columns:96px minmax(0,1fr) 48px 22px}}
+@media (max-width:720px){.nb-opts li .T,.tx .nb-opts li .T{flex:1 1 120px}.nb-opts li:not(.correct):not(.wrong){flex-wrap:nowrap}}

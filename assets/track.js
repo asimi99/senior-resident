@@ -1,4 +1,4 @@
-/* First-party usage analytics. No cookies, no third parties, nothing about the person: a random visitor id kept in this browser,
+/* First-party usage analytics. No cookies, no third parties: a random visitor id kept in this browser, the account id while signed in,
    which page, which button, how long, which device type. Sent in small batches to our own database (sr_hits). */
 (function(){
   if (window.__srTrack) return; window.__srTrack = 1;
@@ -38,6 +38,7 @@
   function label(el){
     var d = el.dataset || {};
     var k = d.act || d.ex || d.acct || d.nav || d.tab || d.go || d.f || el.id || el.getAttribute('aria-label') || '';
+    if (/^(pick|strike|cross|open|other)$/.test(d.act || d.ex || '') || d.case != null) return d.act || d.ex || 'question tab';   // never the words of a question, a choice or an exam's name
     var t = (el.innerText || el.value || el.title || '').replace(/\s+/g, ' ').trim().slice(0, 40);
     if (el.tagName === 'A' && el.getAttribute('href')) k = k || el.getAttribute('href').replace(/^https?:\/\/(www\.)?myseniorresident\.com/, '').slice(0, 50);
     return (k && t && k !== t ? k + ': ' + t : (k || t || el.tagName.toLowerCase())).slice(0, 80);

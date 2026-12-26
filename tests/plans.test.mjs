@@ -194,3 +194,32 @@ test('study planner: shifting never brings back a practice exam already written'
   assert.deepEqual(r, [4, 2, '1,2,3,4']);
   await ctx.close();
 });
+
+test('exam text: an answer or explanation printed after a question never shows in it', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const run = js => page.evaluate('(() => {' + LINES + 'return parseQuestions((' + js + ').map(t => ({ p: 1, t }))).map(q => [q.n, q.ans, q.opts[3].t, q.why || "", /Explan|because|answer/i.test(q.stem)]); })()');
+  for (const a of ['Answer: B', 'The correct answer is B.', 'Correct answer: Heparin', 'Ans. B', 'Answer: (B)']) {
+    const r = await run(`[...q(1), '${a}', 'Explanation: It fits because of 2 clues:', '2. timing', ...q(2), '${a}', ...q(3), '${a} It thins blood.']`);
+    assert.deepEqual(r, [[1, 'B', 'Surgery', 'It fits because of 2 clues: 2. timing', false], [2, 'B', 'Surgery', '', false], [3, 'B', 'Surgery', 'It thins blood.', false]], a);
+  }
+  await ctx.close();
+});
+test('exam answers: a key in blocks lands on the right questions', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate('(() => {' + LINES + `const L = a => a.map(t => ({ p: 1, t })), two = parseQuestions(L([...[1,2,3].flatMap(q), ...[1,2,3].flatMap(q)])), run = parseQuestions(L([1,2,3,4,5,6].flatMap(q)));
+    const key = L(['Answer Key', 'Block 1', '1. A', '2. B', '3. C', 'Block 2', '1. D', '2. C', '3. B']), flat = L(['Answer Key', '1. A 2. B 3. C 4. D 5. C 6. B']);
+    const s = (qs, k) => { const m = keyFor(parseKey(k, 6), qs); return qs.map(x => m[x.n] || '-').join(''); }; return [s(two, key), s(two, flat), s(run, key), s(run, flat), s(two, flat.map(() => ({ p: 1, t: 'x' })).concat(L(['Answer Key', '1. A 2. B 3. C'])))]; })()`);
+  assert.deepEqual(r, ['ABCDCB', 'ABCDCB', 'ABCDCB', 'ABCDCB', 'ABC---']);
+  await ctx.close();
+});
+test('study planner: editing the plan keeps the work already done', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(async () => {
+    const at = n => { const d = new Date(); d.setDate(d.getDate() + n); return spIso(d); }, recs = () => [{ t: 'Heart', n: 100, ok: true }, { t: 'Lung', n: 100, ok: true }];
+    SP = spBuild({ ex: 'Exam', subject: '', start: at(-5), exam: at(12), week: [1, 1, 1, 1, 1, 1, 1], forms: 0, review: 1, mode: 'topic' }, recs()); [-5, -4, -3].forEach(n => SP.log[at(n)] = 'done'); const done = spDone();
+    const nu = spMove({ ...SP.o, exam: at(40), start: at(3) }, recs(), ''); SP = nu; const s = spStats(), back = spUnpack(spPack(SP));
+    return [s.done === done, s.total, SP.days.every((d, i) => !i || spDate(d.date) - spDate(SP.days[i - 1].date) < 9e7), JSON.stringify(back.days.map(d => d.date + d.what)) === JSON.stringify(SP.days.map(d => d.date + d.what))];
+  });
+  assert.deepEqual(r, [true, 200, true, true]);
+  await ctx.close();
+});

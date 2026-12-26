@@ -70,22 +70,42 @@ function pdfjs(){
   });
   return pdfP;
 }
+/* a page printed in two columns: where the empty strip between them is, or 0. A few full-width lines, such as a title, are allowed. */
+function pageGutter(its, w){
+  var all = its.reduce(function(a, t){ return a + t.s.length; }, 0), best = 0, least = 1e9;
+  if (all < 300) return 0;
+  for (var s = w * 0.36; s < w * 0.64; s += w * 0.01){
+    var cross = 0, left = 0, right = 0;
+    its.forEach(function(t){ if (t.x < s - 1 && t.x + t.w > s + 1) cross += t.s.length; else if (t.x < s) left += t.s.length; else right += t.s.length; });
+    if (cross < all * 0.06 && left > all * 0.2 && right > all * 0.2 && cross < least){ least = cross; best = s; }
+  }
+  return best;
+}
+var PDF_PAGES = 400;
 async function pdfLines(buf, onPage){
-  var lib = await pdfjs(), doc = await lib.getDocument({ data:buf, isEvalSupported:false }).promise, out = [];
-  var n = Math.min(doc.numPages, 200);
+  var lib = await pdfjs(), doc = await lib.getDocument({ data:buf, isEvalSupported:false }).promise, pages = [], seen = {};
+  var n = Math.min(doc.numPages, PDF_PAGES);
   for (var p = 1; p <= n; p++){
-    var page = await doc.getPage(p), tc = await page.getTextContent(), rows = {};
-    tc.items.forEach(function(it){
-      if (!it.str) return;
-      var y = Math.round(it.transform[5] / 3) * 3; (rows[y] = rows[y] || []).push({ x:it.transform[4], s:it.str });
+    var page = await doc.getPage(p), tc = await page.getTextContent(), lines = [];
+    var its = tc.items.filter(function(it){ return it.str; }).map(function(it){ return { x:it.transform[4], y:it.transform[5], w:it.width || 0, s:it.str }; });
+    var gut = pageGutter(its, page.getViewport({ scale:1 }).width);
+    (gut ? [its.filter(function(t){ return t.x < gut; }), its.filter(function(t){ return t.x >= gut; })] : [its]).forEach(function(col){
+      var rows = {};
+      col.forEach(function(t){ var y = Math.round(t.y / 3) * 3; (rows[y] = rows[y] || []).push(t); });
+      Object.keys(rows).map(Number).sort(function(a, b){ return b - a; }).forEach(function(y){
+        var t = rows[y].sort(function(a, b){ return a.x - b.x; }).map(function(i){ return i.s; }).join(' ').replace(/\s+/g, ' ').trim();
+        if (t) lines.push({ p:p, t:t, y:y });
+      });
     });
-    Object.keys(rows).map(Number).sort(function(a, b){ return b - a; }).forEach(function(y){
-      var t = rows[y].sort(function(a, b){ return a.x - b.x; }).map(function(i){ return i.s; }).join(' ').replace(/\s+/g, ' ').trim();
-      if (t) out.push({ p:p, t:t });
-    });
+    pages.push(lines);
     if (onPage) onPage(p, n);
   }
-  return { lines:out, pages:doc.numPages };
+  /* the same line at the top or bottom of page after page is a header or footer, never part of a question */
+  var sig = function(l){ return l.t.replace(/\d+/g, '#').toLowerCase(); }, edge = function(ls){ var ys = ls.map(function(l){ return l.y; }).sort(function(a, b){ return a - b; }), lo = ys[Math.min(2, ys.length - 1)], hi = ys[Math.max(0, ys.length - 3)]; return ls.filter(function(l){ return (l.y <= lo || l.y >= hi) && !/^\(?[A-T]\s*[.)]\s|^\d{1,3}\s*[.)]\s/.test(l.t) && !/^(correct\s+)?answer/i.test(l.t); }); };
+  pages.forEach(function(ls){ var got = {}; edge(ls).forEach(function(l){ var k = sig(l); if (!got[k]){ got[k] = 1; seen[k] = (seen[k] || 0) + 1; } }); });
+  var out = [];
+  pages.forEach(function(ls){ var ed = edge(ls); ls.forEach(function(l){ if (pages.length >= 3 && ed.indexOf(l) >= 0 && seen[sig(l)] >= Math.max(3, pages.length * 0.4)) return; out.push({ p:l.p, t:l.t }); }); });
+  return { lines:out, pages:doc.numPages, cut:doc.numPages > n };
 }
 /* The answer key. A line made only of number and letter pairs is taken as it stands. A line that opens with a pair and goes on into an
    explanation counts only where the numbers run upward, so "a score of at least 4. A clot" inside an explanation is not read as question 4.
@@ -136,13 +156,35 @@ function hasChoices(lines, i){
   }
   return false;
 }
+/* the key for these questions, by their number in the exam. Blocks that each start at 1 use their own part of the key.
+   One key for the whole file runs on across the blocks. When only one block has a key, only that block is certain. */
+function keyFor(k, qs){
+  var out = {}, bk = qs.some(function(q){ return q.bk; }), parts = k.parts || [], first = 0;
+  qs.forEach(function(q){ if (!q.bk) first = Math.max(first, q.n); });
+  if (bk && (parts.length > 1 || Object.keys(k.key).every(function(n){ return +n <= first; }))) qs.forEach(function(q){ var a = (parts[q.bk || 0] || {})[q.own || q.n]; if (a) out[q.n] = a; });
+  else if (!bk && parts.length > 1){
+    /* the exam runs 1 to 12 and its key comes as 1 to 6 twice: only when the parts add up to the exam */
+    var at = 0, sizes = parts.map(function(p){ return Math.max.apply(null, Object.keys(p).map(Number)); }), sum = sizes.reduce(function(a, b){ return a + b; }, 0), last = qs.reduce(function(a, q){ return Math.max(a, q.n); }, 0);
+    parts.forEach(function(p, i){ if (i && sum !== last) return; Object.keys(p).forEach(function(n){ out[+n + at] = p[n]; }); at += sizes[i]; });
+  } else out = k.key;
+  return out;
+}
+/* "Answer: B", "The correct answer is B. Because...", "Correct answer: Heparin" */
+function answerLine(t, opts){
+  var m = t.match(/^(?:The\s+)?(?:Correct\s+|Best\s+)?(?:Answer|Ans|Key)\b(?:\s+choice)?(?:\s+is)?\s*[.:\-\u2013]?\s*\(?([A-T])\)?(?=[\s.,:;)\-\u2013]|$)\s*[.,:;)\-\u2013]*\s*(.*)$/i);
+  if (m && m[1] === m[1].toUpperCase() && opts.some(function(o){ return o.k === m[1]; }) && !(m[1] === 'A' && /^[a-z]/.test(m[2]))) return { k:m[1], rest:m[2] };
+  m = t.match(/^(?:The\s+)?(?:Correct\s+|Best\s+)?Answer(?:\s+is\b|\s*[:\-\u2013])\s*(\S.*)$/i);
+  if (!m) return null;
+  var low = m[1].toLowerCase(), hit = opts.filter(function(o){ return o.t.length > 3 && low.indexOf(o.t.toLowerCase()) === 0; });
+  return { k:hit.length === 1 ? hit[0].k : '', rest:hit.length === 1 ? m[1].slice(hit[0].t.length).replace(/^[\s.,:;]+/, '') : m[1] };
+}
 function parseQuestions(lines){
-  var qs = [], cur = null, expect = null, opt = null, block = 0, inKey = false;
+  var qs = [], cur = null, expect = null, opt = null, block = 0, inKey = false, why = false;
   for (var i = 0; i < lines.length; i++){
     var l = lines[i], t = l.t;
     var qm = t.match(/^(?:Question\s*|Item\s*|Q\s*)?(\d{1,3})\s*[.):]\s+(\S.*)$/i) || t.match(/^(?:Question|Item)\s+(\d{1,3})\s*(?:of\s+\d+)?\s*[:.]?\s*(.*)$/i);
     if (qm && !(cur && cur.opts.length < 2 && /^[A-T]$/.test(qm[2]))){
-      var n = +qm[1], next = expect === null ? n <= 3 || hasChoices(lines, i) : n === expect && (!inKey || hasChoices(lines, i));
+      var n = +qm[1], next = expect === null ? n <= 3 || hasChoices(lines, i) : n === expect && (!(inKey || why) || hasChoices(lines, i));
       /* the numbering may skip ahead, or start again at 1 for a second block. Both count only when choices follow. */
       var again = !next && expect !== null && n === 1 && cur && cur.opts.length >= 3 && hasChoices(lines, i);
       var skip = !next && !again && expect !== null && n > expect && cur && cur.opts.length >= 3 && hasChoices(lines, i);
@@ -152,17 +194,21 @@ function parseQuestions(lines){
       if (cur && n === cur.n && cur.opts.length >= 3 && pre && pre.n === n - 1 && pre.opts.length < 2 && hasChoices(lines, i)){ pre.stem += ' ' + n + '. ' + cur.stem; pre.opts = cur.opts; pre.ans = cur.ans; qs.pop(); next = true; }
       if (next || again || skip){
         if (again) block++;
-        cur = { n:n, stem:qm[2] || '', opts:[], ans:'', page:l.p, b:block }; qs.push(cur); expect = n + 1; opt = null; inKey = false; continue;
+        cur = { n:n, stem:qm[2] || '', opts:[], ans:'', page:l.p, b:block }; qs.push(cur); expect = n + 1; opt = null; inKey = why = false; continue;
       }
     }
     if (!cur || inKey) continue;
-    var am = t.match(/^(?:Correct\s+)?Answer\s*[:\-]\s*\(?([A-T])\)?\b/i);
-    if (am){ cur.ans = am[1]; opt = null; continue; }
+    if (cur.opts.length >= 2 && !/^(answer key|answers)\b/i.test(t)){
+      /* from the answer on, everything up to the next question explains it. It is never shown before the student answers. */
+      var al = why ? null : answerLine(t, cur.opts);
+      if (al || (!why && /^(?:explanation|rationale)\b\s*:?/i.test(t))){ why = true; opt = null; if (al && al.k) cur.ans = al.k; t = al ? al.rest : t; }
+      if (why){ t = t.replace(/^(?:explanation|rationale)\b\s*:?\s*/i, ''); if (t && !/^(page \d+|\d+)$/i.test(t)) cur.why = ((cur.why ? cur.why + ' ' : '') + t).slice(0, 1200); continue; }
+    }
     var om = t.match(/^\(?([A-T])\s*[.)]\s+(\S.*)$/) || t.match(/^\(([A-T])\)\s*(\S.*)$/);
     if (om && (cur.opts.length ? om[1].charCodeAt(0) === cur.opts[cur.opts.length - 1].k.charCodeAt(0) + 1 : om[1] === 'A')){
       opt = { k:om[1], t:om[2] }; cur.opts.push(opt); continue;
     }
-    if (/^(answer key|answers)\b/i.test(t) && cur.opts.length >= 2){ inKey = true; opt = null; continue; }   // a second block of questions may follow the key
+    if (/^(answer key|answers)\b/i.test(t) && cur.opts.length >= 2){ inKey = true; why = false; opt = null; continue; }   // a second block of questions may follow the key
     if (opt){ if (t.length < 160 && !/^(page \d+|\d+)$/i.test(t)) opt.t += ' ' + t; }
     else cur.stem += (cur.stem ? ' ' : '') + t;
   }
@@ -171,16 +217,14 @@ function parseQuestions(lines){
   var blocks = [], miss = [], shift = 0, firstN = {};
   qs.forEach(function(q){ (blocks[q.b] = blocks[q.b] || []).push(q); });
   blocks = blocks.filter(Boolean);
-  var kk = parseKey(lines, qs.length), whole = kk.parts.length === 1 && blocks.length > 1 && Object.keys(kk.key).some(function(n){ return +n > Math.max.apply(null, blocks[0].map(function(q){ return q.n; })); });
   blocks.forEach(function(b, bi){
     var have = {}, last = 0, first = blocks.length > 1 ? 1 : b[0].n; b.forEach(function(q){ have[q.n] = 1; last = Math.max(last, q.n); });
     for (var n = first; n < last; n++) if (!have[n]) miss.push(n + shift);
-    /* each block has its own key. One key for the whole file runs on across the blocks. With one key and several blocks that all start at 1, only the first is certain. */
-    var key = whole ? null : kk.parts[bi] || (blocks.length === 1 ? kk.key : {});
-    b.forEach(function(q){ var own = q.n; q.n = own + shift; var a = whole ? kk.key[q.n] : key[own]; if (!q.ans && a) q.ans = a; });
+    b.forEach(function(q){ if (bi){ q.bk = bi; q.own = q.n; } q.n += shift; });
     shift += last;
   });
-  qs.forEach(function(q){ delete q.b; if (q.ans && !q.opts.some(function(o){ return o.k === q.ans; })) q.ans = ''; });
+  var kk = keyFor(parseKey(lines, qs.length), qs);
+  qs.forEach(function(q){ delete q.b; if (!q.ans && kk[q.n]) q.ans = kk[q.n]; if (q.ans && !q.opts.some(function(o){ return o.k === q.ans; })) q.ans = ''; });
   qs.missing = miss.slice(0, 60);
   return qs;
 }
@@ -566,9 +610,9 @@ async function answersFromPdf(e, file, quiet){
   window.SR_EXAM_KEY = e.srKey || exKeyOf(exStem(e.title));
   EX.busy = 'ans'; EX.msg = 'Opening the answers'; renderStage();
   try {
-    var buf = await file.arrayBuffer(), d = await pdfLines(buf.slice(0)), pics = await pdfIsPictures(buf.slice(0)), k = pics ? { key:{} } : parseKey(d.lines, e.qs.length), hit = 0;
-    if (Object.keys(k.key).length){ e.qs.forEach(function(q){ var a = k.key[q.n]; if (a && q.opts.some(function(x){ return x.k === a; })){ q.ans = a; hit++; } }); 
-      hit += exKeyLines(e, d.lines, k.start);
+    var buf = await file.arrayBuffer(), d = await pdfLines(buf.slice(0)), pics = await pdfIsPictures(buf.slice(0)), k = pics ? { key:{} } : parseKey(d.lines, e.qs.length), km = pics ? {} : keyFor(k, e.qs), hit = 0;
+    if (Object.keys(km).length){ e.qs.forEach(function(q){ var a = km[q.n]; if (a && q.opts.some(function(x){ return x.k === a; })){ q.ans = a; hit++; } }); 
+      if ((k.parts || []).length < 2) hit += exKeyLines(e, d.lines, k.start);
     }
     else {
       var keepA = buf.slice(0), v = await visionRead(buf, READ_A, 'Reading the answers'); hit = applyAnswers(e, v.items);
@@ -581,7 +625,7 @@ async function answersFromPdf(e, file, quiet){
         hit += applyAnswers(e, r2.items.filter(function(o){ return gaps.indexOf(Math.round(+o.n)) >= 0; })); v.items = v.items.concat(r2.items);
       }
     }
-    if (hit && e.qs.some(function(q){ return !q.ans; })) hit += exKeyLines(e, d.lines, 0);
+    if (hit && (k.parts || []).length < 2 && e.qs.some(function(q){ return !q.ans; })) hit += exKeyLines(e, d.lines, 0);
     if (hit){
       var blank = e.qs.filter(function(q){ return !q.ans; });
       if (blank.length && blank.length <= 12){ EX.msg = 'Working out ' + blank.length + ' answer' + (blank.length === 1 ? '' : 's') + ' the PDF does not give'; var em = document.getElementById('exMsg'); if (em) em.textContent = EX.msg; try { await aiKey(e, blank, true); } catch(z){} exGapNote(e, blank); }
@@ -738,6 +782,7 @@ async function cropFigs(buf, qs){
 function figHTML(e, q){ if (q.img) return '<img class="exfig" alt="Figure for this question" src="' + q.img + '">'; if (!q.fig) return ''; var id = q.src ? q.src.id : e.id; return '<img class="exfig" hidden alt="Figure for this question" data-ex="page" data-fig="' + id + '|' + (q.figp || q.page) + '|' + q.fig.join(',') + '">'; }
 async function examFromPdf(file, quiet){
   if (!file || EX.busy) return null;
+  if (exams.filter(function(x){ return !x.inc; }).length >= 60){ EX.msg = 'Your list is full at 60 exams. Remove one to add another.'; renderStage(); return null; }
   window.SR_EXAM_KEY = exKeyOf(exStem(file.name));
   var made = null;
   EX.busy = 'read'; EX.msg = 'Opening the PDF'; renderStage();
@@ -757,7 +802,8 @@ async function examFromPdf(file, quiet){
     var locked = 0, cap = (window.CFG && CFG.TRIAL_EXAM_QS) || 10;
     if (plan.trial && qs.length > cap){ locked = qs.length - cap; qs = qs.slice(0, cap); vMiss = []; }   // a trial shows how it works without converting the whole PDF
     var e = { id:'x' + Date.now().toString(36), srKey:window.SR_EXAM_KEY, locked:locked, title:exTitle(file.name).slice(0, 70), ts:Date.now(), pages:d.pages, qs:qs, expect:(typeof vExp !== 'undefined' && vExp) || qs.length + (qs.missing || []).length, missing:(typeof vMiss !== 'undefined' && vMiss) || qs.missing || [], key:qs.some(function(q){ return q.ans; }) ? 'pdf' : '', attempts:[] };
-    exams.unshift(e); exams = exams.slice(0, 60); saveExams(); setTimeout(function(){ exBgExplain(e); }, 3000);
+    if (d.cut) e.cut = PDF_PAGES;
+    exams.unshift(e); saveExams(); setTimeout(function(){ exBgExplain(e); }, 3000);
     idbPut(e.id, keep); made = e;
     if (viaScan) exCutNote(e);
     exCountNote(e);
@@ -953,6 +999,7 @@ function exStartHTML(e){
   if (e.inc) return h + '<p class="muted">One question at a time. A wrong pick gets crossed out and you try again. Right the first time and it leaves this list. Your first answer from the original exam is shown beside each one.</p><div class="row"><button type="button" class="btn" data-ex="start">Start</button>' + (a ? '<button type="button" class="btn ghost" data-ex="results">Last result</button>' : '') + '</div></section>';
   var fR = e.qs.filter(function(q){ return q.flag === 'r'; }).map(function(q){ return q.n; }), fY = e.qs.filter(function(q){ return q.flag === 'y'; }).map(function(q){ return q.n; }), ck = [];
   if ((e.missing || []).length) ck.push('<p><i class="r"></i>' + esc(exCountText(e)) + ' ' + (e.cntAck === 'ok' ? 'You confirmed this.' : e.cntAck === 'no' ? 'You reported this.' : '<button type="button" class="lnk" data-ex="cnt">Confirm or report</button>') + ' ' + (EX.busy === 'read' ? '<span id="exMsg">' + esc(EX.msg || '') + '</span>' : '<button type="button" class="lnk" data-ex="refill">Read again</button>') + '</p>');
+  if (e.cut) ck.push('<p><i class="r"></i>Only the first ' + e.cut + ' pages were read. Split the PDF to add the rest.</p>');
   if (fR.length) ck.push('<p><i class="r"></i>Likely wrong: question' + (fR.length === 1 ? ' ' : 's ') + fR.join(', ') + '. Check your PDF.</p>');
   if (fY.length) ck.push('<p><i class="y"></i>May be off: question' + (fY.length === 1 ? ' ' : 's ') + fY.join(', ') + '. Worth checking your PDF.</p>');
   if (ck.length) h += '<div class="exchk">' + ck.join('') + '</div>';

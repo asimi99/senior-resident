@@ -100,7 +100,7 @@ SR.token = async function(){ if (!SR.sb) return null; var r = await SR.sb.auth.g
 SR.resetPw = function(email){ return SR.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/app/' }); };
 SR.newPw = function(pw){ return SR.sb.auth.updateUser({ password: pw }); };
 SR.signIn = function(email, pw){ return SR.sb.auth.signInWithPassword({ email:email, password:pw }); };
-SR.TERMS_VERSION = '2026-11-26';
+SR.TERMS_VERSION = '2026-12-26';
 /* Known throwaway inbox services. They can still sign up, but the server gives them the signed-out allowance only. */
 var DISPOSABLE = '10minmail.com 10minutemail.com 10minutemail.net 1secmail.com 1secmail.net 1secmail.org 20minutemail.com 24hourmail.com 33mail.com anonbox.net burnermail.io byom.de cool.fr.nf crazymailing.com cyclelove.cc discard.email discardmail.com discardmail.de dispostable.com dpptd.com dropmail.me email-fake.com emailfake.com emailondeck.com emailtemporanea.net emltmp.com esiix.com etempmail.net ezztt.com fake-mail.net fakeinbox.com fakemail.net fexbox.org fexpost.com getairmail.com getnada.com grr.la guerrillamail.biz guerrillamail.com guerrillamail.de guerrillamail.net guerrillamail.org guerrillamailblock.com gufum.com harakirimail.com inboxkitten.com incognitomail.org instaddr.ch jetable.fr.nf kzccv.com laafd.com linshiyouxiang.net luxusmail.org mail-temp.com mail.gw mail.tm mail7.io mailcatch.com maildrop.cc mailexpire.com mailforspam.com mailinator.com mailinator.net mailinator2.com mailmoat.com mailnesia.com mailnull.com mailpoof.com mailshell.com mailzilla.com mintemail.com minuteinbox.com moakt.cc moakt.com mohmal.com mvrht.com mvrht.net mytemp.email nada.email nospam.ze.tc nowmymail.com objectmail.com oosln.com pokemail.net proxymail.eu qiott.com rcpt.at receiveee.com rteet.com selfdestructingmail.com sharklasers.com shitmail.me smailpro.com sofimail.com spam4.me spambog.com spambog.de spambox.us spamfree24.org spamgourmet.com temp-mail.io temp-mail.org tempemail.net tempinbox.com tempmail.com tempmail.dev tempmail.net tempmail.plus tempmailaddress.com tempmailer.com tempmailo.com tempomail.fr temporaryemail.net temporaryinbox.com tempr.email throwawaymail.com tmail.ws tmails.net tmpbox.net tmpmail.net tmpmail.org trash-mail.com trashmail.com trashmail.de trashmail.me trashmail.net trbvm.com txcct.com vjuum.com vomoto.com wegwerfmail.de wegwerfmail.net wh4f.org wwjmp.com xojxe.com yoggm.com yopmail.com yopmail.fr yopmail.net zetmail.com zippymail.info'.split(' ');
 function isDisposable(email){
@@ -373,7 +373,7 @@ function groupFiles(u){
   return f.map(function(x){ return [x]; });
 }
 async function splitText(t){
-  if (t.length < 400) return [t];
+  if (t.length < 400 || (t.match(/(?:^|\s)\(?A\s*[.)]\s+\S/g) || []).length === 1) return [t];   // one set of choices is one question, so there is nothing to wait for
   try {
     var r = await sample('Split the text below into separate exam questions. Each question is its stem plus its own answer choices. Output only a JSON array of strings, one string per question, keeping the original wording. If it is a single question, output an array with one string.\n\n' + t, { feat:'split', modelTier:'quick' });
     var m = r.text.match(/\[[\s\S]*\]/); var a = m ? JSON.parse(m[0]) : null;
@@ -582,7 +582,7 @@ function b64(blob){ return new Promise(function(res){ var r = new FileReader(); 
 function toBlob(u){ try { var p = u.split(','), m = (p[0].match(/:(.*?);/)||[])[1]||'image/png', b = atob(p[1]), a = new Uint8Array(b.length); for (var i=0;i<b.length;i++) a[i]=b.charCodeAt(i); return new Blob([a],{type:m}); } catch(e){ return null; } }
 function persist(){ clearTimeout(persistT); persistT = setTimeout(persistNow, 250); }
 async function persistNow(){
-  var keep = cases.slice(-12), out = [];
+  var keep = cases.slice(-20), out = [];
   for (var i=0;i<keep.length;i++){
     var c = keep[i];
     if (!c.filesData) c.filesData = await Promise.all((c.files||[]).map(function(f){ return b64(f.blob); }));
@@ -591,7 +591,8 @@ async function persistNow(){
   var j; try { j = JSON.stringify({ cur: cases[cur] ? cases[cur].id : '', cases: out }); } catch(e){ return; }
   if (j === lastSaved) return;
   try { localStorage.setItem(SKEY, j); lastSaved = j; }
-  catch(e){ out.forEach(function(o){ o.filesData = []; }); try { j = JSON.stringify({ cur:'', cases:out }); localStorage.setItem(SKEY, j); lastSaved = j; } catch(e2){} }
+  catch(e){ out.slice(0, -5).forEach(function(o){ o.filesData = []; }); try { j = JSON.stringify({ cur: cases[cur] ? cases[cur].id : '', cases: out }); localStorage.setItem(SKEY, j); lastSaved = j; return; } catch(e1){}   // out of room: the older screenshots go first, the steps stay
+    out.forEach(function(o){ o.filesData = []; }); try { j = JSON.stringify({ cur:'', cases:out }); localStorage.setItem(SKEY, j); lastSaved = j; } catch(e2){} }
 }
 function restore(){
   var d = lsGet(SKEY, null);

@@ -220,6 +220,24 @@ function spBuild(o, recs, formsDone){
   return { o:o, recs:recs, note:SPW ? SPW.note : '', days:days, warn:warn, per:per, total:total, built:spIso(new Date()), log:{} };
 }
 
+/* what is done stays done, and everything else is laid out again from today. Used when a plan is shifted and when it is edited. */
+function spMove(o, all, note){
+  var today = spIso(new Date()), from = today, keepLog = {}, start = o.start;
+  if (SP.log[today]){ var nx = new Date(); nx.setDate(nx.getDate() + 1); from = spIso(nx); }   // a day already checked in stays as it is
+  Object.keys(SP.log).forEach(function(d){ if (d < from) keepLog[d] = SP.log[d]; });
+  var past = SP.days.filter(function(x){ return x.date < from; }), doneN = spDone(), recs = all.map(function(r){ return Object.assign({}, r); });
+  /* the questions already done come off the front of the topic order */
+  recs.forEach(function(r){ if (!r.ok || !(+r.n)) return; var take = Math.min(+r.n, doneN); r.n = +r.n - take; doneN -= take; });
+  var fDone = past.filter(function(x){ return x.kind === 'form' && keepLog[x.date] === 'done'; }).length;
+  o.start = start > from ? start : from; SPW = { note:note };
+  var nu = spBuild(o, recs, fDone), gap = [];
+  for (var d = spDate(from); past.length && spIso(d) < o.start; d.setDate(d.getDate() + 1)) gap.push({ date:spIso(d), study:false, kind:'off', what:'Day off' });   // a later start leaves days off in between
+  /* what was not done on a past day has moved forward, so that day keeps only what was done */
+  past = past.map(function(x){ if (x.kind === 'form' && keepLog[x.date] !== 'done') return Object.assign({}, x, { kind:'rest', what:'Moved to later days' }); if (x.kind !== 'q') return x; var s = keepLog[x.date], n = s === 'done' ? x.n : s === 'half' ? Math.round(x.n / 2) : 0; if (n) keepLog[x.date] = 'done'; return Object.assign({}, x, { n:n, what:n ? x.what : 'Moved to later days' }); });
+  nu.days = past.concat(gap, nu.days); nu.log = keepLog; nu.o.start = past.length ? SP.o.start : start; nu.recs = all; nu.total = all.reduce(function(a, r){ return a + (r.ok ? +r.n || 0 : 0); }, 0); nu.at = {}; nu.made = Date.now();
+  return nu;
+}
+
 /* ---------- the saved plan ---------- */
 function spDone(){ var n = 0; if (!SP) return 0; SP.days.forEach(function(x){ var s = SP.log[x.date]; if (x.kind === 'q' && s) n += s === 'done' ? x.n : s === 'half' ? Math.round(x.n / 2) : 0; }); return n; }
 function spStats(){
@@ -317,23 +335,12 @@ document.addEventListener('click', function(e){
     SPW.recs = spApplyNote(SPW.recs, SPW.note);
     if (!SPW.recs.some(function(r){ return r.ok && +r.n > 0; })){ er.textContent = 'Add how many questions your bank has for at least one topic you are keeping.'; return; }
     spCook(['Counting your study days', 'Spreading ' + SPW.recs.filter(function(r){ return r.ok; }).reduce(function(a, r){ return a + (+r.n || 0); }, 0) + ' questions in even blocks of five', 'Putting practice exams after the question bank', 'Saving the last days for review'], function(){
-      var log = SP ? SP.log : {}; var at = SP ? SP.at : {}; SP = spBuild(SPW.o, SPW.recs); SP.log = log; SP.at = at || {}; SP.made = Date.now(); SPW = null; spSave();
+      var same = SP && SP.o && SP.o.ex === SPW.o.ex && SP.o.subject === SPW.o.subject && spDone() + SP.days.filter(function(x){ return x.kind === 'form' && SP.log[x.date] === 'done'; }).length > 0;   // work already checked in on this exam
+      SP = same ? spMove(SPW.o, SPW.recs, SPW.note) : spBuild(SPW.o, SPW.recs); if (!same){ SP.log = {}; SP.at = {}; SP.made = Date.now(); } SPW = null; spSave();
     });
   }
   else if (k === 'shift'){
-    var o = Object.assign({}, SP.o), today = spIso(new Date()), keepLog = {};
-    var from = today; if (SP.log[today]){ var nx = new Date(); nx.setDate(nx.getDate() + 1); from = spIso(nx); }   // a day already checked in stays as it is
-    var past = SP.days.filter(function(x){ return x.date < from; });
-    Object.keys(SP.log).forEach(function(d){ if (d < from) keepLog[d] = SP.log[d]; });
-    /* the questions not yet done come off the end of the topic list order */
-    var doneN = spDone(), recs = SP.recs.map(function(r){ return Object.assign({}, r); });
-    recs.forEach(function(r){ if (!r.ok || !(+r.n)) return; var take = Math.min(+r.n, doneN); r.n = +r.n - take; doneN -= take; });
-    o.start = from; SPW = { note:SP.note };
-    var fDone = past.filter(function(x){ return x.kind === 'form' && keepLog[x.date] === 'done'; }).length;
-    var nu = spBuild(o, recs, fDone);
-    /* what was not done on a past day has moved forward, so that day keeps only what was done */
-    past = past.map(function(x){ if (x.kind === 'form' && keepLog[x.date] !== 'done') return Object.assign({}, x, { kind:'rest', what:'Moved to later days' }); if (x.kind !== 'q') return x; var s = keepLog[x.date], n = s === 'done' ? x.n : s === 'half' ? Math.round(x.n / 2) : 0; if (n) keepLog[x.date] = 'done'; return Object.assign({}, x, { n:n, what:n ? x.what : 'Moved to later days' }); });
-    nu.days = past.concat(nu.days); nu.log = keepLog; nu.o.start = SP.o.start; nu.recs = SP.recs; nu.total = SP.total; nu.at = {}; nu.made = Date.now();
+    var nu = spMove(Object.assign({}, SP.o), SP.recs, SP.note);
     SP = nu; SPW = null; spSave(); renderStage();
   }
 });

@@ -150,12 +150,13 @@ Deno.serve(async (req) => {
     const md: any = data?.user?.user_metadata ?? {};
     name = String(md.full_name ?? md.name ?? "").slice(0, 120);
   }
-  const throwaway = !!userId && disposable(email);
+  let throwaway = !!userId && disposable(email);
   let plan = "free";
   if (userId && LIVE) {
     const { data } = await admin.from("sr_profiles").select("plan,current_period_end").eq("user_id", userId).maybeSingle();
     if (["pro", "chief", "trial", "chief_trial"].includes(data?.plan) && (!data.current_period_end || new Date(data.current_period_end) > new Date())) plan = String(data.plan).startsWith("chief") ? "chief" : "pro";
   }
+  if (plan !== "free") throwaway = false;   // someone who pays is a student, whatever their inbox
   let who: string;
   if (userId && plan === "free" && LIVE && email) who = "e:" + await sha(normEmail(email));   // me+1@gmail.com and m.e@gmail.com share one free allowance
   else if (userId) who = "u:" + userId;

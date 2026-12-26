@@ -459,7 +459,7 @@ function planCardHTML(){
       + '<div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>';
   } else if (plan.name==='pro' || plan.name==='chief'){
     var nm = plan.name==='chief' ? (plan.trial ? 'Chief, free trial' : 'Chief') : plan.trial ? 'Resident, free trial' : 'Resident';
-    if (plan.beta){ h += '<p>'+tierBadge(true)+' <b>Every feature is open during the free beta.</b></p><p class="muted sm">Send feedback to help shape it. You will get founding-member pricing when paid plans launch.</p>'; return h + '</section>'; }
+    if (plan.beta){ h += '<p>'+tierBadge(true)+' <b>Every feature is open for now.</b></p><p class="muted sm">Send feedback to help shape it. You will get founding-member pricing when paid plans launch.</p>'; return h + '</section>'; }
     h += (BILLING_TEST?'<p class="muted sm">Stripe test mode</p>':'')+'<p>'+tierBadge(true)+' '+(plan.until?(plan.trial?'Trial ends ':'Paid until ')+esc(new Date(plan.until).toLocaleDateString())+'.':'')+'</p>'
       + '<p class="muted sm">Cancel, switch plans, change your card or download receipts.</p>'
       + '<div class="row"><button type="button" class="btn ghost" data-act="portal">Manage subscription</button></div><p class="er" id="portalerr"></p>';
@@ -865,7 +865,7 @@ stage.addEventListener('click', async function(e){
   if (act==='start'){
     var groups = groupFiles(up), text = up.text.trim(), lvl = LEVEL;
     up = { files:[], text:'', mode:up.mode, groups:'' };
-    el.disabled = true;
+    el.disabled = true; el.textContent = 'Reading your questions';
     var texts = text ? await splitText(text) : [];
     var jobs = groups.map(function(g){ return { files:g, text:'' }; }).concat(texts.map(function(t){ return { files:[], text:t }; }));
     if (!jobs.length) return;
