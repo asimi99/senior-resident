@@ -9,11 +9,12 @@
   var root, run, stage, lap, names, caps, moves = [], top0 = 0, len = 1, now = -1, due = 0, on = false, spread = null, ended = null, slide = null;
   var W = 1280, H = 800, TOP = 56, END = 1080, ALL = 1204;                              // the laptop's own pixels, the bar on top, and the length of the story in hundredths of a window height, END being where the last scene starts
 
-  /* The phone's camera: [when, the part of the laptop's screen to show: left, top, width, height]. The question gets a pause of its own there, so its
-     times count STAY more after the first 23. */
-  var ph = false, STAY = 0, ALLOF = [-62, -30, 1404, 880], CAM = [[0, ALLOF], [6, ALLOF], [44, [270, 150, 560, 612]], [62, [270, 150, 560, 612]], [82, [716, 84, 548, 612]], [100, [716, 84, 548, 612]], [126, [716, 152, 548, 612]],
-    [344, [716, 152, 548, 612]], [392, ALLOF], [444, ALLOF], [486, [325, 66, 630, 690]], [628, [325, 66, 630, 690]], [674, [305, 108, 670, 590]], [746, [305, 108, 670, 590]], [788, [345, 44, 590, 740]], [928, [345, 44, 590, 740]], [960, [325, 70, 630, 668]],
-    [1002, [325, 70, 630, 668]], [1046, [325, 26, 630, 758]], [1120, [325, 26, 630, 758]], [1166, ALLOF]];
+  /* The phone's camera: [when, the part of the laptop's screen to show: left, top, width, height, then how much of its width is in view]. It stays far
+     enough back that the laptop's whole height shows. The question gets a pause of its own there, so its times count STAY more after the first 23. */
+  var ph = false, STAY = 0, ALLOF = [-62, -30, 1404, 880], QST = [150, 60, 690, 700, 690], CCH = [625, 60, 680, 700, 680], KRT = [260, 40, 760, 760, 760], VDO = [300, 40, 680, 760, 680],
+    CAM = [[0, ALLOF], [6, ALLOF], [44, QST], [62, QST], [84, CCH], [344, CCH], [392, ALLOF], [444, ALLOF], [486, KRT], [960, KRT], [1002, KRT], [1046, VDO], [1120, VDO], [1166, ALLOF]];
+  /* windows that are laid out narrow on a phone are drawn this much larger there */
+  var ZO = { '.w-plan':1.15, '.w-anki':1.1, '.w-exam':1.13 };
   var CURPH = [[0, { x:560, y:620, s:1 }], [10, { x:500, y:470 }], [20, { x:470, y:540 }], [24, {}], [40, { x:1199, y:108 }], [45, { s:.84 }], [50, { s:1 }], [84, {}], [114, { x:1010, y:438 }], [119, { s:.84 }], [124, { s:1 }], [138, {}], [160, { x:1130, y:474 }], [165, { s:.84 }], [170, { s:1 }], [178, {}], [190, { x:1155, y:676 }], [194, { s:.84 }], [198, { s:1 }], [206, {}], [226, { x:1110, y:422 }], [230, { s:.84 }], [234, { s:1 }], [266, {}], [294, { x:1040, y:546 }], [297, { s:.84 }], [300, { s:1, o:1 }], [308, { o:1 }], [313, { o:0 }],
     [362, { x:760, y:470 }], [440, {}], [446, { o:1 }], [460, { x:470, y:298 }], [463, { s:.84 }], [466, { s:1 }], [470, {}], [484, { x:640, y:452 }], [487, { s:.84 }], [490, { s:1 }], [497, {}], [516, { x:640, y:671 }], [521, { s:.84 }], [526, { s:1 }], [530, {}], [542, { x:686, y:671 }], [545, { s:.84 }], [549, { s:1 }], [556, {}], [568, { x:640, y:671 }], [571, { s:.84 }], [575, { s:1 }], [590, {}],
     [628, { x:760, y:600 }], [650, { x:835, y:487 }], [653, { s:.84 }], [657, { s:1 }], [666, {}], [686, { x:700, y:562 }], [696, {}], [700, { s:.84 }], [704, { s:1, o:1 }], [710, { o:1 }], [714, { o:0 }],
@@ -82,7 +83,7 @@
       + '<div class="p2">' + steps(1, 'Localizing') + '<h3>The pain started at the umbilicus, then moved. Why?</h3>' + opts(['It spread to nearby bowel', 'The peritoneum is now inflamed', 'It is referred pain']) + '<div class="p-an"><div class="p-ok"><i>B</i>The peritoneum is now inflamed</div>' + good('The gut gives a vague ache. An inflamed lining gives sharp pain in one spot.') + '</div>' + foot('Continue') + '</div>'
       + '<div class="p2 p4">' + steps(4, '') + '<h3>Two choices are left. Which one does the stem rule out?</h3>' + opts(CHOICE) + '<div class="p-an"><div class="p-ok x"><i>A</i><s>Mesenteric adenitis</s></div></div>' + foot('Need more help') + '</div>'
       + '<div class="p3">' + steps(5, 'Solved', true) + '<h3>One choice is left standing. You ruled out the rest yourself.</h3><div class="p-tk"><small>Takeaway</small>Pain that shifts and turns sharp means the lining beside the organ is now inflamed.</div><span class="s-btn b3">' + ANKI + 'Make Anki card</span><span class="s-btn b4">' + ANKI + 'Added to Anki</span><div class="p-at">' + PAGER + '<span><b>Still stuck?</b> Page the attending</span><em>on call</em></div>' + foot('Redo') + '</div></div></div><div class="p-bot"></div></div></div></div>'
-      + '<div class="s-win w-anki"><div class="s-bar">' + dots() + '<span>' + ANKI + 'Anki</span></div><div class="k-nav"><span>Decks</span><span>Add</span><span>Browse</span><span>Stats</span><span>Sync</span></div><div class="k-face"><div class="k1"><p class="h">Pain that moves from the umbilicus to <b class="z">[landmark]</b>, with fever and rebound, is <b class="z">[diagnosis]</b> until proven otherwise.</p><p class="a">Pain that moves from the umbilicus to <b class="z">McBurney point</b>, with fever and rebound, is <b class="z">appendicitis</b> until proven otherwise.</p><svg class="k-pic" viewBox="0 0 520 230" aria-hidden="true"><g fill="none" stroke="#8b97a8" stroke-width="2.5" stroke-linecap="round"><path d="M150 4C158 58 172 84 166 112C160 142 138 162 134 226M370 4C362 58 348 84 354 112C360 142 382 162 386 226"/><path stroke="#c9d0da" d="M182 62C206 34 240 20 260 16C280 20 314 34 338 62M150 184Q196 214 234 226M370 184Q324 214 286 226"/><ellipse cx="260" cy="120" rx="5" ry="7"/><path stroke="#c9d0da" stroke-dasharray="2 7" d="M154 172L252 124"/></g><g fill="none" stroke="#c23a2b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M246 110Q212 100 194 137M192 124l1 15 13-7"/><circle cx="187" cy="156" r="9"/></g><circle cx="187" cy="156" r="3.5" fill="#c23a2b"/><circle cx="152" cy="173" r="4" fill="#5a6472"/><g font-family="Arial,sans-serif" font-size="16"><text x="276" y="125" fill="#3c4656">Umbilicus</text><text x="124" y="190" text-anchor="end" fill="#3c4656">Hip bone</text><g font-weight="700" fill="#0000e6" text-anchor="end"><text class="q" x="124" y="152">[landmark]</text><text class="r" x="124" y="152">McBurney point</text></g></g></svg><div class="k-x"><b>Trap</b> Rebound tenderness is not mesenteric adenitis</div></div>'
+      + '<div class="s-win w-anki"><div class="s-bar">' + dots() + '<span>' + ANKI + 'Anki</span></div><div class="k-nav"><span>Decks</span><span>Add</span><span>Browse</span><span>Stats</span><span>Sync</span></div><div class="k-face"><div class="k1"><p class="h">Pain that moves from the umbilicus to <b class="z">[landmark]</b>, with fever and rebound, is <b class="z">[diagnosis]</b> until proven otherwise.</p><p class="a">Pain that moves from the umbilicus to <b class="z">McBurney point</b>, with fever and rebound, is <b class="z">appendicitis</b> until proven otherwise.</p><div class="k-pic"><img src="assets/shots/appendix-ct.webp?v=1" alt="" width="881" height="390"><b class="r">Appendicolith</b></div><div class="k-x"><b>Trap</b> Rebound tenderness is not mesenteric adenitis</div></div>'
       + '<div class="k2"><img src="assets/colon.jpg?v=1" alt="" width="930" height="565">' + IO.map(function(b){ return '<i style="left:' + b[0] + '%;top:' + b[1] + '%;width:' + b[2] + '%;height:' + b[3] + '%"></i>'; }).join('') + '<i class="lb" style="left:1.5%;top:83%;width:23.5%;height:10.5%">Appendix</i><i class="q" style="left:1.5%;top:83%;width:23.5%;height:10.5%"></i></div></div>'
       + '<div class="k-foot"><span class="k-side">Edit</span><span class="k-side r">More</span><button type="button" class="k-show" tabindex="-1" data-track="story: show answer">Show Answer</button><div class="k-ease"><span>Again<small>&lt;1m</small></span><span>Hard<small>&lt;6m</small></span><span class="gd">Good<small>&lt;10m</small></span><span>Easy<small>4d</small></span></div></div><div class="k-over"><h3>My Senior Resident</h3><dl><dt>New</dt><dd>2</dd><dt>Learning</dt><dd class="l">0</dd><dt>To Review</dt><dd class="d">0</dd></dl><button type="button" class="k-now" tabindex="-1">Study Now</button></div><div class="k-decks"><div class="k-tb"><div class="hd"><span>Deck</span><b>New</b><b>Learn</b><b>Due</b></div>' + deck('My Senior Resident', 2, 0, 0, 1) + deck('Shelf deck', 0, 4, 32) + deck('Step 1 deck', 0, 0, 14) + deck('Step 2 deck', 5, 0, 18) + '</div></div></div>'
       + '<div class="s-jump">' + JUMP.map(function(b, k){ return '<button type="button" class="s-hit g' + k + '" data-track="story: window ' + k + '"><span>' + b[0] + '</span></button>'; }).join('') + '</div>'
@@ -112,9 +113,10 @@
   function T(sel, steps, unit){
     var el = typeof sel === 'string' ? root.querySelector(sel) : sel, v = { x:0, y:0, s:1, r:0, o:1 }, moving = false, fading = false, k = [], u = unit || 'px';
     steps.forEach(function(p){ for (var n in p[1]) n === 'o' ? fading = true : moving = true; });
+    var big = ph && ZO[sel] || 1;
     steps.forEach(function(p){
       for (var n in p[1]) v[n] = p[1][n]; var f = { offset:Math.min(1, ((sel === lap ? p[0] : late(p[0])) + IN) / (ALL + STAY + IN)), easing:SOFT };
-      if (moving) f.transform = 'translate3d(' + v.x + u + ',' + v.y + u + ',0) rotate(' + v.r + 'deg) scale(' + v.s + ')';
+      if (moving) f.transform = 'translate3d(' + v.x + u + ',' + v.y + u + ',0) rotate(' + v.r + 'deg) scale(' + (v.s > .6 ? v.s * big : v.s) + ')';
       if (fading) f.opacity = v.o; k.push(f);
     });
     function hold(f, at){ var c = {}; for (var n in f) c[n] = f[n]; c.offset = at; return c; }
@@ -164,7 +166,7 @@
 
     /* 4. Show Answer, then the next card */
     T('.k-show', [[516, { s:1, o:1 }], [521, { s:.95 }], [525, { s:1, o:1 }], [526, { o:0 }], [552, { o:0 }], [556, { o:1 }], [568, { s:1 }], [571, { s:.95 }], [574, { s:1, o:1 }], [575, { o:0 }]]);
-    fade('.k1 .h', null, null, 525, 525.5); fade('.k1 .a', 525, 525.5); fade('.k-x', 525, 525.5); fade('.k-pic .q', null, null, 525, 525.5); fade('.k-pic .r', 525, 525.5);                   // the whole line changes at once, as in Anki
+    fade('.k1 .h', null, null, 525, 525.5); fade('.k1 .a', 525, 525.5); fade('.k-x', 525, 525.5); fade('.k-pic .r', 525, 525.5);                   // the whole line changes at once, as in Anki
     T('.k-ease', [[525, { o:0 }], [529, { o:1 }], [548, { o:1 }], [552, { o:0 }], [574, { o:0 }], [578, { o:1 }]]); T('.gd', [[542, { s:1 }], [545, { s:.93 }], [548, { s:1 }]]);
     T('.k1', [[546, { x:0, o:1 }], [560, { x:-560, o:0 }]]); T('.k2', [[546, { x:560, o:0 }], [560, { x:0, o:1 }]]); fade('.k2 .q', null, null, 573, 578);
 
@@ -175,7 +177,7 @@
     T('.s-ask', [[718, { y:420, o:0 }], [728, { o:1 }], [750, { y:0 }], [764, { y:0, o:1 }], [778, { y:-60, o:0 }]]);
     /* the file comes up, the uploader appears above it, the file goes in, its questions are read, and question 1 opens under the file's name */
     T('.s-pdf', [[770, { y:290, o:0 }], [774, { o:1 }], [792, { x:0, y:0 }], [812, { s:1 }], [834, { y:-378, s:.8, o:1 }], [884, {}], [896, { y:-505, s:.22, o:1 }], [899, { o:0 }]]); fade('.s-pdf span', null, null, 812, 820);
-    T('.w-up', [[782, { y:-30, s:.96, o:0 }], [800, { y:0, s:1, o:1 }], [890, {}]].concat(ph ? [[896, { o:1 }], [902, { y:10, s:1.05, o:0 }]] : [[896, { y:17, s:1.135, o:1 }], [900, { y:37, s:1.2, o:0 }]]));
+    T('.w-up', [[782, { y:-30, s:.96, o:0 }], [800, { y:0, s:1, o:1 }], [890, {}]].concat(ph ? [[896, { o:1 }], [904, { y:58, s:1.2, o:0 }]] : [[896, { y:17, s:1.135, o:1 }], [900, { y:37, s:1.2, o:0 }]]));
     fade('.u-ic', null, null, 813, 819); fade('.u0', null, null, 811, 817); fade('.u1', 834, 838, 858, 862); fade('.u2', 862, 866, 884, 890); fade('.u-bar', 834, 838, 884, 890); fade('.u-box', null, null, 884, 890);
     T('.u-bar i', [[836, { x:-520 }], [858, { x:-250 }], [864, {}], [884, { x:0 }]]);
     /* the uploader's window grows into the exam, the file shrinks into its title, then the question comes in line by line */
@@ -190,7 +192,7 @@
     T('.w-site', [[END - 1, { y:880, s:.94, o:0 }], [END, { o:1 }], [END + 46, { y:0, s:1 }]]); T('.s-go', [[END + 44, { y:26, o:0 }], [END + 60, { y:0, o:1 }]]);
 
     /* the pointer, by the tip of its arrow */
-    T('.s-cur', ph ? CURPH : [[0, { x:520, y:502, s:1 }], [10, { x:500, y:460 }], [20, { x:512, y:544 }], [24, {}], [40, { x:1199, y:108 }], [45, { s:.84 }], [50, { s:1 }], [84, {}], [114, { x:1010, y:438 }], [119, { s:.84 }], [124, { s:1 }], [138, {}], [160, { x:1130, y:474 }], [165, { s:.84 }], [170, { s:1 }], [178, {}], [190, { x:1155, y:676 }], [194, { s:.84 }], [198, { s:1 }], [206, {}], [226, { x:1110, y:422 }], [230, { s:.84 }], [234, { s:1 }], [256, {}], [273, { x:166, y:462 }], [276, { s:.84 }], [279, { s:1 }], [282, {}], [294, { x:1040, y:546 }], [297, { s:.84 }], [300, { s:1, o:1 }], [308, { o:1 }], [313, { o:0 }],
+    T('.s-cur', ph ? CURPH.map(function(c){ var z = c[0] > 445 && c[0] < 591 ? 1.1 : c[0] > 627 && c[0] < 711 ? 1.15 : c[0] > 915 ? 1.13 : 1, p = mix(c[1], {}); if ('x' in p){ p.x = 640 + (p.x - 640) * z; p.y = 406 + (p.y - 406) * z; } return [c[0], p]; }) : [[0, { x:520, y:502, s:1 }], [10, { x:500, y:460 }], [20, { x:512, y:544 }], [24, {}], [40, { x:1199, y:108 }], [45, { s:.84 }], [50, { s:1 }], [84, {}], [114, { x:1010, y:438 }], [119, { s:.84 }], [124, { s:1 }], [138, {}], [160, { x:1130, y:474 }], [165, { s:.84 }], [170, { s:1 }], [178, {}], [190, { x:1155, y:676 }], [194, { s:.84 }], [198, { s:1 }], [206, {}], [226, { x:1110, y:422 }], [230, { s:.84 }], [234, { s:1 }], [256, {}], [273, { x:166, y:462 }], [276, { s:.84 }], [279, { s:1 }], [282, {}], [294, { x:1040, y:546 }], [297, { s:.84 }], [300, { s:1, o:1 }], [308, { o:1 }], [313, { o:0 }],
       [362, { x:760, y:470 }], [368, { o:1 }], [400, { x:930, y:280 }], [403, { s:.84 }], [407, { s:1 }], [442, {}], [460, { x:330, y:298 }], [463, { s:.84 }], [466, { s:1 }], [470, {}], [484, { x:640, y:452 }], [487, { s:.84 }], [490, { s:1 }], [497, {}], [516, { x:640, y:671 }], [521, { s:.84 }], [526, { s:1 }], [530, {}], [542, { x:692, y:671 }], [545, { s:.84 }], [549, { s:1 }], [556, {}], [568, { x:640, y:671 }], [571, { s:.84 }], [575, { s:1 }], [590, {}],
       [628, { x:800, y:600 }], [650, { x:918, y:487 }], [653, { s:.84 }], [657, { s:1 }], [666, {}], [686, { x:560, y:562 }], [696, {}], [700, { s:.84 }], [704, { s:1, o:1 }], [710, { o:1 }], [714, { o:0 }],
       [796, { x:760, y:780 }], [800, { o:1 }], [808, { x:652, y:626 }], [811, { s:.84 }], [812, {}], [834, { x:652, y:248 }], [838, { s:1 }], [844, { o:1 }], [850, { o:0 }],
@@ -226,10 +228,28 @@
   function to(t, how){ window.scrollTo({ top:top0 + (late(t) + IN) / (ALL + STAY + IN) * len, behavior:how || 'smooth' }); }
   function camera(box){
     var w = box.clientWidth, h = box.clientHeight; if (slide && slide.w === w && slide.h === h) return; if (slide){ slide.cancel(); moves.splice(moves.indexOf(slide), 1); }
-    T(lap, CAM.map(function(c){ var r = c[1], z = Math.min(w / r[2], h / r[3]); return [c[0], { x:w / 2 - z * (r[0] + r[2] / 2), y:h / 2 - z * (r[1] + r[3] / 2), s:z }]; })); slide = moves[moves.length - 1]; slide.w = w; slide.h = h;
+    T(lap, CAM.map(function(c){ var r = c[1], z = Math.min(w / r[2], Math.max(h / 896, Math.min(w / (r[4] || r[2]), h / 764))), half = h / z / 2, cy = half > 434 ? 408 : Math.max(half - 30, Math.min(850 - half, r[1] + r[3] / 2)); return [c[0], { x:w / 2 - z * (r[0] + r[2] / 2), y:h / 2 - z * cy, s:z }]; })); slide = moves[moves.length - 1]; slide.w = w; slide.h = h;
   }
   function drop(){ moves.forEach(function(m){ m.cancel(); }); moves = []; slide = null; SEEN.forEach(function(v){ if (v.el) v.el.style.visibility = ''; v.on = null; }); lap.style.width = ''; }
+  /* Turning the phone: the page gets a new length, or changes between the story and the cards, so go back to the feature that was on screen */
+  var wasW = 0, spot = null;
+  function where(){
+    if (on){ var y = window.scrollY - top0; if (y < -80 || y > len + 200) return null;
+      var t = early(y / len * (ALL + STAY + IN) - IN), n = 0; SC.forEach(function(c, i){ if (t >= c[0]) n = i; }); return { p:y / len, k:t >= END ? SC.length : n }; }
+    var list = [].slice.call(document.querySelectorAll('.fx-run .fx, .fx-end')), k = -1, mid = window.innerHeight * .5;
+    list.forEach(function(e, i){ if (e.getBoundingClientRect().top < mid) k = i; }); if (k < 0 || list[list.length - 1].getBoundingClientRect().bottom < 0) return null;
+    var id = list[k].id, i = SC.length; SC.forEach(function(c, n){ if (c[6] === id) i = n; }); return { k:i };
+  }
+  function back(w, was){
+    if (!w) return;
+    if (on) window.scrollTo({ top:was ? top0 + w.p * len : top0 + (late(w.k < SC.length ? SC[w.k][0] + (w.k === 3 ? 152 : w.k === 6 ? 62 : 34) : END + 56) + IN) / (ALL + STAY + IN) * len, behavior:'instant' });
+    else { var e = w.k < SC.length ? document.getElementById(SC[Math.max(1, w.k)][6]) : document.querySelector('.fx-end'); if (e) window.scrollTo({ top:e.getBoundingClientRect().top + window.scrollY - TOP - 8, behavior:'instant' }); }
+  }
   function size(){
+    var turned = wasW && window.innerWidth !== wasW, was = on, w = turned ? spot : null; wasW = window.innerWidth; fit();
+    if (turned && w){ var go = function(){ back(w, was && on && 'p' in w); spot = w; }; go(); requestAnimationFrame(go); clearTimeout(size.t); size.t = setTimeout(function(){ if (spot === w) go(); }, 250); }      // again once the browser has settled
+  }
+  function fit(){
     var want = (wide.matches || small.matches && !IN) && !calm.matches, tiny = want && !wide.matches;
     if (on && want && tiny !== ph){ drop(); on = null; }                          // from phone to computer size, or back
     if (want !== on){
@@ -249,6 +269,7 @@
     var y = 0, e = run; while (e){ y += e.offsetTop; e = e.offsetParent; } top0 = y - TOP; now = -1; frame();
   }
   function hash(how){ var id = location.hash.slice(1); if (IN && on && id === 'features') to(0, how); SC.forEach(function(s, i){ if (id && s[6] === id && on) to(s[0] + (i === 3 ? 152 : i === 6 ? 62 : 34), how); }); }
-  addEventListener('scroll', ping, { passive:true }); addEventListener('resize', size); addEventListener('hashchange', function(){ hash('instant'); });
+  addEventListener('scroll', function(){ if (window.innerWidth === wasW) spot = where(); }, { passive:true }); addEventListener('scroll', ping, { passive:true }); addEventListener('resize', size); addEventListener('orientationchange', function(){ setTimeout(size, 300); });          // an iPhone can report its old size at first
+   addEventListener('hashchange', function(){ hash('instant'); });
   size(); hash('instant'); if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ if (on) size(); });
 })();

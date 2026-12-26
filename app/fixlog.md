@@ -6,6 +6,7 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 
 | Date | What went wrong | Cause | Fix |
 |---|---|---|---|
+| 2026-12-26 | Phone story: further back, and safe to turn | The laptop is zoomed out so its whole height shows, the heading sits on top of it and the button under it. Turning the phone keeps the feature that was on screen. The sample Anki card shows a real CT. |
 | 2026-12-26 | The laptop story runs on phones | The homepage on a phone now plays the same scroll story as on a computer. The view moves in on what matters, pulls back to show the whole laptop, and follows the scroll both ways. |
 | 2026-12-01 | Upload failed on scanned PDFs | Scans with a hidden text layer were sent to the text parser | `pdfIsPictures`: picture-based PDFs always go to the page reader |
 | 2026-12-01 | Fewer questions than the exam has (42 or 48 of 50) | A misread item number made two questions merge and one overwrite the other | Questions merge only when stem and choices match (`vqTwin`, `vqSameQ`). Numbering follows page order (`vqNumber`) |

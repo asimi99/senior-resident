@@ -851,7 +851,7 @@ test('the laptop story: fits whole, starts unanswered, holds where the scroll st
     assert.deepEqual(await page.locator('.w-web .b-tabs span:not(.on)').allTextContents(), ['Entrada', 'Rotation schedule', 'Calendar']); assert.equal(await page.locator('.st .v-sl').count(), 1);
     assert.deepEqual(await page.locator('.k-tb div:not(.hd) span').allTextContents(), ['My Senior Resident', 'Shelf deck', 'Step 1 deck', 'Step 2 deck']);
     await to(450); assert.equal(await seen('.k-decks'), 1); await to(480); assert.equal(await seen('.k-decks'), 0); assert.equal(await seen('.k-over'), 1);   // decks, then ours, then the card
-    await to(512); await page.click('.k-show'); assert.equal(await seen('.k1 .a'), 1); assert.equal(await seen('.k-pic .q'), 0); assert.equal(await seen('.k-pic .r'), 1);                          // Show Answer also answers a click
+    await to(512); await page.click('.k-show'); assert.equal(await seen('.k1 .a'), 1); assert.equal(await seen('.k-pic .r'), 1); assert.ok(await page.locator('.k-pic img').evaluate(i => i.complete && i.naturalWidth > 800));                          // Show Answer also answers a click
     const plays = () => page.evaluate(() => { const v = document.querySelector('.st .v-pl video'); return !!v && !v.paused; });
     await to(772); assert.equal(await plays(), false);                                                          // the lecture clip only runs in its own scene
     if (fs.existsSync(new URL('../assets/shots/lecture-talk.mp4', import.meta.url))){ await to(1052); assert.equal(await page.locator('.st .v-pl video').evaluate(v => v.muted && v.loop && !v.controls), true); }
@@ -867,10 +867,13 @@ test('the laptop story on a phone: whole laptop at the start, middle and end, re
     const { page, ctx, errors } = await open('index.html', viewport);
     const to = async t => { await page.evaluate(t => scrollTo({ top: document.querySelector('.st').getBoundingClientRect().top + scrollY - 56 + (t > 23 ? t + 40 : t) / 100 * innerHeight, behavior: 'instant' }), t); await page.waitForTimeout(150); };
     const look = () => page.evaluate(() => [...document.querySelectorAll('.st-cap,.s-win,.s-panel,.s-cur,.r-t .y,.gl,.st-lap,.s-go,.k-decks,.s-pdf,.u-bar i')].map(e => { const c = getComputedStyle(e); return c.opacity + c.transform; }).join());
-    const stage = await page.locator('.st-lapbox').evaluate(e => e.clientHeight), inside = async (sel, name) => { const b = await page.locator(sel).first().boundingBox(), top = viewport.height - 30 - stage; assert.ok(b.x >= -1 && b.x + b.width <= viewport.width + 1 && b.y >= top - 1 && b.y + b.height <= viewport.height - 29, name + ' ' + JSON.stringify([viewport, b])); };
+    const stage = await page.locator('.st-lapbox').evaluate(e => e.clientHeight), inside = async (sel, name) => { const b = await page.locator(sel).first().boundingBox(), top = viewport.height - 80 - stage; assert.ok(b.x >= -1 && b.x + b.width <= viewport.width + 1 && b.y >= top - 1 && b.y + b.height <= viewport.height - 79, name + ' ' + JSON.stringify([viewport, b])); };
     for (const t of [2, 380, 1150]) { await to(t); await inside('.st-lid', 'laptop at ' + t); }                   // the whole laptop
     for (const [t, sel] of [[200, '.p-card'], [500, '.w-anki'], [690, '.w-plan'], [840, '.w-up'], [930, '.w-exam'], [1040, '.w-vid']]) { await to(t); await inside(sel, sel); }
-    for (let i = 0; i < 8; i++) assert.ok(await page.locator('.st-cap').nth(i).evaluate(c => { const h = c.querySelector('h2'), b = c.querySelector('.btn'); if (!h) return true; const r = document.createRange(); r.selectNodeContents(h); const x = r.getBoundingClientRect(); return x.right <= (b ? b.getBoundingClientRect().left : innerWidth) && (!b || b.offsetHeight >= 40); }).catch(() => true), 'caption ' + i + ' at ' + viewport.width);
+    for (const t of [10, 95, 200, 500, 690, 840, 1040]) {                                                        // the heading sits in the middle, over the laptop, and the button under it
+      await to(t); const r = await page.evaluate(() => { const y = e => e.getBoundingClientRect(), c = document.querySelector('.st-cap.at'), g = document.createRange(); g.selectNodeContents(c.querySelector('h2')); const h = y(g), p = y(c.querySelector('p')), b = c.querySelector('.btn'), l = y(document.querySelector('.st-lapbox')); return { off: Math.abs(h.left + h.width / 2 - innerWidth / 2), over: p.bottom <= l.top + 1, wide: h.left >= 0, under: !b || y(b).top >= l.bottom && b.offsetHeight >= 44 }; });
+      assert.ok(r.off < 3 && r.over && r.wide && r.under, JSON.stringify([viewport, t, r]));
+    }
     const times = [10, 60, 215, 340, 470, 560, 728, 795, 875, 905, 983, 1105], mid = {};
     for (const t of times) { await to(t); mid[t] = await look(); await page.waitForTimeout(250); assert.equal(await look(), mid[t], 'still moving at ' + t); }
     for (const t of times.reverse()) { await to(t); assert.equal(await look(), mid[t], 'different on the way back at ' + t); }
@@ -878,6 +881,19 @@ test('the laptop story on a phone: whole laptop at the start, middle and end, re
     await to(1170); await page.click('.s-go'); await page.waitForURL(/pricing\.html$/); await page.goBack(); await page.waitForSelector('.st-lap');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= viewport.width); assert.deepEqual(errors, []); await ctx.close();
   }
+});
+
+test('the laptop story on a phone: turning it sideways and back keeps the feature on screen and leaves nothing stretched', async () => {
+  const { page, ctx, errors } = await open('index.html', { width: 390, height: 664 });
+  for (const [t, name] of [[215, 'Stem Coach'], [690, 'Study planner'], [1040, 'Video  Slides']]) {
+    await page.evaluate(t => scrollTo({ top: document.querySelector('.st').getBoundingClientRect().top + scrollY - 56 + (t + 40) / 100 * innerHeight, behavior: 'instant' }), t); await page.waitForTimeout(150);
+    await page.setViewportSize({ width: 844, height: 340 }); await page.waitForTimeout(500);
+    const card = await page.evaluate(() => [...document.querySelectorAll('.fx-box h2')].map(h => [h.textContent.trim(), h.getBoundingClientRect().top]).find(x => x[1] > 56 && x[1] < innerHeight)); assert.equal(card && card[0], name);
+    await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => document.querySelector('.st-cap.at h2').textContent.trim()), name);
+    assert.ok(await page.evaluate(() => { const m = new DOMMatrix(getComputedStyle(document.querySelector('.st-lap')).transform); return Math.abs(m.a - m.d) < .001 && document.documentElement.scrollWidth <= innerWidth; }));
+  }
+  assert.deepEqual(errors, []); await ctx.close();
 });
 
 test('the laptop story: every spread-out window opens its own feature, by mouse and by keyboard', async () => {
