@@ -41,8 +41,21 @@ function pillHTML(){
   if (!billingLive()) return EMBED ? '' : (CFG.BETA ? '<button type="button" class="pill beta" data-go="plan">Free beta</button>' : '');
   if (plan.name==='pro' || plan.name==='chief') return '';
   var left = Math.max(0, plan.limit - plan.used);
-  return '<button type="button" class="pill'+(left?'':' out')+'" data-go="plan">'+left+' of '+plan.limit+' left today</button>';
+  return '<button type="button" class="pill'+(left?'':' out')+'" data-go="plan">'+numHTML('left',left)+' of '+plan.limit+' left today</button>';
 }
+/* a number that rolls: only the digits that changed since it was last on screen move. The text itself is always the new number */
+var NUMS = {};
+function numHTML(key, v){
+  v = String(v); var was = NUMS[key], now = Date.now();
+  if (!was) was = NUMS[key] = { v:v, from:v, t:0 };
+  else if (was.v !== v) was = NUMS[key] = { v:v, from:was.v, t:now };
+  var age = now - was.t, from = was.from;
+  if (age > 380 || from === v) return '<span class="num">' + esc(v) + '</span>';   // a redraw during the roll picks it up where it was
+  var pad = v.length - from.length;
+  return '<span class="num">' + v.split('').map(function(d, i){ var o = from.charAt(i - pad); return o === d ? esc(d) : '<span class="rn" data-o="' + esc(o) + '" style="--rd:-' + age + 'ms"><b>' + esc(d) + '</b></span>'; }).join('') + '</span>';
+}
+/* a light tap on phones that have one, when an answer is checked or a card is made */
+function buzz(){ try { if (navigator.vibrate && matchMedia('(pointer:coarse)').matches) navigator.vibrate(10); } catch(e){} }
 function userInitials(u){
   if (!u) return '';
   var n = String(((u.user_metadata||{}).full_name || (u.user_metadata||{}).name || '')).trim();
@@ -58,11 +71,11 @@ function tierKey(){ return plan.name==='chief' ? 'chief' : plan.name==='pro' ? (
 function tierBadge(big){ var k = tierKey(); return '<span class="tier t-'+k+(big?' lg':'')+'">'+(k==='chief'?IC.bolt+'Chief':k==='resident'?IC.bolt+'Resident':k==='trial'?'Resident trial':'Free')+'</span>'; }
 function acctMenuHTML(){
   var u = SR.user, pl = plan.name==='chief' ? 'Chief' : plan.name==='pro' ? (plan.trial ? 'Resident (free trial)' : 'Resident') : 'Free';
-  if (!u) return '<div class="acmenu" role="menu"><button type="button" role="menuitem" data-acct="signin">Sign in</button><button type="button" role="menuitem" data-acct="signup">Create account</button></div>';
+  if (!u) return '<div class="acmenu" role="menu"><button type="button" role="menuitem" data-acct="signin">Sign in</button><button type="button" role="menuitem" data-acct="signup">Create account</button><hr role="separator"><button type="button" role="menuitem" data-acct="review">Statistics</button></div>';
   var nm = (u.user_metadata||{}).full_name || '';
   return '<div class="acmenu" role="menu"><div class="achd"><span class="acav t-'+tierKey()+'">'+userInitials(u)+'</span><div>'+(nm?'<b>'+esc(nm)+'</b>':'')+'<span>'+esc(u.email||'')+'</span>'+tierBadge()+'</div></div>'
     + '<hr role="separator">' + (billingLive() ? (plan.name==='pro'||plan.name==='chief' ? '<button type="button" role="menuitem" data-acct="manage">Manage subscription</button>' : '<button type="button" role="menuitem" data-acct="pricing">Upgrade</button>') : '')
-    + '<button type="button" role="menuitem" data-acct="account">Account and preferences</button>'
+    + '<button type="button" role="menuitem" data-acct="review">Statistics</button><button type="button" role="menuitem" data-acct="account">Account and preferences</button>'
     + '<hr role="separator"><button type="button" role="menuitem" data-acct="signout">Sign out</button></div>';
 }
 var THEMES = [['navy','Navy','#1c4872','#e3e6f0'],['rose','Rose','#7e3453','#b6567d'],['forest','Forest','#2d5443','#438a69'],['mono','Black and white','#2f3338','#f6f6f7'],['plum','Plum','#493b66','#7d66a9'],['teal','Teal','#1f545e','#2c8997']];
@@ -74,6 +87,21 @@ document.addEventListener('click', function(e){
   try { localStorage.setItem('sr_theme', t); } catch(_){}
   document.querySelectorAll('[data-theme-pick]').forEach(function(x){ x.setAttribute('aria-checked', String(x.dataset.themePick===t)); });
 });
+/* the tools sit in one menu beside the account button, and its button names the one that is open */
+var toolsOpen = false;
+var CHEV_IC = '<svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+var VTS = 'Video <svg class="arr" viewBox="0 0 24 24" aria-label="to" role="img"><path d="M4 12h15M13 6l6 6-6 6"/></svg> Slides';   // the name of the feature, arrow drawn in the icon style
+function toolsHTML(tools){
+  var now = tools.filter(function(t){ return t[3]; })[0];
+  return '<div class="acwrap toolwrap"><button type="button" class="toolbtn" data-tools="toggle" aria-label="Tools'+(now ? ', '+now[1].replace(/<svg.*<\/svg>/, 'to') : '')+'" aria-expanded="'+toolsOpen+'">'+(now ? now[2] : '')+'<span>'+(now ? now[1] : 'Tools')+'</span>'+CHEV_IC+'</button>'
+    + (toolsOpen ? '<nav class="acmenu toolmenu" aria-label="Tools">' + tools.map(function(t){ return '<button type="button" data-go="'+t[0]+'"'+(t[3] ? ' class="on" aria-current="page"' : '')+'>'+t[2]+'<span>'+t[1]+'</span></button>'; }).join('') + '</nav>' : '') + '</div>';
+}
+function setTools(open){ toolsOpen = open; renderTop(); var b = topEl.querySelector('.toolbtn'); if (b) b.focus({ preventScroll:true }); }
+document.addEventListener('click', function(e){
+  if (e.target.closest('[data-tools]')) setTools(!toolsOpen);
+  else if (toolsOpen && (!e.target.closest('.toolmenu') || e.target.closest('[data-go]'))){ toolsOpen = false; renderTop(); }
+});
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && toolsOpen) setTools(false); });
 function renderTop(){
   var u = SR.user, ini = userInitials(u);
   document.body.classList.toggle('site', !EMBED);
@@ -85,13 +113,13 @@ function renderTop(){
       + '<button type="button" class="ib'+(view==='account'?' on':'')+(u?' av t-'+tierKey():'')+'" data-go="account" title="Account" aria-label="Account">'+(u?ini:IC.user)+'</button></nav>';
     return;
   }
-  var tools = [['new','Stem Coach',IC.plus,onCoach],['exam','Exam Builder',EXAM_IC,view==='exam'],['schedule','Study plan',PLAN_IC,view==='schedule'],['review','Statistics',IC.chart,view==='review']];
+  var tools = [['new','Stem Coach',IC.plus,onCoach],['exam','Exam Builder',EXAM_IC,view==='exam'],['schedule','Study planner',PLAN_IC,view==='schedule'],['video',VTS,VD_IC,view==='video']];
   /* Visitors who came from the website can always get back to it. Members land in the portal. */
   topEl.innerHTML = '<a class="brand" href="../" title="My Senior Resident home">'+IC.logo+'<span>My Senior Resident</span></a>'
-    + (u ? '' : '<nav class="sitelinks" aria-label="Website"><a href="../">Home</a><a href="../how.html">How it works</a><a href="../pricing.html">Pricing</a><a href="../support.html">Get started</a></nav>')
+    + (u ? '' : '<nav class="sitelinks" aria-label="Website"><a href="../">Home</a><a href="../pricing.html">Pricing</a><a href="../support.html">Get started</a></nav>')
     + '<span class="spacer"></span>'
-    + '<nav class="tooltabs" aria-label="Tools">' + tools.map(function(t){ return '<button type="button" data-go="'+t[0]+'" class="tt'+(t[3]?' on':'')+'" data-tip="'+t[1]+'" aria-label="'+t[1]+'">'+t[2]+'<span>'+t[1]+'</span></button>'; }).join('') + '</nav>'
     + pillHTML()
+    + toolsHTML(tools)
     + '<div class="acwrap"><button type="button" class="ib'+(acctOpen?' on':'')+(u?' av t-'+tierKey():'')+'" data-acct="toggle" title="Account" aria-label="Account" aria-haspopup="menu" aria-expanded="'+acctOpen+'">'+(u?ini:IC.user)+'</button>'+(acctOpen?acctMenuHTML():'')+'</div>';
 }
 document.addEventListener('click', function(e){
@@ -150,7 +178,7 @@ function uploadHTML(){
       + (statusMsg?'<p class="muted sm" id="status">'+esc(statusMsg)+'</p>':'') + '</section>';
   }
   h += '<section class="panel"><h2>'+(EMBED?'Or add one yourself':'Add a question')+'</h2>' ;
-  if (!EMBED) h += '<details class="sendmini apponly"><summary>On your phone? Send it to your computer</summary><form class="sendpc" novalidate><div class="sendrow"><input type="email" inputmode="email" autocomplete="email" placeholder="Your email" aria-label="Your email" required><button type="submit" class="btn sm" data-track="Send to my computer">Send</button></div><p class="sendmsg" role="status"></p></form></details>';
+  if (!EMBED) h += '<details class="sendmini apponly"><summary>On your phone? Send it to your computer</summary><form class="sendpc" novalidate><div class="sendrow"><input type="email" inputmode="email" autocomplete="email" placeholder="Your email" aria-label="Your email" required><button type="submit" class="btn ghost sm" data-track="Send to my computer">Send</button></div><p class="sendmsg" role="status"></p></form></details>';
   h += '<label class="drop" id="drop"><strong>Drop screenshots here, or choose files</strong><span class="muted sm">Paste works too. Any question bank, PDF page or textbook.</span>'
     + '<input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple></label>';
   if (up.files.length){
@@ -167,7 +195,6 @@ function uploadHTML(){
     + '<div class="row"><button type="button" class="btn" data-act="start"'+((up.files.length||up.text.trim())?'':' disabled')+'>Start coaching</button>'
     + '<span class="muted sm">Leave out patient names and other identifying details.</span></div>'
     + (!EMBED && !cases.length ? '<p class="tryone">No question handy? <button type="button" class="btn ghost sm" data-snap="sample" data-track="Coach: try a sample question">Try a sample question</button></p>' : '') + '</section>';
-  if (!EMBED && !cases.length) h += '<ol class="startsteps"><li><b>It reads the question</b>The stem, the answer choices and any images.</li><li><b>You reason it out</b>It asks guiding questions and never hands you the answer.</li><li><b>It becomes an Anki card</b>One tap saves the takeaway to your own deck.</li></ol>';
   return h;
 }
 
@@ -199,7 +226,7 @@ function otherBlock(c, i){
   return h;
 }
 var attOpen = false;
-function attGear(){ return '<button type="button" class="ibs'+(attOpen?' on':'')+'" data-act="attcfg" data-tip="Customize your attending" aria-label="Customize your attending" aria-expanded="'+attOpen+'"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.700 1.700 0 0 0 .3 1.800l.1.100a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.100a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.100a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.100a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/></svg></button>'.replace(/(\d)\.(\d)00/g, '$1.$2'); }
+function attGear(){ return '<button type="button" class="ibs'+(attOpen?' on':'')+'" data-act="attcfg" data-tip="Customize your attending" aria-label="Customize your attending" aria-expanded="'+attOpen+'"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.700 1.700 0 0 0 .3 1.800l.1.100a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.100a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.100a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.100a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/></svg><em class="ibl">Settings</em></button>'.replace(/(\d)\.(\d)00/g, '$1.$2'); }
 function attPickHTML(){
   if (!attOpen) return '';
   var cur = ATTS.filter(function(a){ return a[0]===ATT; })[0] || ATTS[1];
@@ -212,7 +239,7 @@ function pageHTML(c, i){
   th.forEach(function(m){ h += '<div class="pg '+(m.role==='user'?'me':'att')+'">'+(m.role==='user'?'':'<i>Attending</i>')+'<span>'+esc(m.content)+'</span></div>'; });
   h += '<div class="pg att" id="pageLive"'+(c.pageBusy?'':' hidden')+'><i>Attending</i><span>'+esc(c.pageLive||'')+'</span></div>';
   if (c.pageBusy && !c.pageLive) h += waitHTML('Paging');
-  h += (onVacation() && !c.pageBusy ? attVacHTML() : '<div class="askrow"><textarea id="pageTxt" rows="1" placeholder="What is confusing you on this step?"></textarea><button type="button" class="btn sm" data-act="pagesend"'+(c.pageBusy?' disabled':'')+'>Page</button></div>') + '</div>';
+  h += (onVacation() && !c.pageBusy ? attVacHTML() : '<div class="askrow"><textarea id="pageTxt" rows="1" placeholder="What is confusing you on this step?"></textarea><button type="button" class="btn ghost sm" data-act="pagesend"'+(c.pageBusy?' disabled':'')+'>Page</button></div>') + '</div>';
   return h;
 }
 function narbarHTML(c){
@@ -220,7 +247,7 @@ function narbarHTML(c){
   if (!c.pending || c.generating) return '';
   var n = c.pending.length, was = (c.struck||[]).length;
   var msg = n ? 'You have '+n+' choice'+(n===1?'':'s')+' crossed out.' : 'You uncrossed your choices.';
-  return '<div class="narbar"><span>'+msg+'</span><button type="button" class="btn sm" data-act="narrow">'+(n ? 'Narrow the steps' : 'Rebuild the steps')+'</button><button type="button" class="ibs" data-act="narrowx" aria-label="Dismiss"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+  return '<div class="narbar"><span>'+msg+'</span><button type="button" class="btn ghost sm" data-act="narrow">'+(n ? 'Narrow the steps' : 'Rebuild the steps')+'</button><button type="button" class="ibs" data-act="narrowx" aria-label="Dismiss"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
 }
 function narrowTo(c, struck){
   c.struck = struck; c.pending = null; c.note = ''; c.steps = []; c.meta = null; c.reveal = null; c.st = fresh(); c.error = null; c.saved = false; renderAll(); gen(c);
@@ -243,7 +270,7 @@ function chatHTML(c){
   var h = '<div class="chat"><div class="pagehd">'+IC.pager+'<b>Attending</b>'+attTag() + attGear() + '</div>' + attPickHTML();
   c.chat.forEach(function(m){ h += '<div class="bub '+(m.role==='user'?'me':'ai')+'">'+esc(m.content)+'</div>'; });
   h += '<div class="bub ai" id="chatLive"'+(c.chatBusy?'':' hidden')+'>'+esc(c.chatLive||'')+'</div>';
-  h += (onVacation() && !c.chatBusy ? attVacHTML() : '<div class="askrow"><textarea id="chatTxt" rows="1" placeholder="Still have a question? Page the attending"></textarea><button type="button" class="btn" data-act="ask"'+(c.chatBusy?' disabled':'')+'>Page</button></div>')
+  h += (onVacation() && !c.chatBusy ? attVacHTML() : '<div class="askrow"><textarea id="chatTxt" rows="1" placeholder="Still have a question? Page the attending"></textarea><button type="button" class="btn ghost" data-act="ask"'+(c.chatBusy?' disabled':'')+'>Page</button></div>')
     + '<p class="muted sm">For the full explanation, read the one in your question bank.</p></div>';
   return h;
 }
@@ -270,7 +297,7 @@ function paywallHTML(){
   var body;
   if (vacMonth()) body = beta ? 'That was this month\'s beta questions.' + (((plan.bonus||0) < (CFG.BETA_MAX_BONUS||35)) ? ' Send feedback on what works and what does not, and you get more this month and each day.' : ' Thanks for testing.') : 'Back on the 1st with a fresh month.';
   else if (beta) body = 'Back at '+MIDNIGHT+'.' + (((plan.bonus||0) < (CFG.BETA_MAX_BONUS||35)) ? ' Send feedback and they come back in early, with '+(CFG.BETA_PER_FEEDBACK||5)+' more a day.' : '');
-  else body = paid ? 'Back at '+MIDNIGHT+'.' : 'Back at '+MIDNIGHT+'. Resident keeps them on up to '+(CFG.PRO_DAILY||40)+' a day.';
+  else body = paid ? 'Back at '+MIDNIGHT+'.' : 'Back at '+MIDNIGHT+'. Resident keeps them on up to '+(CFG.PRO_DAILY||20)+' a day.';
   return '<div class="paywall vac">'+MOON+head+'<p class="muted">'+body+'</p><div class="row c">'+vacCTA()+'<button type="button" class="btn ghost" data-act="retry">Try again</button></div></div>';
 }
 function attVacHTML(){
@@ -320,7 +347,7 @@ function cardHTML(c){
   h += '<div class="row foot"><button type="button" class="btn ghost" data-act="back"'+(i===0?' disabled':'')+'>Back</button><span class="spacer"></span>';
   if (s.type==='final'){
     if (!st.solved) h += c.helpBusy ? '' : '<button type="button" class="btn" data-act="morehelp">Need more help'+(isPro()?'':' '+IC.bolt)+'</button>';
-    else h += '<button type="button" class="btn ghost" data-act="restart">Redo</button>'+(EMBED?'':'<button type="button" class="btn" data-go="new">Next question</button>');
+    else h += '<button type="button" class="btn ghost" data-act="restart">Redo</button>'+(EMBED?'':'<button type="button" class="btn'+(typeof snapAnkiHTML === 'function' && snapAnkiHTML(c) ? ' ghost' : '')+'" data-go="new">Next question</button>');
   } else {
     var hold = '';
     var anyRuled = s.kind2==='elim' && st.ruled && s.opts.some(function(o){ return o.v==='good' && st.ruled[String(o.t||'').trim().toLowerCase()]; });   // options struck through on this step count as an answer
@@ -350,15 +377,15 @@ function caseHTML(c){
 var pearlQ = '';
 function reviewHTML(){
   var rate = stats.done ? Math.round(100*stats.first/stats.done) : 0;
-  var h = '';
+  var h = isPro() ? focusHTML() : '';
   var keys = Object.keys(SKILLS).filter(function(k){ return stats.skills[k] && stats.skills[k].n; });
   h += '<section class="panel"><h2>Reasoning profile</h2>';
-  if (!isPro()) h += '<p class="muted">See which kind of decision costs you the most marks, weakest first. Part of the Resident and Chief plans.</p><button type="button" class="btn" data-act="upgrade">See plans</button>';
+  if (!isPro()) h += '<p class="muted">See your weakest topics, the kind of decision that costs you the most marks, and a night-before review of your mistakes. Part of the Resident and Chief plans.</p><button type="button" class="btn" data-act="upgrade">See plans</button>';
   else if (!keys.length) h += '<p class="muted">Finish a question and this shows which kind of decision costs you the most marks.</p>';
   else {
     keys.sort(function(a,b){ return stats.skills[a].ok/stats.skills[a].n - stats.skills[b].ok/stats.skills[b].n; });
     h += '<p class="muted sm">First-try accuracy by type of decision, weakest first.</p><div class="prof">'+keys.map(function(k){ var b = stats.skills[k], p = Math.round(100*b.ok/b.n);
-      return '<div><span>'+esc(SKILLS[k])+'</span><i><u class="'+(p<50?'lo':(p<75?'mid':'hi'))+'" style="width:'+Math.max(4,p)+'%"></u></i><em>'+p+'%</em><small>'+b.n+'</small></div>'; }).join('')+'</div>';
+      return '<div><span>'+esc(SKILLS[k])+'</span><i><u class="'+(p<50?'lo':(p<75?'mid':'hi'))+'" style="width:'+Math.max(4,p)+'%"></u></i><em>'+numHTML('sk-'+k, p)+'%</em><small>'+numHTML('sn-'+k, b.n)+'</small></div>'; }).join('')+'</div>';
   }
   h += '</section>' + progressHTML();
   return h;
@@ -400,7 +427,7 @@ function progressHTML(){
   var trend = d > 2 ? 'Up '+d+' points from your first '+(s.by==='week'?'weeks':'days')+' here.' : (d < -2 ? 'Down '+(-d)+' points from your first '+(s.by==='week'?'weeks':'days')+' here. Harder material, or a tired stretch?' : 'Holding steady.');
   return h + '<p class="muted sm">First-try accuracy on reasoning steps, by '+s.by+'. Bars are questions coached. The dashed line is 75%.</p>'
     + '<div class="pg-wrap"><svg class="pg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="First-try accuracy by '+s.by+', latest '+pct[pct.length-1]+'%">'+g+'</svg></div>'
-    + '<p class="sm"><b>Latest: '+pct[pct.length-1]+'%.</b> '+trend+'</p></section>';
+    + '<p class="sm"><b>Latest: '+numHTML('latest', pct[pct.length-1])+'%.</b> '+trend+'</p></section>';
 }
 function pearlListHTML(){
   var q = pearlQ.trim().toLowerCase();
@@ -421,7 +448,7 @@ function planCardHTML(){
   if (!billingLive() && plan.name==='free'){
     h += CFG.BETA ? '<p><b>Free beta.</b> Every feature is open while we test. Send feedback to unlock more questions and get founding-member pricing when paid plans launch.</p>'
       : '<p>Everything is unlocked on this account for now.</p>'
-      + '<p class="muted sm">Resident is '+money(CFG.PRICE_MONTH)+' '+CFG.CURRENCY+' a month with a 7-day free trial.</p>'
+      + '<p class="muted sm">Resident is '+money(CFG.PRICE_MONTH)+' '+CFG.CURRENCY+' a month with a 7 day free trial.</p>'
       + '<div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>';
   } else if (plan.name==='pro' || plan.name==='chief'){
     var nm = plan.name==='chief' ? 'Chief' : plan.trial ? 'Resident, free trial' : 'Resident';
@@ -438,17 +465,17 @@ function accountHTML(){
   var u = SR.user, h = '';
   if (!SR.ready) h += '<section class="panel"><h2>Accounts are not switched on</h2><p class="muted">Everything still works without one.</p></section>';
   else if (u && SR.recovery){
-    h += '<section class="panel auth"><h2>Set a new password</h2><p class="muted">Pick a new password for '+esc(u.email||'your account')+'.</p><form id="newpwform"><input class="inp" id="npw" type="password" placeholder="New password (6+ characters)" minlength="6" autocomplete="new-password" required><button type="submit" class="btn">Save password</button><p class="er" id="npwerr"></p></form></section>';
+    h += '<section class="panel auth"><h2>Set a new password</h2><p class="muted">Pick a new password for '+esc(u.email||'your account')+'.</p><form id="newpwform"><div class="fld"><label for="npw">New password <small>6 or more characters</small></label><input class="inp" id="npw" type="password" minlength="6" autocomplete="new-password" required></div><button type="submit" class="btn">Save password</button><p class="er" id="npwerr"></p></form></section>';
   }
   else if (u){
     h += '<section class="panel"><h2>Account</h2><div class="acstat"><span>Status</span>'+tierBadge(true)+'</div>'+((u.user_metadata||{}).full_name?'<p><b>'+esc(u.user_metadata.full_name)+'</b></p>':'')+'<p>'+esc(u.email||'')+'</p><div class="row"><button type="button" class="btn ghost" data-act="signout">Sign out</button></div></section>';
   } else {
     if (authMode==='reset') h += '<section class="panel auth"><h2>Reset your password</h2><p class="muted">Enter your email and we will send you a link to set a new password.</p>'
-      + (resetSent ? '<p class="ok">Check your email for the reset link. It can take a minute, and check spam too.</p>' : '<form id="resetform"><input class="inp" id="rse" type="email" placeholder="Email" autocomplete="email" required><button type="submit" class="btn">Send reset link</button><p class="er" id="rserr"></p></form>')
+      + (resetSent ? '<p class="ok">Check your email for the reset link. It can take a minute, and check spam too.</p>' : '<form id="resetform"><div class="fld"><label for="rse">Email</label><input class="inp" id="rse" type="email" autocomplete="email" required></div><button type="submit" class="btn">Send reset link</button><p class="er" id="rserr"></p></form>')
       + '<button type="button" class="lnk" data-act="authin">Back to sign in</button></section>';
     else h += '<section class="panel auth"><h2>'+(authMode==='in'?'Sign in':'Create your account')+'</h2><p class="muted">'+(authMode==='in'?'Your plan and history follow you to any device.':'Takes a few seconds.')+'</p>'
       + '<div id="gis"></div><div class="or"><span>or</span></div>'
-      + '<form id="authform">'+(authMode==='in'?'':'<div class="nm2"><input class="inp" id="aunf" type="text" placeholder="First name" autocomplete="given-name" required maxlength="40"><input class="inp" id="aunl" type="text" placeholder="Last name" autocomplete="family-name" required maxlength="40"></div>')+'<input class="inp" id="aue" type="email" placeholder="Email" autocomplete="email" required><input class="inp" id="aup" type="password" placeholder="Password (6+ characters)" minlength="6" autocomplete="'+(authMode==='in'?'current-password':'new-password')+'" required>'+(authMode==='in'?'':'<label class="agree"><input type="checkbox" id="auok" required><span>I am 18 or older and agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. I will use My Senior Resident in line with my question bank\'s own terms.</span></label>')+'<p class="er" id="auerr"></p><button class="btn wide" type="submit">'+(authMode==='in'?'Sign in':'Create account')+'</button></form>'
+      + '<form id="authform">'+(authMode==='in'?'':'<div class="nm2"><div class="fld"><label for="aunf">First name</label><input class="inp" id="aunf" type="text" autocomplete="given-name" required maxlength="40"></div><div class="fld"><label for="aunl">Last name</label><input class="inp" id="aunl" type="text" autocomplete="family-name" required maxlength="40"></div></div>')+'<div class="fld"><label for="aue">Email</label><input class="inp" id="aue" type="email" autocomplete="email" required></div><div class="fld"><label for="aup">Password'+(authMode==='in'?'':' <small>6 or more characters</small>')+'</label><input class="inp" id="aup" type="password" minlength="6" autocomplete="'+(authMode==='in'?'current-password':'new-password')+'" required></div>'+(authMode==='in'?'':'<label class="agree"><input type="checkbox" id="auok" required><span>I am 18 or older and agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. I will use My Senior Resident in line with my question bank\'s own terms.</span></label>')+'<p class="er" id="auerr"></p><button class="btn wide" type="submit">'+(authMode==='in'?'Sign in':'Create account')+'</button></form>'
       + '<p class="muted sm consent">By continuing with Google or Apple you agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>'
       + (authMode==='in' ? '<button type="button" class="lnk" data-act="forgot">Forgot password?</button>' : '')
       + '<button type="button" class="lnk" data-act="authsw">'+(authMode==='in'?'New here? Create an account':'Already have an account? Sign in')+'</button></section>';
@@ -497,16 +524,23 @@ function pricingHTML(){
   if (CFG.BETA && !billingLive()) return '<div class="sheet" role="dialog" aria-label="Free beta"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
     + '<div class="ph2">'+IC.logo+'<h2>My Senior Resident is in free beta</h2></div><ul class="perks">'+['Every feature is open, Anki cards and exam mode included','Your daily questions grow each time you send feedback','Early testers get founding-member pricing when paid plans launch','No card, nothing to pay'].map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
     + '<button type="button" class="btn wide" data-act="closemodal">Keep studying</button></div>';
-  var perks = [(CFG.PRO_MONTHLY||400)+' questions a month, up to '+(CFG.PRO_DAILY||40)+' a day','Narrowing from your cross-outs','Page the attending','Reasoning profile: where you lose points','One tap cloze Anki cards, with question IDs'];
+  var perks = [(CFG.PRO_MONTHLY||400)+' questions a month, up to '+(CFG.PRO_DAILY||20)+' a day','Narrowing from your cross-outs','Page the attending','Reasoning profile: where you lose points','One tap cloze Anki cards, with question IDs'];
   var live = !!CFG.STRIPE_LINK;
-  return '<div class="sheet" role="dialog" aria-label="My Senior Resident Pro"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
+  return '<div class="sheet upg" role="dialog" aria-label="My Senior Resident Pro"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
     + '<div class="ph2">'+IC.logo+'<h2>My Senior Resident: Resident plan</h2></div><ul class="perks">'+perks.map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
     + '<div class="prices one"><div class="price"><b>'+money(CFG.PRICE_MONTH)+'</b><span>a month</span><em>Cancel anytime</em></div></div>'
     + '<p class="muted sm c">The Chief plan, '+money(CFG.PRICE_FELLOW||20)+' a month, adds '+(CFG.CHIEF_MONTHLY||550)+' questions a month, image occlusion cards (boxed by you or automatically) and Exam Builder for your PDFs.</p>'
-    + '<button type="button" class="btn wide" data-act="buy" data-p="month">'+'Start the 7-day free trial'+'</button>'
-    + (CFG.STRIPE_LINK_CHIEF ? '<button type="button" class="btn ghost wide" data-act="buy" data-p="chief" style="margin-top:8px">Start Chief, 7 days free</button>' : '')
+    + '<button type="button" class="btn wide" data-act="buy" data-p="month">'+'Start the 7 day free trial'+'</button>'
+    + (CFG.STRIPE_LINK_CHIEF ? '<button type="button" class="btn ghost wide" data-act="buy" data-p="chief" style="margin-top:8px">Start Chief, 7 day free trial</button>' : '')
     + '<p class="muted sm c" id="buymsg">'+esc(TRIAL_NOTE)+' Prices in '+esc(CFG.CURRENCY)+'.'+'</p></div>';
 }
+/* phones: Continue stays at the bottom of the screen while a step runs past it, and the help bubble steps aside meanwhile */
+function footStuck(){
+  var f = !EMBED && matchMedia('(max-width:560px)').matches && stage.querySelector('.card>.row.foot:has([data-act="next"])');
+  document.body.classList.toggle('footstuck', !!f && f.parentNode.getBoundingClientRect().bottom > innerHeight + 1 && f.getBoundingClientRect().bottom >= innerHeight - 1);
+}
+addEventListener('scroll', footStuck, { passive:true }); addEventListener('resize', footStuck);
+new MutationObserver(footStuck).observe(stage, { childList:true, subtree:true });
 function openModal(html){ modalEl.innerHTML = html; modalEl.hidden = false; }
 function closeModal(){ modalEl.hidden = true; modalEl.innerHTML = ''; }
 async function joinWaitlist(period){
@@ -551,6 +585,7 @@ function renderStage(){
   var hm = typeof showHome === 'function' && showHome(); document.body.classList.toggle('home', !!hm);
   if (hm){ stage.innerHTML = homeHTML(); return; }
   if (view==='schedule' && !EMBED){ stage.innerHTML = scheduleHTML(); return; }
+  if (view==='video' && !EMBED){ vdStage(); return; }
   if (view==='review'){ stage.innerHTML = reviewHTML(); return; }
   if (view==='exam'){
     var orp = document.querySelector('.nb-rp'), ry = orp ? orp.scrollTop : 0, nk = window.EX && EX.drawer && typeof nbKeep === 'function' ? nbKeep() : null;
@@ -595,7 +630,7 @@ function morph(root, html){
     while (ac.length > bc.length) a.removeChild(a.lastChild);
   }
 }
-var SITE_URL = { home:'../', how:'../how.html', pricing:'../pricing.html', support:'../support.html' };
+var SITE_URL = { home:'../', how:'../#features', pricing:'../pricing.html', support:'../support.html' };
 function renderAll(){ renderTop(); renderStage(); }
 function go(v){
   if (!EMBED && SITE_URL[v] !== undefined){ location.href = SITE_URL[v]; return; }
@@ -725,8 +760,8 @@ function pick(c, k){
     st.sel[i] = undefined; if (st.ruled) delete st.ruled[String(s.opts[k].t||'').trim().toLowerCase()];
     renderStage(); persist(); return;
   }
-  st.sel[i] = k;
-  if (st.first[i]===undefined) st.first[i] = s.opts[k].v;
+  st.sel[i] = k; buzz();
+  if (st.first[i]===undefined){ st.first[i] = s.opts[k].v; (st.pick1 = st.pick1 || {})[i] = k; }
   if (st.cross && st.cross[i]) st.cross[i][k] = false;
   markRuled(c, i, k, false);
   if (s.type==='final'){
@@ -919,20 +954,20 @@ if (/[?&]paid=1/.test(location.search)){
 if (location.hash==='#pro'){ history.replaceState(null, '', location.pathname + location.search); openModal(pricingHTML()); }
 
 /* browser Back and Forward move between the app's screens (exam list, an exam, its results and review) instead of leaving the app */
-var SR_HV = { home:'', how:'#how', pricing:'#pricing', schedule:'#plan', coach:'#coach', exam:'#exam', review:'#stats', account:'#account' };
-function srSig(){ var ex = view === 'exam' && window.EX ? { id:EX.id || '', s:EX.screen || '', run:!!EX.run } : null; return { sig:view + (ex ? '|' + ex.id + '|' + ex.s + '|' + (ex.run ? 1 : 0) : ''), v:view, ex:ex }; }
+var SR_HV = { home:'', how:'#how', pricing:'#pricing', schedule:'#plan', coach:'#coach', exam:'#exam', review:'#stats', video:'#video', account:'#account' };
+function srSig(){ var ex = view === 'exam' && window.EX ? { id:EX.id || '', s:EX.screen || '', run:!!EX.run } : null; var vd = view === 'video' ? VD.id : ''; return { sig:view + (vd ? '|' + vd : '') + (ex ? '|' + ex.id + '|' + ex.s + '|' + (ex.run ? 1 : 0) : ''), v:view, ex:ex, vd:vd }; }
 function srHist(){
   try {
     var st = srSig(), h = history.state; if (h && h.sr === st.sig) return;
     var url = location.pathname + location.search + (SR_HV[view] !== undefined ? SR_HV[view] : location.hash);
-    var data = { sr:st.sig, v:st.v, ex:st.ex };
+    var data = { sr:st.sig, v:st.v, ex:st.ex, vd:st.vd };
     if (!h || !h.sr) history.replaceState(data, '', url); else history.pushState(data, '', url);
   } catch(e){}
 }
 window.addEventListener('popstate', function(ev){
   var s = ev.state; if (!s || !s.sr || EMBED) return;
   if (window.EX && EX.run && !(s.ex && s.ex.run)){ var c0 = srSig(); try { history.pushState({ sr:c0.sig, v:c0.v, ex:c0.ex }, '', location.pathname + location.search + '#exam'); } catch(e){} if (typeof flashMsg === 'function') flashMsg('Use Pause or End Exam to leave the exam.'); return; }
-  view = s.v;
+  view = s.v; if (view === 'video') VD.id = s.vd || '';
   if (s.ex && window.EX){ EX.id = s.ex.id; EX.screen = s.ex.s; if (!s.ex.run) EX.run = null; EX.drawer = null; }
   renderAll(); window.scrollTo(0, 0);
 });
@@ -944,14 +979,14 @@ function ssoDone(el){ var sp = el.querySelector('span'); if (sp && el.dataset.or
 /* after the 3rd and the 10th finished question: a short, skippable "how is it going" card under the explanation */
 function nudgeHTML(c){
   if (SR.ready && !SR.user){ var gt = guestState().t; if (gt >= GUEST_NUDGE && gt < GUEST_FREE){ if (!c.guestNudged){ c.guestNudged = 1; try { srPopup('Guest nudge: ' + guestLeft() + ' free left'); } catch (z) {} }
-    return '<div class="nudge gnudge"><b>' + guestLeft() + ' free question' + (guestLeft() === 1 ? '' : 's') + ' left</b><p class="muted sm">Make a free account so your progress and your cards do not disappear.</p><div class="row"><button type="button" class="btn sm" data-acct="signup">Sign up free</button></div></div>'; } }
+    return '<div class="nudge gnudge"><b>' + guestLeft() + ' free question' + (guestLeft() === 1 ? '' : 's') + ' left</b><p class="muted sm">Make a free account so your progress and your cards do not disappear.</p><div class="row"><button type="button" class="btn ghost sm" data-acct="signup">Sign up free</button></div></div>'; } }
   var ask = lsGet('sr_nudge', {}) || {}, n = (stats && stats.done) || 0;
   var m = c.nudgeM || (n >= 10 && !ask.m10 ? 'm10' : n >= 3 && !ask.m3 ? 'm3' : '');
   if (!m || c.nudgeDone) return c.nudgeDone === 'sent' ? '<div class="nudge sent">Thanks, that really helps.</div>' : '';
   c.nudgeM = m; var r = c.nudgeR || 0;
   try { srPopup('Rating prompt after question ' + (m === 'm10' ? '10' : '3')); } catch (z) {}
   return '<div class="nudge"><b>Quick one: how is your senior resident doing?</b><div class="nst">' + [1,2,3,4,5].map(function(k){ return '<button type="button" data-nudge="rate" data-r="' + k + '" class="' + (k <= r ? 'on' : '') + '" aria-label="' + k + ' out of 5">\u2605</button>'; }).join('') + '</div>'
-    + '<textarea id="nudgeT" rows="2" placeholder="What would make it better? (optional)">' + esc(c.nudgeTxt || '') + '</textarea><div class="row"><button type="button" class="btn sm" data-nudge="send"' + (r ? '' : ' disabled') + '>Send</button><button type="button" class="btn ghost sm" data-nudge="skip">Not now</button></div></div>';
+    + '<textarea id="nudgeT" rows="2" placeholder="What would make it better? (optional)">' + esc(c.nudgeTxt || '') + '</textarea><div class="row"><button type="button" class="btn ghost sm" data-nudge="send"' + (r ? '' : ' disabled') + '>Send</button><button type="button" class="btn ghost sm" data-nudge="skip">Not now</button></div></div>';
 }
 document.addEventListener('click', function(e){
   var b = e.target.closest && e.target.closest('[data-nudge]'); if (!b || cur < 0 || !cases[cur]) return;
@@ -976,7 +1011,7 @@ function signedOutBar(){
   var msg = EMBED && !was ? '<span><b>Not signed in on the extension.</b> Have an account? Sign in here too, so you are not limited to the free questions.</span>' : '<span><b>You are signed out.</b> Sign back in so your questions stay in your account.</span>';
   if (el){ if (el.dataset.m !== String(EMBED && !was)){ el.remove(); el = null; } else return; }
   el = document.createElement('div'); el.id = 'soBar'; el.dataset.m = String(EMBED && !was);
-  el.innerHTML = msg + '<button type="button" class="btn sm" data-acct="signin">Sign in</button><button type="button" class="sox" aria-label="Dismiss" title="Dismiss">&#10005;</button>';
+  el.innerHTML = msg + '<button type="button" class="btn ghost sm" data-acct="signin">Sign in</button><button type="button" class="sox" aria-label="Dismiss" title="Dismiss">&#10005;</button>';
   el.querySelector('.sox').addEventListener('click', function(){ try { localStorage.setItem(xk, String(Date.now())); } catch (z) {} el.remove(); try { srTrack('click', 'Dismissed the signed-out notice'); } catch (z2) {} });
   document.body.insertBefore(el, document.body.firstChild);
   try { srPopup('Signed out notice'); } catch (z) {}

@@ -44,7 +44,7 @@ function helpHTML(){
       + HELP.chat.map(function(m){ return '<div class="hm ' + (m.role === 'user' ? 'me' : 'ai') + '">' + esc(m.content) + '</div>'; }).join('')
       + '<div class="hm ai" id="hlive" hidden></div>' + (HELP.busy ? '<div class="hm ai dotsw" id="hwait"><i></i><i></i><i></i></div>' : '') + '</div>';
     if (HELP.esc) h += '<div class="hesc"><b>This one needs a person.</b><span>Send the conversation to the team. A person replies by email within 24 hours.</span>' + em + '<button type="button" class="btn wide" data-h="escalate">Send to the team</button></div>';
-    h += '<form id="hform" class="hrow"><textarea id="hq" rows="2" placeholder="Type your question" maxlength="1200"></textarea><button type="submit" class="btn"' + (HELP.busy ? ' disabled' : '') + '>Send</button></form>'
+    h += '<form id="hform" class="hrow"><textarea id="hq" rows="2" placeholder="Type your question" maxlength="1200"></textarea><button type="submit" class="btn' + (HELP.esc ? ' ghost' : '') + '"' + (HELP.busy ? ' disabled' : '') + '>Send</button></form>'
       + (HELP.esc || !HELP.chat.length ? '' : '<button type="button" class="lnk" data-h="wantperson">Not solved? Send it to a person</button>');
   } else {
     var kinds = [['feedback', 'Feedback'], ['idea', 'Idea'], ['problem', 'Problem'], ['other', 'Other']];

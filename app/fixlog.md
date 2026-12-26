@@ -106,3 +106,103 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-24 | Dashboard counted the owner as a student | Active this week, used today, people per day and what people use included admin sign-ins. They now leave out admins and deleted accounts. |
 | 2026-12-24 | Dashboard would have missed the newest use after 20,000 AI replies | Usage was read oldest first up to a limit, the same trap as Dec 8. It is now read newest first. A table that fails to load is named under the live status instead of showing as zero. |
 | 2026-12-24 | MSR dashboard is light | The dark theme was hard on the eyes. The dashboard and the Feedback page are now a soft light grey, 3D view included. Same layout, and colour still only marks what is on, broken or worth a look. |
+| 2026-12-24 | Suggested questions and closing band taken off the homepage | The attending box in the homepage sample no longer offers ready-made questions, students type their own. The dark "Try it on a question you missed" band above the footer is gone. |
+| 2026-12-24 | Sample Anki cards read more like Anki | A line now separates the card from its extra on the homepage and How it works. On the homepage picture card the revealed label is real bold text in a soft rounded box instead of the faint lettering in the image. |
+| 2026-12-24 | Get started cards side by side | The two setup cards sit in two columns on a computer and stack on a phone, with the title above the steps. |
+| 2026-12-24 | Three-column strip removed from the empty Stem Coach | "It reads the question, You reason it out, It becomes an Anki card" is gone from the web app. |
+| 2026-12-24 | Study plan form lined up | Exam and question bank share a row, paired boxes sit level, and the seven days fill the width evenly. The same answers are saved as before. |
+| 2026-12-24 | Anki logo on the buttons that make a card | The card button in Stem Coach, the exam review button and the homepage sample show the Anki icon with the name beside it. In the homepage sample the button only appears once the question is solved. The Chrome side panel shows the web app, so it changes there too with no new extension version. |
+| 2026-12-24 | Statistics moved into the account menu | It is no longer a tab. Links to `#stats` still open it, and the button in the Chrome side panel is unchanged. |
+| 2026-12-24 | Homepage sample opens as a popup | The same sample, moved out of the page. Try it now in the hero opens it over the page. It closes with the X, Escape or a click outside, and keeps its place. |
+| 2026-12-24 | Highlighting in the homepage sample | Dragging over the question marks it yellow, and clicking a mark removes it. Redo clears the marks. |
+| 2026-12-24 | No wait between steps in the homepage sample | The sample paused 0.7 seconds with "Preparing the next step". The steps are already written, so each one now appears at once. |
+| 2026-12-24 | One button in the homepage hero | Try it free is gone from the hero. Try one question now opens the sample. The way into the app is the top bar and the end of the sample. |
+| 2026-12-24 | Weak topics, repeat mistakes and a night-before review in Statistics | Statistics now names the weakest topics with what to do about each, lists the mistakes that repeat, and builds a one-page review from them. Counting happens on the device. Find the links is the only AI step, on the small model, and runs only when pressed. Missed steps are recorded from today on. |
+| 2026-12-24 | Homepage sample keeps one size | The popup grew when an answer was picked. It now has a fixed height, the coach scrolls inside itself, and Back and Continue stay put. |
+| 2026-12-24 | Anki higher up in the homepage sample | Once solved, the Anki button sits right under the takeaway instead of in a strip at the bottom. The choices are not repeated there, they are crossed out in the question on the left. |
+| 2026-12-24 | Highlights in the sample snap to whole words | A drag that ended mid-word left half a word yellow. |
+| 2026-12-24 | How it works, far less text | Three headings that always show and one picture at a time. The descriptions are gone. |
+| 2026-12-24 | Schools and organizations is one button | The three fields sat open on the pricing page. Get a quote now opens them in a popup. What is sent has not changed. |
+| 2026-12-24 | Pricing leads with the plans | The headline was the free trial. It is now Pick your plan, with a small 7 days free tag on the two trial buttons. The line on when the card is charged has not changed. |
+| 2026-12-24 | Schools and organizations moved down the pricing page | Compare plans now comes first, right under the plans. |
+| 2026-12-24 | Plan cards line up | The Most complete tag sat above Chief and pushed it a line down. It is now in the corner of the card. |
+| 2026-12-24 | How it works shows both Anki card types | Step 3 showed only a cloze card. It now has cloze and image occlusion side by side. |
+| 2026-12-24 | One Anki look across the site | How it works and the end of the homepage sample drew their own card. Both now show the same Anki window as the homepage. |
+| 2026-12-24 | Less to read on the homepage, Get started and Pricing | The four homepage cards have one short line each, the Get started intro is one line, and the billing note under the plans is one shorter line. |
+| 2026-12-24 | The trial is called a 7 day free trial everywhere | It was also called 7 days free and a 7-day free trial. |
+| 2026-12-24 | The hero button has a slow ring | Off for reduced motion, and it rests on hover. |
+| 2026-12-24 | Questions moved from the homepage to How it works | The heading column left a tall empty space. They are now full width under Frequently asked questions. |
+| 2026-12-24 | Daily limits: Resident 20, Chief 40 | They were 40 and 100. Changed on the site, in the app and in the server code. The server change needs the resident function deployed. Monthly limits stay at 400 and 550. |
+| 2026-12-24 | Compare plans is compact | The table filled the page with empty space. It is narrower, centred and has shorter rows. |
+| 2026-12-24 | How it works is a third shorter | The step cards and the picture panel had too much empty space. The heading is one line, and the panel keeps one height for all three pictures on a computer. |
+| 2026-12-24 | Softer top bar | A hard line ran across the page under the bar. It has a soft shadow, and the current page is a light chip. |
+| 2026-12-24 | Edit and More stay put in the sample Anki windows | They dropped a few pixels on Show Answer, because the rating buttons are taller. The bottom bar is one fixed row now. |
+| 2026-12-24 | Homepage line is one line | The two-line intro under the headline is now "Work through a missed question. Get an Anki card." |
+| 2026-12-24 | The two sample Anki windows stand apart | They sat close together in one white panel on How it works. Each has its own box now with a clear gap, and the homepage pair is spaced wider too. |
+| 2026-12-25 | Compare plans is cleaner | Labels are a few words, the ticks sit close to them, and the Chief column is picked out. Three rows are gone: side panel and web app, study plan, narrowing. |
+| 2026-12-25 | Compare plans rebuilt | It follows the usual pricing page layout: no box, plan name and price over each column, rows in two small groups, blank when a plan lacks something. |
+| 2026-12-25 | Compare plans fills the page width | There was empty space either side of it. It is one table, as wide as the plan cards. On a phone each plan is a row that lists what it includes. |
+| 2026-12-25 | Plans compared inside the price cards | The three cards list the same six lines in the same order, with what a plan lacks greyed out. The separate Compare plans table is gone. |
+| 2026-12-25 | Hover on the price cards | Pointing at a line lays one bar across all three plans, with a green plus, yellow minus or red x. Marking the lower plans as included is gone. |
+| 2026-12-25 | Tighter footer | The line above the copyright is gone and the footer is shorter, with less space between links and columns. |
+| 2026-12-25 | Free plan card is one line | It says 3 free questions a day. The line by line comparison runs across Resident and Chief only. |
+| 2026-12-25 | Squarer sample Anki cards | The Appendix label is a square box with a black outline, and the sample windows and the white boxes around them have sharp corners. |
+| 2026-12-25 | Three ways to bring a question | Paste it and Screenshot it opened the same screen on How it works, so they are one card. |
+| 2026-12-25 | Less text above the Anki cards | The homepage Anki section is just its heading and the two cards. The extra line and button are gone. |
+| 2026-12-25 | Smaller text on the sample Anki buttons | The answer buttons were packed tight. The text is a little smaller with more space between them. |
+| 2026-12-25 | How it works is tidier | The three steps are small tabs over one picture. Step 3 shows one Anki card at a time, with a switch between cloze and image occlusion. |
+| 2026-12-25 | Plan cards show their marks | Included lines come first on Resident and Chief, and the plus and minus always show. The red x shows on hover. |
+| 2026-12-25 | Fuller quote form | It asks for name, work email, organization, seats, an optional phone number and a message. The contact details show only on the team's feedback page, not in the phone alert or the AI first read. The privacy page says what it collects. |
+| 2026-12-25 | Native touches in the web app | Continuous corners where the browser draws them. Text uses four shared sizes and follows the reader's text size setting. Changed digits roll in Statistics and questions left. Play and pause swap softly. A light tap on phones that support it when an answer is checked or a card is made. Stray greys now use the shared colours. Small buttons take a 44px touch. |
+| 2026-12-25 | Menus and popups on phones | The account menu, app popups and the quote form come up from the bottom, as tall as their content. The top bar, account menu and phone popups are lightly see-through, solid where blur is missing. |
+| 2026-12-25 | One grey, no tiny text | Leftover greys in the web app now use the same blue-grey as the rest. Labels under 12px went up to 12px. Long links wrap. The date box and the image box show keyboard focus. |
+| 2026-12-25 | Steady popups and link previews | The homepage sample keeps its height when a phone's address bar hides. The app, survey and exam feedback links now show a preview picture. |
+| 2026-12-25 | One main button per screen | Side actions such as Page, Make card, Narrow and Next miss are now outlined, so the filled button is always the next step. |
+| 2026-12-25 | Navy upgrade popup, bigger numbers | The web app's upgrade popup and the out of questions card are navy with one light button. Study plan tiles and the exam score lead with a larger number over a small label. |
+| 2026-12-25 | Two guides for Google | New pages on reviewing missed questions and on making Anki cards from them, linked in the footer and listed in the sitemap. |
+| 2026-12-25 | Shorter search descriptions | The How it works title and the How it works and homepage descriptions are shorter, so Google is less likely to cut them off. |
+| 2026-12-25 | Darker background behind popups | Every popup on the site and in the web app dims the page behind it the same way as the homepage demo, so the popup is the only thing to read. |
+| 2026-12-25 | Clearer forms | Sign up, sign in and password fields keep their label while you type. The quote form says what is wrong beside each field. The study plan start date is filled in with today. |
+| 2026-12-25 | Continue stays in reach on phones | On a long step the Continue row stays at the bottom of the screen. The card and attending settings buttons say what they are on touch screens. |
+| 2026-12-25 | Removing an exam asks first | Remove on a saved exam in Exam Builder now asks "Remove this exam?" with Keep and Remove. Nothing is deleted on the first click. |
+| 2026-12-25 | How it works, Anki step tidier | Cloze and Image occlusion are now two tabs on top of the Anki window, which fills the panel. The empty column beside it is gone. |
+| 2026-12-25 | How it works, Anki step plays by itself | No tabs and no buttons. One Anki window shows a cloze card and its answer, then an image occlusion card and its answer. |
+| 2026-12-25 | How it works, both Anki cards side by side | The self-playing card is gone. The three steps sit in a row, and under them the cloze and image occlusion cards sit next to each other. Phones stack them. |
+| 2026-12-25 | Video slides | New tab. Paste a YouTube link and the app writes short slides that change with the video as it plays. The video stays in YouTube's own player. Google reads the video from its link. Needs the new backend and a Google key. |
+| 2026-12-25 | Chrome extension 1.0.40: same look as the site | Navy side tab, the site's typeface and buttons, one dark backdrop behind the Getting started and picture cards, no dark mode. Needs the store upload. |
+| 2026-12-25 | Chrome side panel matches the site | The coach inside the panel uses the site's colours, typeface, square corners and white answer boxes. Colour themes still work. |
+| 2026-12-25 | Extension: side tab never said a question was ready | Since Dec 3 the background read always reported nothing, so "Let's review", Open when ready and Sound did nothing. The tab now turns yellow when it sees a question, with no AI call. Sound is off until it is ticked. |
+| 2026-12-25 | Extension: the question bank's marked answer never reached the coach | The page reader found the marked answer and the student's pick, then left both out of its reply. Both are sent now. |
+| 2026-12-25 | Extension: status messages were cut off | The panel footer had room for four letters. Messages now show in full above the switches and clear by themselves. |
+| 2026-12-25 | Extension: hidden background page removed | It loaded the whole web app behind every question for nothing. The offscreen permission is gone too. |
+| 2026-12-25 | Store listing: beta wording and "never on its own" removed | Auto-read is on by default, so the old line was wrong. |
+| 2026-12-25 | Video slides: comparisons are tables | When a slide sets conditions, drugs or tests side by side, it shows a small table in place of bullets. |
+| 2026-12-25 | Video slides: player controls went away too slowly | YouTube keeps its controls up for seconds after the mouse leaves, and a page cannot hide them. Ours sit under the video, only while the mouse is on it. |
+| 2026-12-25 | Video slides: intro, colour and bold | The opening has its own slide, with the speaker's tips when there are any. Slides have a colour title, a yellow key line and bold key words, and the text grows to fill the slide. |
+| 2026-12-25 | Empty "Open the app" card | For signed-in students, the Stem Coach card on the homepage and the paste card on How it works lost their icon, title and text. They keep them now. |
+| 2026-12-25 | Trademark line, Anki timing, Get started size | The Anki trademark line is small print in the footer. Sample Anki cards show their answer 5 seconds after they come into view, once. Get started fits a 13 inch laptop screen with even space above and below. |
+| 2026-12-25 | One menu for the tools | Stem Coach, Exam Builder and Study plan sit in one menu beside the account button, on the web app and on the site for signed-in students. The button names the tool that is open. |
+| 2026-12-25 | How it works: steps 1 and 2 show the app | The question page with the coach beside it, in place of plain text with empty space around it. All three steps keep one height on a computer. |
+| 2026-12-25 | Feature cards show the app | The icon cards on the homepage and How it works have a picture of the real screen and less text. The homepage row lost its Anki card, because the Anki section sits right under it. |
+| 2026-12-25 | Pricing: closing band taken out | Taken out for now to see the page without it. |
+| 2026-12-25 | Video slides on the site | Its own section on the homepage and How it works, apart from the question cards, and in the tools menu for signed-in students. Goes live only together with the app tab. |
+| 2026-12-25 | Footer: Product column removed | On every page. Pricing is in the top bar, the extension on Get started and in the cards. |
+| 2026-12-25 | Pricing: YouTube to slides | One line on Resident (3 a day) and Chief (6 a day), the limits the server uses. |
+| 2026-12-25 | How it works: step 1 plays | The page button is pressed, the clues get highlighted, then it rests. Once, no loop, nothing in the picture can be clicked. |
+| 2026-12-25 | How it works: ways in are words only | The pictures repeated the steps above. One slim row now. |
+| 2026-12-25 | Features page | Replaces How it works. One block per feature with a picture, one line and one button, then the questions. The old address forwards to it. |
+| 2026-12-25 | Video slides says what it is | "Turn a YouTube video into slides", with a pasted link, a player and slides that change as the sample plays once. |
+| 2026-12-25 | Exam Builder: timed mode looks like exam day | No side list, so the question runs full width. Tools sit along the bottom, with a calculator and help. Lab values take half the screen. End is on a new review screen that shows marked and unanswered questions. Tutor mode is unchanged. |
+| 2026-12-25 | Features: one box at a time | Six boxes of the same size on one plain background, fading in and out with the scroll. The video sample has a moving bar and time. |
+| 2026-12-25 | Video slides: length limits by plan | Free makes none. Resident goes up to 1 hour a video, Chief any length. The length is read from the player first, so a video that is turned away costs nothing. |
+| 2026-12-25 | One homepage, told as a story | The Features page is gone and its old address forwards here. On a computer one laptop plays the week as you scroll: stuck on a question, the Chrome extension, Stem Coach, the Anki card, the Study planner, a practice exam, the night before. It holds wherever the scroll stops and runs backwards. Phones and reduced motion get the same steps as stacked cards. |
+| 2026-12-25 | Scrolling between features felt choppy | A smoothing delay and cards that stood still and then rushed past. The movement now follows the scroll position directly. |
+| 2026-12-25 | Names, FAQ and small print | "Study plan" is "Study planner" and "Video slides" is "Video → Slides". The FAQ is at the bottom of Pricing. The Anki trademark line is on the terms and disclaimers pages only. |
+| 2026-12-25 | Video slides: pictures | A slide about a classic finding can show it: X-rays, CTs, ECGs, smears and rashes from a checked list of openly licensed pictures, with credit. Most slides stay text. |
+| 2026-12-25 | Laptop story, second round | Anki opens on its decks, the spread-out windows can be clicked, the plan puts questions and a practice exam on one day, the exam carries the PDF's name, the slides are a deck, and it ends on the plans. |
+| 2026-12-25 | Show Answer in the story ignored a click | The invisible deck list on top of the card caught it. Hidden Anki pages no longer take clicks. |
+| 2026-12-25 | Laptop story, third round | The question bank has a number list, boxed choices and a result strip. Fewer bookmarks. Today's two jobs are two lines. The PDF uploads and is read before question 1 opens. |
+| 2026-12-25 | Demos match the real product | The sample question looks like the real side panel and a visitor can pick and submit an answer. The coach never names it. The slide looks like the app's slides. The practice exam is 50 questions in 75 minutes. |
+| 2026-12-25 | Homepage story touch-ups | An Entrada tab, a narrow gap on one backdrop between the site and the side panel, the attending behind a button, Anki blanks at their own width, a five-step coach whose ruled-out choices only go grey, a dark header on the study planner, Edit and More in the Anki window, and less space on Get started. |
+| 2026-12-25 | Homepage story: swipe, upload and seam | The question bank stays in front while the windows spread out. The exam uploader appears above the PDF, then the PDF goes in. Both halves of the browser end in a dark bar with round corners. One slide in the video scene. Tabs: Entrada, Rotation schedule, Calendar. |
+| 2026-12-25 | Homepage story: decks, card picture, exam opening | Decks for Step 1, Step 2 and the shelf. A drawing on the Anki card. The practice exam row is a darker blue. The uploader grows into the exam, whose question comes in line by line. |

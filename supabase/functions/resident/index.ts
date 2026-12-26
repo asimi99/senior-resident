@@ -1,5 +1,5 @@
 // Supabase Edge Function "resident". Deploy with JWT verification OFF so people can try it before signing in.
-// Secrets: ANTHROPIC_API_KEY (required). Optional: BILLING_LIVE=true, FREE_DAILY, PRO_DAILY, PRO_MONTHLY, EARLY_DAILY, MODEL_QUICK, MODEL_DEFAULT.
+// Secrets: ANTHROPIC_API_KEY (required). GEMINI_API_KEY (video slides only). Optional: BILLING_LIVE=true, FREE_DAILY, PRO_DAILY, PRO_MONTHLY, EARLY_DAILY, MODEL_QUICK, MODEL_DEFAULT.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const CORS = {
@@ -18,9 +18,9 @@ const ANON_FREE = Number(Deno.env.get("ANON_FREE") ?? 10);   // signed out: free
 const ANON_EXAM_CALLS = Number(Deno.env.get("ANON_EXAM_CALLS") ?? 150);   // signed out: one free exam (questions and answers) is about 50 to 100 reads
 const ANON_CARD_CALLS = Number(Deno.env.get("ANON_CARD_CALLS") ?? 8);   // signed out: 5 free Anki cards, plus a few retries
 const ANON_NET = Number(Deno.env.get("ANON_NET") ?? 40);   // signed out, per network each day: a hospital or campus shares one address
-const PRO_DAILY = Number(Deno.env.get("PRO_DAILY") ?? 40);
+const PRO_DAILY = Number(Deno.env.get("PRO_DAILY") ?? 20);
 const PRO_MONTHLY = Number(Deno.env.get("PRO_MONTHLY") ?? 400);
-const CHIEF_DAILY = Number(Deno.env.get("CHIEF_DAILY") ?? 100);
+const CHIEF_DAILY = Number(Deno.env.get("CHIEF_DAILY") ?? 40);
 const CHIEF_MONTHLY = Number(Deno.env.get("CHIEF_MONTHLY") ?? 550);
 const GUEST_ALL_DAILY = Number(Deno.env.get("GUEST_ALL_DAILY") ?? 400);   // every signed-out call together, so faked IPs and device ids cannot run up the bill   // at about CA$0.05 a question, every plan stays above cost at its cap
 const NTFY_TOPIC = Deno.env.get("NTFY_TOPIC") ?? "msr-1ea63d48e6dfab0969d5";
@@ -40,11 +40,74 @@ const PRICE: Record<string, [number, number]> = {
   quick: [Number(Deno.env.get("PRICE_QUICK_IN") ?? 0.8), Number(Deno.env.get("PRICE_QUICK_OUT") ?? 4)],
   default: [Number(Deno.env.get("PRICE_DEFAULT_IN") ?? 3), Number(Deno.env.get("PRICE_DEFAULT_OUT") ?? 15)],
 };
-const FEATURES = new Set(["coach", "attending", "followup", "checkother", "morehelp", "split", "exam_read", "exam_answers", "exam_explain", "exam_parse", "anki", "occlusion", "help", "plan", "other"]);
+const FEATURES = new Set(["coach", "attending", "followup", "checkother", "morehelp", "split", "exam_read", "exam_answers", "exam_explain", "exam_parse", "anki", "occlusion", "help", "plan", "video", "other"]);
 const MODELS: Record<string, string> = {
   quick: Deno.env.get("MODEL_QUICK") ?? "claude-haiku-5-5",
   default: Deno.env.get("MODEL_DEFAULT") ?? "claude-sonnet-5-5",
 };
+
+// Video slides: Google reads a public YouTube video from its link. It is one call for the whole video, because Google bills the full audio even when a clip is asked for.
+const VIDEO_MODEL = Deno.env.get("MODEL_VIDEO") ?? "gemini-3.5-flash-lite";
+const VIDEO_FPS = Number(Deno.env.get("VIDEO_FPS") ?? 0.2);   // one picture every 5 seconds is enough for a talk, and costs a fifth of the default
+const PRICE_VIDEO: [number, number] = [Number(Deno.env.get("PRICE_VIDEO_IN") ?? 0.3), Number(Deno.env.get("PRICE_VIDEO_OUT") ?? 2.5)];
+const VIDEO_DAILY: Record<string, number> = { beta: Number(Deno.env.get("VIDEO_BETA_DAILY") ?? 3), pro: Number(Deno.env.get("VIDEO_PRO_DAILY") ?? 3), chief: Number(Deno.env.get("VIDEO_CHIEF_DAILY") ?? 6) };
+const VIDEO_PRO_SECONDS = Number(Deno.env.get("VIDEO_PRO_SECONDS") ?? 3600);   // the longest video on Resident. Free and signed-out visitors get none, Chief any length
+const VIDEO_ALL_DAILY = Number(Deno.env.get("VIDEO_ALL_DAILY") ?? 100);   // everyone together, so the Google bill has a ceiling
+
+// Google's stream, rewritten as the events the app already reads. Pings keep the connection open while Google watches the video.
+function videoStream(id: string, ask: string, done: (r: Record<string, unknown>) => Promise<unknown>) {
+  const stop = new AbortController(), enc = new TextEncoder();
+  let ping = 0;
+  return new ReadableStream({
+    async start(out) {
+      const send = (o: Record<string, unknown>) => { try { out.enqueue(enc.encode("event: " + o.type + "\ndata: " + JSON.stringify(o) + "\n\n")); } catch { /* reader left */ } };
+      const bad = (type: string) => send({ type: "error", error: { type } });
+      let tin = 0, tout = 0, status = 200, end = "";
+      send({ type: "ping" });
+      ping = setInterval(() => send({ type: "ping" }), 10000) as unknown as number;
+      try {
+        const up = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + VIDEO_MODEL + ":streamGenerateContent?alt=sse", {
+          method: "POST", signal: stop.signal,
+          headers: { "content-type": "application/json", "x-goog-api-key": Deno.env.get("GEMINI_API_KEY") ?? "" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ fileData: { fileUri: "https://www.youtube.com/watch?v=" + id, mimeType: "video/*" }, videoMetadata: { fps: VIDEO_FPS } }, { text: ask }] }],
+            generationConfig: { maxOutputTokens: 32000, mediaResolution: "MEDIA_RESOLUTION_LOW", thinkingConfig: { thinkingLevel: "minimal" } },
+          }),
+        });
+        status = up.status;
+        if (!up.ok || !up.body) {
+          const why = (await up.text().catch(() => "")).slice(0, 300);
+          console.error("video", up.status, why);
+          bad([400, 403, 404].includes(up.status) && !/api.?key/i.test(why) ? "video_unavailable" : "upstream");
+        } else {
+          const rd = up.body.getReader(), dec = new TextDecoder();
+          let buf = "";
+          const line = (l: string) => {
+            if (!l.startsWith("data:")) return;
+            let j: any; try { j = JSON.parse(l.slice(5)); } catch { return; }
+            const u = j.usageMetadata, c = j.candidates?.[0];
+            if (u) { tin = u.promptTokenCount ?? tin; tout = (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0) || tout; }
+            for (const p of c?.content?.parts ?? []) if (p.text && !p.thought) send({ type: "content_block_delta", delta: { type: "text_delta", text: p.text } });
+            if (j.promptFeedback?.blockReason) end = "BLOCKED"; else if (c?.finishReason) end = c.finishReason;
+          };
+          for (;;) {
+            const { value, done: over } = await rd.read(); if (over) break;
+            buf += dec.decode(value, { stream: true });
+            let i; while ((i = buf.indexOf("\n")) >= 0) { line(buf.slice(0, i).trim()); buf = buf.slice(i + 1); }
+          }
+          line(buf.trim());
+          if (end === "STOP" || end === "MAX_TOKENS") { send({ type: "message_delta", delta: { stop_reason: end === "STOP" ? "end_turn" : "max_tokens" } }); send({ type: "message_stop" }); }
+          else if (end) bad("blocked");
+        }
+      } catch (e) { if (!stop.signal.aborted) { console.error("video", String(e).slice(0, 200)); bad("upstream"); } }
+      clearInterval(ping);
+      try { out.close(); } catch { /* already closed */ }
+      const [pi, po] = PRICE_VIDEO;
+      await done({ ok: end === "STOP" || end === "MAX_TOKENS", status, tin, tout, cost: Math.round((tin * pi + tout * po) / 10) / 100000 });
+    },
+    cancel() { clearInterval(ping); stop.abort(); },
+  });
+}
 
 // Temporary inboxes get the signed-out allowance, and free allowances are counted per device and per normalized email too.
 const DISPOSABLE = new Set("10minmail.com 10minutemail.com 10minutemail.net 1secmail.com 1secmail.net 1secmail.org 20minutemail.com 24hourmail.com 33mail.com anonbox.net burnermail.io byom.de cool.fr.nf crazymailing.com cyclelove.cc discard.email discardmail.com discardmail.de dispostable.com dpptd.com dropmail.me email-fake.com emailfake.com emailondeck.com emailtemporanea.net emltmp.com esiix.com etempmail.net ezztt.com fake-mail.net fakeinbox.com fakemail.net fexbox.org fexpost.com getairmail.com getnada.com grr.la guerrillamail.biz guerrillamail.com guerrillamail.de guerrillamail.net guerrillamail.org guerrillamailblock.com gufum.com harakirimail.com inboxkitten.com incognitomail.org instaddr.ch jetable.fr.nf kzccv.com laafd.com linshiyouxiang.net luxusmail.org mail-temp.com mail.gw mail.tm mail7.io mailcatch.com maildrop.cc mailexpire.com mailforspam.com mailinator.com mailinator.net mailinator2.com mailmoat.com mailnesia.com mailnull.com mailpoof.com mailshell.com mailzilla.com mintemail.com minuteinbox.com moakt.cc moakt.com mohmal.com mvrht.com mvrht.net mytemp.email nada.email nospam.ze.tc nowmymail.com objectmail.com oosln.com pokemail.net proxymail.eu qiott.com rcpt.at receiveee.com rteet.com selfdestructingmail.com sharklasers.com shitmail.me smailpro.com sofimail.com spam4.me spambog.com spambog.de spambox.us spamfree24.org spamgourmet.com temp-mail.io temp-mail.org tempemail.net tempinbox.com tempmail.com tempmail.dev tempmail.net tempmail.plus tempmailaddress.com tempmailer.com tempmailo.com tempomail.fr temporaryemail.net temporaryinbox.com tempr.email throwawaymail.com tmail.ws tmails.net tmpbox.net tmpmail.net tmpmail.org trash-mail.com trashmail.com trashmail.de trashmail.me trashmail.net trbvm.com txcct.com vjuum.com vomoto.com wegwerfmail.de wegwerfmail.net wh4f.org wwjmp.com xojxe.com yoggm.com yopmail.com yopmail.fr yopmail.net zetmail.com zippymail.info".split(" "));
@@ -123,8 +186,13 @@ Deno.serve(async (req) => {
   for (const im of images) {
     if (typeof im?.data !== "string" || im.data.length > 3_500_000) return fail(413, "image too large");
   }
+  // a video comes as its id and what to ask about it, never as "input", so an older copy of this function refuses it instead of guessing
+  const isVideo = body.feat === "video" && !!body.video;
+  if (isVideo && (body.kind === "coach" || !/^[\w-]{11}$/.test(String(body.video.id)) || typeof body.ask !== "string" || !body.ask.trim())) return fail(400, "bad input");
+  if (isVideo && !Deno.env.get("GEMINI_API_KEY")) return fail(503, "video_off");
   let turns: { role: string; content: any }[];
-  if (typeof body.input === "string") turns = [{ role: "user", content: body.input.slice(0, 30000) }];
+  if (isVideo) turns = [{ role: "user", content: "" }];
+  else if (typeof body.input === "string") turns = [{ role: "user", content: body.input.slice(0, 30000) }];
   else if (Array.isArray(body.input)) {
     turns = body.input.slice(-20).map((t: any) => ({
       role: t.role === "assistant" ? "assistant" : "user",
@@ -206,6 +274,26 @@ Deno.serve(async (req) => {
     }
     const { data: ga, error: ge } = await admin.rpc("bump_usage", { k: "guest:all" });
     if (!ge && (ga as number) > GUEST_ALL_DAILY){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", meter); }
+  }
+  if (isVideo) {
+    if (!owner && (!userId || throwaway)) return fail(403, "signup_required");
+    const kind = beta ? "beta" : LIVE ? plan : "pro";
+    if (!owner && kind === "free") return fail(402, "pro_only", meter);
+    // the app reads the length from YouTube's player. It is not checked against Google, so a false one is held back by the daily count
+    if (!owner && LIVE && plan === "pro") {
+      const len = Number(body.video.len);
+      if (!(len > 0)) return fail(400, "no_length", meter);
+      if (len >= VIDEO_PRO_SECONDS + 60) { logRow({ ok: false, status: 402, plan: planName, model: VIDEO_MODEL }); return fail(402, "too_long", meter); }
+    }
+    // a slide set that stopped early carries on in another call, counted apart so it does not use up a second video
+    const more = Number(body.video.from) > 0, cap = VIDEO_DAILY[kind] * (more ? 3 : 1);
+    const { data: vn, error: ve } = await admin.rpc("bump_usage", { k: (more ? "srvm:" : "srv:") + who });
+    if (ve) return fail(500, "usage");
+    if (!owner && (vn as number) > cap) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); return fail(429, "limit", meter); }
+    const { data: va, error: ae } = await admin.rpc("bump_usage", { k: "srv:all" });
+    if (ae || (va as number) > VIDEO_ALL_DAILY) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); return fail(429, "limit", meter); }
+    return new Response(videoStream(body.video.id, body.ask.slice(0, 6000), (r) => logRow({ plan: planName, model: VIDEO_MODEL, ...r })),
+      { headers: { ...CORS, ...meter, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" } });
   }
   if (isQuestion && (LIVE || beta) && userId && !throwaway && !owner) {
     // monthly allowance, so no account can cost more than it pays

@@ -48,21 +48,20 @@ function spStep1HTML(){
   var subj = SP_EXAMS[o.ex] ? Object.keys(SP_EXAMS[o.ex]) : [], isOtherSub = o.subject && subj.indexOf(o.subject) < 0;
   var dn = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], tl = spTopics(o).map(function(t){ return t[0]; });
   var h = spStepsHTML(1) + '<section class="panel sp"><h2>Build your study plan</h2><form id="spform" class="spf">';
-  h += '<div class="sp2"><label>Which exam are you writing?<input id="spEx" class="inp" value="' + esc(o.exRaw || o.ex || '') + '" placeholder="For example, IM shelf, Step 2 CK or MCCQE Part I"></label>';
-  h += subj.length > 1 ? '<label>Which subject?<select id="spSub"><option value="">Choose one</option>' + subj.map(function(s){ return '<option' + (o.subject === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '<option value="other"' + (isOtherSub ? ' selected' : '') + '>Other</option></select></label>' : '<span></span>';
-  h += '</div>';
+  h += '<div class="spgrid"><label>Which exam are you writing?<input id="spEx" class="inp" value="' + esc(o.exRaw || o.ex || '') + '" placeholder="For example, IM shelf, Step 2 CK or MCCQE Part I"></label>';
+  h += subj.length > 1 ? '<label>Which subject?<select id="spSub"><option value="">Choose one</option>' + subj.map(function(s){ return '<option' + (o.subject === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '<option value="other"' + (isOtherSub ? ' selected' : '') + '>Other</option></select></label>' : '';
   h += '<label id="spSubOtherL"' + (isOtherSub ? '' : ' hidden') + '>Subject in your own words<input id="spSubOther" class="inp" value="' + esc(isOtherSub ? o.subject : '') + '"></label>';
-  h += '<div class="sp2"><label>Question bank<input id="spBank" class="inp" value="' + esc(o.bank || '') + '"></label><span></span></div>';
-  h += '<div class="sp2"><label>Study start date<input id="spStart" class="inp" type="date" value="' + esc(o.start || '') + '"></label><label>Exam date<input id="spExam" class="inp" type="date" value="' + esc(o.exam || '') + '"></label></div>';
-  h += '<div class="sp2"><label>Number of practice exams you have (official practice forms or similar)<input id="spF" class="inp" type="number" min="0" max="30" value="' + (o.forms == null ? '' : o.forms) + '"></label><label>Review-only days before the exam<input id="spR" class="inp" type="number" min="0" max="14" value="' + (o.review == null ? '' : o.review) + '"></label></div>';
-  h += '<div class="splab">Days you can study</div><div class="spweek">' + dn.map(function(d, i){ return '<label class="spday"><input type="checkbox" data-wd="' + i + '"' + (o.week[i] ? ' checked' : '') + '><span>' + d + '</span></label>'; }).join('') + '</div>';
+  h += '<label' + (subj.length > 1 ? ' class="wide"' : '') + '>Question bank<input id="spBank" class="inp" value="' + esc(o.bank || '') + '"></label>';
+  h += '<label>Study start date<input id="spStart" class="inp" type="date" value="' + esc(o.start || spIso(new Date())) + '"></label><label>Exam date<input id="spExam" class="inp" type="date" value="' + esc(o.exam || '') + '"></label>';
+  h += '<label>Number of practice exams you have<input id="spF" class="inp" type="number" placeholder="Official practice forms or similar" min="0" max="30" value="' + (o.forms == null ? '' : o.forms) + '"></label><label>Review-only days before the exam<input id="spR" class="inp" type="number" min="0" max="14" value="' + (o.review == null ? '' : o.review) + '"></label></div>';
+  h += '<div class="splab">Days you can study</div><div class="spweek spdays">' + dn.map(function(d, i){ return '<label class="spday"><input type="checkbox" data-wd="' + i + '"' + (o.week[i] ? ' checked' : '') + '><span>' + d + '</span></label>'; }).join('') + '</div>';
   h += '<div class="spopt"><div class="spopth"><b>Optional</b><span>Skip any of these. They only shape the recommendation.</span></div>';
   if (tl.length){
     h += '<div class="splab">Your strengths</div>' + spChips('st', tl, o.strong || []);
     h += '<div class="splab">Areas you want more time on</div>' + spChips('wk', tl, o.weak || []);
   }
   h += '<label>Anything else about your strengths or weak spots<input id="spSW" class="inp" value="' + esc(o.swNote || '') + '" placeholder="In your own words"></label>';
-  h += '<div class="splab">How do you want to do questions?</div><div class="spweek">' + [['system','By system'],['random','Random, mixed blocks'],['other','Other']].map(function(m){ return '<label class="spday"><input type="radio" name="spMode" value="' + m[0] + '"' + (o.mode === m[0] ? ' checked' : '') + '><span>' + m[1] + '</span></label>'; }).join('') + '</div>';
+  h += '<div class="splab">How do you want to do questions?</div><div class="spweek spmode">' + [['system','By system'],['random','Random, mixed blocks'],['other','Other']].map(function(m){ return '<label class="spday"><input type="radio" name="spMode" value="' + m[0] + '"' + (o.mode === m[0] ? ' checked' : '') + '><span>' + m[1] + '</span></label>'; }).join('') + '</div>';
   h += '<label id="spModeOtherL"' + (o.mode === 'other' ? '' : ' hidden') + '>Describe it<input id="spModeOther" class="inp" value="' + esc(o.modeNote || '') + '"></label></div>';
   h += '<p class="er" id="sperr"></p><div class="row"><button class="btn" type="submit">See my recommendations</button>' + (SP ? '<button type="button" class="btn ghost" data-sp="cancel">Cancel</button>' : '') + '</div></form></section>';
   return h;
@@ -193,17 +192,25 @@ function spPlanHTML(){
   if (SPW && SPW.delAsk) h += '<div class="spdel"><span>Delete this plan and its check-ins? This cannot be undone.</span><button type="button" class="btn sm danger" data-sp="del">Delete plan</button><button type="button" class="btn ghost sm" data-sp="delno">Keep it</button></div>';
   if (SP.warn) h += '<p class="spwarn">' + esc(SP.warn) + '</p>';
   h += '<div class="spstatus s-' + S.status.replace(' ', '').toLowerCase() + '"><b>' + S.status + '</b><span>' + (S.diff < 0 ? Math.abs(S.diff) + ' questions behind where the plan expected by today.' : S.diff > 0 ? S.diff + ' questions ahead of the plan.' : 'Exactly where the plan expected.') + (S.left ? ' To finish on time: about ' + S.need + ' a day for the ' + S.daysLeft + ' question day' + (S.daysLeft === 1 ? '' : 's') + ' left.' : '') + '</span></div>';
-  h += '<div class="spstats"><div><b>' + S.done + '</b><span>of ' + S.total + ' questions done</span></div><div><b>' + S.formsDone + ' of ' + S.forms + '</b><span>practice exams done</span></div><div><b>' + (S.rate == null ? '–' : S.rate + '%') + '</b><span>days checked in</span></div><div><b>' + S.streak + '</b><span>day streak</span></div></div>';
+  h += '<div class="spstats"><div><b>' + numHTML('spd', S.done) + '</b><span>of ' + S.total + ' questions done</span></div><div><b>' + S.formsDone + ' of ' + S.forms + '</b><span>practice exams done</span></div><div><b>' + (S.rate == null ? '–' : numHTML('spr', S.rate) + '%') + '</b><span>days checked in</span></div><div><b>' + numHTML('sps', S.streak) + '</b><span>day streak</span></div></div>';
   h += '<div class="spbar"><i style="width:' + (S.total ? Math.min(100, Math.round(S.done / S.total * 100)) : 0) + '%"></i></div>';
   if (t) h += '<div class="sptoday"><span class="splab">Today</span><b>' + esc(t.what) + '</b>' + (t.kind === 'off' ? '' : spCheckHTML(t)) + '</div>';
   if (S.diff < 0) h += '<div class="spshift"><span>Missed some days? Shift the rest of the plan down from today, keeping the same questions.</span><button type="button" class="btn sm" data-sp="shift">Shift the plan</button></div>';
   if (SP.note) h += '<p class="muted sm">Your note: ' + esc(SP.note) + '</p>';
-  h += '</section><section class="panel sp"><h2>Day by day</h2><div class="sptbl"><table><thead><tr><th>Day</th><th>Plan</th><th>Check in</th></tr></thead><tbody>';
+  h += '</section><section class="panel sp"><h2>Day by day</h2><div class="sptbl"><table><thead><tr><th>Day</th><th class="n" aria-label="Questions">Q<i>uestions</i></th><th>Topic</th><th>Check in</th></tr></thead><tbody>';
   SP.days.forEach(function(x){
-    h += '<tr class="k-' + x.kind + (x.date === S.today ? ' now' : '') + (x.date < S.today ? ' past' : '') + '"><td>' + esc(spNice(x.date)) + '</td><td>' + esc(x.what) + '</td><td>' + (x.kind === 'off' ? '' : spCheckHTML(x)) + '</td></tr>';
+    h += '<tr class="k-' + x.kind + (x.date === S.today ? ' now' : '') + (x.date < S.today ? ' past' : '') + '"><td>' + esc(spNice(x.date)) + '</td><td class="n">' + (x.kind === 'q' ? x.n : '') + '</td><td>' + esc(spTopic(x)) + '</td><td>' + (x.kind === 'off' ? '' : spCheckHTML(x)) + '</td></tr>';
   });
-  if (SP.o && SP.o.exam) h += '<tr class="k-examday"><td>' + esc(spNice(SP.o.exam)) + '</td><td>Exam day' + (SP.o.ex ? ': ' + esc(SP.o.subject ? SP.o.subject : SP.o.ex) : '') + '. Good luck.</td><td></td></tr>';
+  if (SP.o && SP.o.exam) h += '<tr class="k-examday"><td>' + esc(spNice(SP.o.exam)) + '</td><td class="n"></td><td>Exam day' + (SP.o.ex ? ': ' + esc(SP.o.subject ? SP.o.subject : SP.o.ex) : '') + '. Good luck.</td><td></td></tr>';
   return h + '</tbody></table></div></section>';
+}
+/* the topic without its count, which has its own column. A day with two topics keeps each count beside its topic. */
+function spTopic(x){
+  if (x.kind !== 'q') return x.what;
+  var p = x.what.split(/, (?=\d+ )/).map(function(t){ return /^(\d+) ([\s\S]+)$/.exec(t); });
+  if (p.some(function(m){ return !m; })) return x.what;
+  if (p.length === 1) return p[0][2].charAt(0).toUpperCase() + p[0][2].slice(1);
+  return p.map(function(m){ return m[2] + ' (' + m[1] + ')'; }).join(', ');
 }
 function spCheckHTML(x){
   var s = SP.log[x.date] || '';
@@ -222,9 +229,9 @@ function spCook(lines, then){
   setTimeout(function(){ SPW.cooking = null; then(); renderStage(); window.scrollTo(0, 0); }, 600 + lines.length * 550);
 }
 function spPreviewHTML(){
-  var demo = [['Mon','25 Cardiology: heart failure, arrhythmias','✓'],['Tue','25 Pulmonology: asthma, COPD, PE','½'],['Wed','25 Gastroenterology: GI bleed, pancreatitis',''],['Thu','25 Nephrology: AKI, sodium and potassium',''],['Fri','Practice exam 1, then review every question',''],['Sat','Review only: misses and flagged topics','']];
+  var demo = [['Mon','25','Cardiology: heart failure, arrhythmias','✓'],['Tue','25','Pulmonology: asthma, COPD, PE','½'],['Wed','25','Gastroenterology: GI bleed, pancreatitis',''],['Thu','25','Nephrology: AKI, sodium and potassium',''],['Fri','','Practice exam 1, then review every question',''],['Sat','','Review only: misses and flagged topics','']];
   return '<section class="panel sp sppre"><h2>Build a study plan that keeps you honest</h2><p class="muted">Pick your exam and dates. It recommends an order from the published exam percentages, you accept or change it, and you get a day-by-day plan with check-ins and an on-track meter.</p>'
-    + '<p class="spexlab">Example plan</p><div class="sppreview" aria-hidden="true"><div class="spstatus s-ontrack"><b>On track</b><span>To finish on time: about 25 a day.</span></div><div class="sptbl"><table><tbody>' + demo.map(function(d){ return '<tr><td>' + d[0] + '</td><td>' + d[1] + '</td><td>' + (d[2] ? '<span class="spchk"><button class="' + (d[2] === '✓' ? 'done' : 'half') + ' on">' + d[2] + '</button></span>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>'
+    + '<p class="spexlab">Example plan</p><div class="sppreview" aria-hidden="true"><div class="spstatus s-ontrack"><b>On track</b><span>To finish on time: about 25 a day.</span></div><div class="sptbl"><table><tbody>' + demo.map(function(d){ return '<tr><td>' + d[0] + '</td><td class="n">' + d[1] + '</td><td>' + d[2] + '</td><td>' + (d[3] ? '<span class="spchk"><button class="' + (d[3] === '✓' ? 'done' : 'half') + ' on">' + d[3] + '</button></span>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>'
     + '<div class="row"><button type="button" class="btn" data-go="account">Sign in to build yours</button></div></section>';
 }
 function scheduleHTML(){

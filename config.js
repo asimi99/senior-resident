@@ -16,9 +16,9 @@ window.SR_CONFIG = {
   BETA_MAX_BONUS: 35,   // most extra a day from feedback, so 40 a day at most
   FREE_DAILY: 3,
   FREE_MONTHLY: 30,
-  PRO_DAILY: 40,
+  PRO_DAILY: 20,
   PRO_MONTHLY: 400,
-  CHIEF_DAILY: 100,
+  CHIEF_DAILY: 40,
   CHIEF_MONTHLY: 550,
   CURRENCY: 'CAD',
   PRICE_MONTH: 20,

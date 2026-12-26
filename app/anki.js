@@ -88,7 +88,8 @@ async function ankiModel(type){
   return null;
 }
 
-var IC_ANKI = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="3.5" width="11" height="15" rx="2" transform="rotate(8 12 11)"/><rect x="4" y="5.5" width="11" height="15" rx="2" fill="var(--bg)"/><path d="M7.5 11h4M7.5 14h4"/></svg>';
+/* the Anki icon and name, shown only where a card is sent to Anki */
+var ANKI_LOGO = '<img class="ak-logo" src="../assets/anki-logo.png?v=2" alt="" width="20" height="20"><span>Anki</span>';
 var IC_GEAR = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 
 function ankiStatusHTML(){
@@ -119,28 +120,28 @@ function ankiIOHTML(){
   h += '<input class="ak-in" id="akExtra" placeholder="Note on the back (optional)" value="' + esc(io.extra || '') + '">';
   if (io.msg) h += '<p class="ak-msg">' + esc(io.msg) + '</p>';
   var n = io.boxes.length;
-  h += '<div class="ak-row"><button type="button" class="btn" data-anki="ioadd"' + (io.busy || !n ? ' disabled' : '') + '>' + (io.busy ? 'Adding to Anki' : n ? 'Add ' + n + ' card' + (n > 1 ? 's' : '') + ' to Anki' : 'Add to Anki') + '</button><button type="button" class="lnk" data-anki="ioclear">New image</button></div>';
+  h += '<div class="ak-row"><button type="button" class="btn ghost" data-anki="ioadd"' + (io.busy || !n ? ' disabled' : '') + '>' + (io.busy ? 'Adding to Anki' : n ? 'Add ' + n + ' card' + (n > 1 ? 's' : '') + ' to Anki' : 'Add to Anki') + '</button><button type="button" class="lnk" data-anki="ioclear">New image</button></div>';
   return h;
 }
 function ankiHTML(c){
   var n = ANKI.queue.length, h = '<div class="anki"><div class="ak-row">';
-  h += '<button type="button" class="ak-ic' + (c.ankiOpen ? ' on' : '') + '" data-anki="' + (c.ankiOpen ? 'close' : 'open') + '" data-tip="' + (c.ankiDone ? 'Card added. Add another' : 'Make an Anki card') + '" aria-label="Make an Anki card">' + IC_ANKI + '<span>Anki</span>' + (c.ankiDone ? '<em>✓</em>' : '') + '</button>';
+  h += '<button type="button" class="ak-ic' + (c.ankiOpen ? ' on' : '') + '" data-anki="' + (c.ankiOpen ? 'close' : 'open') + '" data-tip="' + (c.ankiDone ? 'Card added. Add another' : 'Make an Anki card') + '" aria-label="Make an Anki card">' + ANKI_LOGO + (c.ankiDone ? '<em>✓</em>' : '') + '</button>';
   if (c.ankiBusy && !c.ankiOpen) h += '<span class="ak-going"><i></i>Adding to Anki</span>';
   ankiPrefetch(c);
-  h += '<button type="button" class="ibs' + (ANKI.cfg ? ' on' : '') + '" data-anki="cfg" data-tip="Card settings" aria-label="Card settings">' + IC_GEAR + '</button>';
+  h += '<button type="button" class="ibs' + (ANKI.cfg ? ' on' : '') + '" data-anki="cfg" data-tip="Card settings" aria-label="Card settings">' + IC_GEAR + '<em class="ibl">Card settings</em></button>';
   if (n) h += '<span class="spacer"></span><span class="muted sm">' + n + ' waiting</span><button type="button" class="lnk" data-anki="export">Export for Anki</button>';
   h += '</div>';
   if (ANKI.cfg) h += ankiCfgHTML(c);
   if (c.ankiOpen){
     h += '<div class="ak-box">' + (ANKI.mode === 'img' ? '<div class="ak-boxh"><b>Image occlusion</b><button type="button" class="lnk" data-anki="mode" data-m="q">Use question card</button></div>' : '');
-    if (ANKI.mode === 'img') h += isChief() ? ankiIOHTML() : '<p class="ak-msg">Image occlusion cards are on the Chief plan. Box the labels yourself or have them boxed automatically.</p><button type="button" class="btn sm" data-act="upgrade">See Chief</button>';
+    if (ANKI.mode === 'img') h += isChief() ? ankiIOHTML() : '<p class="ak-msg">Image occlusion cards are on the Chief plan. Box the labels yourself or have them boxed automatically.</p><button type="button" class="btn ghost sm" data-act="upgrade">See Chief</button>';
     else {
       var ol = ankiLetters(c);
       if (ol.length && c.key) h += '<div class="ak-lab">Your answer on the question bank</div><div class="ak-mine">' + ol.map(function(o){ var on = c.mine && String(c.mine).charAt(0) === o.k; return '<button type="button" data-anki="mine" data-v="' + esc(o.t) + '" class="' + (on ? 'on' : '') + '" title="' + esc(o.t) + '">' + o.k + '</button>'; }).join('') + '</div>';
       h += '<label class="ak-lab" for="ankiTxt">What should this card cover?</label>'
         + '<textarea id="ankiTxt" rows="2" placeholder="Describe what you want on this card, or leave it empty for a short summary of the learning objective">' + esc(c.ankiTxt || '') + '</textarea>';
       if (c.ankiMsg) h += '<p class="ak-msg">' + esc(c.ankiMsg) + '</p>';
-      h += '<div class="ak-row"><button type="button" class="btn" data-anki="make"' + (c.ankiBusy ? ' disabled' : '') + '>' + (c.ankiBusy ? 'Writing the card' : 'Make card') + '</button><button type="button" class="lnk" data-anki="close">Cancel</button></div>';
+      h += '<div class="ak-row"><button type="button" class="btn ghost" data-anki="make"' + (c.ankiBusy ? ' disabled' : '') + '>' + (c.ankiBusy ? 'Writing the card' : 'Make card') + '</button><button type="button" class="lnk" data-anki="close">Cancel</button></div>';
     }
     h += ankiStatusHTML() + '</div>';
   }
@@ -243,12 +244,12 @@ async function ankiDeliver(c, card, type){
     if (!me){
       await ankiCall('createDeck', { deck: ANKI_DECK });
       var a = await ankiCall('addNote', { note: { deckName: ANKI_DECK, modelName: SR_MODELS[mtype].modelName, fields: fields, tags: tags, options: { allowDuplicate: false } } });
-      if (!a.error){ ANKI.sent++; ankiSave(); return { sent:true, msg:'' }; }
+      if (!a.error){ ANKI.sent++; ankiSave(); buzz(); return { sent:true, msg:'' }; }
       if (/duplicate/i.test(a.error)) return { dup:true, msg:'That card is already in Anki.' };
       if (a.error !== 'offline') msg = 'Anki said: ' + a.error + '. The card is saved for export instead.';
     } else if (me !== 'offline') msg = 'Anki said: ' + me + '. The card is saved for export instead.';
   }
-  ANKI.queue.push(note); ankiSave();
+  ANKI.queue.push(note); ankiSave(); buzz();
   return { queued:true, msg:msg };
 }
 
@@ -309,7 +310,7 @@ async function ioAdd(c){
     fields: { Occlusion: io.boxes.map(function(b, i){ return '{{c' + (i + 1) + '::' + f(b.x) + ',' + f(b.y) + ',' + f(b.w) + ',' + f(b.h) + '}}'; }).join(' '),
       Image: '<img src="' + fn + '">', Header: esc(io.header || ''), 'Back Extra': esc(io.extra || ''), Source: useQid ? '<div class="qm"><div class="qh">' + esc((c.src || 'QID') + ' QID# ' + c.qid) + '</div></div>' : '' } } });
   if (a.error) return done('Anki said: ' + a.error);
-  ANKI.sent++; ankiSave();
+  ANKI.sent++; ankiSave(); buzz();
   var n = io.boxes.length; ANKI.io = null; if (c) c.ankiDone = true;
   ANKI.io = { msg: n + ' card' + (n > 1 ? 's' : '') + ' added to Anki. Upload or paste another image any time.' };
   renderStage();

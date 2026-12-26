@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
 
-const PAGES = ['index.html', 'how.html', 'pricing.html', 'support.html', 'privacy.html', 'terms.html', 'disclaimers.html', 'exam-feedback.html', 'survey.html', 'questions.html', '404.html'];
+const PAGES = ['index.html', 'pricing.html', 'support.html', 'privacy.html', 'terms.html', 'disclaimers.html', 'review-missed-questions.html', 'missed-questions-to-anki.html', 'exam-feedback.html', 'survey.html', 'questions.html', '404.html'];
 const AXE = fs.readFileSync(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
 let srv, browser;
 
@@ -43,6 +43,7 @@ for (const p of PAGES) {
 
   test(`${p}: no accessibility violations (WCAG A and AA)`, async () => {
     const { page, ctx } = await open(p);
+    if (await page.locator('.fx').count()) { await page.emulateMedia({ reducedMotion: 'reduce' }); await page.reload(); await page.waitForTimeout(300); }   // boxes at rest: a box halfway through its fade is pale for a moment, on purpose
     await page.addScriptTag({ content: AXE });
     const res = await page.evaluate(async () => (await axe.run({ exclude: [['.n-stage']] }, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id + ': ' + v.nodes.map(n => n.target.join(' ')).join(', ')));
     assert.deepEqual(res, []);
@@ -50,7 +51,7 @@ for (const p of PAGES) {
   });
 }
 
-for (const h of ['#try', '#exam', '#signup']) {
+for (const h of ['#try', '#exam', '#video', '#signup']) {
   test(`web app ${h}: no accessibility violations, fits a phone and a laptop`, async () => {
     for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
       const { page, ctx } = await open('app/' + h, vp);
@@ -66,7 +67,7 @@ for (const h of ['#try', '#exam', '#signup']) {
 }
 
 test('the website does not load the web app stylesheet', () => {
-  for (const p of ['index.html', 'how.html', 'pricing.html', 'support.html']) {
+  for (const p of ['index.html', 'pricing.html', 'support.html']) {
     const h = fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
     assert.match(h, /assets\/site\.css\?v=\d+/, p);
     assert.doesNotMatch(h, /app\/app\.css/, p);
@@ -76,8 +77,9 @@ test('the website does not load the web app stylesheet', () => {
 test('end to end: the homepage buttons lead to the coach and the Exam Builder', async () => {
   const { page, ctx } = await open('index.html');
   const hrefs = await page.$$eval('.n-cta a', as => as.map(a => a.getAttribute('href')));
-  assert.deepEqual(hrefs, ['app/#try', 'app/#exam']);
-  await page.click('.n-cta a[href="app/#try"]');
+  assert.deepEqual(hrefs, ['app/#exam']);                                    // the other hero button opens the sample on the page
+  assert.match(await page.locator('.n-cta button').innerText(), /Try one question now/);
+  await page.click('.lnav a[href="app/#try"]');                              // the top bar is the way into the coach
   await page.waitForURL(/\/app\/#/);
   await ctx.close();
 });
@@ -156,12 +158,15 @@ test('end to end: the homepage sample question behaves like the coach, through t
   for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
     const { page, ctx, errors } = await open('index.html', vp);
     const next = '.d-foot .btn:not(.ghost):not([href])';
-    await page.click('.d-page');
+    await page.click('[data-track="demo: open"]'); await page.click('.d-page');
+    assert.match(await page.evaluate(() => { document.querySelector('.d-opt').click(); document.querySelector('.d-foot .btn:not(.ghost)').click(); const t = document.querySelector('.d-top').textContent; document.querySelector('.d-foot .ghost').click(); document.querySelector('.d-opt').click(); return t; }), /Step 2/);   // the next step is there at once, no waiting screen
+    const box = () => page.evaluate(() => ['.d-pop', '.d-foot'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.height].map(Math.round).join(); }).join(' '));
+    const size = await box(), same = async () => assert.equal(await box(), size);   // the popup and its Back and Continue row never move
     for (let i = 0; i < 2; i++) {
       await page.waitForSelector('.d-opt');
       assert.ok(await page.locator(next).isDisabled());          // nothing picked yet
       await page.click('.d-opt >> nth=0');                       // a wrong pick turns red with a nudge, it is not crossed out
-      assert.match(await page.locator('.d-fb').innerText(), /Not quite/);
+      assert.match(await page.locator('.d-fb').innerText(), /Not quite/); await same();
       assert.equal(await page.locator('.d-opt.crossed').count(), 0);
       await page.click('.d-x >> nth=2');                         // crossing out is its own button
       assert.equal(await page.locator('.d-opt.crossed').count(), 1);
@@ -175,15 +180,18 @@ test('end to end: the homepage sample question behaves like the coach, through t
       await page.click(next);
     }
     await page.waitForSelector('.d-opt >> nth=4');
-    assert.ok(await page.locator('.d-anki').isDisabled());       // no card before the question is solved
+    assert.equal(await page.locator('.d-anki, .d-tray:visible').count(), 0);   // no Anki before the question is solved
     await page.click('.d-opt >> nth=1');                         // the choice the stem supports stays in play
-    assert.match(await page.locator('.d-fb').innerText(), /Keep in play/);
+    assert.match(await page.locator('.d-fb').innerText(), /Keep in play/); await same();
     for (const k of [0, 2, 3, 4]) await page.click(`.d-opt >> nth=${k}`);
-    assert.match(await page.locator('.d-stood').innerText(), /left standing/);
-    await page.click('.d-chip >> nth=0');
+    assert.match(await page.locator('.d-stood').innerText(), /left standing/); await same();
+    assert.ok(await page.evaluate(() => document.querySelector('.d-anki').getBoundingClientRect().bottom < document.querySelector('.d-foot').getBoundingClientRect().top));   // Anki sits above the buttons, in view
+    assert.equal(await page.locator('.d-chip').count(), 0);      // no ready-made questions, the student types their own
+    assert.equal(await page.locator('.d-ask').count(), 0); await page.click('.d-att'); await page.fill('.d-ask input', 'why not adenitis?'); await page.click('.d-ask button');
     await page.waitForSelector('.d-bub.ai:not(.live)');
     await page.click('.d-anki');
-    await page.click('.d-add');
+    assert.equal(await page.locator('.d-tray .ak-card p').first().textContent(), await page.locator('.ak-pair .ak-cloze .ak-card p').first().textContent());   // one Anki card, the same everywhere
+    await page.click('.d-add'); await same();
     assert.match(await page.locator('.d-added').innerText(), /Added to your deck/);
     assert.equal(await page.locator('.d-end a').getAttribute('href'), 'app/#try');
     await page.waitForTimeout(600);
@@ -245,15 +253,96 @@ test('first visit: the empty coach offers a sample question, and it starts one',
   await ctx.close();
 });
 
+test('phone details: a changed number rolls without changing width, menus come up from the bottom', async () => {
+  const { page, ctx, errors } = await open('app/index.html', { width: 390, height: 844 });
+  await page.waitForSelector('#top [data-acct]');
+  const r = await page.evaluate(() => { const d = document.createElement('span'); d.style.display = 'inline-block'; document.body.append(d); d.innerHTML = numHTML('t', 20); const w = d.offsetWidth; d.innerHTML = numHTML('t', 19); const o = [d.offsetWidth === w, d.textContent, d.querySelectorAll('.rn').length]; d.remove(); return o; });
+  assert.deepEqual(r, [true, '19', 2]);
+  await page.click('[data-acct=toggle]'); await page.waitForTimeout(400);
+  const b = await page.locator('.acmenu').boundingBox();
+  assert.equal(Math.round(b.y + b.height), 844); assert.equal(b.width, 390);
+  await page.mouse.click(190, 200);
+  assert.equal(await page.locator('.acmenu').count(), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+test('homepage sample: opens as a popup, closes three ways and keeps its place', async () => {
+  for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    const { page, ctx, errors } = await open('index.html', vp);
+    const shown = () => page.locator('.d-pop').evaluate(d => d.open);
+    assert.equal(await shown(), false);                                        // never opens by itself
+    await page.click('[data-track="demo: open"]'); await page.click('.d-page'); await page.waitForSelector('.d-opt');
+    await page.click('.d-opt >> nth=1');
+    await page.click('.d-close'); assert.equal(await shown(), false);
+    await page.click('[data-track="demo: open"]'); assert.match(await page.locator('.d-fb').innerText(), /Correct/);
+    await page.keyboard.press('Escape'); assert.equal(await shown(), false);
+    if (vp.width > 860) { await page.click('[data-track="demo: open"]'); await page.mouse.click(8, 400); assert.equal(await shown(), false); }
+    await page.waitForFunction(() => !document.documentElement.classList.contains('d-lock'), null, { timeout: 3000 });   // the page scrolls again once it has closed
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('homepage sample: dragging marks the stem yellow, a click removes the mark, and a drag never closes the popup', async () => {
+  const { page, ctx, errors } = await open('index.html');
+  await page.click('[data-track="demo: open"]'); await page.waitForTimeout(300);
+  const before = await page.locator('.d-stem').innerText();
+  const drag = async (from, to) => { await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(50); };
+  const b = await page.locator('.d-stem').boundingBox();
+  await drag([b.x + 40, b.y + 12], [b.x + 200, b.y + 12]);
+  assert.equal(await page.locator('.d-stem mark').count(), 1);
+  await drag([b.x + 120, b.y + 12], [b.x + 260, b.y + 12]);                    // overlapping marks join into one
+  assert.equal(await page.locator('.d-stem mark').count(), 1);
+  assert.equal(await page.locator('.d-stem').innerText(), before);
+  await page.click('.d-stem mark');
+  assert.equal(await page.locator('.d-stem mark').count(), 0);
+  await drag([b.x + 100, b.y + 12], [8, b.y + 12]);                            // let go outside the popup
+  assert.equal(await page.locator('.d-pop').evaluate(d => d.open), true);
+  assert.equal(await page.locator('.d-stem mark').count(), 1);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('statistics: lives in the account menu, not in the tabs, and its link still works', async () => {
+  const { page, ctx, errors } = await open('app/index.html', { width: 390, height: 844 });
+  await page.waitForSelector('.toolbtn'); await page.click('.toolbtn');
+  assert.deepEqual((await page.locator('.toolmenu button').allInnerTexts()).map(t => t.replace(/\s+/g, ' ')), ['Stem Coach', 'Exam Builder', 'Study planner', 'Video Slides']);
+  await page.keyboard.press('Escape');
+  await page.click('[data-acct=toggle]'); await page.click('.acmenu [data-acct=review]');
+  assert.deepEqual(await page.evaluate(() => [view, location.hash]), ['review', '#stats']);
+  await page.reload(); await page.waitForSelector('.toolbtn');
+  await page.waitForFunction(() => view === 'review');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('study plan form: paired boxes sit level on a computer, and every answer is still read', async () => {
+  const { page, ctx, errors } = await open('app/index.html');
+  await page.waitForSelector('.toolbtn');
+  await page.evaluate(() => { SR.user = { id: 'x', email: 'student@example.edu' }; go('schedule'); });
+  await page.waitForSelector('#spform');
+  const top = id => page.locator(id).evaluate(e => Math.round(e.getBoundingClientRect().top));
+  for (const [a, b] of [['#spEx', '#spBank'], ['#spStart', '#spExam'], ['#spF', '#spR']]) assert.equal(await top(a), await top(b));
+  await page.fill('#spBank', 'My bank'); await page.fill('#spStart', '2027-01-04'); await page.fill('#spExam', '2027-02-26'); await page.fill('#spF', '3'); await page.fill('#spR', '2');
+  await page.locator('#spEx').fill('Some exam');
+  const o = await page.evaluate(() => spRead1());
+  assert.deepEqual([o.exRaw, o.bank, o.start, o.exam, o.forms, o.review, o.week.length], ['Some exam', 'My bank', '2027-01-04', '2027-02-26', 3, 2, 7]);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('homepage: Anki windows show the answer on click, and the answer panel is gone', async () => {
   const { page, ctx, errors } = await open('index.html', { width: 390, height: 844 });
   assert.equal(await page.locator('text=It will not tell you').count(), 0);
-  assert.match(await page.locator('.d-try').innerText(), /Try it now/);
+  await page.click('[data-track="demo: open"]'); assert.match(await page.locator('.d-try').innerText(), /Try it now/); await page.click('.d-close');
   const w = page.locator('.ak').first();
+  await w.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(400);   // the card grows into place as it arrives
   assert.ok(await w.locator('.cz .h').first().isVisible());
   const h0 = await w.evaluate(e => e.getBoundingClientRect().height);
+  const sides = () => w.evaluate(e => [...e.querySelectorAll('.ak-side')].map(x => x.getBoundingClientRect().top - e.getBoundingClientRect().top)), s0 = await sides();
   await w.locator('.ak-show').click();
   assert.equal(await w.evaluate(e => e.getBoundingClientRect().height), h0);   // the window keeps its size when the answer shows
+  assert.deepEqual(await sides(), s0);                                          // and Edit and More stay where they are
   assert.ok(await w.locator('.cz .a').first().isVisible());
   assert.ok(await w.locator('.ak-extra').isVisible());
   await w.locator('.ak-ease button >> nth=2').click();                         // rating the card puts the question back
@@ -262,22 +351,41 @@ test('homepage: Anki windows show the answer on click, and the answer panel is g
   await ctx.close();
 });
 
-test('how it works: clicking a step jumps the moving picture to it', async () => {
-  const { page, ctx, errors } = await open('how.html', { width: 1280, height: 800 });
-  await page.click('.n-steps button >> nth=2');
-  await page.waitForTimeout(700);
-  assert.ok(+(await page.evaluate(() => getComputedStyle(document.querySelector('.n-st.c')).opacity)) > 0.9);
-  assert.ok(+(await page.evaluate(() => getComputedStyle(document.querySelector('.n-st.a')).opacity)) < 0.1);
-  await page.click('.n-steps button >> nth=0');
-  await page.waitForTimeout(700);
-  assert.ok(+(await page.evaluate(() => getComputedStyle(document.querySelector('.n-st.a')).opacity)) > 0.9);
-  assert.deepEqual(errors, []);
-  await ctx.close();
+test('homepage: one card per feature on a phone, in the order of the story, each with its own way in', async () => {
+  const { page, ctx, errors } = await open('index.html', { width: 390, height: 844 });
+  assert.deepEqual(await page.locator('.fx-box').evaluateAll(a => a.map(e => e.parentNode.id)), ['chrome-extension', 'stem-coach', 'anki-cards', 'study-plan', 'exam-builder', 'video-slides']);
+  const links = await page.locator('.fx-box .n-vh a').evaluateAll(a => a.map(e => e.getAttribute('href')));
+  assert.deepEqual(links.map(h => h.replace(/^https.*/, 'store')), ['store', 'app/#try', 'app/#try', 'app/#plan', 'app/#exam', 'app/#try']);
+  assert.equal(await page.locator('.fx-end a').getAttribute('href'), 'pricing.html');                         // it ends on the plans, as shapes only
+  assert.equal(await page.locator('.st').count(), 0);                                                          // the laptop is for wide screens
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test('the old How it works and Features addresses forward to the homepage, and their FAQ to Pricing', async () => {
+  for (const [from, to] of [['how.html#faq', /pricing\.html#faq$/], ['features.html#faq', /pricing\.html#faq$/], ['how.html', /\/#features$/], ['features.html#exam-builder', /\/#exam-builder$/]]) {
+    const { page, ctx } = await open(from); await page.waitForURL(to); await ctx.close();
+  }
+});
+
+test('homepage sample question: the visitor picks and submits an answer, and the coach never names it', async () => {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 650 }]) {
+    const { page, ctx, errors } = await open('index.html', viewport);
+    await page.click('[data-track="demo: open"]'); assert.ok(await page.locator('.d-go').isDisabled());
+    await page.click('.d-ch label >> nth=2'); await page.click('.d-go');
+    assert.match(await page.locator('.d-res').innerText(), /Incorrect/); assert.equal(await page.locator('.d-ch .yes').count(), 0);          // a wrong pick is marked, the right one is not given away
+    await page.click('.d-page'); for (const k of [1, 1]){ await page.click(`.d-opt >> nth=${k}`); await page.click('.d-foot .btn:not(.ghost)'); }
+    for (const k of [0, 2, 3, 4]) await page.click(`.d-opt >> nth=${k}`);
+    assert.doesNotMatch(await page.locator('.d-sr').innerText(), /appendicitis/i); assert.match(await page.locator('.d-res').innerText(), /Incorrect/);          // the coach leaves the question bank alone
+    await page.locator('.d-ch input').nth(1).focus(); await page.keyboard.press('Space'); await page.click('.d-go');
+    assert.match(await page.locator('.d-res').innerText(), /Correct\s+You worked it out/); assert.ok(await page.locator('.d-ch input').first().isDisabled());
+    await page.click('.d-foot [data-track="demo: redo"]'); assert.equal(await page.locator('.d-ch input:checked').count(), 0);
+    assert.deepEqual(errors, []); await ctx.close();
+  }
 });
 
 test('homepage attending: a message about self-harm gets the helpline, not coaching', async () => {
   const { page, ctx, errors } = await open('index.html', { width: 390, height: 844 });
-  await page.click('.d-page'); await page.waitForSelector('.d-att'); await page.click('.d-att');
+  await page.click('[data-track="demo: open"]'); await page.click('.d-page'); await page.waitForSelector('.d-att'); await page.click('.d-att');
   await page.fill('.d-ask input', 'honestly i want to die'); await page.click('.d-ask button');
   assert.match(await page.locator('.d-bub.ai').last().innerText(), /9-8-8/);
   assert.deepEqual(errors, []);
@@ -288,12 +396,528 @@ test('pricing: no beta wording, and an organization can ask for a quote', async 
   const { page, ctx, errors } = await open('pricing.html', { width: 390, height: 844 });
   assert.equal(/\bbeta\b/i.test(await page.locator('main').innerText()), false);
   assert.match(await page.locator('.n-plans').innerText(), /\$20[\s\S]*\$30/);
+  assert.equal(await page.locator('.n-plan .zing').count(), 2);
+  const cfg = await page.evaluate(() => [SR_CONFIG.FREE_DAILY, SR_CONFIG.PRO_DAILY, SR_CONFIG.CHIEF_DAILY].map(String));          // the page and the app name the same daily limits
+  assert.deepEqual((await page.locator('.n-plan li', { hasText: 'questions a day' }).allInnerTexts()).map(x => x.match(/^\d+/)[0]), cfg);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const s of ['h2', '.price', 'ul', 'li:nth-child(2)', 'li:nth-child(7)', '.btn']) assert.equal(new Set(await page.locator('.n-plan ' + s).evaluateAll(a => a.map(e => Math.round(e.getBoundingClientRect().top)))).size, 1, s);   // the three plans line up
+  const row = () => page.locator('.n-plan li:nth-child(7)').evaluateAll(a => a.map(e => [getComputedStyle(e, '::after').opacity, e.className]));
+  const size = () => page.locator('.n-plan li').evaluateAll(a => JSON.stringify(a.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })));
+  const before = await size();
+  await page.locator('.n-plan li:nth-child(7)').first().hover(); await page.waitForTimeout(300);          // one line lights up in both paid plans, and nothing moves
+  assert.deepEqual(await row(), [['1', 'no'], ['1', '']]);
+  assert.equal(await size(), before);
+  assert.equal(await page.locator('.n-plan.free li').count(), 1);
+  await page.locator('.n-plan .price').first().hover(); await page.waitForTimeout(300);
+  assert.deepEqual((await row()).map(x => x[0]), ['0', '1']);                                        // at rest the plus and minus show, the red x waits for the pointer
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.match(await page.locator('main').innerText(), /Unless you cancel, your card is charged on day 8, then monthly/);   // the billing line stays
+  assert.equal(await page.locator('.orgf').isVisible(), false);                 // the fields wait in a popup
+  await page.click('.org-open'); await page.click('.org-pop .d-close'); assert.equal(await page.locator('.orgf').isVisible(), false);
+  await page.click('.org-open'); await page.keyboard.press('Escape'); assert.equal(await page.locator('.orgf').isVisible(), false);
+  await page.click('.org-open');
   await page.click('.orgf button');
-  assert.match(await page.locator('.orgmsg').innerText(), /name of your school/);
+  assert.deepEqual(await page.locator('.oe').allInnerTexts(), ['Add your name', 'Add your email', 'Add the name', '2 or more', '', 'Tell us a little']);   // each beside its own field
+  const tall = await page.evaluate(() => document.querySelector('.orgf').offsetHeight);
+  await page.fill('.orgf [name=phone]', '12'); await page.locator('.orgf [name=message]').focus();
+  assert.equal(await page.locator('#oe-phone').innerText(), 'Check the number');                  // said on leaving the field, before sending
+  assert.equal(await page.evaluate(() => document.querySelector('.orgf').offsetHeight), tall);
   await page.fill('.orgf [name=org]', 'Test College'); await page.fill('.orgf [name=seats]', '40'); await page.fill('.orgf [name=email]', 'dean@example,edu');
+  await page.fill('.orgf [name=name]', 'Test Dean'); await page.fill('.orgf [name=phone]', '555 010 0100');
   await page.click('.orgf button');
-  await page.waitForFunction(() => document.querySelector('.orgmsg').textContent.length > 0);   // offline here, so it points to the email address
+  assert.deepEqual(await page.locator('.oe').allInnerTexts(), ['', '', '', '', '', 'Tell us a little']);           // the message is needed, the phone is not
+  await page.fill('.orgf [name=message]', 'A class of 40 before finals'); await page.click('.orgf button');
+  await page.waitForFunction(() => /did not send/.test(document.querySelector('.orgmsg').textContent));   // offline here, so it points to the email address
   assert.equal(await page.inputValue('.orgf [name=email]'), 'dean@example.edu');
+  let sent; await page.route('**/sr_feedback', r => { sent = r.request().postDataJSON(); return r.fulfill({ status: 201, body: '' }); });
+  await page.click('.orgf button'); await page.waitForSelector('.orgf.sent');
+  assert.deepEqual(sent.meta.contact, { name: 'Test Dean', phone: '555 010 0100', message: 'A class of 40 before finals' });
+  assert.equal(/Dean|555|finals/.test(sent.body), false);                                          // the body goes out in a phone alert, so it holds no contact details
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test('statistics: weak topics, repeat mistakes and the night-before review', async () => {
+  const { page, ctx, errors } = await open('app/index.html#stats', { width: 390, height: 844 });
+  await page.waitForFunction(() => view === 'review');
+  assert.match(await page.locator('#foGaps').innerText(), /after about 10 questions/);          // a new account gets a plain empty state
+  assert.match(await page.locator('#foMiss').innerText(), /Nothing missed yet/);
+  await page.evaluate(() => {
+    // finish questions through the app's own save, so the missed steps are recorded the real way
+    const mk = (i, topic, bad, src, num) => saveDone({ id: 't' + i, title: 'Case ' + i, src: src || '', num: num || '', reveal: { topic, pearl: 'Rule ' + i + ' <b>x</b>' },
+      steps: [{ skill: 'management', q: 'What comes first?', opts: [{ t: 'Right one', v: 'good' }, { t: 'Wrong one', v: 'bad' }] }], st: { first: { 0: bad ? 'bad' : 'good' }, pick1: { 0: bad ? 1 : 0 } } });
+    [1, 2, 3, 4].forEach(i => mk(i, i % 2 ? 'Cardiology' : 'Cardiovascular system', i < 4)); [5, 6, 7, 8, 9].forEach(i => mk(i, 'Renal', i < 7)); mk(10, 'Skin', false);
+    exams.push({ id: 'e1', title: 'Form', attempts: [{ ts: 5, answers: { 1: 'B', 2: 'A' } }], qs: [1, 2, 3].map(n => ({ n, stem: 'Stem ' + n, ans: 'A', opts: [{ k: 'A', t: 'Alpha' }, { k: 'B', t: 'Beta' }] })) });
+    SR.user = { id: 'u', email: 'a@b.c' };
+    window.asks = [];
+    window.sample = async (p, o) => { asks.push([p, o.modelTier]); return { text: /^Sort/.test(p) ? '{"i":1,"s":"Skin","r":"Skin rule"}\n{"i":2,"s":"Skin"}' : '{"links":[{"t":"Acting too late","d":"You pick the later step.","fix":"Ask what comes first.","ids":[1,2,2]},{"t":"Made up","d":"One only.","ids":[3,99]}]}' }; };
+    renderStage();
+  });
+  const g = await page.locator('#foGaps').innerText();
+  assert.match(g, /Cardiovascular\s+3 of 4 missed[\s\S]*Mostly management[\s\S]*Renal and urinary\s+2 of 5 missed/);   // two names for one system count together
+  assert.match(await page.locator('#foMiss').innerText(), /Management\s+5 times[\s\S]*Mostly in Cardiovascular and Renal/);
+  assert.equal(await page.evaluate(() => asks.length), 0);                                       // nothing is sent until the button is pressed
+  await page.click('[data-fo=links]'); await page.waitForSelector('#foMiss :text("Acting too late")');
+  assert.deepEqual(await page.evaluate(() => asks.map(a => a[1])), ['quick', 'quick']);
+  assert.match(await page.locator('#foMiss').innerText(), /2 mistakes/);
+  assert.equal(await page.locator('#foMiss :text("Made up")').count(), 0);                       // a link needs two real mistakes behind it
+  assert.equal(await page.locator('[data-fo=links]').count(), 0);                                // nothing new, so no second spend
+  await page.click('[data-fo=night]');
+  await page.waitForFunction(() => document.querySelector('.nbr').getAnimations().every(a => a.playState === 'finished'));   // colours are only true once it has faded in
+  const n = await page.locator('.nbr').innerText();
+  for (const t of ['Watch for', 'Ask what comes first.', 'Steps you keep missing', 'Rules you missed', 'Rule 1 <b>x</b>', 'Skin rule']) assert.ok(n.includes(t), t);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await page.addScriptTag({ content: AXE });
+  assert.deepEqual(await page.evaluate(async () => (await axe.run('.nbr', { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id + ': ' + v.nodes.map(n => n.target + ' ' + n.any[0]?.message).join(', '))), []);
+  await page.locator('.nbr .btn').click();
+  assert.equal(await page.locator('.nbr').count(), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('long step on a phone: Continue stays on screen, clear of the help bubble and the last choice', async () => {
+  const { page, ctx, errors } = await open('app/index.html', { width: 390, height: 700 });
+  await page.waitForSelector('#stage');
+  await page.evaluate(() => {
+    const o = (t, v) => ({ t: t + ' with enough words to run over two or three lines on a small phone', v, fb: 'Because.', lab: 'Note' });
+    const c = newCase({ text: 'A 19-year-old man has pain.' });
+    c.steps = [{ type: 'triage', title: 'First', q: 'What matters most?', opts: ['Guarding', 'Age', 'Fever', 'Nausea', 'Appetite', 'Duration'].map((t, i) => o(t, i ? 'bad' : 'good')) }, { type: 'final', title: 'Answer', q: 'Next step?', opts: [o('Surgery', 'good')] }];
+    c.st.pageOpen = { 0: true }; cases.push(c); cur = cases.length - 1; view = 'coach'; renderAll(); scrollTo(0, 60);
+  });
+  const see = () => page.evaluate(() => { const f = document.querySelector('.row.foot').getBoundingClientRect(), l = [...document.querySelectorAll('.opt')].pop().getBoundingClientRect(); return { onScreen: f.bottom <= innerHeight + 1, clear: l.bottom <= f.top, stuck: document.body.classList.contains('footstuck') }; });
+  await page.waitForFunction(() => document.body.classList.contains('footstuck'));
+  assert.equal((await see()).onScreen, true);
+  assert.ok(await page.evaluate(() => { const b = document.querySelector('[data-act=pagesend]'); return b.offsetHeight < 48; }));   // "Page" stays on one line
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForFunction(() => !document.body.classList.contains('footstuck'));
+  assert.deepEqual(await see(), { onScreen: true, clear: true, stuck: false });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('exam builder: removing an exam asks first, and removes only that one', async () => {
+  for (const width of [390, 1280]) {
+    const { page, ctx, errors } = await open('app/index.html', { width, height: 844 });
+    await page.waitForSelector('#stage');
+    await page.evaluate(() => {
+      ['Form A', 'Form B with a much longer title than fits on a phone', 'Form C'].forEach((title, i) => exams.push({ id: 'e' + i, title, attempts: [], qs: [{ n: 1, stem: 'S', ans: 'A', opts: [{ k: 'A', t: 'x' }] }] }));
+      SR.ready = false; saveExams(); go('exam');
+    });
+    const ids = () => page.evaluate(() => exams.map(e => e.id).sort().join());
+    const tops = () => page.evaluate(() => { const y = document.querySelector('.exlist').getBoundingClientRect().top; return [...document.querySelectorAll('.exrow')].map(r => Math.round(r.getBoundingClientRect().top - y)).join(); });
+    const before = await tops();
+    await page.click('[data-ex=delask][data-id=e1]');
+    assert.equal(await ids(), 'e0,e1,e2');                                             // the first click deletes nothing
+    assert.equal(await tops(), before);                                               // and moves nothing
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.ex), 'delno');
+    assert.ok(await page.evaluate(() => { const r = document.querySelector('.exdel'); return r.scrollWidth <= r.clientWidth && r.querySelector('b').scrollWidth <= r.querySelector('span').clientWidth && [...r.querySelectorAll('button')].every(b => b.offsetHeight <= r.offsetHeight); }));
+    await page.keyboard.press('Enter');                                               // Keep
+    assert.equal(await page.locator('.exdel').count(), 0);
+    await page.reload(); await page.waitForFunction(() => exams.length === 3);
+    await page.evaluate(() => { SR.ready = false; go('exam'); });
+    await page.click('[data-ex=delask][data-id=e1]'); await page.click('.exdel [data-ex=del]');
+    assert.equal(await ids(), 'e0,e2');
+    await page.waitForTimeout(200); await page.reload(); await page.waitForSelector('#stage'); await page.waitForTimeout(200);
+    assert.equal(await ids(), 'e0,e2');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('video slides: reads links, and the slide follows the video both ways', async () => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    const { page, ctx, errors } = await open('app/index.html#video', viewport);
+    await page.waitForFunction(() => view === 'video');
+    assert.deepEqual(await page.evaluate(() => ['https://www.youtube.com/watch?v=abcdefghijk&t=5s', 'https://youtu.be/abcdefghijk?si=x', 'youtube.com/shorts/abcdefghijk', 'https://m.youtube.com/watch?app=m&v=abcdefghijk', 'https://evil.com/watch?v=abcdefghijk', 'hello'].map(vdId)),
+      ['abcdefghijk', 'abcdefghijk', 'abcdefghijk', 'abcdefghijk', '', '']);
+    assert.deepEqual(await page.evaluate(() => ['0:05', '75:10', '1:02:03', 'soon'].map(vdSecs).map(String)), ['5', '4510', '3723', 'NaN']);
+    await page.evaluate(() => {
+      SR.user = { id: 'u', email: 'a@b.c' }; window.asks = [];
+      window.sample = async (p, o) => { if (!o.video) return { text: 'none' }; asks.push(o); const L = [['0:00', 'Chest pain'], ['1:00', 'STEMI <b>x</b>'], ['2:00', 'After the cath'], ['9:00', 'Past the end']].map(([t, h]) => JSON.stringify({ t, h, b: ['First point', 'Second point'], k: 'Remember this' })); o.onText({ text: L[0] + '\n' + L[1].slice(0, 9) }); await new Promise(r => setTimeout(r, 200)); return { text: L.join('\n') }; };
+      // stands in for YouTube's player
+      window.YT = { Player: function (id, o) { window.yt = this; this.t = 0; this.jumps = []; this.getCurrentTime = () => this.t; this.getDuration = () => 180; this.seekTo = s => { this.t = s; this.jumps.push(s); }; this.getVideoData = () => ({ title: 'Cardio <i>review</i>' }); this.destroy = () => { this.gone = true; }; setTimeout(() => o.events.onReady(), 50); this.host = o.host; } };
+    });
+    await page.evaluate(() => renderStage());
+    // a wrong link is explained beside the field, and nothing is sent
+    await page.fill('#vdUrl', 'https://example.com'); await page.click('[data-vd=make]');
+    assert.match(await page.locator('#vdErr').innerText(), /not a YouTube/);
+    assert.equal(await page.evaluate(() => asks.length), 0);
+    await page.fill('#vdUrl', 'https://youtu.be/abcdefghijk'); await page.click('[data-vd=make]');
+    await page.waitForFunction(() => /1 \/ 3$/.test(document.querySelector('.vdn').textContent));
+    assert.deepEqual(await page.evaluate(() => [asks[0].video, yt.host, vids[0].s.map(s => s.t)]), [{ id: 'abcdefghijk', from: 0, len: 0 }, 'https://www.youtube-nocookie.com', [0, 60, 120]]);   // a time past the end of the video is dropped
+    await page.waitForFunction(() => document.getElementById('vdTitle').textContent === 'Cardio <i>review</i>');
+    const size = () => page.locator('.vdslide').evaluate(e => [e.offsetWidth, e.offsetHeight]);
+    const before = await size();
+    await page.evaluate(() => { yt.t = 65; });
+    await page.waitForFunction(() => document.querySelector('.vdslide h2').textContent === 'STEMI <b>x</b>');   // the video moves the slide
+    await page.click('[data-vd=next]');
+    assert.deepEqual(await page.evaluate(() => [yt.jumps, document.querySelector('.vdslide h2').textContent]), [[120], 'After the cath']);   // the slide moves the video
+    await page.keyboard.press('ArrowLeft');
+    assert.deepEqual(await page.evaluate(() => yt.jumps), [120, 60]);
+    assert.deepEqual(await size(), before);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= viewport.width);
+    await page.addScriptTag({ content: AXE });
+    assert.deepEqual(await page.evaluate(async () => (await axe.run('.vd', { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id + ': ' + v.nodes.map(n => n.target).join(', '))), []);
+    await page.goBack(); await page.waitForSelector('#stage .exlist');                              // Back goes to the list, and the player is gone
+    assert.equal(await page.evaluate(() => yt.gone), true);
+    await page.evaluate(() => { SR.user = null; renderStage(); }); assert.equal(await page.locator('#vdUrl').count(), 0);   // none without an account, but saved ones still open
+    await page.click('[data-vd=open]'); await page.waitForSelector('.vdslide h2');
+    await page.click('[data-vd=home]'); await page.click('[data-vd=delask]'); await page.click('[data-vd=del]');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('sr_vids_v1')).length), 0);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('video slides: our controls show only under the mouse, the opening has its own slide, and key words are bold', async () => {
+  const { page, ctx, errors } = await open('app/index.html#video', { width: 1440, height: 780 });
+  await page.waitForFunction(() => view === 'video');
+  await page.evaluate(() => {
+    // stands in for YouTube's player, with a frame that takes the mouse as the real one does
+    window.YT = { Player: function (id, o) {
+      const f = document.createElement('iframe'); f.title = 'Player'; document.getElementById(id).replaceWith(f); window.yt = this; let st = 5; this.rate = 1; this.t = 0; this.track = { languageCode: 'en' }; this.vars = o.playerVars;
+      const go = n => { st = n; o.events.onStateChange({ data: n }); };
+      Object.assign(this, { getIframe: () => f, getPlayerState: () => st, playVideo: () => go(1), pauseVideo: () => go(2), getCurrentTime: () => this.t, getDuration: () => 600, seekTo: s => { this.t = s; }, isMuted: () => !!this.m, mute: () => { this.m = 1; }, unMute: () => { this.m = 0; }, getPlaybackRate: () => this.rate, setPlaybackRate: r => { this.rate = r; }, getOption: () => this.track, setOption: (a, b, c) => { this.track = c; }, getVideoData: () => ({ title: 'Cardio' }), destroy: () => {} });
+      setTimeout(() => o.events.onReady(), 1);
+    } };
+    vids = [{ id: 'abcdefghijk', title: '', ts: 1, tb: 1, bd: 1, pc: 1, s: [7, 60, 120, 180].map((t, i) => vdSlide(JSON.stringify({ t: vdTime(t), h: '**Topic** ' + i, b: ['Give aspirin <i>now</i>', 'Cut ** off (aspirin)', 'Aspirins'], k: 'Watch the **trap**' }))) }]; vids[0].s.forEach(s => { s.m = ['Aspirin', '(a']; });
+    VD.id = 'abcdefghijk'; renderStage();
+  });
+  await page.waitForFunction(() => VD.ready);
+  assert.deepEqual(await page.evaluate(() => [vids[0].s.length, vids[0].s[0].t, vids[0].s[0].h, vids[0].s[0].b, yt.vars.controls]), [5, 0, 'Intro', ['Topic 0', 'Topic 1', 'Topic 2'], 0]);
+  await page.evaluate(() => vdGo(1));
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('.vdslide h2').textContent, document.querySelector('.vdslide li').innerHTML, document.querySelectorAll('.vdslide li')[1].textContent, document.querySelector('.vdk').textContent]), ['Topic 0', '<span>Give <b>aspirin</b> &lt;i&gt;now&lt;/i&gt;</span>', 'Cut  off (aspirin)', 'Watch the trap']);
+  const seen = () => page.locator('.vdbar').evaluate(e => getComputedStyle(e).opacity), video = await page.locator('.vdplay').boundingBox();
+  await page.mouse.move(video.x + 100, video.y + video.height + 300); assert.equal(await seen(), '0');
+  await page.mouse.move(video.x + 100, video.y + 100); assert.equal(await seen(), '1');
+  await page.click('[data-vd=play]'); assert.equal(await page.evaluate(() => yt.getPlayerState() + yt.getIframe().style.pointerEvents), '1none');   // playing: the frame never sees the mouse
+  await page.mouse.click(video.x + 100, video.y + 100); assert.equal(await page.evaluate(() => yt.getPlayerState() + yt.getIframe().style.pointerEvents), '2');   // a click on the video pauses it
+  await page.click('[data-vd=rate]'); await page.click('[data-vd=mute]'); await page.click('[data-vd=cc]');
+  assert.deepEqual(await page.evaluate(() => [yt.rate, yt.m, yt.track]), [1.25, 1, {}]);
+  await page.locator('#vdSeek').evaluate(e => { e.value = 130; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => document.querySelector('.vdslide h2').textContent === 'Topic 2' && document.getElementById('vdClock').textContent === '2:10 / 10:00');   // the slide follows the scrubber
+  await page.addScriptTag({ content: AXE });
+  assert.deepEqual(await page.evaluate(async () => (await axe.run('.vd', { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id + ': ' + v.nodes.map(n => n.target).join(', '))), []);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + 'page.png' });
+  await page.mouse.move(video.x + 100, video.y + video.height + 300); assert.equal(await seen(), '1');   // paused, so they stay
+  await page.click('[data-vd=play]');
+  await page.mouse.move(video.x + 100, video.y + video.height + 300); assert.equal(await seen(), '0');   // gone at once, also after a click on it
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('video slides: a comparison table fits its slide', async () => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    const { page, ctx, errors } = await open('app/index.html#video', viewport);
+    await page.waitForFunction(() => view === 'video');
+    const head = ['Condition', 'Think'], rows = [['Polymyalgia rheumatica', 'Stiffness'], ['Polymyositis', 'Weakness'], ['Fibromyalgia', 'Pain <b>x</b>']];
+    const r = await page.evaluate(([head, rows]) => {
+      const s = o => ({ t: 256, h: 'Side by side', b: ['x'], k: 'ESR is high in polymyalgia rheumatica only.', c: vdTable(o) });
+      const four = ['Disease', 'Mild', 'Long term', 'Flare'], ra = ['Rheumatoid arthritis', 'NSAIDs', 'Methotrexate', 'Steroids'], sle = ['Lupus', 'NSAIDs', 'Hydroxychloroquine', 'Steroids'];
+      vids = [{ id: 'abcdefghijk', title: '', ts: 1, tb: 1, bd: 1, s: [s({ head, rows }), s({ head: four, rows: [ra, sle] }), s({ rows }), s({ head: four, rows: [ra, sle, ['Gout', 'NSAIDs', 'Allopurinol', 'Colchicine']] })].map((x, i) => ({ ...x, t: i * 60, h: x.h + ' ' + i })) }]; VD.id = 'abcdefghijk'; renderStage();
+      return [vids[0].s[1].c, vids[0].s[2].c[0], vdTable({ head, rows: [['Gout', 'Toe', 'Needles'], ['Pseudogout', 'Knee']] })];
+    }, [head, rows]);
+    assert.deepEqual(r, [[['Disease', 'Rheumatoid arthritis', 'Lupus'], ['Mild', 'NSAIDs', 'NSAIDs'], ['Long term', 'Methotrexate', 'Hydroxychloroquine'], ['Flare', 'Steroids', 'Steroids']], null, null]);
+    assert.deepEqual(await page.evaluate(() => [vdTable({ head: ['D', 'A', 'B', 'C', 'E'], rows: [['x', 1, 2, 3, 4], ['y', 5, 6, 7, 8]] }), vdTable({ rows: [['x', 1, 2, 3, 4], ['y', 5, 6, 7, 8]] })]), [[['D', 'x', 'y'], ['A', '1', '5'], ['B', '2', '6'], ['C', '3', '7'], ['E', '4', '8']], null]);
+    assert.deepEqual(await page.locator('.vdslide tr').evaluateAll(t => t.map(x => [...x.cells].map(y => y.textContent))), [head, ...rows]);
+    await page.addScriptTag({ content: AXE });
+    for (let i = 0; i < 4; i++) {
+      await page.evaluate(i => vdGo(i), i);
+      assert.ok(await page.locator('.vdslide').evaluate(e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth), `table ${i} fits at ${viewport.width}`);
+      assert.deepEqual(await page.evaluate(async () => (await axe.run('.vdslide', { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id)), []);
+      if (process.env.SHOT) await page.locator('.vdslide').screenshot({ path: process.env.SHOT + viewport.width + '-' + i + '.png' });
+    }
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('video slides: comparisons turn into tables, saved videos too, and a video with most topics missing is written once more', async () => {
+  const { page, ctx, errors } = await open('app/index.html#video');
+  await page.waitForFunction(() => view === 'video');
+  const r = await page.evaluate(async () => {
+    window.YT = { Player: function (id, o) { this.getCurrentTime = () => 0; this.seekTo = () => {}; this.getDuration = () => 600; this.getVideoData = () => ({}); this.destroy = () => {}; setTimeout(() => o.events.onReady(), 1); } };
+    SR.user = { id: 'u', email: 'a@b.c' }; const wait = ms => new Promise(r => setTimeout(r, ms)), log = []; let down = false;
+    const L = n => Array.from({ length: n }, (_, i) => JSON.stringify({ t: vdTime(10 + i * 60), h: 'At ' + i, b: ['Gout needles', 'Pseudogout rhomboids'] })).join('\n');
+    window.sample = async (p, o) => {
+      if (/"pics"/.test(p)) return { text: 'none' };
+      log.push(o.video ? o.video.from : o.modelTier); await wait(60);
+      if (o.video) return { text: L(log.length === 1 ? 2 : 9) };
+      if (down) throw { code: 'upstream_error' };
+      return { text: '{"n":1,"head":["Condition","Crystals"],"rows":[["Gout","Needles"],["Pseudogout","Rhomboids"]]}\n{"n":2,"head":["A","B"],"rows":[["Gout",""],["Pseudogout","x"]]}\n{"n":99,"rows":[["a","b"],["c","d"]]}\nnone' };
+    };
+    VD.url = 'https://youtu.be/abcdefghijk'; vdStart(); while (VD.busy) await wait(10); await wait(100);
+    const v = vdNow(), one = [v.s.length, v.s.map(s => s.c ? 1 : 0).join(''), v.s[1].b.length];
+    // one saved earlier, with the service down the first time it is opened
+    vids.push({ id: 'ccccccccccc', title: 'Old', ts: 1, s: JSON.parse('[' + L(3).split('\n').join(',') + ']').map((s, i) => ({ ...s, t: i * 60, k: '' })) }); const old = vids[vids.length - 1], shut = async () => { VD.id = ''; renderStage(); VD.id = 'ccccccccccc'; VD.cur = null; renderStage(); await wait(120); };
+    down = true; await shut(); const first = !!old.s[1].c; down = false; await shut(); await shut(); vdGo(1);
+    return { log, one, first, saved: JSON.parse(localStorage.getItem('sr_vids_v1')).filter(x => x.id === old.id)[0].s[1].c.length, rows: document.querySelectorAll('.vdslide tr').length };
+  });
+  assert.deepEqual(r, { log: [0, 1, 'quick', 'quick', 'quick', 'quick', 'quick', 'quick'], one: [10, '0100000000', 2], first: false, saved: 3, rows: 3 });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('video slides: a picture shows only where it was agreed, with its credit, and a slide without it stays whole', async () => {
+  for (const viewport of [{ width: 1440, height: 800 }, { width: 390, height: 844 }]) {
+    const { page, ctx, errors } = await open('app/index.html#video', viewport);
+    await page.route(/wikimedia\.org\/wikipedia/, r => /Podagra/.test(r.request().url()) ? r.abort() : r.fulfill({ path: new URL('../assets/anki-logo.png', import.meta.url).pathname }));
+    await page.waitForFunction(() => view === 'video');
+    const out = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), asks = [];
+      window.sample = async p => { if (!/"pics"/.test(p)) return { text: 'none' }; asks.push(p.split('\n').filter(l => /^\{"n":\d+,"h"/.test(l)).map(l => JSON.parse(l))); return { text: '{"n":1,"p":"goutcr"}\n{"n":2,"p":"goutcr"}\n{"n":3,"p":"sah"}\n{"n":2,"p":"gouttoe"}\n{"n":4,"p":"cppd"}\nnone' }; };
+      const s = (t, h, b) => ({ t, h, b, k: 'Remember this' });
+      vids = [{ id: 'abcdefghijk', title: '', ts: 1, tb: 1, bd: 1, s: [s(0, 'Intro', ['Gout']), s(60, 'Gout', ['Needle-shaped crystals', 'Negative birefringence']), s(120, 'Gout Treatment', ['NSAIDs']), s(180, 'Asthma', ['Wheeze']), { ...s(240, 'Pseudogout versus Septic Joint', ['Rhomboid crystals', 'Fever']), c: [['Condition', 'Fluid'], ['Pseudogout', 'Rhomboid crystals'], ['Septic joint', 'Many white cells']] }] }];
+      VD.id = 'abcdefghijk'; renderStage(); await wait(100);
+      return { asked: asks.map(a => a.map(x => [x.n, Object.keys(x.pics)])), got: vids[0].s.map(x => x.p || '') };
+    });
+    assert.deepEqual(out, { asked: [[[1, ['gouttoe', 'goutcr']], [2, ['gouttoe', 'goutcr']], [4, ['cppd', 'chondro']]]], got: ['', 'goutcr', 'gouttoe', '', 'cppd'] });   // no picture twice, and none that was not offered
+    await page.addScriptTag({ content: AXE });
+    for (const [n, pics] of [[1, 1], [4, 1], [3, 0]]) {
+      await page.evaluate(n => vdGo(n), n); await page.waitForTimeout(150);
+      if (n === 4 && viewport.width < 500){ assert.ok(await page.locator('.vdslide').evaluate(e => e.scrollWidth <= e.clientWidth && (!e.querySelector('figure') || e.querySelector('table').getBoundingClientRect().right <= e.querySelector('figure').getBoundingClientRect().left))); if (process.env.SHOT) await page.locator('.vdslide').screenshot({ path: process.env.SHOT + 'pic-390-4.png' }); continue; }   // a table keeps its room on a phone
+      assert.equal(await page.locator('.vdslide figure').count(), pics);
+      assert.ok(await page.locator('.vdslide').evaluate(e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth), `slide ${n} fits at ${viewport.width}`);
+      if (pics) assert.ok(await page.locator('.vdslide figure').evaluate(f => { const i = f.querySelector('img').getBoundingClientRect(), c = f.querySelector('figcaption').getBoundingClientRect(), b = f.getBoundingClientRect(); return i.height > 50 && c.bottom <= b.bottom + 1; }), `picture ${n} has room at ${viewport.width}`);
+      assert.deepEqual(await page.evaluate(async () => (await axe.run('.vdslide', { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id)), []);
+      if (process.env.SHOT) await page.locator('.vdslide').screenshot({ path: process.env.SHOT + 'pic-' + viewport.width + '-' + n + '.png' });
+    }
+    await page.evaluate(() => vdGo(1)); assert.match(await page.locator('.vdslide small').innerText(), /not from this video.*Ed Uthman.*CC BY 2\.0/);
+    await page.click('.vdslide figure button'); assert.equal(await page.evaluate(() => zoomEl.hidden), false); await page.keyboard.press('Escape');
+    await page.evaluate(() => vdGo(2)); await page.waitForFunction(() => !document.querySelector('.vdslide figure'));   // the picture did not load
+    assert.deepEqual(await page.evaluate(() => Object.keys(VDP).filter(k => { const p = VDP[k]; return p.length !== 7 || !/^(CC0|Public domain|CC BY(-SA)? [\d.]+( de)?)$/.test(p[4]) || !p[5]; })), []);   // every one may be used on a paid site, and names its author
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('video slides: free makes none, Resident goes up to an hour a video, Chief has no limit, and a refused video asks for nothing', async () => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    const { page, ctx, errors } = await open('app/index.html#video', viewport);
+    await page.waitForFunction(() => view === 'video');
+    const r = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}; let asks = 0, len = 0, broken = false;
+      window.YT = { Player: function (id, o) { this.getCurrentTime = () => 0; this.seekTo = () => {}; this.getDuration = () => len; this.getVideoData = () => ({}); this.destroy = () => {}; setTimeout(() => broken ? o.events.onError() : o.events.onReady(), 30); } };
+      window.sample = async (p, o) => { if (o.video) asks++; return { text: '{"t":"0:00","h":"One","b":["x"]}' }; };
+      window.billingLive = () => true;
+      const go = async (name, who, n) => { SR.user = who && { id: 'u', email: 'a@b.c' }; plan.name = who || 'free'; len = n; asks = 0; vids = []; VD.id = VD.msg = ''; renderStage(); VD.url = 'https://youtu.be/abcdefghijk'; vdStart(); while (VD.busy) await wait(10); await wait(20); out[name] = [asks > 0, vids.length, VD.msg]; if (!modalEl.hidden){ out[name].push('plans'); modalEl.hidden = true; modalEl.innerHTML = ''; } };
+      await go('out', '', 60); out.panel = document.getElementById('stage').innerText;
+      await go('free', 'free', 60); await go('hour', 'pro', 3630); await go('chief', 'chief', 11559);
+      broken = true; await go('blind', 'pro', 0); broken = false;
+      await go('long', 'pro', 11559);
+      return out;
+    });
+    assert.match(r.panel, /Resident and Chief/); delete r.panel;
+    assert.deepEqual(r, { out: [false, 0, 'Sign in to make slides.'], free: [false, 0, '', 'plans'], hour: [true, 1, ''], chief: [true, 1, ''],
+      blind: [false, 0, 'The length of this video could not be read, so no slides were made. Try again.'], long: [false, 0, 'This video is 3 h 12 min. Resident goes up to 1 hour. Chief has no length limit.'] });
+    assert.match(await page.locator('#vdErr').innerText(), /See Chief/); assert.match(await page.locator('#vdUrl').inputValue(), /abcdefghijk/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= viewport.width);
+    await page.addScriptTag({ content: AXE });
+    assert.deepEqual(await page.evaluate(async () => (await axe.run('#stage', { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id)), []);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + viewport.width + '.png' });
+    await page.click('#vdErr [data-act=upgrade]'); assert.equal(await page.evaluate(() => modalEl.hidden), false);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('video slides: a cut-off video carries on from its last slide, and a failed one can be retried', async () => {
+  const { page, ctx, errors } = await open('app/index.html#video');
+  await page.waitForFunction(() => view === 'video');
+  const r = await page.evaluate(async () => {
+    window.YT = { Player: function () { this.destroy = () => {}; } };
+    SR.user = { id: 'u', email: 'a@b.c' }; const wait = ms => new Promise(r => setTimeout(r, ms)), froms = [], L = (a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(JSON.stringify({ t: vdTime(i * 60), h: 'At ' + i, b: ['x'] })); return o.join('\n'); };
+    window.sample = async (p, o) => {
+      if (!o.video) return { text: 'none' };
+      froms.push(o.video.from); await wait(5);
+      if (froms.length === 1) return { text: L(0, 3) + '\n{"t":"4:0', truncated: true };
+      if (froms.length === 2) { o.onText({ text: L(3, 6) + '\n' }); throw { code: 'cut_off' }; }
+      if (froms.length === 3) throw { code: 'upstream_error', message: 'upstream' };
+      return { text: L(6, 70) };
+    };
+    const done = async () => { while (VD.busy) await wait(10); };
+    VD.url = 'https://youtu.be/abcdefghijk'; vdStart(); await done();
+    const first = [document.getElementById('vdMsg').innerText, vdNow().s.length];
+    document.querySelector('[data-vd=retry]').click(); await done();
+    const end = [vdNow().s.map(s => s.h), document.getElementById('vdMsg').innerText];
+    window.sample = async () => { throw { code: 'upstream_error', message: 'video_unavailable' }; };
+    vids = []; VD.id = ''; renderStage(); VD.url = 'https://youtu.be/zzzzzzzzzzz'; vdStart(); await done();
+    return { froms, first, end, bad: document.getElementById('vdMsg').innerText, kept: vids.length };
+  });
+  assert.deepEqual(r.froms, [0, 180, 360, 360]);
+  assert.match(r.first[0], /stopped early/); assert.deepEqual(r.first.slice(1), [7]);
+  assert.deepEqual(r.end, [Array.from({ length: 71 }, (_, i) => 'At ' + i), '']);   // nothing missing, nothing twice
+  assert.match(r.bad, /Private and age-restricted/); assert.equal(r.kept, 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+
+test('signed in: the story keeps its captions, and its buttons open the app', async () => {
+  const { page, ctx, errors } = await open('index.html', { width: 1280, height: 800 });
+  const caps = () => page.locator('.st-cap h2').evaluateAll(a => a.map(e => e.textContent)), was = await caps(); assert.equal(was.length, 7);
+  await page.evaluate(() => localStorage.setItem('sb-ldvuigiqzloupwpfucfh-auth-token', JSON.stringify({ refresh_token: 'x', user: { email: 'student@example.com', user_metadata: { full_name: 'Test Student' } } })));
+  await page.reload(); await page.waitForSelector('.signed-in .sitools', { state: 'attached' });
+  assert.deepEqual(await caps(), was); assert.deepEqual(errors, []); await ctx.close();
+});
+
+test('homepage: a sample Anki card shows its answer about five seconds after it comes into view', async () => {
+  const { page, ctx, errors } = await open('index.html', { width: 900, height: 1000 });
+  const shown = () => page.locator('.ak-pair .ak.shown').count();
+  await page.waitForTimeout(5600); assert.equal(await shown(), 0);                                               // still off screen, so still a question
+  await page.locator('.ak-pair').evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await page.waitForTimeout(4000); assert.equal(await shown(), 0);
+  await page.waitForTimeout(1800); assert.equal(await shown(), 2);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test('get started: both boxes fit a 13 inch laptop screen with the same small space above them and before the dark band', async () => {
+  for (const [width, height] of [[1440, 750], [1280, 650]]) {
+    const { page, ctx, errors } = await open('support.html', { width, height });
+    const r = await page.evaluate(() => { const y = q => document.querySelector(q).getBoundingClientRect(); return { above: y('.n-first .n-h1').top - y('header').bottom, below: y('.n-rule').top - y('.n-setups').bottom, fits: y('.n-setups').bottom <= innerHeight }; });
+    assert.ok(r.fits && r.below >= 24 && r.below <= 40 && Math.abs(r.above - r.below) <= 6, JSON.stringify([width, height, r]));
+    await page.click('.sendmini summary');
+    assert.equal(await page.evaluate(() => Math.round(document.querySelector('.n-rule').getBoundingClientRect().top - document.querySelector('.n-setups').getBoundingClientRect().bottom)), Math.round(r.below));   // opening the form moves nothing
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
+test('the Anki trademark line is only in the legal pages', async () => {
+  for (const [p, there] of [['index.html', false], ['pricing.html', false], ['support.html', false], ['missed-questions-to-anki.html', false], ['terms.html', true], ['disclaimers.html', true]]) {
+    const { page, ctx } = await open(p);
+    assert.equal(/Anki is a trademark/i.test(await page.locator('body').innerText()), there, p); assert.equal(/trademark/i.test(await page.locator('footer').innerText()), false, p);
+    await ctx.close();
+  }
+});
+
+test('tools menu: one button beside the account, names the open tool, and closes every way', async () => {
+  for (const viewport of [{ width: 1280, height: 650 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
+    const { page, ctx, errors } = await open('app/index.html', viewport);
+    await page.waitForSelector('.toolbtn');
+    assert.equal(await page.locator('.toolmenu').count(), 0);
+    await page.click('.toolbtn'); await page.click('.toolmenu [data-go=schedule]');
+    assert.equal(await page.evaluate(() => view), 'schedule');
+    assert.equal(await page.locator('.toolmenu').count(), 0);
+    assert.equal(await page.locator('.toolbtn').innerText(), 'Study planner');
+    assert.ok(await page.locator('#top').evaluate(e => e.offsetHeight) <= 57, `one row at ${viewport.width}`);
+    await page.click('.toolbtn');
+    assert.equal(await page.locator('.toolmenu [aria-current=page]').innerText(), 'Study planner');
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('.toolmenu').length, document.activeElement.className]), [0, 'toolbtn']);
+    await page.click('.toolbtn'); await page.mouse.click(100, 300);
+    assert.equal(await page.locator('.toolmenu').count(), 0);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= viewport.width);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('tools menu on the site: signed-in students open it from the top bar', async () => {
+  for (const viewport of [{ width: 1280, height: 650 }, { width: 320, height: 640 }]) {
+    const { page, ctx, errors } = await open('index.html', viewport);
+    await page.evaluate(() => localStorage.setItem('sb-ldvuigiqzloupwpfucfh-auth-token', JSON.stringify({ refresh_token: 'x', user: { email: 'student@example.edu' } })));
+    await page.reload();
+    const menu = page.locator('.toolmenu');
+    assert.equal(await menu.isVisible(), false);
+    await page.click('.toolbtn'); assert.equal(await menu.isVisible(), true);
+    assert.deepEqual((await menu.locator('a').evaluateAll(a => a.map(x => x.getAttribute('href')))).slice(0, 3), ['app/#coach', 'app/#exam', 'app/#plan']);
+    const b = await menu.boundingBox(); assert.ok(b.x >= 0 && b.x + b.width <= viewport.width);
+    await page.keyboard.press('Escape'); assert.equal(await menu.isVisible(), false);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= viewport.width);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('the laptop story: fits whole, starts unanswered, holds where the scroll stops and runs backwards', async () => {
+  for (const viewport of [{ width: 1440, height: 750 }, { width: 1280, height: 650 }]) {
+    const { page, ctx, errors } = await open('index.html', viewport);
+    const to = async t => { await page.evaluate(t => scrollTo({ top: document.querySelector('.st').getBoundingClientRect().top + scrollY - 56 + t / 100 * innerHeight, behavior: 'instant' }), t); await page.waitForTimeout(150); };
+    const look = () => page.evaluate(() => [...document.querySelectorAll('.st-cap,.s-win,.s-panel,.s-cur,.q-op u,.r-t .y,.gl,.st-rail,.st-lapbox,.s-go,.k-decks,.s-pdf,.u-bar i')].map(e => { const c = getComputedStyle(e); return c.opacity + c.transform; }).join());
+    const seen = sel => page.locator(sel).first().evaluate(e => +getComputedStyle(e).opacity);
+    await to(12); const b = await page.locator('.st-lap').boundingBox(); assert.ok(b.y >= 56 && b.y + b.height <= viewport.height - 50 && b.x >= 0 && b.x + b.width <= viewport.width, JSON.stringify(b));
+    assert.equal(await seen('.q-op u'), 0); assert.equal(await page.locator('.st >> text=Incorrect').count(), 0); assert.equal(await page.locator('.x-top .c b').textContent(), 'Practice exam 1.pdf'); assert.equal(await page.locator('.w-plan em').count(), 2); assert.match(await page.locator('.x-top').textContent(), /1 of 50.*74 min/); assert.doesNotMatch(await page.locator('.p3').textContent(), /appendicitis/i);
+    assert.deepEqual(await page.locator('.st .p-st b').allTextContents(), ['Step 1 of 5', 'Step 4 of 5', 'Step 5 of 5']); assert.equal(await page.locator('.p4 .p-fb').count(), 0);   // a ruled-out choice only goes grey
+    assert.deepEqual(await page.locator('.k-side').allTextContents(), ['Edit', 'More']);
+    await to(643); assert.equal(await seen('.r-t .y'), 0); assert.equal(await page.locator('.r-y .y').count(), 2);
+    await to(688); assert.equal(await seen('.r-t .y'), 1); assert.equal(await seen('.gl'), 1);                  // today is ticked, then the practice exam lights up
+    const mid = {}; for (const t of [70, 215, 330, 380, 470, 560, 728, 795, 825, 875, 905, 983, 1105, 1150]) { await to(t); mid[t] = await look(); await page.waitForTimeout(400); assert.equal(await look(), mid[t], 'still moving at ' + t); }
+    for (const t of [1150, 1105, 983, 905, 875, 825, 795, 728, 560, 470, 380, 330, 215, 70]) { await to(t); assert.equal(await look(), mid[t], 'different on the way back at ' + t); }
+    const box = sel => page.locator(sel).first().boundingBox();
+    await to(330); assert.equal(await page.locator('.w-anki').evaluate(e => getComputedStyle(e).zIndex), '-1');   // the swipe: the question bank stays in front
+    await to(806); { const u = await box('.w-up'), f = await box('.s-pdf'); assert.equal(await seen('.w-up'), 1); assert.ok(u.y + u.height <= f.y, 'the uploader is above the file'); }
+    assert.deepEqual(await page.locator('.w-web .b-tabs span:not(.on)').allTextContents(), ['Entrada', 'Rotation schedule', 'Calendar']); assert.equal(await page.locator('.st .v-sl').count(), 1);
+    assert.deepEqual(await page.locator('.k-tb div:not(.hd) span').allTextContents(), ['My Senior Resident', 'Shelf deck', 'Step 1 deck', 'Step 2 deck']);
+    await to(450); assert.equal(await seen('.k-decks'), 1); await to(480); assert.equal(await seen('.k-decks'), 0); assert.equal(await seen('.k-over'), 1);   // decks, then ours, then the card
+    await to(512); await page.click('.k-show'); assert.equal(await seen('.k1 .a'), 1); assert.equal(await seen('.k-pic .q'), 0); assert.equal(await seen('.k-pic .r'), 1);                          // Show Answer also answers a click
+    const plays = () => page.evaluate(() => { const v = document.querySelector('.st .v-pl video'); return !!v && !v.paused; });
+    await to(772); assert.equal(await plays(), false);                                                          // the lecture clip only runs in its own scene
+    if (fs.existsSync(new URL('../assets/shots/lecture-talk.mp4', import.meta.url))){ await to(1052); assert.equal(await page.locator('.st .v-pl video').evaluate(v => v.muted && v.loop && !v.controls), true); }
+    await to(1190); assert.equal(await seen('.st-rail'), 0); assert.equal(await plays(), false);                // the last scene: no guide, the laptop in the middle, plans as shapes
+    const e = await page.locator('.st-lap').boundingBox(); assert.ok(Math.abs(e.x + e.width / 2 - await page.evaluate(() => document.documentElement.clientWidth) / 2) < 3 && e.y >= 56 && e.y + e.height <= viewport.height, JSON.stringify(e));
+    assert.equal((await page.locator('.w-site .e-h, .w-site .e-row').allInnerTexts()).join('').trim(), ''); await page.click('.s-go'); await page.waitForURL(/pricing\.html$/); await page.goBack(); await page.waitForSelector('.st-lap');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= viewport.width); assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
+test('the laptop story: every spread-out window opens its own feature, by mouse and by keyboard', async () => {
+  const { page, ctx, errors } = await open('index.html', { width: 1440, height: 750 });
+  const to = async t => { await page.evaluate(t => scrollTo({ top: document.querySelector('.st').getBoundingClientRect().top + scrollY - 56 + t / 100 * innerHeight, behavior: 'instant' }), t); await page.waitForTimeout(150); };
+  const cap = () => page.evaluate(() => (document.querySelector('.st-cap.at h2') || {}).textContent.trim());
+  const rest = async () => { let y = -1; for (;;) { const n = await page.evaluate(() => scrollY); if (n === y) return; y = n; await page.waitForTimeout(200); } };
+  const look = () => page.evaluate(() => [...document.querySelectorAll('.s-win')].map(e => getComputedStyle(e).transform).join());
+  await to(380); const spread = await look(), want = ['Stuck on a question?', 'Anki cards', 'Study planner', 'Exam Builder', 'Video  Slides'];
+  for (let k = 0; k < 5; k++) {
+    await to(380); assert.equal(await look(), spread);
+    if (k % 2) { await page.locator('.g' + k).focus(); await page.keyboard.press('Enter'); } else await page.click('.g' + k);
+    await rest(); assert.equal(await cap(), want[k]);
+  }
+  await to(200); assert.equal(await page.locator('.s-jump').evaluate(e => e.inert), true);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+
+test('the laptop banner preview: the real heading and button sit on the screen, then the same laptop starts the story', async () => {
+  for (const viewport of [{ width: 1440, height: 750 }, { width: 1280, height: 650 }]) {
+    const { page, ctx, errors } = await open('index.html?laptop', viewport);
+    assert.equal(await page.locator('h1').count(), 1);
+    for (const sel of ['.st-lap', 'h1', '.d-open', '.n-alt']) { const b = await page.locator(sel).boundingBox(); assert.ok(b.y >= 56 && b.y + b.height <= viewport.height, sel + JSON.stringify(b)); }
+    const mid = async () => { const b = await page.locator('.st-lap').boundingBox(); return b.x + b.width / 2 - viewport.width / 2; };
+    assert.ok(Math.abs(await mid()) < 12); await page.click('.d-open'); await page.waitForSelector('.d-page'); await page.keyboard.press('Escape');
+    await page.evaluate(() => scrollTo({ top: .72 * innerHeight, behavior: 'instant' })); await page.waitForTimeout(200);
+    assert.ok(await mid() > 60); assert.equal(await page.locator('.s-hero').evaluate(e => e.inert && e.getBoundingClientRect().bottom <= document.querySelector('.st-scr').getBoundingClientRect().top), true);
+    await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300); assert.equal(await page.locator('main > .n-hero h1').isVisible(), true);
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
+test('features: the Stem Coach picture plays once, answers no click and keeps its size', async () => {
+  for (const viewport of [{ width: 900, height: 1000 }, { width: 390, height: 844 }]) {
+    const { page, ctx, errors } = await open('index.html', viewport); await page.locator('.n-stage').evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const size = () => page.locator('.n-stage').evaluate(e => e.offsetHeight), h = await size();
+    assert.equal(await page.locator('.n-st').evaluateAll(a => a.filter(e => getComputedStyle(e).pointerEvents !== 'none' || e.querySelector('a,button,input')).length), 0);
+    assert.ok(await page.locator('.n-st.a').evaluate(e => e.getAnimations({ subtree: true }).every(a => a.effect.getTiming().iterations === 1)));
+    await page.waitForSelector('.n-st.b:not([hidden])', { timeout: 9000 });
+    assert.equal(await page.locator('.n-st.a').evaluate(e => e.hidden), true);
+    assert.equal(await size(), h); assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('homepage with reduced motion: no laptop story, every feature card at rest', async () => {
+  const { page, ctx, errors } = await open('index.html', { width: 1440, height: 750 });
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.reload(); await page.waitForTimeout(400);
+  assert.equal(await page.locator('.st').count(), 0);
+  assert.deepEqual(await page.locator('.fx-box').evaluateAll(a => a.map(e => +getComputedStyle(e).opacity)), [1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test('video sample on a phone: the bar and the time move with the slides, and nothing answers a click', async () => {
+  const { page, ctx, errors } = await open('index.html', { width: 390, height: 844 });
+  assert.equal(await page.locator('.v-mock').evaluate(e => getComputedStyle(e).pointerEvents), 'none');
+  await page.locator('.v-pl').evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const at = () => page.evaluate(() => [parseFloat(document.querySelector('.v-bar i').style.width) || 0, document.querySelector('.v-time').textContent]);
+  await page.waitForTimeout(1500); const a = await at(); await page.waitForTimeout(2500); const b = await at();
+  assert.ok(b[0] > a[0] && b[1] !== a[1], JSON.stringify([a, b])); assert.equal(await page.locator('.v-sl.on').count(), 1);
+  assert.deepEqual(errors, []); await ctx.close();
 });

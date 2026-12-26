@@ -87,7 +87,7 @@ var SR = { sb:null, user:null, ready:false, listeners:[] };
 })();
 SR.onAuth = function(f){ SR.listeners.push(f); };
 /* what this browser keeps is one person's: a different account signing in, or signing out, clears it so the next person never sees it */
-var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_used','sr_tried','sr_guest','sr_plan_v2_anon'];
+var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_used','sr_tried','sr_guest','sr_plan_v2_anon'];
 SR.wipeLocal = function(){ SR.wiping = true; SR_MINE.forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} }); try { if (window.exams) exams.length = 0; if (window.cases) cases.length = 0; } catch(e){} try { indexedDB.deleteDatabase('sr_pdfs'); } catch(e){} };
 SR.onAuth(function(u){
   var id = u ? u.id : '', prev = ''; try { prev = localStorage.getItem('sr_owner') || ''; } catch(e){}
@@ -211,6 +211,7 @@ async function sample(input, o){
   o = o || {};
   var body = { input:input, tier:o.modelTier || 'default', kind:o.kind || 'aux', feat:o.feat || (o.kind==='coach' || o.kind==='retry' ? 'coach' : 'other'), where:EMBED ? 'ext' : 'web', app:'sr', dev:DEVICE };
   if (/^exam_/.test(body.feat) && window.SR_EXAM_KEY) body.exam = window.SR_EXAM_KEY;
+  if (o.video){ delete body.input; body.video = o.video; body.ask = input; }   // the server hands the link to Google
   if (o.images && o.images.length){
     try { body.images = await Promise.all(o.images.map(toB64)); } catch(e){ throw { code:'image_rejected', message:'image' }; }
   }
@@ -507,7 +508,7 @@ async function moreHelp(c){
   c.helpBusy = false;
   if (!add.length){ st.otherFb[f] = 'Could not write more steps right now. Try again in a moment.'; renderStage(); return; }
   add = add.slice(0, 3);
-  ['sel','first','cross','other','otherOpen','otherFb','otherBusy','pages','pageOpen'].forEach(function(key){
+  ['sel','first','pick1','cross','other','otherOpen','otherFb','otherBusy','pages','pageOpen'].forEach(function(key){
     var m = st[key]; if (!m) return; var nm = {};
     Object.keys(m).forEach(function(k){ var n = +k; nm[n >= f ? n + add.length : n] = m[k]; });
     st[key] = nm;
@@ -546,6 +547,7 @@ function saveDone(c){
   var entry = { id:c.id, title:c.title||'Question', topic:r.topic||'', clean:clean, tries:c.tries||1, ts:Date.now(), src:c.src||'' };
   hist.unshift(entry); hist = hist.slice(0, 200); lsSet('sr_hist_v1', hist);
   if (r.pearl){ pearls.unshift({ id:c.id, title:entry.title, topic:entry.topic, pearl:r.pearl, trap:r.trap||'', answer:r.headline||'', ts:entry.ts }); pearls = pearls.slice(0, 400); lsSet('sr_pearls_v1', pearls); }
+  try { foLog(c); } catch(e){}   // focus.js: which steps were missed
   var nSteps = (c.steps || []).length, nAns = 0, nSlip = 0; (c.steps || []).forEach(function(s0, i){ var f = c.st.first[i]; if (f !== undefined){ nAns++; if (f !== 'good') nSlip++; } });
   try { srTrack('case_done', String(entry.title).slice(0, 60), { steps:nSteps, answered:nAns, slips:nSlip, signed:!!SR.user }); } catch (z) {}
   if (SR.user && SR.sb){ SR.sb.from('stemcoach_history').insert({ title:entry.title, tries:entry.tries, steps:nSteps, answered:nAns, slips:nSlip }).then(function(r){ if (r && r.error) SR.sb.from('stemcoach_history').insert({ title:entry.title, tries:entry.tries }).then(function(){}, function(){}); }, function(){}); }

@@ -28,6 +28,8 @@ async function load(){
 
 /* ---------- first read ---------- */
 function who(r){ var u = WHO[r.user_id]; return u ? (u.name || u.email) + (u.name ? ' (' + u.email + ')' : '') : r.email || 'Signed-out visitor'; }
+function isQuote(r){ return !!(r.meta && r.meta.quote); }
+function metaSafe(r){ var m = Object.assign({}, r.meta || {}); delete m.contact; return m; }   // a quote request's name, phone and message stay on this page
 function source(r){ var m = r.meta || {}; return m.auto || /^exam_/.test(m.code || '') ? (/count_(ok|wrong)|ack/.test(m.code || '') ? 'student' : 'auto') : r.kind === 'escalation' ? 'helper' : 'student'; }
 async function backCheck(r){
   var m = r.meta || {}, out = [];
@@ -69,7 +71,7 @@ async function ask(prompt){
 async function triage(r){
   var check = '';
   try { check = await backCheck(r); } catch(e){ check = 'Back-end check failed: ' + (e.message || e); }
-  var meta = Object.assign({}, r.meta || {}); delete meta.ua;
+  var meta = metaSafe(r); delete meta.ua;
   var prompt = 'You review reports sent to the team behind My Senior Resident, a study app for medical students (a reasoning coach for question banks, and an Exam Builder that turns practice exam PDFs into an exam portal). '
     + 'Give a first read of one report. Do not try to fix it. Say plainly whether you think it is a real problem in the app, using the back-end check below as evidence. If the check contradicts the report, say so. '
     + 'Reply with JSON only, no other text: {"category": one of ' + JSON.stringify(Object.keys(CATS)) + ', "verdict": one of ' + JSON.stringify(Object.keys(VERD)) + ', "severity": "high" | "medium" | "low", '
@@ -85,7 +87,7 @@ async function triage(r){
   if (u.error || !u.data || !u.data.length) r.triageUnsaved = true;
 }
 async function triageAll(force){
-  var todo = ROWS.filter(function(r){ return force ? force === r.id : !r.triage; });
+  var todo = ROWS.filter(function(r){ return !isQuote(r) && (force ? force === r.id : !r.triage); });
   for (var i = 0; i < todo.length; i++){
     BUSY = todo.length - i; render();
     try { await triage(todo[i]); } catch(e){ todo[i].triageErr = String(e.message || e); }
@@ -121,7 +123,7 @@ function claudeBrief(r){
   var t = r.triage || {};
   return 'Look into this report from My Senior Resident (repo asimi99/senior-resident, site myseniorresident.com).\n\n'
     + 'Report #' + r.id + ' from ' + who(r) + ', sent ' + r.ts + ', kind ' + r.kind + (r.meta && r.meta.code ? ', code ' + r.meta.code : '') + '\n'
-    + 'What came in:\n' + (r.body || '(no text)') + '\n\nDetails sent with it:\n' + JSON.stringify(r.meta || {}, null, 1) + '\n'
+    + 'What came in:\n' + (r.body || '(no text)') + '\n\nDetails sent with it:\n' + JSON.stringify(metaSafe(r), null, 1) + '\n'
     + (t.impression ? '\nFirst read: ' + t.impression + '\n' : '') + (t.checked ? 'Back-end check: ' + t.checked + '\n' : '') + (t.facts ? 'Raw facts:\n' + t.facts + '\n' : '') + (t.deep ? '\nEarlier deeper look:\n' + t.deep.text + '\n' : '')
     + (r.admin_note ? '\nMy notes: ' + r.admin_note + '\n' : '')
     + '\nFind the cause in the code. If it is a real bug: fix it, add a regression test, add a row to app/fixlog.md, push, and tell me in plain words what was wrong and what changed. If it is not a bug, tell me why. Do not change the report status yourself.';
@@ -135,7 +137,7 @@ async function deepLook(id){
     var t = r.triage || {}, file = SRCFILE[t.category] || '', code = '';
     if (file){ try { code = (await (await fetch('./' + file + '?nc=' + Date.now(), { cache:'no-store' })).text()).slice(0, 120000); } catch(e){} }
     var prompt = 'You are debugging a web app called My Senior Resident from one report. Work out the most likely cause and the fix. Be concrete and plain. Do not invent code that is not shown.\n\n'
-      + 'REPORT\n' + (r.body || '') + '\nDetails: ' + JSON.stringify(r.meta || {}).slice(0, 2000) + '\nBack-end facts:\n' + (t.facts || 'none') + '\nFirst read: ' + (t.impression || '') + '\n'
+      + 'REPORT\n' + (r.body || '') + '\nDetails: ' + JSON.stringify(metaSafe(r)).slice(0, 2000) + '\nBack-end facts:\n' + (t.facts || 'none') + '\nFirst read: ' + (t.impression || '') + '\n'
       + (code ? '\nSOURCE OF ' + file + ' (live version):\n' + code : '')
       + '\n\nAnswer in plain English, under 250 words, with these headings on their own lines: Verdict (real bug, not a bug, or cannot tell), What is happening, Where in the code (function names), Suggested fix, How to confirm it is fixed.';
     var txt = await ask(prompt);
@@ -183,13 +185,13 @@ function row(r){
   var t = r.triage, o = OPEN[r.id], st = r.status || 'open', sev = t && t.severity;
   var h = '<article class="rep' + (o ? ' open' : '') + '"><button class="head" data-open="' + r.id + '"><span class="when">' + esc(fmt.format(new Date(r.ts))) + '</span>'
     + '<span class="sum"><b>' + esc(who(r)) + ':</b> ' + esc(t ? t.summary : String(r.body || '(no text)').slice(0, 140)) + '</span>'
-    + (t ? '<span class="tag v-' + esc(t.verdict) + '">' + esc(VERD[t.verdict]) + '</span><span class="tag">' + esc(CATS[t.category] || t.category) + '</span>' + (sev === 'high' ? '<span class="tag v-real">High</span>' : '') : '<span class="tag">' + (r.triageErr ? 'First read failed' : 'Not read yet') + '</span>')
+    + (t ? '<span class="tag v-' + esc(t.verdict) + '">' + esc(VERD[t.verdict]) + '</span><span class="tag">' + esc(CATS[t.category] || t.category) + '</span>' + (sev === 'high' ? '<span class="tag v-real">High</span>' : '') : '<span class="tag">' + (isQuote(r) ? 'Quote request' : r.triageErr ? 'First read failed' : 'Not read yet') + '</span>')
     + '<span class="tag s-' + st + '">' + esc(STAT[st] || st) + '</span></button>';
   if (!o) return h + '</article>';
-  h += '<div class="body"><div class="col"><h3>What came in</h3><p class="pre">' + esc(r.body || '(no text)') + '</p><p class="muted sm">' + esc(r.kind) + ' · ' + esc(source(r)) + (r.email ? ' · ' + esc(r.email) : '') + (r.meta && r.meta.code ? ' · ' + esc(r.meta.code) : '') + '</p>'
+  h += '<div class="body"><div class="col"><h3>What came in</h3><p class="pre">' + esc(r.body || '(no text)') + (r.meta && r.meta.contact ? esc('\nName: ' + (r.meta.contact.name || '') + '\nPhone: ' + (r.meta.contact.phone || 'not given') + '\nMessage: ' + (r.meta.contact.message || '')) : '') + '</p><p class="muted sm">' + esc(r.kind) + ' · ' + esc(source(r)) + (r.email ? ' · ' + esc(r.email) : '') + (r.meta && r.meta.code ? ' · ' + esc(r.meta.code) : '') + '</p>'
     + '<details><summary>Details sent with it</summary><pre>' + esc(JSON.stringify(r.meta || {}, null, 1)) + '</pre></details></div>';
   h += '<div class="col"><h3>First read</h3>' + (t ? '<p>' + esc(t.impression) + '</p>' + (t.checked ? '<p><b>Back-end check.</b> ' + esc(t.checked) + '</p>' : '') + (t.next ? '<p><b>Look at first.</b> ' + esc(t.next) + '</p>' : '')
-    + (t.facts ? '<details><summary>Raw facts checked</summary><pre>' + esc(t.facts) + '</pre></details>' : '') : '<p class="muted">' + esc(r.triageErr || 'Not read yet.') + '</p>')
+    + (t.facts ? '<details><summary>Raw facts checked</summary><pre>' + esc(t.facts) + '</pre></details>' : '') : '<p class="muted">' + esc(isQuote(r) ? 'Quote requests are not sent to the AI. Reply to the email above.' : r.triageErr || 'Not read yet.') + '</p>')
     + (t && t.deep ? '<h3>Deeper look</h3><p class="pre">' + esc(t.deep.text) + '</p>' : '')
     + '<p class="acts"><button class="chip" data-deep="' + r.id + '">' + (r.deepBusy ? 'Looking into it…' : t && t.deep ? 'Look again' : 'Look into it') + '</button><button class="chip" data-copy="' + r.id + '">Copy for Claude</button><button class="lnk" data-redo="' + r.id + '">Redo first read</button></p></div>';
   h += '<div class="col"><h3>Your call</h3><div class="stat">' + Object.keys(STAT).map(function(k){ return '<button class="chip' + (st === k ? ' on' : '') + '" data-st="' + k + '" data-id="' + r.id + '">' + STAT[k] + '</button>'; }).join('') + '</div>'

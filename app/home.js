@@ -1,4 +1,4 @@
-/* ---------- the website pages: Home, How it works (with common questions), Pricing. Stem Coach, Exam Builder and study plan are their own tabs. ---------- */
+/* ---------- the website pages: Home, Features (with common questions), Pricing. Stem Coach, Exam Builder and study plan are their own tabs. ---------- */
 var TRIAL_NOTE = 'No charge today. Your card is charged ' + '$' + (window.SR_CONFIG || {}).PRICE_MONTH + ' ' + ((window.SR_CONFIG || {}).CURRENCY || 'CAD') + ' for Resident or $' + (window.SR_CONFIG || {}).PRICE_FELLOW + ' for Chief'
   + ' on day 8 unless you cancel before then, and each month after that until you cancel. Cancel anytime from Manage subscription in your account. One trial per person and per card.';
 var SR_CHECKED = false;
@@ -68,7 +68,7 @@ function ankiVizHTML(){
 }
 function homeHTML(){
   /* the marketing pages live as their own files now */
-  var to = { home:'../', how:'../how.html', pricing:'../pricing.html', support:'../support.html' }[sitePage()];
+  var to = { home:'../', how:'../#features', pricing:'../pricing.html', support:'../support.html' }[sitePage()];
   if (to){ location.replace(to); return ''; }
   if (!SR_CHECKED) return '';
   var C = CFG, pg = sitePage(), h = '<div class="hm">';
@@ -102,7 +102,7 @@ function homeHTML(){
   var later = function(p){ return '<div class="pr"><s class="was">$' + p + '</s> Free</div><p class="later">$' + p + '/month after beta testing</p>'; };
   h += '<section class="hm-sec hm-first" id="plans"><h2>Free during beta</h2><p class="hm-sub">Every tester gets Chief, our top plan, free while we test. No card needed. Prices in ' + esc(C.CURRENCY) + ' start after the beta.</p>'
     + '<div class="hm-plans">'
-    + '<div class="hm-plan"><h3>Free</h3><p class="pk">Try Stem Coach</p><div class="pr">$0</div><p class="later">Always free</p>' + li([C.FREE_DAILY + ' questions a day', 'Study plan with daily check-ins', 'Works with any question bank']) + '<button type="button" class="btn ghost wide" data-hm="try">Try a question</button></div>'
+    + '<div class="hm-plan"><h3>Free</h3><p class="pk">Try Stem Coach</p><div class="pr">$0</div><p class="later">Always free</p>' + li([C.FREE_DAILY + ' questions a day', 'Study planner with daily check-ins', 'Works with any question bank']) + '<button type="button" class="btn ghost wide" data-hm="try">Try a question</button></div>'
     + '<div class="hm-plan"><h3>Resident</h3><p class="pk">Your coach for every block</p>' + later(C.PRICE_MONTH) + li(['Up to ' + C.PRO_DAILY + ' questions a day', 'Narrowing from your cross-outs', 'Page the attending', 'One tap Anki cards, cloze or basic, with question IDs']) + '<button type="button" class="btn ghost wide" data-hm="signup">Join the beta</button></div>'
     + '<div class="hm-plan pro"><span class="tag">Your beta plan</span><h3>Chief</h3><p class="pk">Everything, plus Exam Builder</p>' + later(C.PRICE_FELLOW || 20) + '<div class="hm-feats"><div class="hm-feat"><b>Exam Builder</b><span>PDF to timed exam</span></div><div class="hm-feat"><b>Image occlusion Anki</b></div></div>' + li(['Up to ' + C.CHIEF_DAILY + ' questions a day', 'Everything in Resident']) + '<button type="button" class="btn wide" data-hm="signup">Join the beta</button></div></div>'
     + '<h3 class="hm-cmph">Compare plans</h3>' + cmpTableHTML(C)
@@ -111,13 +111,13 @@ function homeHTML(){
   } else if (pg === 'pricing'){
   h += '<section class="hm-sec hm-first" id="plans"><h2>Pricing</h2><p class="hm-sub">Start free. Move up when it is part of your routine. Prices in ' + esc(C.CURRENCY) + '.</p>'
     + '<div class="hm-plans">'
-    + '<div class="hm-plan"><h3>Free</h3><p class="pk">Try Stem Coach</p><div class="pr">$0</div>' + li([C.FREE_DAILY + ' questions a day, ' + C.FREE_MONTHLY + ' a month', 'Study plan with daily check-ins', 'Works with any question bank']) + '<button type="button" class="btn ghost wide" data-hm="try">Try a question</button></div>'
+    + '<div class="hm-plan"><h3>Free</h3><p class="pk">Try Stem Coach</p><div class="pr">$0</div>' + li([C.FREE_DAILY + ' questions a day, ' + C.FREE_MONTHLY + ' a month', 'Study planner with daily check-ins', 'Works with any question bank']) + '<button type="button" class="btn ghost wide" data-hm="try">Try a question</button></div>'
     + '<div class="hm-plan pro"><span class="tag">Most popular</span><h3>Resident</h3><p class="pk">Your coach for every block</p><div class="pr">$' + C.PRICE_MONTH + ' <small>a month</small></div>'
     + li([C.PRO_MONTHLY + ' questions a month, up to ' + C.PRO_DAILY + ' a day', 'Narrowing from your cross-outs', 'Page the attending', 'Reasoning profile: where you lose points', 'One tap Anki cards, cloze or basic, with question IDs'])
-    + '<button type="button" class="btn wide" data-act="buy" data-p="month">Start the 7-day free trial</button></div>'
+    + '<button type="button" class="btn wide" data-act="buy" data-p="month">Start the 7 day free trial</button></div>'
     + '<div class="hm-plan"><h3>Chief</h3><p class="pk">Everything, plus exams from your PDFs</p><div class="pr">$' + (C.PRICE_FELLOW || 20) + ' <small>a month</small></div>'
     + li([C.CHIEF_MONTHLY + ' questions a month, up to ' + C.CHIEF_DAILY + ' a day', 'Image occlusion, boxed by you or automatically', 'Exam Builder: any PDF becomes a timed practice exam'])
-    + '<button type="button" class="btn ghost wide" data-act="buy" data-p="chief">Start Chief, 7 days free</button></div></div>'
+    + '<button type="button" class="btn ghost wide" data-act="buy" data-p="chief">Start Chief, 7 day free trial</button></div></div>'
     + cmpTableHTML(C)
     + '<p class="hm-legal"><b>Free trial:</b> ' + esc(TRIAL_NOTE) + '</p>'
     + '<p class="hm-legal"><b>Subscriptions</b> renew automatically each month at the price shown until you cancel. Cancelling stops the next charge, and you keep your plan until the end of the period you paid for. Prices may change with notice.</p>'
@@ -149,8 +149,8 @@ document.addEventListener('click', function(e){
 /* #plan, #exam, #stats, #try, #signin and #signup open that part of the portal, so links can be shared */
 /* the portal. The website (home, how it works, pricing) is the static pages one level up. */
 if (location.hash === '#help') setTimeout(function(){ if (typeof openHelp === 'function') openHelp('fb'); }, 600);
-var HASHV = { exam:'exam', stats:'review', plan:'schedule', coach:'coach', try:'coach', signin:'account', signup:'account', account:'account' };
-var SITE_HASH = { how:'how.html', pricing:'pricing.html', plans:'pricing.html', faq:'how.html', questions:'how.html', home:'' };
+var HASHV = { exam:'exam', video:'video', stats:'review', plan:'schedule', coach:'coach', try:'coach', signin:'account', signup:'account', account:'account' };
+var SITE_HASH = { how:'#features', pricing:'pricing.html', plans:'pricing.html', faq:'pricing.html#faq', questions:'pricing.html#faq', home:'' };
 if (!EMBED){
   var h0 = location.hash.slice(1);
   if (SITE_HASH[h0] !== undefined) location.replace('../' + SITE_HASH[h0]);
