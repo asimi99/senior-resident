@@ -46,7 +46,7 @@ async function exPull(){
 idbGet('__exams').then(function(v){ if (Array.isArray(v) && v.length){ var have = {}; exams.forEach(function(e){ have[e.id] = e; }); v.forEach(function(e){ if (!have[e.id] || JSON.stringify(have[e.id]).length < JSON.stringify(e).length) { if (have[e.id]) exams[exams.indexOf(have[e.id])] = e; else exams.push(e); } }); } }, function(){});
 var exOwner = false;
 function exWho(u){ exPulled = false; exSynced = {}; exOwner = false; if (!u) return; exPull(); try { SR.sb.rpc('sr_is_admin').then(function(r){ exOwner = !!(r && r.data === true); }, function(){}); } catch(e){} }
-SR.onAuth(exWho); if (SR.user) exWho(SR.user);
+SR.onAuth(exWho);
 function exGet(){ return exams.filter(function(e){ return e.id===EX.id; })[0] || null; }
 
 /* ---------- reading the PDF ---------- */
@@ -526,12 +526,18 @@ async function answersFromPdf(e, file, quiet){
 }
 /* several PDFs at once: questions and answers are paired by name and read one after another */
 function exClean(name){
-  var t = String(name || '').replace(/\.pdf$/i, '').replace(/\(.*?\)|\[.*?\]|\{.*?\}/g, ' ').replace(/[_]+/g, ' ').replace(/[\u2013\u2014]/g, '-').replace(/\s*&\s*/g, ' and ');
-  for (var i = 0; i < 3; i++) t = t.replace(/[\s-]*\b(v|ver|version)\s*\d+\s*$/i, '').replace(/[\s-]*\b(copy|final|new|wide|scan|alt scan)\s*$/i, '').replace(/[\s-]*\b(questions?|question booklet|answers?(\s+and\s+explanations?)?|answer key|key|explanations?|solutions?)\s*$/i, '');
+  var t = String(name || '').replace(/\.pdf$/i, '').replace(/[(\[{](?:\s*(?:\d{1,2}|copy|final|new|scan|with|and|questions?|answers?|key|answer key|explanations?|solutions?)\s*)+[)\]}]/gi, ' ').replace(/[_]+/g, ' ').replace(/[\u2013\u2014]/g, '-').replace(/\s*&\s*/g, ' and ');
+  for (var i = 0; i < 3; i++) t = t.replace(/[\s-]*\b(v|ver|version)\s*\d+\s*$/i, '').replace(/[\s-]*\b(copy|final|new|wide|scan|alt scan)\s*$/i, '').replace(/[\s-]*\b(questions?|question booklet|answers?(\s+and\s+explanations?)?|answer key|key|explanations?|solutions?)\s*$/i, '').replace(/[\s-]+(with|and|\+)\s*$/i, '');
   return t.replace(/\s+/g, ' ').replace(/[\s-]+$/, '').trim();
 }
 function exStem(name){ return exClean(name).toLowerCase().split(' ').map(function(w){ return w.length > 3 ? w.replace(/s$/, '') : w; }).join(' '); }
-function exIsAns(name){ return /(answer|explanation|solution|\bkey\b)/i.test(name.replace(/\.pdf$/i, '')); }
+/* "Form 3 answers" is an answer sheet. "Form 3 questions and answers" and "Form 3 with key" hold the questions too */
+function exIsAns(name){ name = name.replace(/\.pdf$/i, '').replace(/_/g, ' '); return /(answer|explanation|solution|\bkey\b)/i.test(name) && !/question/i.test(name) && !/\b(with|w)\b[\s\/]*(the\s+)?(answer|explanation|solution|key)/i.test(name); }
+/* the name says answers, but the text may still hold the whole exam. Text only, so this costs nothing */
+async function exHasQs(file){ try { return parseQuestions((await pdfLines(await file.arrayBuffer())).lines).length >= 3; } catch(e){ return false; } }
+/* two exams are the same one when most of their questions match, never because of the file name alone */
+function exSame(a, b){ var n = a.qs.filter(function(q){ return b.qs.some(function(x){ return vqSame(x.stem, q.stem); }); }).length; return n >= Math.min(a.qs.length, b.qs.length) * 0.5; }
+function exRaw(name){ return String(name || '').replace(/\.pdf$/i, '').replace(/_+/g, ' ').trim().slice(0, 70); }
 EX.queue = null;
 /* leaving or refreshing the page while exams are being read would lose the queue: the browser asks first */
 window.addEventListener('beforeunload', function(e){
@@ -539,15 +545,17 @@ window.addEventListener('beforeunload', function(e){
   if (going){ e.preventDefault(); e.returnValue = 'Your exams are still being read. Leave anyway?'; return e.returnValue; }
 });
 async function exQueue(files){
+  var got = (files || []).length;
   files = Array.prototype.filter.call(files || [], function(f){ return /\.pdf$/i.test(f.name) || f.type === 'application/pdf'; });
+  if (got && !files.length){ EX.msg = 'Exam Builder reads PDFs. For a screenshot of one question, use Stem Coach.'; renderStage(); return; }
   if (!files.length || (EX.busy && !EX.queue)) return;
   if (!SR.user){
     if (guestExamOut()){ exSignupModal('That was your free exam', 'Make a free account to add more practice exam PDFs. It takes a few seconds.'); return; }
     var stem0 = exStem(files[0].name); files = files.filter(function(f){ return exStem(f.name) === stem0; }).slice(0, 2);   // one exam: its questions PDF and its answers PDF
-    guestBump('ex'); try { srPopup('Guest used the free exam'); } catch (z) {}
+    if (EX.queue) return;
   }
   var by = {}, order = [];
-  files.forEach(function(f){ var k = exStem(f.name); if (!by[k]){ by[k] = { stem:k, name:'', q:null, a:null, st:'Waiting' }; order.push(k); } if (exIsAns(f.name)) by[k].a = f; else { by[k].q = f; by[k].name = exClean(f.name); } });
+  files.forEach(function(f){ var k = exStem(f.name); if (!by[k]){ by[k] = { stem:k, name:'', q:null, a:null, st:'Waiting' }; order.push(k); } if (exIsAns(f.name)) by[k].a = f; else { if (by[k].q){ k = k + '|' + order.length; by[k] = { stem:exStem(f.name), name:exRaw(f.name), q:f, a:null, st:'Waiting' }; order.push(k); return; } by[k].q = f; by[k].name = exClean(f.name); } });
   var items = order.map(function(k){ var it = by[k]; if (!it.name) it.name = exClean(it.a ? it.a.name : k); return it; });
   items.sort(function(x, y){ return x.name.localeCompare(y.name, undefined, { numeric:true }); });
   /* more files dropped while a batch is being read join the end of the same list */
@@ -563,10 +571,12 @@ async function exQueue(files){
   EX.queue = items; EX.screen = 'home'; EX.msg = ''; renderStage();
   for (var i = first; i < items.length; i++){
     var it = items[i], e = null; EX.qi = i;
+    if (it.a && !it.q && !exams.some(function(x){ return exStem(x.title) === it.stem; }) && await exHasQs(it.a)){ it.q = it.a; it.a = null; }
     if (it.q){
       var old = exams.filter(function(x){ return !x.inc && exStem(x.title) === it.stem; })[0] || null;
       it.st = 'Reading the questions'; renderStage(); e = await examFromPdf(it.q, true); if (!e){ it.st = EX.msg || 'Could not be read'; EX.msg = ''; continue; }
-      if (old && old !== e){
+      if (old && old !== e && !exSame(old, e)){ e.title = exRaw(it.q.name) === old.title ? old.title + ' 2' : exRaw(it.q.name); it.name = e.title; it.stem = exStem(e.title); saveExams(); }   // a different exam that happens to share the name: keep both
+      else if (old && old !== e){
         e.title = old.title; e.attempts = old.attempts || []; e.key = e.key || old.key;
         e.qs.forEach(function(q){ var o2 = old.qs.filter(function(x){ return x.n === q.n && vqSame(x.stem, q.stem); })[0] || old.qs.filter(function(x){ return vqSameQ(x, q.stem, q.opts); })[0]; if (o2){ if (!q.ans && o2.ans){ q.ans = o2.ans; q.ai = o2.ai; } if (!q.why && o2.why){ q.why = o2.why; q.whyAi = o2.whyAi; } if (!q.whyo && o2.whyo) q.whyo = o2.whyo; } });
         exams = exams.filter(function(x){ return x !== old; }); try { idbDel && idbDel(old.id); } catch(z){}
@@ -579,7 +589,7 @@ async function exQueue(files){
     it.st = 'Done'; renderStage();
   }
   EX.qi = -1; EX.done = items; EX.queue = null; renderStage();
-  if (!SR.user && items.some(function(it){ return it.st === 'Done'; })) setTimeout(function(){ exSignupModal('Your exam is ready', 'You are not signed in, so your progress will not be saved after this attempt. Sign up now to save your exam and your results for later.'); }, 400);
+  if (!SR.user && items.some(function(it){ return it.st === 'Done'; })){ guestBump('ex'); try { srPopup('Guest used the free exam'); } catch (z) {} setTimeout(function(){ exSignupModal('Your exam is ready', 'You are not signed in, so your progress will not be saved after this attempt. Sign up now to save your exam and your results for later.'); }, 400); }
   /* questions came in without answers: ask for the answers PDF straight away, not only when the exam is opened */
   var noKey = items.map(function(it0){ return exams.find(function(x){ return exStem(x.title) === it0.stem; }); }).filter(function(x){ return x && !x.inc && !x.qs.some(function(q){ return q.ans; }); });
   if (noKey.length){ EX.id = noKey[0].id; noKey.forEach(function(x){ x.noKeyAsked = true; }); saveExams(); setTimeout(function(){ exNoKeyList(noKey); }, 300); }
@@ -764,12 +774,16 @@ function exStart(resume){
   var md = e.inc ? 'inc' : EX.mode;
   if (resume && e.paused){ EX.run = e.paused; EX.run.start = Date.now() - (EX.run.used || 0) * 1000; EX.mode = EX.run.mode; }
   else EX.run = { i:0, answers:{}, flags:{}, cross:{}, shown:{}, first:{}, second:{}, hl:{}, dead:{}, tries:{}, sc:false, start:Date.now(), limit:md === 'timed' ? e.qs.length * 90 : 0, mode:md };
-  delete e.paused; saveExams();
+  if (!resume) delete e.paused; saveExams();   // a resumed sitting stays saved until it is finished
   EX.rvs = false; EX.only = ''; EX.calc = false; EX.help = false; TXC = { show:'0', acc:null, op:'', fresh:true };
   EX.screen = 'run'; renderStage();
 }
 /* the sitting is saved as it goes, so a closed tab or another device can pick it up */
 function exSnap(){ var e = exGet(), r = EX.run; if (!e || !r || r.mode === 'inc') return; var s = JSON.parse(JSON.stringify(r)); s.used = Math.round((Date.now() - r.start) / 1000); e.paused = s; saveExams(); }
+/* every change is saved a moment later, and once more as the page goes away, so a refresh loses nothing */
+var exSnapT = 0;
+function exSnapSoon(){ clearTimeout(exSnapT); exSnapT = setTimeout(function(){ if (EX.screen === 'run') exSnap(); }, 600); }
+window.addEventListener('pagehide', function(){ if (EX.run && EX.screen === 'run') exSnap(); });
 function exPause(){ exSnap(); EX.run = null; EX.screen = 'start'; renderStage(); }
 function exFinish(){
   var e = exGet(), r = EX.run; if (!e || !r) return;
@@ -783,7 +797,7 @@ function exFinish(){
 }
 document.addEventListener('click', function(ev){
   var b = ev.target.closest('[data-exm]'); if (!b || !EX.run) return;
-  if (b.dataset.exm === 'more'){ var m = Math.max(1, Math.min(60, Math.round(+((document.getElementById('exMoreMin') || {}).value) || 5))); EX.run.limit += m * 60; EX.run.extra = (EX.run.extra || 0) + m * 60; EX.run.asked = false; closeModal(); }
+  if (b.dataset.exm === 'more'){ var m = Math.max(1, Math.min(60, Math.round(+((document.getElementById('exMoreMin') || {}).value) || 5))); EX.run.limit += m * 60; EX.run.extra = (EX.run.extra || 0) + m; EX.run.asked = false; closeModal(); }
   else { closeModal(); exFinish(); }
 });
 setInterval(function(){
@@ -1210,6 +1224,7 @@ function nbRestore(k){ var lw = document.querySelector('.nb-labs .nb-labwrap'); 
 stage.addEventListener('click', function(ev){
   var el = ev.target.closest('[data-ex]'); if (!el || view !== 'exam') return;
   var act = el.dataset.ex, e = exGet(), r = EX.run;
+  if (r) exSnapSoon();
   if (act === 'anki'){ var qa = e && e.qs[EX.screen === 'review' ? EX.rev : (EX.run || {}).i]; if (qa) exAnki(e, qa); return; }
   if (act === 'pgsend'){ var pin = document.getElementById('nbPgIn'), pq = nbPgQ(); if (pin && pq) nbPage(e, pq, pin.value); return; }
   if (act === 'pgopen' || act === 'pgclose'){ var pk0 = nbKeep(); NBPG.open = act === 'pgopen' ? !NBPG.open : false; renderStage(); nbRestore(pk0); if (NBPG.open){ nbPgScroll(); var pi = document.getElementById('nbPgIn'); if (pi) pi.focus(); } return; }

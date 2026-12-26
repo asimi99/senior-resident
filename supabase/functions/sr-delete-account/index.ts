@@ -19,12 +19,15 @@ Deno.serve(async (req) => {
   const user = data?.user;
   if (!user) return new Response("not signed in", { status: 401, headers: CORS });
 
-  const { data: prof } = await admin.from("sr_profiles").select("stripe_sub").eq("user_id", user.id).maybeSingle();
+  const { data: prof, error: pe } = await admin.from("sr_profiles").select("stripe_sub").eq("user_id", user.id).maybeSingle();
+  if (pe) return new Response("db", { status: 500, headers: CORS });
   const key = Deno.env.get("STRIPE_SECRET_KEY");
   if (key && prof?.stripe_sub) {
-    await fetch("https://api.stripe.com/v1/subscriptions/" + encodeURIComponent(prof.stripe_sub), {
+    // the account goes only once Stripe has stopped the subscription, so nobody is billed for an account they can no longer open
+    const r = await fetch("https://api.stripe.com/v1/subscriptions/" + encodeURIComponent(prof.stripe_sub), {
       method: "DELETE", headers: { authorization: "Bearer " + key },
-    }).catch(() => {});
+    }).catch(() => null);
+    if (!r?.ok && r?.status !== 404) return new Response("billing", { status: 502, headers: CORS });   // 404: it ended earlier
   }
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) return new Response("delete failed", { status: 500, headers: CORS });

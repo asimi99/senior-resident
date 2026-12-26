@@ -23,6 +23,7 @@ const PRO_MONTHLY = Number(Deno.env.get("PRO_MONTHLY") ?? 400);
 const CHIEF_DAILY = Number(Deno.env.get("CHIEF_DAILY") ?? 40);
 const CHIEF_MONTHLY = Number(Deno.env.get("CHIEF_MONTHLY") ?? 550);
 const GUEST_ALL_DAILY = Number(Deno.env.get("GUEST_ALL_DAILY") ?? 400);   // every signed-out call together, so faked IPs and device ids cannot run up the bill   // at about CA$0.05 a question, every plan stays above cost at its cap
+const GUEST_READS_DAILY = Number(Deno.env.get("GUEST_READS_DAILY") ?? 400);   // the same ceiling for the page reads of signed-out free exams
 const NTFY_TOPIC = Deno.env.get("NTFY_TOPIC") ?? "msr-1ea63d48e6dfab0969d5";
 const EARLY_DAILY = Number(Deno.env.get("EARLY_DAILY") ?? 150);
 // Free beta (billing off): a small daily allowance that grows with real feedback.
@@ -245,10 +246,20 @@ Deno.serve(async (req) => {
   const meter: Record<string, string> = { "x-sr-used": String(n), "x-sr-limit": String(limit), "x-sr-plan": LIVE ? plan : "pro", "x-sr-period": "day", ...(beta ? { "x-sr-beta": "1", "x-sr-bonus": String(bonus) } : {}) };
   const planName = beta ? "beta" : (!userId ? "guest" : plan);
   if ((n as number) > limit){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", meter); }
+  // a question the AI never answered is given back, so an outage does not use up the day
+  const counted: string[] = isQuestion ? ["srq:" + who] : [];
+  const giveBack = async () => {
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Winnipeg" });
+    for (const k of counted) {
+      const { data: row } = await admin.from("usage").select("n").eq("key", k).eq("day", today).maybeSingle();
+      if (row?.n > 0) await admin.from("usage").update({ n: row.n - 1 }).eq("key", k).eq("day", today);
+    }
+  };
   // one free allowance per browser or extension install, however many free accounts sign in on it
   const dev = typeof body.dev === "string" ? body.dev.slice(0, 64) : "";
   if (isQuestion && dev && userId && !throwaway && LIVE && plan === "free") {
     const { data: dn, error: de } = await admin.rpc("bump_usage", { k: "srq:d:" + await sha(dev) });
+    counted.push("srq:d:" + await sha(dev));
     if (!de && (dn as number) > qLimit){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", { ...meter, "x-sr-used": String(dn) }); }
   }
   // signed in: at most EXAM_MAX exams per account, counted by the exam key the app sends with each read
@@ -268,12 +279,13 @@ Deno.serve(async (req) => {
     if (dev && (isQuestion || isRead || isCard)) {
       const dk = (isQuestion ? "srq:d:" : isRead ? "srx:d:" : "srk:d:") + await sha(dev), cap = isQuestion ? ANON_FREE : isRead ? ANON_EXAM_CALLS : ANON_CARD_CALLS;
       const { error: de } = await admin.rpc("bump_usage", { k: dk });
+      if (isQuestion) counted.push(dk);
       const { data: rows } = await admin.from("usage").select("n").eq("key", dk);
       const total = (rows ?? []).reduce((a: number, r: any) => a + (r.n ?? 0), 0);
       if (!de && total > cap){ logRow({ ok: false, status: 429, plan: planName }); return fail(isQuestion ? 429 : 403, isQuestion ? "limit" : "signup_required", { ...meter, "x-sr-used": String(total), "x-sr-limit": String(cap), "x-sr-period": "total" }); }
     }
-    const { data: ga, error: ge } = await admin.rpc("bump_usage", { k: "guest:all" });
-    if (!ge && (ga as number) > GUEST_ALL_DAILY){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", meter); }
+    const { data: ga, error: ge } = await admin.rpc("bump_usage", { k: isRead ? "guest:reads" : "guest:all" });   // one scanned exam is up to 100 reads, so reads have their own ceiling and never lock out questions
+    if (!ge && (ga as number) > (isRead ? GUEST_READS_DAILY : GUEST_ALL_DAILY)){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", meter); }
   }
   if (isVideo) {
     if (!owner && (!userId || throwaway)) return fail(403, "signup_required");
@@ -299,7 +311,7 @@ Deno.serve(async (req) => {
     // monthly allowance, so no account can cost more than it pays
     const first = new Date().toLocaleDateString("en-CA", { timeZone: "America/Winnipeg" }).slice(0, 7) + "-01";   // months start in Winnipeg time, like the daily count
     const { data: rows } = await admin.from("usage").select("n").eq("key", "srq:" + who).gte("day", first);
-    const month = (rows ?? []).reduce((a: number, r: any) => a + (r.n ?? 0), 0);
+    const month = (rows ?? []).reduce((a: number, r: any) => a + Math.min(r.n ?? 0, qLimit), 0);   // tries refused at the daily limit are not questions
     const cap = beta ? BETA_MONTHLY + bonus * 15 : plan === "chief" ? CHIEF_MONTHLY : plan === "pro" ? PRO_MONTHLY : FREE_MONTHLY;
     if (month > cap){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", { ...meter, "x-sr-used": String(month), "x-sr-limit": String(cap), "x-sr-period": "month" }); }
   }
@@ -312,8 +324,8 @@ Deno.serve(async (req) => {
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({ model: MODELS[tier], max_tokens: 16000, stream: true, messages: turns }),
-  });
-  if (!up.ok || !up.body){ logRow({ ok: false, status: up.status, plan: planName }); return fail(502, "upstream " + up.status, meter); }
+  }).catch(() => new Response(null, { status: 503 }));
+  if (!up.ok || !up.body){ await giveBack(); logRow({ ok: false, status: up.status, plan: planName }); return fail(502, "upstream " + up.status, meter); }
 
   // pass the raw stream through untouched, and read a copy for the token counts
   const [toClient, toLog] = up.body.tee();

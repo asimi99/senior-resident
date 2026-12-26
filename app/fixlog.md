@@ -6,6 +6,20 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 
 | Date | What went wrong | Cause | Fix |
 |---|---|---|---|
+| 2026-12-26 | A paid account showed as Free after every page reload | The saved sign-in was read before the page that asks for the plan was listening | A late listener is told who is signed in. A failed lookup is tried again and the last known plan stands. `tests/plans.test.mjs` |
+| 2026-12-26 | Deleting an account could leave the card being charged | A failed Stripe cancel was ignored | The account is deleted only once Stripe confirms. The web app now has the Delete my account button the Terms promise. Needs a function deploy |
+| 2026-12-26 | The trial and renewal dates shown were three days late | The stored date has three spare days | The account page shows the real day |
+| 2026-12-26 | Try again at the daily limit used up the monthly allowance, and an AI outage used up the day | Every request was counted, answered or not | Refused tries do not count for the month, and unanswered questions are given back. Needs a function deploy |
+| 2026-12-26 | Free exam page reads could lock every visitor out of questions | One shared daily ceiling | Page reads have their own. Needs a function deploy |
+| 2026-12-26 | An old subscription ending could switch off a newer one | The webhook matched the customer, not the subscription | Only the stored subscription can end the plan. Needs a function deploy |
+| 2026-12-26 | A second exam replaced the first and took its score | Brackets were dropped from the name and equal names meant the same exam | An exam is replaced only when its questions match |
+| 2026-12-26 | Form 3 with key was refused as an answer sheet | The name alone decided | Names with questions, or with key, are read as exams, and the text is checked |
+| 2026-12-26 | Refreshing during an exam lost answers | Saved once a minute | Saved after each change and as the page closes |
+| 2026-12-26 | Shift the plan counted missed questions twice and lost today's check-in | Missed days kept their questions | Missed questions move forward, today stays |
+| 2026-12-26 | Signing out erased statistics without a word, and the page said they follow you | They live in one browser | A warning first, and the wording is true |
+| 2026-12-26 | The Chief button opened the Resident plan and the choice was lost at sign-up | One link for both | Chief opens Chief, and the choice is waiting after sign-up |
+| 2026-12-26 | A PDF in Stem Coach or a picture in Exam Builder did nothing | Wrong types were dropped | It says where the file goes |
+| 2026-12-26 | A free exam was used up by a file that could not be read | Counted before reading | Counted only when an exam comes out |
 | 2026-12-26 | Phone story: further back, and safe to turn | The laptop is zoomed out so its whole height shows, the heading sits on top of it and the button under it. Turning the phone keeps the feature that was on screen. The sample Anki card shows a real CT. |
 | 2026-12-26 | The laptop story runs on phones | The homepage on a phone now plays the same scroll story as on a computer. The view moves in on what matters, pulls back to show the whole laptop, and follows the scroll both ways. |
 | 2026-12-01 | Upload failed on scanned PDFs | Scans with a hidden text layer were sent to the text parser | `pdfIsPictures`: picture-based PDFs always go to the page reader |

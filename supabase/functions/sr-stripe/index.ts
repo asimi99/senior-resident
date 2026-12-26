@@ -77,6 +77,11 @@ Deno.serve(async (req) => {
         if (!seen) await admin.from("sr_trial_cards").insert({ fingerprint: fp, stripe_customer: o.customer });
       }
     }
+    // an older subscription ending must not switch off a newer one on the same card
+    if (ev.type !== "customer.subscription.created" && (planOf(o) === "free" || ev.type.endsWith("deleted"))) {
+      const { data: prof } = await admin.from("sr_profiles").select("stripe_sub").eq("stripe_customer", o.customer).maybeSingle();
+      if (prof?.stripe_sub && prof.stripe_sub !== o.id) return new Response("ok");
+    }
     const gone = ev.type === "customer.subscription.deleted";
     const { error } = await admin.from("sr_profiles").update({
       plan: gone ? "free" : planOf(o), stripe_sub: o.id,

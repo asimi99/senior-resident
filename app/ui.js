@@ -133,13 +133,15 @@ document.addEventListener('click', function(e){
   else if (a === 'pricing'){ go('pricing'); }
   else if (a === 'manage'){ renderTop(); openPortal(b); }
   else if (a === 'help'){ renderTop(); var h = document.querySelector('[data-h="open"]'); if (h) h.click(); else if (typeof openHelp === 'function') openHelp(); }
-  else if (a === 'signout'){ SR.signOut(); renderTop(); }
+  else if (a === 'signout'){ renderTop(); signOutAsk(); }
   else go(a);
 });
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && acctOpen){ acctOpen = false; renderTop(); } });
 var lastPlanKey = '';
 window.onPlan = function(){
-  renderTop(); if (view==='account') renderStage();
+  renderTop(); if (view==='account' && !stage.querySelector('form')) renderStage();
+  var w = SR.user && planLoaded ? lsGet('sr_want', null) : null;
+  if (w){ try { localStorage.removeItem('sr_want'); } catch(e){} if (!EMBED && Date.now() - w.at < 36e5 && !(billingLive() && isPro())) openModal(pricingHTML(w.p)); }
   /* questions that hit a limit before the plan was known get another go once a paid plan loads */
   /* only when the plan really changed since the limit was hit, and only once per question: a retry that hits the limit again must never loop */
   var pk = plan.name + '|' + (plan.until || '');
@@ -170,6 +172,7 @@ function levelHTML(){
     return '<button type="button" role="radio" aria-checked="'+(l[0]===LEVEL)+'" data-act="lvl" data-l="'+l[0]+'">'+l[1]+(lock?' '+IC.bolt:'')+'</button>'; }).join('')+'</div>'
     + '<p class="muted sm">'+esc(LEVELS.filter(function(l){return l[0]===LEVEL})[0][2])+'</p>';
 }
+var upMsg = '';
 function uploadHTML(){
   var h = '';
   if (EMBED){
@@ -191,6 +194,7 @@ function uploadHTML(){
     h += '<div class="modes" role="radiogroup" aria-label="How the screenshots group">'+M.map(function(m){ return '<label class="check"><input type="radio" name="mode" data-mode="'+m[0]+'"'+(up.mode===m[0]?' checked':'')+'><span>'+m[1]+'</span></label>'; }).join('')+'</div>';
     if (up.mode==='custom') h += '<input type="text" id="groups" class="inp" placeholder="Screenshot numbers, for example 1+2, 3, 4+5" value="'+esc(up.groups)+'">';
   }
+  if (upMsg) h += '<p class="er" role="alert">' + (upMsg==='pdf' ? 'PDFs go in <button type="button" class="lnk" data-go="exam">Exam Builder</button>. For one question, add a screenshot of it.' : 'That file is not a screenshot. Use a PNG, JPG or WebP image.') + '</p>';
   h += '<textarea id="qtext" placeholder="Or paste one or more questions with their answer choices">'+esc(up.text)+'</textarea>'
     + '<div class="row"><button type="button" class="btn" data-act="start"'+((up.files.length||up.text.trim())?'':' disabled')+'>Start coaching</button>'
     + '<span class="muted sm">Leave out patient names and other identifying details.</span></div>'
@@ -453,11 +457,11 @@ function planCardHTML(){
   } else if (plan.name==='pro' || plan.name==='chief'){
     var nm = plan.name==='chief' ? (plan.trial ? 'Chief, free trial' : 'Chief') : plan.trial ? 'Resident, free trial' : 'Resident';
     if (plan.beta){ h += '<p>'+tierBadge(true)+' <b>Every feature is open during the free beta.</b></p><p class="muted sm">Send feedback to help shape it. You will get founding-member pricing when paid plans launch.</p>'; return h + '</section>'; }
-    h += (BILLING_TEST?'<p class="muted sm">Stripe test mode</p>':'')+'<p>'+tierBadge(true)+' '+(plan.until?(plan.trial?'Trial ends ':'Renews ')+esc(new Date(plan.until).toLocaleDateString())+'.':'')+'</p>'
+    h += (BILLING_TEST?'<p class="muted sm">Stripe test mode</p>':'')+'<p>'+tierBadge(true)+' '+(plan.until?(plan.trial?'Trial ends ':'Paid until ')+esc(new Date(plan.until).toLocaleDateString())+'.':'')+'</p>'
       + '<p class="muted sm">Cancel, switch plans, change your card or download receipts.</p>'
       + '<div class="row"><button type="button" class="btn ghost" data-act="portal">Manage subscription</button></div><p class="er" id="portalerr"></p>';
   } else {
-    h += '<p><b>Free.</b> '+plan.limit+' questions a day. '+Math.max(0,plan.limit-plan.used)+' left today.</p><div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>';
+    h += !SR.user ? '<p>'+(guestLeft() ? guestLeft()+' free question'+(guestLeft()===1?'':'s')+' left without an account.' : 'Your free questions are used up. Make a free account to keep going.')+'</p><div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>' : '<p><b>Free.</b> '+plan.limit+' questions a day. '+Math.max(0,plan.limit-plan.used)+' left today.</p><div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>';
   }
   return h + '</section>';
 }
@@ -473,7 +477,7 @@ function accountHTML(){
     if (authMode==='reset') h += '<section class="panel auth"><h2>Reset your password</h2><p class="muted">Enter your email and we will send you a link to set a new password.</p>'
       + (resetSent ? '<p class="ok">Check your email for the reset link. It can take a minute, and check spam too.</p>' : '<form id="resetform"><div class="fld"><label for="rse">Email</label><input class="inp" id="rse" type="email" autocomplete="email" required></div><button type="submit" class="btn">Send reset link</button><p class="er" id="rserr"></p></form>')
       + '<button type="button" class="lnk" data-act="authin">Back to sign in</button></section>';
-    else h += '<section class="panel auth"><h2>'+(authMode==='in'?'Sign in':'Create your account')+'</h2><p class="muted">'+(authMode==='in'?'Your plan and history follow you to any device.':'Takes a few seconds.')+'</p>'
+    else h += '<section class="panel auth"><h2>'+(authMode==='in'?'Sign in':'Create your account')+'</h2><p class="muted">'+(authMode==='in'?'Your plan, exams and study plan follow you to any device.':'Takes a few seconds.')+'</p>'
       + '<div id="gis"></div><div class="or"><span>or</span></div>'
       + '<form id="authform">'+(authMode==='in'?'':'<div class="nm2"><div class="fld"><label for="aunf">First name</label><input class="inp" id="aunf" type="text" autocomplete="given-name" required maxlength="40"></div><div class="fld"><label for="aunl">Last name</label><input class="inp" id="aunl" type="text" autocomplete="family-name" required maxlength="40"></div></div>')+'<div class="fld"><label for="aue">Email</label><input class="inp" id="aue" type="email" autocomplete="email" required></div><div class="fld"><label for="aup">Password'+(authMode==='in'?'':' <small>6 or more characters</small>')+'</label><input class="inp" id="aup" type="password" minlength="6" autocomplete="'+(authMode==='in'?'current-password':'new-password')+'" required></div>'+(authMode==='in'?'':'<label class="agree"><input type="checkbox" id="auok" required><span>I am 18 or older and agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. I will use My Senior Resident in line with my question bank\'s own terms.</span></label>')+'<p class="er" id="auerr"></p><button class="btn wide" type="submit">'+(authMode==='in'?'Sign in':'Create account')+'</button></form>'
       + '<p class="muted sm consent">By continuing with Google or Apple you agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>'
@@ -484,7 +488,8 @@ function accountHTML(){
   var R = [['US','American'],['CA','Canadian'],['UK','British']];
   if (u) h += '<section class="panel"><h2>Preferences</h2>'
     + (EMBED ? '<div class="pref"><span>Colour</span>'+themesHTML()+'</div>' : '')
-    + '<p class="muted sm">Keys: press an option letter to pick it, Enter continues, Backspace goes back. Right-click an option to cross it out.</p></section>';
+    + '<p class="muted sm keysonly">Keys: press an option letter to pick it, Enter continues, Backspace goes back. Right-click an option to cross it out.</p>'
+    + (EMBED ? '' : '<button type="button" class="lnk" data-act="delacct">Delete my account</button>') + '</section>';
   h += '<p class="legal"><a href="../privacy.html" target="_blank" rel="noopener">Privacy</a><a href="../terms.html" target="_blank" rel="noopener">Terms</a><span>Study aid only. Not medical advice. Independent and not affiliated with any question bank, app or exam body. Follow the terms of the services you use.</span></p>';
   return h;
 }
@@ -520,18 +525,22 @@ async function mountGoogle(){
     google.accounts.id.renderButton(over, { theme:'outline', size:'large', text:'continue_with', shape:'rectangular', width: Math.max(200, Math.min(400, over.clientWidth || 300)), logo_alignment:'center' });
   } catch(e){}
 }
-function pricingHTML(){
+var wantP = '';
+function pricingHTML(want){
+  wantP = want || '';
   if (CFG.BETA && !billingLive()) return '<div class="sheet" role="dialog" aria-label="Free beta"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
     + '<div class="ph2">'+IC.logo+'<h2>My Senior Resident is in free beta</h2></div><ul class="perks">'+['Every feature is open, Anki cards and exam mode included','Your daily questions grow each time you send feedback','Early testers get founding-member pricing when paid plans launch','No card, nothing to pay'].map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
     + '<button type="button" class="btn wide" data-act="closemodal">Keep studying</button></div>';
   var perks = [(CFG.PRO_MONTHLY||400)+' questions a month, up to '+(CFG.PRO_DAILY||20)+' a day','Narrowing from your cross-outs','Page the attending','Reasoning profile: where you lose points','One tap cloze Anki cards, with question IDs'];
+  var ch = want === 'chief', price = ch ? (CFG.PRICE_FELLOW||30) : CFG.PRICE_MONTH;
+  if (ch) perks = ['Everything in Resident',(CFG.CHIEF_MONTHLY||550)+' questions a month, up to '+(CFG.CHIEF_DAILY||40)+' a day','Exam Builder for your PDFs','Image occlusion Anki cards','Video to slides, any length'];
   var live = !!CFG.STRIPE_LINK;
-  return '<div class="sheet upg" role="dialog" aria-label="My Senior Resident Pro"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
-    + '<div class="ph2">'+IC.logo+'<h2>My Senior Resident: Resident plan</h2></div><ul class="perks">'+perks.map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
-    + '<div class="prices one"><div class="price"><b>'+money(CFG.PRICE_MONTH)+'</b><span>a month</span><em>Cancel anytime</em></div></div>'
-    + '<p class="muted sm c">The Chief plan, '+money(CFG.PRICE_FELLOW||20)+' a month, adds '+(CFG.CHIEF_MONTHLY||550)+' questions a month, image occlusion cards (boxed by you or automatically) and Exam Builder for your PDFs.</p>'
-    + '<button type="button" class="btn wide" data-act="buy" data-p="month">'+'Start the 7 day free trial'+'</button>'
-    + (CFG.STRIPE_LINK_CHIEF ? '<button type="button" class="btn ghost wide" data-act="buy" data-p="chief" style="margin-top:8px">Start Chief, 7 day free trial</button>' : '')
+  return '<div class="sheet upg" role="dialog" aria-label="Plans"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
+    + '<div class="ph2">'+IC.logo+'<h2>My Senior Resident: '+(ch?'Chief':'Resident')+' plan</h2></div><ul class="perks">'+perks.map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
+    + '<div class="prices one"><div class="price"><b>'+money(price)+'</b><span>a month</span><em>Cancel anytime</em></div></div>'
+    + '<p class="muted sm c">'+(ch?'':'The Chief plan, '+money(CFG.PRICE_FELLOW||30)+' a month, has '+(CFG.CHIEF_MONTHLY||550)+' questions a month, image occlusion cards and Exam Builder. ')+'A Chief trial turns the first '+(CFG.TRIAL_EXAM_QS||10)+' questions of a PDF into an exam.</p>'
+    + '<button type="button" class="btn'+(want==='chief'?' ghost':'')+' wide" data-act="buy" data-p="month">Start Resident, 7 day free trial</button>'
+    + (CFG.STRIPE_LINK_CHIEF ? '<button type="button" class="btn'+(want==='chief'?'':' ghost')+' wide" data-act="buy" data-p="chief" style="margin-top:8px">Start Chief, 7 day free trial</button>' : '')
     + '<p class="muted sm c" id="buymsg">'+esc(TRIAL_NOTE)+' Prices in '+esc(CFG.CURRENCY)+'.'+'</p></div>';
 }
 /* phones: Continue stays at the bottom of the screen while a step runs past it, and the help bubble steps aside meanwhile */
@@ -541,6 +550,23 @@ function footStuck(){
 }
 addEventListener('scroll', footStuck, { passive:true }); addEventListener('resize', footStuck);
 new MutationObserver(footStuck).observe(stage, { childList:true, subtree:true });
+/* statistics, takeaways and video slides are kept only in this browser, and signing out clears it */
+function signOutAsk(){
+  if (!(stats.done || pearls.length || (window.vids && vids.length))){ SR.signOut(); return; }
+  openModal('<div class="sheet" role="dialog" aria-modal="true" aria-label="Sign out"><h2>Sign out?</h2><p>Your statistics, takeaways and video slides are saved only in this browser. Signing out erases them. Your exams and study plan stay on your account.</p><div class="row"><button type="button" class="btn" data-act="closemodal">Stay signed in</button><button type="button" class="btn ghost" data-act="signoutgo">Sign out and erase</button></div></div>');
+}
+function delAcctHTML(){
+  return '<div class="sheet" role="dialog" aria-modal="true" aria-label="Delete account"><h2>Delete your account?</h2><p>This erases your account, exams and study plan for good, and cancels any subscription right away. It cannot be undone.</p><div class="fld"><label for="delok">Type DELETE to confirm</label><input class="inp" id="delok" autocomplete="off" autocapitalize="characters"></div><p class="er" id="delerr" role="alert"></p><div class="row"><button type="button" class="btn ghost" data-act="closemodal">Keep my account</button><button type="button" class="btn danger" data-act="delacctgo">Delete my account</button></div></div>';
+}
+async function delAcct(btn){
+  var er = document.getElementById('delerr'); if (String(document.getElementById('delok').value).trim().toUpperCase() !== 'DELETE'){ er.textContent = 'Type DELETE first.'; return; }
+  btn.disabled = true; er.textContent = '';
+  try {
+    var r = await fetch(CFG.SUPABASE_URL + '/functions/v1/sr-delete-account', { method:'POST', headers:{ 'apikey':CFG.SUPABASE_ANON_KEY, 'Authorization':'Bearer ' + await SR.token() } });
+    if (!r.ok) throw r.status;
+    closeModal(); SR.signOut();
+  } catch(e){ btn.disabled = false; er.textContent = 'Your account was not deleted. Try again in a minute, or email hello@myseniorresident.com.'; }
+}
 function openModal(html){ modalEl.innerHTML = html; modalEl.hidden = false; }
 function closeModal(){ modalEl.hidden = true; modalEl.innerHTML = ''; }
 async function joinWaitlist(period){
@@ -565,7 +591,7 @@ async function openPortal(btn){
 async function buy(period){
   var link = period === 'chief' ? (CFG.STRIPE_LINK_CHIEF || CFG.STRIPE_LINK) : CFG.STRIPE_LINK, msg = document.getElementById('buymsg');
   if (!link){ if (msg) msg.textContent = 'Checkout is not available right now. Try again soon.'; return; }
-  if (!SR.user){ closeModal(); view = 'account'; renderAll(); return; }
+  if (!SR.user){ lsSet('sr_want', { p:period, at:Date.now() }); closeModal(); authMode = 'up'; view = 'account'; renderAll(); return; }   // the plan they picked is waiting once the account is made
   if (billingLive() && isPro()){ closeModal(); view = 'account'; renderAll(); openPortal(document.querySelector('[data-act="portal"]')); return; }   // already paying: switch plans in Stripe, never a second subscription
   if (!billingLive()){ joinWaitlist(period); if (msg) msg.textContent = 'Paid plans open in the next few days. Your spot is saved and we will email you when your free trial is ready.'; return; }
   window.open(link + (link.indexOf('?')<0?'?':'&') + 'client_reference_id=' + encodeURIComponent(SR.user.id) + '&prefilled_email=' + encodeURIComponent(SR.user.email||''), '_blank', 'noopener');
@@ -643,6 +669,8 @@ function go(v){
 
 /* ---------- input ---------- */
 function addFiles(list){
+  var got = Array.prototype.slice.call(list||[]); upMsg = '';
+  if (got.length && !got.some(function(f){ return /^image\//.test(f.type); })){ upMsg = got.some(function(f){ return /\.pdf$/i.test(f.name); }) ? 'pdf' : 'type'; view = 'coach'; cur = -1; renderAll(); return; }
   var arr = Array.prototype.slice.call(list||[]).filter(function(f){ return /^image\//.test(f.type); });
   if (!arr.length) return;
   arr.forEach(function(f){ if (up.files.length<MAXIMG) up.files.push({ blob:f, url:URL.createObjectURL(f) }); });
@@ -670,6 +698,8 @@ zoomEl.addEventListener('click', function(){ zoomEl.hidden = true; });
 modalEl.addEventListener('click', function(e){
   if (e.target===modalEl || e.target.closest('[data-act="closemodal"]')){ closeModal(); return; }
   var b = e.target.closest('[data-act="buy"]'); if (b) buy(b.dataset.p);
+  if (e.target.closest('[data-act="signoutgo"]')){ closeModal(); SR.signOut(); }
+  var dg = e.target.closest('[data-act="delacctgo"]'); if (dg) delAcct(dg);
 });
 document.addEventListener('click', function(e){
   var g = e.target.closest('[data-go]'); if (!g) return;
@@ -775,7 +805,7 @@ function pick(c, k){
 }
 function proGate(){ if (isPro()) return true; openModal(pricingHTML()); return false; }
 /* Exam Builder is on Chief. Signed out keeps its one free exam, counted in exam.js. */
-function examGate(){ if (!billingLive() || plan.name==='chief' || !SR.user) return true; openModal(pricingHTML()); return false; }
+function examGate(){ if (!billingLive() || plan.name==='chief' || !SR.user) return true; openModal(pricingHTML('chief')); return false; }
 stage.addEventListener('click', async function(e){
   var z = e.target.closest('[data-zoomurl]');
   if (z){ document.getElementById('zoomImg').src = z.dataset.zoomurl; zoomEl.hidden = false; return; }
@@ -787,7 +817,8 @@ stage.addEventListener('click', async function(e){
   if (act==='grab'){ statusMsg = 'Reading the question'; renderStage(); if (window.parent!==window) window.parent.postMessage({ type:'sr-grab' }, '*'); return; }
   if (act==='upgrade'){ openModal(pricingHTML()); return; }
   if (act==='waitlist'){ await joinWaitlist(''); renderStage(); return; }
-  if (act==='signout'){ await SR.signOut(); return; }
+  if (act==='signout'){ signOutAsk(); return; }
+  if (act==='delacct'){ openModal(delAcctHTML()); return; }
   if (act==='portal'){ openPortal(el); return; }
   if (act==='buy'){ buy(el.dataset.p); return; }
   if (act==='authsw'){ authMode = authMode==='in' ? 'up' : 'in'; renderStage(); return; }
@@ -924,7 +955,7 @@ window.addEventListener('message', async function(e){
 /* ---------- start ---------- */
 if (EMBED) document.documentElement.classList.add('embed');
 restore();
-var wasUser = null;
+var wasUser = SR.user;
 /* every account needs a first and last name. Google usually gives one, Apple sometimes does not, and older accounts may have none */
 function needName(){ var u = SR.user; if (!u) return false; var m = u.user_metadata || {}; return String(m.full_name || m.name || '').trim().split(/\s+/).length < 2; }
 function nameGate(){
@@ -954,7 +985,7 @@ if (/[?&]paid=1/.test(location.search)){
   view = 'account';
   (function poll(n){ setTimeout(async function(){ await loadPlan(); renderAll(); if (plan.name==='free' && n < 15) poll(n + 1); }, 2000); })(0);
 }
-if (location.hash==='#pro'){ history.replaceState(null, '', location.pathname + location.search); openModal(pricingHTML()); }
+if (/^#(pro|chief)$/.test(location.hash)){ var want0 = location.hash.slice(1); history.replaceState(null, '', location.pathname + location.search); openModal(pricingHTML(want0)); }
 
 /* browser Back and Forward move between the app's screens (exam list, an exam, its results and review) instead of leaving the app */
 var SR_HV = { home:'', how:'#how', pricing:'#pricing', schedule:'#plan', coach:'#coach', exam:'#exam', review:'#stats', video:'#video', account:'#account' };

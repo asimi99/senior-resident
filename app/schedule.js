@@ -274,13 +274,17 @@ document.addEventListener('click', function(e){
   }
   else if (k === 'shift'){
     var o = Object.assign({}, SP.o), today = spIso(new Date()), keepLog = {};
-    var past = SP.days.filter(function(x){ return x.date < today; });
-    Object.keys(SP.log).forEach(function(d){ if (d < today) keepLog[d] = SP.log[d]; });
+    var from = today; if (SP.log[today]){ var nx = new Date(); nx.setDate(nx.getDate() + 1); from = spIso(nx); }   // a day already checked in stays as it is
+    var past = SP.days.filter(function(x){ return x.date < from; });
+    Object.keys(SP.log).forEach(function(d){ if (d < from) keepLog[d] = SP.log[d]; });
     /* the questions not yet done come off the end of the topic list order */
     var doneN = spDone(), recs = SP.recs.map(function(r){ return Object.assign({}, r); });
     recs.forEach(function(r){ if (!r.ok || !(+r.n)) return; var take = Math.min(+r.n, doneN); r.n = +r.n - take; doneN -= take; });
-    o.start = today; SPW = { note:SP.note };
-    var nu = spBuild(o, recs); nu.days = past.concat(nu.days); nu.log = keepLog; nu.o.start = SP.o.start; nu.recs = SP.recs; nu.total = SP.total;
+    o.start = from; SPW = { note:SP.note };
+    var nu = spBuild(o, recs); 
+    /* what was not done on a past day has moved forward, so that day keeps only what was done */
+    past = past.map(function(x){ if (x.kind !== 'q') return x; var s = keepLog[x.date], n = s === 'done' ? x.n : s === 'half' ? Math.round(x.n / 2) : 0; if (n) keepLog[x.date] = 'done'; return Object.assign({}, x, { n:n, what:n ? x.what : 'Moved to later days' }); });
+    nu.days = past.concat(nu.days); nu.log = keepLog; nu.o.start = SP.o.start; nu.recs = SP.recs; nu.total = SP.total;
     SP = nu; SPW = null; spSave(); renderStage();
   }
 });

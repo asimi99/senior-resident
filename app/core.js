@@ -81,13 +81,14 @@ var SR = { sb:null, user:null, ready:false, listeners:[] };
   SR.ready = true;
   SR.recovery = /type=recovery/.test(location.hash);
   SR.sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth:{ persistSession:true, detectSessionInUrl:true } });
-  function fire(){ SR.listeners.every(function(f){ try { f(SR.user); } catch(e){} return !SR.wiping; }); }
+  function fire(){ SR.known = true; SR.listeners.every(function(f){ try { f(SR.user); } catch(e){} return !SR.wiping; }); }
   SR.sb.auth.getSession().then(function(r){ SR.user = r.data.session ? r.data.session.user : null; fire(); });
   SR.sb.auth.onAuthStateChange(function(_e, s){ if (_e === 'PASSWORD_RECOVERY') SR.recovery = true; var was = SR.user && SR.user.id; SR.user = s ? s.user : null; if ((SR.user && SR.user.id) !== was) fire(); });
 })();
-SR.onAuth = function(f){ SR.listeners.push(f); };
+/* a saved session is often read before the later scripts load, so a listener that arrives late is told who is signed in straight after its own script */
+SR.onAuth = function(f){ SR.listeners.push(f); if (SR.known) Promise.resolve().then(function(){ if (!SR.wiping) f(SR.user); }); };
 /* what this browser keeps is one person's: a different account signing in, or signing out, clears it so the next person never sees it */
-var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_used','sr_tried','sr_guest','sr_plan_v2_anon'];
+var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_used','sr_tried','sr_guest','sr_plan_v2_anon','sr_plan_seen','sr_want'];
 SR.wipeLocal = function(){ SR.wiping = true; SR_MINE.forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} }); try { if (window.exams) exams.length = 0; if (window.cases) cases.length = 0; } catch(e){} try { indexedDB.deleteDatabase('sr_pdfs'); } catch(e){} };
 SR.onAuth(function(u){
   var id = u ? u.id : '', prev = ''; try { prev = localStorage.getItem('sr_owner') || ''; } catch(e){}
@@ -155,14 +156,27 @@ function guestBump(k){ if (!SR.ready || SR.user) return; var g = guestState(); g
 /* the server counts and enforces each plan's daily allowance. The browser only stops a signed-out visitor after the free questions. */
 function canStart(){ return !guestOut(); }
 function bumpLocal(){ guestBump('t'); plan.used++; lsSet('sr_used', { day:today(), n:plan.used }); }
-var planLoaded = false;
+var planLoaded = false, planRun = 0;
+function planSet(d){
+  var on = !!d && ['pro','chief','trial','chief_trial'].indexOf(d.plan) >= 0 && (!d.current_period_end || new Date(d.current_period_end) > new Date());
+  plan.name = on ? (/^chief/.test(d.plan) ? 'chief' : 'pro') : 'free'; plan.trial = on && /trial$/.test(d.plan);
+  /* Stripe's dates are stored with three spare days so a slow renewal never cuts anyone off. The date shown is the real one */
+  plan.until = on && d.current_period_end ? new Date(new Date(d.current_period_end) - (d.stripe_sub ? 3 * 864e5 : 0)).toISOString() : null;
+}
+/* a lookup that fails is tried again, and meanwhile the last plan this browser saw for this account stands. A paying student never drops to Free over bad Wi-Fi */
 async function loadPlan(){
-  plan.name = 'free'; plan.until = null; plan.trial = false;
-  if (SR.user && SR.sb){
-    try {
-      var r = await SR.sb.from('sr_profiles').select('plan,current_period_end').eq('user_id', SR.user.id).maybeSingle();
-      if (r.data && ['pro','chief','trial','chief_trial'].indexOf(r.data.plan) >= 0 && (!r.data.current_period_end || new Date(r.data.current_period_end) > new Date())){ plan.name = /^chief/.test(r.data.plan) ? 'chief' : 'pro'; plan.trial = /trial$/.test(r.data.plan); plan.until = r.data.current_period_end; }
-    } catch(e){}
+  var my = ++planRun, u = SR.user, r = null, last = lsGet('sr_plan_seen', null);
+  if (!u || !SR.sb) planSet(null);
+  else {
+    if (last && last.id === u.id && !planLoaded){ planSet(last.d); betaChief(); if (window.onPlan) window.onPlan(); }
+    for (var t = 0; t < 4; t++){
+      if (t) await new Promise(function(f){ setTimeout(f, 1500 * t); });
+      try { r = await SR.sb.from('sr_profiles').select('plan,current_period_end,stripe_sub').eq('user_id', u.id).maybeSingle(); } catch(e){ r = null; }
+      if (my !== planRun) return;
+      if (r && !r.error) break;
+    }
+    if (r && !r.error){ planSet(r.data); lsSet('sr_plan_seen', { id:u.id, d:r.data }); }
+    else planSet(last && last.id === u.id ? last.d : null);
   }
   betaChief();
   planLoaded = true;
@@ -236,7 +250,7 @@ async function sample(input, o){
     if (!SR.user && res.headers.get('x-sr-period') === 'total'){ var gs = guestState(); if (body.kind === 'coach') gs.t = GUEST_FREE; else if (/^exam/.test(body.feat)) gs.ex = GUEST_EXAMS; else if (body.feat === 'anki') gs.cards = GUEST_CARDS; lsSet('sr_guest', gs); }
     if (res.status === 403 && /signup_required/.test(m)) throw { code:'signup_required', message:m };
     if (res.status === 403 && /exam_cap/.test(m)) throw { code:'exam_cap', message:m };
-    throw { code: res.status===429 ? 'rate_limited' : (res.status===402 ? 'pro_only' : (res.status===401||res.status===403 ? 'session_expired' : 'upstream_error')), message:m };
+    throw { status:res.status, code: res.status===429 ? 'rate_limited' : (res.status===402 ? 'pro_only' : (res.status===401||res.status===403 ? 'session_expired' : 'upstream_error')), message:m };
   }
   var out;
   try { out = await readStream(res, o.onText ? function(t,d){ o.onText({ text:t, delta:d }); } : null); }
@@ -306,6 +320,7 @@ async function gen(c){
     } catch(e){
       if (e && e.code==='cancelled'){ c.stopped = true; break; }
       c.error = e || { code:'upstream_error' };
+      if (e && e.status === 502) counted = false;   // the server gave this question back, so the next try is the one that counts
     }
     if (!c.error && !c.steps.some(function(x){ return x.type==='final'; })) c.error = { code:'cut_off' };
     var retry = c.error && /^(upstream_error|empty|empty_completion|cut_off)$/.test(c.error.code);
@@ -325,7 +340,7 @@ async function done(c){
 function errCopy(e){
   var m = {
     rate_limited:'Your senior resident went home for the night. Back at midnight Winnipeg time.',
-    pro_only:'That is part of Pro.',
+    pro_only:'That is part of the paid plans.',
     session_expired:'Your sign-in expired. Sign in again and retry.',
     exam_cap:'You have added 10 exams, the most an account can add. Reply to any of our emails if you need more.',
     signup_required:'That is the free part done. Make a free account to keep going. It takes a few seconds.',

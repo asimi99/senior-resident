@@ -319,7 +319,7 @@ test('statistics: lives in the account menu, not in the tabs, and its link still
 test('study plan form: paired boxes sit level on a computer, and every answer is still read', async () => {
   const { page, ctx, errors } = await open('app/index.html');
   await page.waitForSelector('.toolbtn');
-  await page.evaluate(() => { SR.user = { id: 'x', email: 'student@example.edu' }; go('schedule'); });
+  await page.evaluate(() => { SR.user = { id: 'x', email: 'student@example.edu', user_metadata: { full_name: 'Sam Test' } }; go('schedule'); });
   await page.waitForSelector('#spform');
   const top = id => page.locator(id).evaluate(e => Math.round(e.getBoundingClientRect().top));
   for (const [a, b] of [['#spEx', '#spBank'], ['#spStart', '#spExam'], ['#spF', '#spR']]) assert.equal(await top(a), await top(b));
@@ -450,7 +450,7 @@ test('statistics: weak topics, repeat mistakes and the night-before review', asy
       steps: [{ skill: 'management', q: 'What comes first?', opts: [{ t: 'Right one', v: 'good' }, { t: 'Wrong one', v: 'bad' }] }], st: { first: { 0: bad ? 'bad' : 'good' }, pick1: { 0: bad ? 1 : 0 } } });
     [1, 2, 3, 4].forEach(i => mk(i, i % 2 ? 'Cardiology' : 'Cardiovascular system', i < 4)); [5, 6, 7, 8, 9].forEach(i => mk(i, 'Renal', i < 7)); mk(10, 'Skin', false);
     exams.push({ id: 'e1', title: 'Form', attempts: [{ ts: 5, answers: { 1: 'B', 2: 'A' } }], qs: [1, 2, 3].map(n => ({ n, stem: 'Stem ' + n, ans: 'A', opts: [{ k: 'A', t: 'Alpha' }, { k: 'B', t: 'Beta' }] })) });
-    SR.user = { id: 'u', email: 'a@b.c' };
+    SR.user = { id: 'u', email: 'a@b.c', user_metadata: { full_name: 'Sam Test' } };
     window.asks = [];
     window.sample = async (p, o) => { asks.push([p, o.modelTier]); return { text: /^Sort/.test(p) ? '{"i":1,"s":"Skin","r":"Skin rule"}\n{"i":2,"s":"Skin"}' : '{"links":[{"t":"Acting too late","d":"You pick the later step.","fix":"Ask what comes first.","ids":[1,2,2]},{"t":"Made up","d":"One only.","ids":[3,99]}]}' }; };
     renderStage();
@@ -534,7 +534,7 @@ test('video slides: reads links, and the slide follows the video both ways', asy
       ['abcdefghijk', 'abcdefghijk', 'abcdefghijk', 'abcdefghijk', '', '']);
     assert.deepEqual(await page.evaluate(() => ['0:05', '75:10', '1:02:03', 'soon'].map(vdSecs).map(String)), ['5', '4510', '3723', 'NaN']);
     await page.evaluate(() => {
-      SR.user = { id: 'u', email: 'a@b.c' }; window.asks = [];
+      SR.user = { id: 'u', email: 'a@b.c', user_metadata: { full_name: 'Sam Test' } }; window.asks = [];
       window.sample = async (p, o) => { if (!o.video) return { text: 'none' }; asks.push(o); const L = [['0:00', 'Chest pain'], ['1:00', 'STEMI <b>x</b>'], ['2:00', 'After the cath'], ['9:00', 'Past the end']].map(([t, h]) => JSON.stringify({ t, h, b: ['First point', 'Second point'], k: 'Remember this' })); o.onText({ text: L[0] + '\n' + L[1].slice(0, 9) }); await new Promise(r => setTimeout(r, 200)); return { text: L.join('\n') }; };
       // stands in for YouTube's player
       window.YT = { Player: function (id, o) { window.yt = this; this.t = 0; this.jumps = []; this.getCurrentTime = () => this.t; this.getDuration = () => 180; this.seekTo = s => { this.t = s; this.jumps.push(s); }; this.getVideoData = () => ({ title: 'Cardio <i>review</i>' }); this.destroy = () => { this.gone = true; }; setTimeout(() => o.events.onReady(), 50); this.host = o.host; } };
@@ -639,7 +639,7 @@ test('video slides: comparisons turn into tables, saved videos too, and a video 
   await page.waitForFunction(() => view === 'video');
   const r = await page.evaluate(async () => {
     window.YT = { Player: function (id, o) { this.getCurrentTime = () => 0; this.seekTo = () => {}; this.getDuration = () => 600; this.getVideoData = () => ({}); this.destroy = () => {}; setTimeout(() => o.events.onReady(), 1); } };
-    SR.user = { id: 'u', email: 'a@b.c' }; const wait = ms => new Promise(r => setTimeout(r, ms)), log = []; let down = false;
+    SR.user = { id: 'u', email: 'a@b.c', user_metadata: { full_name: 'Sam Test' } }; const wait = ms => new Promise(r => setTimeout(r, ms)), log = []; let down = false;
     const L = n => Array.from({ length: n }, (_, i) => JSON.stringify({ t: vdTime(10 + i * 60), h: 'At ' + i, b: ['Gout needles', 'Pseudogout rhomboids'] })).join('\n');
     window.sample = async (p, o) => {
       if (/"pics"/.test(p)) return { text: 'none' };
@@ -702,7 +702,7 @@ test('video slides: free makes none, Resident goes up to an hour a video, Chief 
       window.YT = { Player: function (id, o) { this.getCurrentTime = () => 0; this.seekTo = () => {}; this.getDuration = () => len; this.getVideoData = () => ({}); this.destroy = () => {}; setTimeout(() => broken ? o.events.onError() : o.events.onReady(), 30); } };
       window.sample = async (p, o) => { if (o.video) asks++; return { text: '{"t":"0:00","h":"One","b":["x"]}' }; };
       window.billingLive = () => true;
-      const go = async (name, who, n) => { SR.user = who && { id: 'u', email: 'a@b.c' }; plan.name = who || 'free'; len = n; asks = 0; vids = []; VD.id = VD.msg = ''; renderStage(); VD.url = 'https://youtu.be/abcdefghijk'; vdStart(); while (VD.busy) await wait(10); await wait(20); out[name] = [asks > 0, vids.length, VD.msg]; if (!modalEl.hidden){ out[name].push('plans'); modalEl.hidden = true; modalEl.innerHTML = ''; } };
+      const go = async (name, who, n) => { SR.user = who && { id: 'u', email: 'a@b.c', user_metadata: { full_name: 'Sam Test' } }; plan.name = who || 'free'; len = n; asks = 0; vids = []; VD.id = VD.msg = ''; renderStage(); VD.url = 'https://youtu.be/abcdefghijk'; vdStart(); while (VD.busy) await wait(10); await wait(20); out[name] = [asks > 0, vids.length, VD.msg]; if (!modalEl.hidden){ out[name].push('plans'); modalEl.hidden = true; modalEl.innerHTML = ''; } };
       await go('out', '', 60); out.panel = document.getElementById('stage').innerText;
       await go('free', 'free', 60); await go('hour', 'pro', 3630); await go('chief', 'chief', 11559);
       broken = true; await go('blind', 'pro', 0); broken = false;
@@ -728,7 +728,7 @@ test('video slides: a cut-off video carries on from its last slide, and a failed
   await page.waitForFunction(() => view === 'video');
   const r = await page.evaluate(async () => {
     window.YT = { Player: function () { this.destroy = () => {}; } };
-    SR.user = { id: 'u', email: 'a@b.c' }; const wait = ms => new Promise(r => setTimeout(r, ms)), froms = [], L = (a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(JSON.stringify({ t: vdTime(i * 60), h: 'At ' + i, b: ['x'] })); return o.join('\n'); };
+    SR.user = { id: 'u', email: 'a@b.c', user_metadata: { full_name: 'Sam Test' } }; const wait = ms => new Promise(r => setTimeout(r, ms)), froms = [], L = (a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(JSON.stringify({ t: vdTime(i * 60), h: 'At ' + i, b: ['x'] })); return o.join('\n'); };
     window.sample = async (p, o) => {
       if (!o.video) return { text: 'none' };
       froms.push(o.video.from); await wait(5);
