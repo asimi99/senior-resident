@@ -2,7 +2,6 @@
 var ANKI = { status:'unknown', queue: lsGet('sr_anki_q', []), sent: lsGet('sr_anki_sent', 0), qid: lsGet('sr_anki_qid', true), type: lsGet('sr_anki_type', 'cloze'), last: '', cfg: false, mode:'q', io:null, synced:{} };
 var ANKI_DECK = 'My Senior Resident', ankiSeq = 0, ankiWait = {};
 ANKI.queue = ANKI.queue.map(function(n){ return n.fields ? n : { type:'basic', fields:{ Front:n.front || '', Back:n.back || '', Source:'' }, tags:n.tags || ['SeniorResident'] }; });
-function isChief(){ return !billingLive() || plan.name === 'chief'; }
 function ankiSave(){ lsSet('sr_anki_q', ANKI.queue); lsSet('sr_anki_sent', ANKI.sent); }
 
 /* shelf deck look: cream card, bold title, a table of facts with one blank per row, red for the highest yield. Restyle any time in Anki under Tools, Manage Note Types. */

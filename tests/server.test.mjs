@@ -79,3 +79,19 @@ test('webhook: an old subscription ending does not switch off the newer one', as
   await send('customer.subscription.deleted', 'sub_old'); assert.equal(f.DB.sr_profiles[0].plan, 'chief');
   await send('customer.subscription.deleted', 'sub_new'); assert.equal(f.DB.sr_profiles[0].plan, 'free');
 });
+
+test('signing up after free questions starts on a full day, and a second account on the same browser does not', async () => {
+  const f = await load('resident', { user: student, out: ok });
+  for (let i = 0; i < 3; i++) assert.equal((await f.post(ask(), { authorization: 'Bearer none' })).status, 200);
+  for (let i = 0; i < 3; i++) assert.equal((await f.post(ask())).status, 200);
+  student.email = 'other@test.dev'; try { assert.equal((await f.post(ask())).status, 429); } finally { student.email = 'student@test.dev'; }
+});
+test('retries are free only for questions really asked, and exam reading needs the Chief plan', async () => {
+  const f = await load('resident', { user: student, out: ok }); let n = 0;
+  await f.post(ask()); for (let i = 0; i < 12; i++) if ((await f.post(ask({ kind: 'retry' }))).status === 200) n++;
+  assert.equal(n, 3);
+  for (const [plan, want] of [['free', 402], ['pro', 402], ['chief', 200], ['chief_trial', 200]]) {
+    const g = await load('resident', { user: student, out: ok, db: { sr_profiles: [{ user_id: 'u1', plan }] } });
+    assert.equal((await g.post(ask({ kind: 'aux', feat: 'exam_read' }))).status, want, plan);
+  }
+});

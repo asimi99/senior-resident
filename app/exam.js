@@ -78,43 +78,101 @@ async function pdfLines(buf, onPage){
   }
   return { lines:out, pages:doc.numPages };
 }
-function parseKey(lines, nQ){
-  var key = {}, start = -1;
-  for (var i = 0; i < lines.length; i++) if (/^(answer key|answers?|key|correct answers?)\b[: ]*$/i.test(lines[i].t) || /answer key/i.test(lines[i].t)) start = i;
-  if (start >= 0){
-    var txt = lines.slice(start).map(function(l){ return l.t; }).join('  '), re = /(?:^|[\s,;])(\d{1,3})\s*[.):\-]?\s*\(?([A-T])\)?(?=[\s,;.]|$)/g, m;
-    while ((m = re.exec(txt))) if (+m[1] >= 1 && +m[1] <= 400 && !key[+m[1]]) key[+m[1]] = m[2];
+/* The answer key. A line made only of number and letter pairs is taken as it stands. A line that opens with a pair and goes on into an
+   explanation counts only where the numbers run upward, so "a score of at least 4. A clot" inside an explanation is not read as question 4.
+   parts holds one key for each block of numbers that starts again at 1. */
+function keyPairs(lines, start){
+  var parts = [], seg = null;
+  function open(){ seg = { sure:{}, maybe:[] }; parts.push(seg); }
+  open();
+  for (var i = start; i < lines.length; i++){
+    var t = lines[i].t.replace(/^.*\b(?:answer key|correct answers?|answers?|key)\b\s*:\s*(?=\d)/i, ''), got = [], m;
+    if (/^(?:\(?\d{1,3}\s*[.):\-]?\s*\(?[A-T]\)?\s*[.,;|]?\s*)+$/.test(t)){ var re = /(\d{1,3})\s*[.):\-]?\s*\(?([A-T])\)?(?![A-Za-z])/g; while ((m = re.exec(t))) got.push([+m[1], m[2]]); }
+    var pure = got.length > 0;
+    if (!pure){
+      m = t.match(/^(?:Question\s*|Item\s*|Q\s*)?(\d{1,3})\s*[.):\-]?\s*(?:(?:Correct\s+)?Answer\s*[:\-]?\s*)?\(?([A-T])\b\)?(\s*[.):,\-\u2013\u2014]|\s+(?=[A-Z(])|\s*$)/);
+      if (m && !(m[2] === 'A' && /^\s+$/.test(m[3]))) got.push([+m[1], m[2]]);
+    }
+    got.forEach(function(g){
+      if (g[0] < 1 || g[0] > 400) return;
+      if (g[0] === 1 && (seg.sure[1] || seg.maybe.some(function(x){ return x[0] === 1; })) && Object.keys(seg.sure).length + seg.maybe.length >= 3) open();
+      if (pure){ if (!seg.sure[g[0]]) seg.sure[g[0]] = g[1]; } else seg.maybe.push(g);
+    });
   }
-  return Object.keys(key).length >= Math.max(2, nQ * 0.5) ? { key:key, start:start } : { key:{}, start:-1 };
+  return parts.map(function(p){
+    /* the longest upward run of the uncertain ones */
+    var a = p.maybe, best = [], from = [], top = -1, key = {};
+    a.forEach(function(x, i){ best[i] = 1; from[i] = -1; for (var j = 0; j < i; j++) if (a[j][0] < x[0] && best[j] + (a[j][0] === x[0] - 1 ? 1.01 : 1) > best[i]){ best[i] = best[j] + (a[j][0] === x[0] - 1 ? 1.01 : 1); from[i] = j; } if (top < 0 || best[i] > best[top]) top = i; });
+    for (var i = top; i >= 0; i = from[i]) key[a[i][0]] = a[i][1];
+    Object.keys(p.sure).forEach(function(n){ key[n] = p.sure[n]; });
+    return key;
+  }).filter(function(k){ return Object.keys(k).length; });
+}
+function parseKey(lines, nQ){
+  var best = { key:{}, parts:[], start:-1 }, most = 0, tried = 0;
+  for (var i = lines.length - 1; i >= 0 && tried < 40; i--){
+    if (!/^(answer key|answers?|key|correct answers?)\b[: ]*$/i.test(lines[i].t) && !/answer key/i.test(lines[i].t)) continue;
+    tried++;
+    var parts = keyPairs(lines, i), n = parts.reduce(function(a, k){ return a + Object.keys(k).length; }, 0);
+    if (n > most){ most = n; best = { key:parts[0], parts:parts, start:i }; }
+  }
+  return most >= Math.max(2, nQ * 0.5) ? best : { key:{}, parts:[], start:-1 };
+}
+/* choices A and B come next, before another numbered line: this really is a question */
+function hasChoices(lines, i){
+  for (var j = i + 1, a = false; j < Math.min(lines.length, i + 60); j++){
+    var t = lines[j].t;
+    if (/^\(?A\s*[.)]\s*\S/.test(t)) a = true; else if (a && /^\(?B\s*[.)]\s*\S/.test(t)) return true;
+    else if (!a && /^(?:Question\s*|Item\s*|Q\s*)?\d{1,3}\s*[.):]\s+\S/i.test(t)) return false;
+  }
+  return false;
 }
 function parseQuestions(lines){
-  var k = parseKey(lines, 0), end = lines.length;
-  var qs = [], cur = null, expect = null, opt = null;
-  function tryKey(){ var kk = parseKey(lines, qs.length); return kk; }
-  for (var i = 0; i < end; i++){
+  var qs = [], cur = null, expect = null, opt = null, block = 0, inKey = false;
+  for (var i = 0; i < lines.length; i++){
     var l = lines[i], t = l.t;
     var qm = t.match(/^(?:Question\s*|Item\s*|Q\s*)?(\d{1,3})\s*[.):]\s+(\S.*)$/i) || t.match(/^(?:Question|Item)\s+(\d{1,3})\s*(?:of\s+\d+)?\s*[:.]?\s*(.*)$/i);
-    if (qm && (expect === null ? +qm[1] <= 3 : +qm[1] === expect) && !(cur && cur.opts.length < 2 && /^[A-T]$/.test(qm[2]))){
-      /* a numbered line that continues the sequence starts a new question */
-      if (cur && cur.opts.length < 2 && expect !== null && cur.stem.length < 40){ /* false start: fold into the stem */ }
-      else {
-        cur = { n:+qm[1], stem:qm[2] || '', opts:[], ans:'', page:l.p }; qs.push(cur); expect = +qm[1] + 1; opt = null; continue;
+    if (qm && !(cur && cur.opts.length < 2 && /^[A-T]$/.test(qm[2]))){
+      var n = +qm[1], next = expect === null ? n <= 3 || hasChoices(lines, i) : n === expect && (!inKey || hasChoices(lines, i));
+      /* the numbering may skip ahead, or start again at 1 for a second block. Both count only when choices follow. */
+      var again = !next && expect !== null && n === 1 && cur && cur.opts.length >= 3 && hasChoices(lines, i);
+      var skip = !next && !again && expect !== null && n > expect && cur && cur.opts.length >= 3 && hasChoices(lines, i);
+      if (next && !inKey && cur && cur.opts.length < 2 && expect !== null && cur.stem.length < 40){ next = false; }   // false start: fold into the stem
+      /* "2. Potassium 3.0" was a line inside question 1 after all: the real question 2 has turned up, so the two halves are joined again */
+      var pre = qs[qs.length - 2];
+      if (cur && n === cur.n && cur.opts.length >= 3 && pre && pre.n === n - 1 && pre.opts.length < 2 && hasChoices(lines, i)){ pre.stem += ' ' + n + '. ' + cur.stem; pre.opts = cur.opts; pre.ans = cur.ans; qs.pop(); next = true; }
+      if (next || again || skip){
+        if (again) block++;
+        cur = { n:n, stem:qm[2] || '', opts:[], ans:'', page:l.p, b:block }; qs.push(cur); expect = n + 1; opt = null; inKey = false; continue;
       }
     }
-    if (!cur) continue;
+    if (!cur || inKey) continue;
     var am = t.match(/^(?:Correct\s+)?Answer\s*[:\-]\s*\(?([A-T])\)?\b/i);
     if (am){ cur.ans = am[1]; opt = null; continue; }
     var om = t.match(/^\(?([A-T])\s*[.)]\s+(\S.*)$/) || t.match(/^\(([A-T])\)\s*(\S.*)$/);
     if (om && (cur.opts.length ? om[1].charCodeAt(0) === cur.opts[cur.opts.length - 1].k.charCodeAt(0) + 1 : om[1] === 'A')){
       opt = { k:om[1], t:om[2] }; cur.opts.push(opt); continue;
     }
-    if (/^(answer key|answers)\b/i.test(t) && cur.opts.length >= 2) break;
+    if (/^(answer key|answers)\b/i.test(t) && cur.opts.length >= 2){ inKey = true; opt = null; continue; }   // a second block of questions may follow the key
     if (opt){ if (t.length < 160 && !/^(page \d+|\d+)$/i.test(t)) opt.t += ' ' + t; }
     else cur.stem += (cur.stem ? ' ' : '') + t;
   }
   qs = qs.filter(function(q){ return q.stem.length >= 25 && q.opts.length >= 3; });
-  var kk = parseKey(lines, qs.length);
-  qs.forEach(function(q){ if (!q.ans && kk.key[q.n]) q.ans = kk.key[q.n]; if (q.ans && !q.opts.some(function(o){ return o.k === q.ans; })) q.ans = ''; });
+  /* numbers the file skips, block by block, so the student is told instead of quietly getting a shorter exam */
+  var blocks = [], miss = [], shift = 0, firstN = {};
+  qs.forEach(function(q){ (blocks[q.b] = blocks[q.b] || []).push(q); });
+  blocks = blocks.filter(Boolean);
+  var kk = parseKey(lines, qs.length), whole = kk.parts.length === 1 && blocks.length > 1 && Object.keys(kk.key).some(function(n){ return +n > Math.max.apply(null, blocks[0].map(function(q){ return q.n; })); });
+  blocks.forEach(function(b, bi){
+    var have = {}, last = 0, first = blocks.length > 1 ? 1 : b[0].n; b.forEach(function(q){ have[q.n] = 1; last = Math.max(last, q.n); });
+    for (var n = first; n < last; n++) if (!have[n]) miss.push(n + shift);
+    /* each block has its own key. One key for the whole file runs on across the blocks. With one key and several blocks that all start at 1, only the first is certain. */
+    var key = whole ? null : kk.parts[bi] || (blocks.length === 1 ? kk.key : {});
+    b.forEach(function(q){ var own = q.n; q.n = own + shift; var a = whole ? kk.key[q.n] : key[own]; if (!q.ans && a) q.ans = a; });
+    shift += last;
+  });
+  qs.forEach(function(q){ delete q.b; if (q.ans && !q.opts.some(function(o){ return o.k === q.ans; })) q.ans = ''; });
+  qs.missing = miss.slice(0, 60);
   return qs;
 }
 async function aiParse(lines){
@@ -521,7 +579,7 @@ async function answersFromPdf(e, file, quiet){
       e.key = 'pdf'; exFlags(e, true); e.attempts.forEach(function(a){ a.score = exScore(e, a); }); saveExams(); EX.msg = ''; EXBG[e.id] = 0; setTimeout(function(){ exBgExplain(e); }, 500);
     }
     else EX.msg = 'No answers could be read from that PDF.';
-  } catch(err){ EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Add the answers again tomorrow.' : 'That file could not be read as a PDF.'; }
+  } catch(err){ EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Add the answers again tomorrow.' : err && /^(exam_cap|pro_only|signup_required|session_expired)$/.test(err.code) ? errCopy(err) : 'That file could not be read as a PDF.'; }
   EX.busy = ''; renderStage();
 }
 /* several PDFs at once: questions and answers are paired by name and read one after another */
@@ -530,6 +588,8 @@ function exClean(name){
   for (var i = 0; i < 3; i++) t = t.replace(/[\s-]*\b(v|ver|version)\s*\d+\s*$/i, '').replace(/[\s-]*\b(copy|final|new|wide|scan|alt scan)\s*$/i, '').replace(/[\s-]*\b(questions?|question booklet|answers?(\s+and\s+explanations?)?|answer key|key|explanations?|solutions?)\s*$/i, '').replace(/[\s-]+(with|and|\+)\s*$/i, '');
   return t.replace(/\s+/g, ' ').replace(/[\s-]+$/, '').trim();
 }
+/* what the student sees: a file called only "questions-with-key" keeps its own name instead of ending up blank */
+function exTitle(name){ var t = exClean(name); if (/[a-z0-9]/i.test(t)) return t; t = String(name || '').replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Practice exam'; }
 function exStem(name){ return exClean(name).toLowerCase().split(' ').map(function(w){ return w.length > 3 ? w.replace(/s$/, '') : w; }).join(' '); }
 /* "Form 3 answers" is an answer sheet. "Form 3 questions and answers" and "Form 3 with key" hold the questions too */
 function exIsAns(name){ name = name.replace(/\.pdf$/i, '').replace(/_/g, ' '); return /(answer|explanation|solution|\bkey\b)/i.test(name) && !/question/i.test(name) && !/\b(with|w)\b[\s\/]*(the\s+)?(answer|explanation|solution|key)/i.test(name); }
@@ -550,13 +610,13 @@ async function exQueue(files){
   if (got && !files.length){ EX.msg = 'Exam Builder reads PDFs. For a screenshot of one question, use Stem Coach.'; renderStage(); return; }
   if (!files.length || (EX.busy && !EX.queue)) return;
   if (!SR.user){
-    if (guestExamOut()){ exSignupModal('That was your free exam', 'Make a free account to add more practice exam PDFs. It takes a few seconds.'); return; }
+    if (guestExamOut()){ exSignupModal('That was your free exam', exMoreText()); return; }
     var stem0 = exStem(files[0].name); files = files.filter(function(f){ return exStem(f.name) === stem0; }).slice(0, 2);   // one exam: its questions PDF and its answers PDF
     if (EX.queue) return;
   }
   var by = {}, order = [];
   files.forEach(function(f){ var k = exStem(f.name); if (!by[k]){ by[k] = { stem:k, name:'', q:null, a:null, st:'Waiting' }; order.push(k); } if (exIsAns(f.name)) by[k].a = f; else { if (by[k].q){ k = k + '|' + order.length; by[k] = { stem:exStem(f.name), name:exRaw(f.name), q:f, a:null, st:'Waiting' }; order.push(k); return; } by[k].q = f; by[k].name = exClean(f.name); } });
-  var items = order.map(function(k){ var it = by[k]; if (!it.name) it.name = exClean(it.a ? it.a.name : k); return it; });
+  var items = order.map(function(k){ var it = by[k]; if (!it.name) it.name = exTitle(it.a ? it.a.name : k); return it; });
   items.sort(function(x, y){ return x.name.localeCompare(y.name, undefined, { numeric:true }); });
   /* more files dropped while a batch is being read join the end of the same list */
   if (EX.queue){
@@ -686,15 +746,15 @@ async function examFromPdf(file, quiet){
     if (qs.length < 1){ EX.busy = ''; EX.msg = scan ? 'The scanned pages could not be read just now. Try this PDF again in a minute.' : 'No multiple-choice questions were found in this PDF.'; renderStage(); return; }
     if (viaScan){ exBump(); EX.msg = 'Saving the figures'; try { await exLimit(240000, cropFigs(keep, qs)); } catch(e){} }
     var locked = 0, cap = (window.CFG && CFG.TRIAL_EXAM_QS) || 10;
-    if (plan.trial && qs.length > cap){ locked = qs.length - cap; qs = qs.slice(0, cap); }   // a trial shows how it works without converting the whole PDF
-    var e = { id:'x' + Date.now().toString(36), srKey:window.SR_EXAM_KEY, locked:locked, title:exClean(file.name).slice(0, 70), ts:Date.now(), pages:d.pages, qs:qs, expect:(typeof vExp !== 'undefined' && vExp) || 0, missing:(typeof vMiss !== 'undefined' && vMiss) || [], key:qs.some(function(q){ return q.ans; }) ? 'pdf' : '', attempts:[] };
+    if (plan.trial && qs.length > cap){ locked = qs.length - cap; qs = qs.slice(0, cap); vMiss = []; }   // a trial shows how it works without converting the whole PDF
+    var e = { id:'x' + Date.now().toString(36), srKey:window.SR_EXAM_KEY, locked:locked, title:exTitle(file.name).slice(0, 70), ts:Date.now(), pages:d.pages, qs:qs, expect:(typeof vExp !== 'undefined' && vExp) || qs.length + (qs.missing || []).length, missing:(typeof vMiss !== 'undefined' && vMiss) || qs.missing || [], key:qs.some(function(q){ return q.ans; }) ? 'pdf' : '', attempts:[] };
     exams.unshift(e); exams = exams.slice(0, 60); saveExams(); setTimeout(function(){ exBgExplain(e); }, 3000);
     idbPut(e.id, keep); made = e;
     if (viaScan) exCutNote(e);
     exCountNote(e);
     exFlags(e, false); saveExams();
     if (!quiet){ EX.id = e.id; EX.screen = 'start'; } EX.busy = ''; EX.msg = '';
-  } catch(err){ EX.busy = ''; EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Try this PDF again tomorrow.' : 'That file could not be read as a PDF.'; }
+  } catch(err){ EX.busy = ''; EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Try this PDF again tomorrow.' : err && /^(exam_cap|pro_only|signup_required|session_expired)$/.test(err.code) ? errCopy(err) : 'That file could not be read as a PDF.'; }
   renderStage(); return made;
 }
 async function aiKey(e, only, quiet){
@@ -742,7 +802,7 @@ async function aiKeyCheck(list){
 }
 function whyHTML(q, picked){
   if (!q.why && !(q.whyo && Object.keys(q.whyo).length)) return EX.writing ? '<div class="fb note"><b>Explanation</b>Writing the explanation for this one.</div>' : '';
-  var h = '<div class="exwhy"><b>Why ' + esc(q.ans) + ' is right</b><p>' + esc(q.why || '') + '</p>';
+  var h = '<div class="exwhy">' + (q.why ? '<b>Why ' + esc(q.ans) + ' is right</b><p>' + esc(q.why) + '</p>' : '');
   var rows = q.opts.filter(function(o){ return o.k !== q.ans && q.whyo && q.whyo[o.k]; });
   var pend = q.ans && !woHas(q) && EXWO[(exGet() || {}).id + ':' + q.n] === 1;
   if (rows.length || pend) h += '<b>Why the others are wrong</b>' + (pend ? '<p class="muted sm">Writing the rest of the choices.</p>' : '') + (rows.length ? '<ul>' + rows.map(function(o){ return '<li' + (o.k === picked ? ' class="mine"' : '') + '><kbd>' + o.k + '</kbd><span><em>' + esc(o.t.split('\n')[0].slice(0, 70)) + '</em>' + esc(q.whyo[o.k]) + '</span></li>'; }).join('') + '</ul>' : '');
@@ -774,7 +834,8 @@ function exStart(resume){
   var md = e.inc ? 'inc' : EX.mode;
   if (resume && e.paused){ EX.run = e.paused; EX.run.start = Date.now() - (EX.run.used || 0) * 1000; EX.mode = EX.run.mode; }
   else EX.run = { i:0, answers:{}, flags:{}, cross:{}, shown:{}, first:{}, second:{}, hl:{}, dead:{}, tries:{}, sc:false, start:Date.now(), limit:md === 'timed' ? e.qs.length * 90 : 0, mode:md };
-  if (!resume) delete e.paused; saveExams();   // a resumed sitting stays saved until it is finished
+  if (!resume) delete e.paused;
+  saveExams();   // a resumed sitting stays saved until it is finished
   EX.rvs = false; EX.only = ''; EX.calc = false; EX.help = false; TXC = { show:'0', acc:null, op:'', fresh:true };
   EX.screen = 'run'; renderStage();
 }
@@ -835,7 +896,7 @@ var XI = {
 function incBuild(){
   var qs = [];
   exams.slice().reverse().forEach(function(x){
-    if (x.inc || !x.attempts.length) return; var a = x.attempts[x.attempts.length - 1];
+    if (x.inc || !x.attempts.length) return; var a = x.attempts[0];   // the newest sitting: a question got right since then is off the list
     var want = x.toInc || {};
     x.qs.filter(function(q){ return (q.ans && a.answers[q.n] !== q.ans) || want[q.n]; }).forEach(function(q){ qs.push({ n:qs.length + 1, stem:q.stem, opts:q.opts, ans:q.ans, why:q.why, whyo:q.whyo, ai:q.ai, page:q.page, fig:q.fig, figp:q.figp, src:{ id:x.id, n:q.n, title:x.title }, firstPick:a.answers[q.n] || '' }); });
   });
@@ -848,13 +909,13 @@ function incBuild(){
 }
 function exHomeHTML(){
   var h = '', incE = SR.user ? incBuild() : null;
-  if (!SR.user && guestExamOut() && !exams.filter(function(x){ return !x.inc; }).length && !EX.queue) return '<section class="panel hero"><h2>That was your free exam</h2><p class="muted">Make a free account to add more practice exam PDFs. Your exams, scores and Anki cards stay saved. It takes a few seconds.</p><div class="row"><button type="button" class="btn" data-acct="signup">Sign up free</button><button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></section>';
+  if (!SR.user && guestExamOut() && !exams.filter(function(x){ return !x.inc; }).length && !EX.queue) return '<section class="panel hero"><h2>That was your free exam</h2><p class="muted">' + exMoreText() + '</p><div class="row"><button type="button" class="btn" data-acct="signup">Sign up free</button><button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></section>';
   if (!SR.user) h += exGuestBar();
   h += '<section class="panel hero"><h2>Turn a PDF of practice questions into an exam</h2><p class="muted">Sit it timed or in tutor mode. Then review every miss with your senior. Your exams and scores are saved to your account.</p>';
   var dropH = '<label class="drop" id="exDrop"><strong>Drop your PDFs here, or choose files</strong><span class="muted sm">Questions and answers together is fine. So is several exams at once.</span><input type="file" id="exFile" accept="application/pdf" multiple></label>';
   if (EX.queue) h += exQueueHTML() + dropH.replace('Drop your PDFs here, or choose files', 'Add more PDFs');
   else if (EX.busy === 'read') h += waitHTML(EX.msg || 'Reading the PDF').replace('<span>', '<span id="exMsg">');
-  else h += (EX.done ? exQueueHTML() : '') + (!SR.user && guestExamOut() ? '<div class="fb note"><b>That was your free exam</b>Make a free account to add more. <button type="button" class="lnk" data-acct="signup">Sign up free</button></div>' : dropH)
+  else h += (EX.done ? exQueueHTML() : '') + (!SR.user && guestExamOut() ? '<div class="fb note"><b>That was your free exam</b>' + exMoreText() + ' <button type="button" class="lnk" data-acct="signup">Sign up free</button></div>' : dropH)
     + (EX.msg ? '<p class="er">' + esc(EX.msg) + ' <button type="button" class="lnk" data-h="report" data-code="exam_pdf" data-where="exam" data-msg="' + esc(EX.msg) + '">Report this</button></p>' : '');
   h += '</section>';
   if (exams.length){
@@ -1234,7 +1295,7 @@ stage.addEventListener('click', function(ev){
   EX.del = '';
   var keep = nbKeep();
   if (act !== 'gear' && act !== 'tmode' && act !== 'treset' && act !== 'tadd') EX.gear = false;
-  if (act === 'open'){ setTimeout(function(){ exBgExplain(exGet()); exNotice(exGet()); }, 1500); EX.id = el.dataset.id; if (EX.id === 'inc') incBuild(); EX.screen = exGet() && exGet().attempts.length ? 'results' : 'start'; EX.rev = -1; EX.msg = ''; }
+  if (act === 'open'){ setTimeout(function(){ exBgExplain(exGet()); exNotice(exGet()); }, 1500); EX.id = el.dataset.id; if (EX.id === 'inc') incBuild(); EX.screen = exGet() && exGet().attempts.length && !exGet().paused ? 'results' : 'start'; EX.rev = -1; EX.msg = ''; }
   else if (act === 'del'){ exams = exams.filter(function(x){ return x.id !== el.dataset.id; }); saveExams(); idbDel(el.dataset.id); }
   else if (act === 'home'){ EX.screen = 'home'; EX.msg = ''; }
   else if (act === 'mode'){ EX.mode = el.dataset.m; }
@@ -1378,6 +1439,7 @@ function exCrossSync(e, q, cr){
 
 /* signed out: exams work once, and are not kept after this attempt */
 function exGuestBar(){ return '<div class="fb warn"><b>Not signed in</b>Your progress will not be saved after this attempt. Sign up now to save your progress for later. <button type="button" class="lnk" data-acct="signup">Sign up free</button></div>'; }
+function exMoreText(){ return billingLive() ? 'More exams come with the Chief plan, 7 day free trial. Make an account first.' : 'Make a free account to add more practice exam PDFs. It takes a few seconds.'; }
 function exSignupModal(head, body){
   try { srPopup('Exam sign-up prompt: ' + head); } catch (z) {}
   nbModal('<h3>' + esc(head) + '</h3><p>' + esc(body) + '</p><div class="row"><button type="button" class="btn" data-acct="signup" data-nbm="close">Sign up free</button><button type="button" class="btn ghost" data-nbm="close">Not now</button></div>');

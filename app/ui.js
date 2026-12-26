@@ -840,15 +840,15 @@ stage.addEventListener('click', async function(e){
   if (act==='coachheld'){ var hc = cases[cur]; if (hc){ hc.held = false; gen(hc); } return; }
   if (act==='start'){
     var groups = groupFiles(up), text = up.text.trim(), lvl = LEVEL;
-    up = { files:[], text:'', mode:up.mode, groups:'' }; try { localStorage.removeItem('sr_qdraft'); } catch(x){}
+    up = { files:[], text:'', mode:up.mode, groups:'' };
     el.disabled = true;
     var texts = text ? await splitText(text) : [];
     var jobs = groups.map(function(g){ return { files:g, text:'' }; }).concat(texts.map(function(t){ return { files:[], text:t }; }));
     if (!jobs.length) return;
     var made = jobs.map(function(j){ var c = newCase({ files:j.files, text:j.text, level:lvl, queued:true }); cases.push(c); return c; });
     cur = cases.length - made.length;
-    renderStage(); window.scrollTo({top:0});
-    for (var q=0;q<made.length;q++){ made[q].queued=false; await gen(made[q]); }
+    renderStage(); window.scrollTo({top:0}); await persistNow(); try { localStorage.removeItem('sr_qdraft'); } catch(x){}   // the typed text is let go only once the questions themselves are saved
+    for (var q=0;q<made.length;q++){ if (cases.indexOf(made[q]) < 0) continue; made[q].queued=false; await gen(made[q]); }   // one closed while it waited is never sent
     return;
   }
   var c2 = cases[cur]; if (!c2) return;

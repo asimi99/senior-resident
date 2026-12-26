@@ -6,6 +6,17 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 
 | Date | What went wrong | Cause | Fix |
 |---|---|---|---|
+| 2026-12-26 | Exam Builder lost questions when the PDF skipped a number or had two blocks | Only the exact next number started a question | Jumps and restarts count when choices follow, and any gap is reported to the student |
+| 2026-12-26 | A wrong answer could be read from an explained answer key | Any number and letter in the text matched, so "at least 4. A clot" became question 4 | Only pairs at the start of a line, in rising order |
+| 2026-12-26 | A paused second sitting could not be resumed | The exam opened on old results | It opens on Resume |
+| 2026-12-26 | Signing up after the free questions left nothing for the day | Visitors and free accounts shared one device count | Separate counts. Needs a function deploy |
+| 2026-12-26 | Check-ins on a second device overwrote the first | The whole plan was written over | The newest plan wins and check-ins merge. The account copy is packed small, since it travels with every request |
+| 2026-12-26 | Refreshing while a question was read lost it, and still counted it | Saved only at the end | Saved at the start, and it picks up again at no cost |
+| 2026-12-26 | One dropped connection sent the app to a spare server for six hours | Any network error switched servers | Only a missing server does, and only for that visit |
+| 2026-12-26 | Questions closed while waiting were still sent | The queue did not look again | Closed ones are skipped |
+| 2026-12-26 | Retest later used the oldest sitting | Read from the wrong end of the list | Uses the newest |
+| 2026-12-26 | Retries got past the daily limit, and Exam Builder could be called without Chief | The server trusted the app | Retries are tied to questions asked, and the plan is checked. Needs a function deploy |
+| 2026-12-26 | The free question count stayed at 10 | Counted only on the spare server | Counts every answered question |
 | 2026-12-26 | A paid account showed as Free after every page reload | The saved sign-in was read before the page that asks for the plan was listening | A late listener is told who is signed in. A failed lookup is tried again and the last known plan stands. `tests/plans.test.mjs` |
 | 2026-12-26 | Deleting an account could leave the card being charged | A failed Stripe cancel was ignored | The account is deleted only once Stripe confirms. The web app now has the Delete my account button the Terms promise. Needs a function deploy |
 | 2026-12-26 | The trial and renewal dates shown were three days late | The stored date has three spare days | The account page shows the real day |

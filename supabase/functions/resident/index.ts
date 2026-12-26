@@ -246,6 +246,15 @@ Deno.serve(async (req) => {
   const meter: Record<string, string> = { "x-sr-used": String(n), "x-sr-limit": String(limit), "x-sr-plan": LIVE ? plan : "pro", "x-sr-period": "day", ...(beta ? { "x-sr-beta": "1", "x-sr-bonus": String(bonus) } : {}) };
   const planName = beta ? "beta" : (!userId ? "guest" : plan);
   if ((n as number) > limit){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", meter); }
+  // rebuilding a question that dropped out is free, but only for questions really asked today
+  if (body.kind === "retry" && !owner) {
+    const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/Winnipeg" });
+    const { data: rt } = await admin.rpc("bump_usage", { k: "srr:" + who });
+    const { data: asked } = await admin.from("usage").select("n").eq("key", "srq:" + who).eq("day", day).maybeSingle();
+    if ((rt as number) > 3 * Math.max(1, Math.min(asked?.n ?? 0, qLimit))){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", meter); }
+  }
+  // Exam Builder is on the Chief plan
+  if (LIVE && userId && !throwaway && !owner && plan !== "chief" && (isRead || feature === "exam_parse")) return fail(402, "pro_only", meter);
   // a question the AI never answered is given back, so an outage does not use up the day
   const counted: string[] = isQuestion ? ["srq:" + who] : [];
   const giveBack = async () => {
@@ -258,8 +267,8 @@ Deno.serve(async (req) => {
   // one free allowance per browser or extension install, however many free accounts sign in on it
   const dev = typeof body.dev === "string" ? body.dev.slice(0, 64) : "";
   if (isQuestion && dev && userId && !throwaway && LIVE && plan === "free") {
-    const { data: dn, error: de } = await admin.rpc("bump_usage", { k: "srq:d:" + await sha(dev) });
-    counted.push("srq:d:" + await sha(dev));
+    const { data: dn, error: de } = await admin.rpc("bump_usage", { k: "srq:a:" + await sha(dev) });   // apart from the signed-out count, or signing up would start on an empty allowance
+    counted.push("srq:a:" + await sha(dev));
     if (!de && (dn as number) > qLimit){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", { ...meter, "x-sr-used": String(dn) }); }
   }
   // signed in: at most EXAM_MAX exams per account, counted by the exam key the app sends with each read

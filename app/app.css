@@ -1866,3 +1866,9 @@ html:not(.embed) .toolmenu .on{background:var(--brand);color:#fff}
 .arr,.toolbtn .arr,.toolmenu .arr{display:inline-block;width:.92em;height:.92em;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.1em;margin:0 .06em}
 
 @media (hover:none){.keysonly{display:none}}   /* keyboard tips mean nothing on a phone */
+/* phone, tutor and review: every button along the bottom is on screen, and the last lines scroll clear of the pager */
+@media (max-width:720px){
+  .nb-foot{flex-wrap:wrap;justify-content:center;overflow:visible}.nb-foot .sp{display:none}
+  .nb-rp,.nb-q{padding-bottom:84px}
+  .nb-pager{bottom:102px}.nb-pg{bottom:160px}
+}

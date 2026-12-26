@@ -21,17 +21,52 @@ function spKey(){ return 'sr_plan_v2_' + (SR.user ? SR.user.id : 'anon'); }
 var SP = null, SPW = null;   /* SP = saved plan. SPW = the plan being built: { step, o, recs } */
 function spLoad(){
   SP = lsGet(spKey(), null);
-  var m = SR.user && SR.user.user_metadata && SR.user.user_metadata.sr_plan;
-  if (m && (!SP || (m.saved || 0) > (SP.saved || 0))){ SP = m; lsSet(spKey(), SP); }
+  var md = (SR.user && SR.user.user_metadata) || {}, m = md.sr_plan2 || md.sr_plan;
+  spTake(spUnpack(m));
   /* a plan built before signing up comes along with the new account */
   if (SR.user && !SP){ var an = lsGet('sr_plan_v2_anon', null); if (an){ SP = an; lsSet('sr_plan_v2_anon', null); spSave(); } }
+}
+/* the account copy travels with every sign-in, so it has to stay small: each day is its kind, its count and a number pointing at its text */
+function spPack(p){
+  if (!p) return null;
+  var w = [], c = Object.assign({}, p, { k:1, w:w });
+  c.days = p.days.map(function(x){ var i = w.indexOf(x.what); if (i < 0) i = w.push(x.what) - 1; return [x.date, x.kind, x.n || 0, i, x.study ? 1 : 0]; });
+  return c;
+}
+function spUnpack(c){
+  if (!c || !c.k) return c || null;
+  var p = Object.assign({}, c); delete p.k; delete p.w;
+  p.days = c.days.map(function(d){ var x = { date:d[0], study:!!d[4], kind:d[1], what:c.w[d[3]] }; if (d[1] === 'q' || d[2]) x.n = d[2]; return x; });
+  return p;
+}
+/* two devices, one plan: the newer copy wins, and check-ins made on either one are both kept. at holds when each day was checked. */
+function spTake(m){
+  if (!m || !m.days) return false;
+  if (!SP){ SP = m; lsSet(spKey(), SP); return true; }
+  var id = function(p){ return p.made || Date.parse(p.built) || 0; }, before = JSON.stringify(SP);   // a rebuilt or shifted plan beats an old one, whatever was tapped last
+  var newer = (id(m) - id(SP) || (m.saved || 0) - (SP.saved || 0)) > 0 ? m : SP, older = newer === m ? SP : m;
+  if (id(newer) === id(older)){
+    newer = Object.assign({}, newer, { log:Object.assign({}, newer.log), at:Object.assign({}, newer.at) });
+    Object.keys(older.at || {}).forEach(function(d){ if ((older.at[d] || 0) > (newer.at[d] || 0)){ newer.at[d] = older.at[d]; newer.log[d] = older.log[d] || ''; } });
+  }
+  SP = newer; lsSet(spKey(), SP); return JSON.stringify(SP) !== before;
+}
+/* the saved sign-in can be days old, so the account is asked for the plan as it is now */
+async function spPull(){
+  if (!(SR.sb && SR.user)) return;
+  var uid = SR.user.id;
+  try {
+    var r = await SR.sb.auth.getUser(), u = r && r.data && r.data.user; if (!u || !SR.user || SR.user.id !== uid || u.id !== uid) return;
+    var md = u.user_metadata || {};
+    if (spTake(spUnpack(md.sr_plan2 || md.sr_plan)) && !SPW && typeof view !== 'undefined' && view === 'schedule') renderStage();
+  } catch(e){}
 }
 function spSave(){
   if (SP) SP.saved = Date.now();
   lsSet(spKey(), SP);
-  if (SR.user && SR.sb){ clearTimeout(spSave.t); spSave.t = setTimeout(function(){ SR.sb.auth.updateUser({ data:{ sr_plan:SP } }).then(function(){}, function(){}); }, 800); }
+  if (SR.user && SR.sb){ clearTimeout(spSave.t); spSave.t = setTimeout(async function(){ await spPull(); SR.sb.auth.updateUser({ data:{ sr_plan2:spPack(SP), sr_plan:null } }).then(function(){}, function(){}); }, 800); }   // pick up the other device's check-ins before writing over them
 }
-SR.onAuth(function(){ spLoad(); });
+SR.onAuth(function(){ spLoad(); spPull(); });
 spLoad();
 
 function spIso(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -169,6 +204,7 @@ function spBuild(o, recs){
     else { x.kind = 'review'; x.what = 'Review only: misses, flagged topics, light questions'; }
   });
   days.forEach(function(x){ if (!x.study){ x.kind = 'off'; x.what = 'Day off'; } });
+  if (forms < forms0) warn = (warn ? warn + ' ' : '') + (forms ? 'Only ' + forms + ' of your ' + forms0 + ' practice exams fit' : 'None of your ' + forms0 + ' practice exams fit') + ' before the exam. Add study days or cut the review days.';
   return { o:o, recs:recs, note:SPW ? SPW.note : '', days:days, warn:warn, per:per, total:total, built:spIso(new Date()), log:{} };
 }
 
@@ -245,7 +281,7 @@ function scheduleHTML(){
 
 document.addEventListener('click', function(e){
   var c = e.target.closest('[data-spd]');
-  if (c && SP){ var d = c.dataset.spd, s = c.dataset.sps; SP.log[d] = SP.log[d] === s ? '' : s; spSave(); renderStage(); return; }
+  if (c && SP){ var d = c.dataset.spd, s = c.dataset.sps; SP.log[d] = SP.log[d] === s ? '' : s; (SP.at = SP.at || {})[d] = Date.now(); spSave(); renderStage(); return; }
   var so = e.target.closest('[data-spsort]');
   if (so && SPW){ spSync2(); var k = so.dataset.spsort, r0 = SPW.recs, mid = function(x){ return +x.mid || 0; };
     var f = { rec:function(a, b){ return (b.score || 0) - (a.score || 0) || a.i - b.i; }, pct:function(a, b){ return mid(b) - mid(a) || a.i - b.i; },
@@ -262,14 +298,14 @@ document.addEventListener('click', function(e){
   else if (k === 'back1'){ spSync2(); SPW.step = 1; renderStage(); window.scrollTo(0, 0); }
   else if (k === 'delask'){ SPW = { delAsk:true }; renderStage(); }
   else if (k === 'delno'){ SPW = null; renderStage(); }
-  else if (k === 'del'){ SP = null; SPW = null; lsSet(spKey(), null); if (SR.user && SR.sb) SR.sb.auth.updateUser({ data:{ sr_plan:null } }).then(function(){}, function(){}); renderStage(); }
+  else if (k === 'del'){ SP = null; SPW = null; lsSet(spKey(), null); if (SR.user && SR.sb) SR.sb.auth.updateUser({ data:{ sr_plan:null, sr_plan2:null } }).then(function(){}, function(){}); renderStage(); }
   else if (k === 'build'){
     spSync2();
     var er = document.getElementById('sperr');
     SPW.recs = spApplyNote(SPW.recs, SPW.note);
     if (!SPW.recs.some(function(r){ return r.ok && +r.n > 0; })){ er.textContent = 'Add how many questions your bank has for at least one topic you are keeping.'; return; }
     spCook(['Counting your study days', 'Spreading ' + SPW.recs.filter(function(r){ return r.ok; }).reduce(function(a, r){ return a + (+r.n || 0); }, 0) + ' questions in even blocks of five', 'Putting practice exams after the question bank', 'Saving the last days for review'], function(){
-      var log = SP ? SP.log : {}; SP = spBuild(SPW.o, SPW.recs); SP.log = log; SPW = null; spSave();
+      var log = SP ? SP.log : {}; var at = SP ? SP.at : {}; SP = spBuild(SPW.o, SPW.recs); SP.log = log; SP.at = at || {}; SP.made = Date.now(); SPW = null; spSave();
     });
   }
   else if (k === 'shift'){
@@ -284,7 +320,7 @@ document.addEventListener('click', function(e){
     var nu = spBuild(o, recs); 
     /* what was not done on a past day has moved forward, so that day keeps only what was done */
     past = past.map(function(x){ if (x.kind !== 'q') return x; var s = keepLog[x.date], n = s === 'done' ? x.n : s === 'half' ? Math.round(x.n / 2) : 0; if (n) keepLog[x.date] = 'done'; return Object.assign({}, x, { n:n, what:n ? x.what : 'Moved to later days' }); });
-    nu.days = past.concat(nu.days); nu.log = keepLog; nu.o.start = SP.o.start; nu.recs = SP.recs; nu.total = SP.total;
+    nu.days = past.concat(nu.days); nu.log = keepLog; nu.o.start = SP.o.start; nu.recs = SP.recs; nu.total = SP.total; nu.at = {}; nu.made = Date.now();
     SP = nu; SPW = null; spSave(); renderStage();
   }
 });

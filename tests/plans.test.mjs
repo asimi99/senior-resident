@@ -85,3 +85,62 @@ test('study planner: shifting the plan keeps every question once, and keeps what
   assert.deepEqual(r, [[200, 0, 'On track', true], [200, 0, 'On track', true]]);
   await ctx.close();
 });
+
+const LINES = `const q = n => [n + '. A 40-year-old man has chest pain and a fever for two days. What is next?', 'A. Ibuprofen', 'B. Heparin', 'C. Steroid', 'D. Surgery'], read = a => { const r = parseQuestions(a.map(t => ({ p: 1, t }))); return [r.map(x => x.n + x.ans).join(' '), r.missing.join()]; };`;
+test('exam text: numbers that skip or start again lose no question, and a gap is reported', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const run = js => page.evaluate('(() => {' + LINES + 'return read(' + js + ')})()');
+  assert.deepEqual(await run(`[...[1,2,3,5,6].flatMap(q), 'Answer Key', '1. A 2. B 3. C 5. D 6. A']`), ['1A 2B 3C 5D 6A', '4']);
+  assert.deepEqual(await run(`[...[1,2,3].flatMap(q), 'Answer Key', '1. A', '2. B', '3. C', ...[1,2,3].flatMap(q), 'Answer Key', '1. D', '2. D', '3. A']`), ['1A 2B 3C 4D 5D 6A', '']);
+  assert.deepEqual(await run(`[...[1,2,3].flatMap(q), ...[1,2,3].flatMap(q), 'Answer Key', '1. A 2. B 3. C 4. D 5. D 6. A']`), ['1A 2B 3C 4D 5D 6A', '']);
+  assert.deepEqual(await run(`['1. A woman has these results after a week of vomiting and weakness:', '2. Potassium 3.0', 'A. One', 'B. Two', 'C. Three', ...[2,3].flatMap(q)]`), ['1 2 3', '']);
+  await ctx.close();
+});
+test('exam text: a number and a letter inside an explanation never become the answer', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate('(() => {' + LINES + `return read([...[1,2,3,4,5].flatMap(q), 'Answer Key and Explanations', '1. B. The pain is pleuritic.', '2. C. The score is at least 4. A clot is likely.', '4. A clot from the leg.', '3. D - surgery is needed', '4. C. The spleen is torn.', '5. A. Rest.'])})()`);
+  assert.deepEqual(r, ['1B 2C 3D 4C 5A', '']);
+  await ctx.close();
+});
+test('exams: a paused resit opens on Resume, and Retest later follows the newest sitting', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  await page.evaluate(() => { const q = [1, 2, 3].map(n => ({ n, stem: 'Stem number ' + n, opts: ['A', 'B', 'C'].map(k => ({ k, t: 'Choice ' + k })), ans: 'A', why: 'x', whyo: { B: 'x', C: 'x' } })); const at = o => ({ ts: 1, secs: 5, answers: o, flags: {}, second: {}, hl: {}, score: { keyed: 3, ok: 2, pct: 67 } });
+    exams = [{ id: 'x', title: exTitle('questions-with-key.pdf'), ts: 1, key: 'pdf', qs: q, attempts: [at({ 1: 'A', 2: 'B', 3: 'A' }), at({ 1: 'B', 2: 'A', 3: 'A' })] }]; EX.id = 'x'; EX.mode = 'timed'; view = 'exam'; EX.screen = 'home'; });
+  assert.deepEqual(await page.evaluate(() => incBuild().qs.map(q => q.src.n)), [2]);
+  await page.evaluate(() => { EX.id = 'x'; exStart(); }); await page.click('[data-ex=pick][data-k=B]'); await page.evaluate(() => { exPause(); EX.screen = 'home'; renderStage(); });
+  assert.match(await page.locator('.exopen[data-id=x]').innerText(), /Questions with key/);
+  await page.click('.exopen[data-id=x]'); await page.waitForSelector('[data-ex=resume]');
+  await ctx.close();
+});
+test('study planner: check-ins from two devices are both kept, and the account copy stays small', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(() => {
+    const at = n => { const d = new Date(); d.setDate(d.getDate() + n); return spIso(d); };
+    SP = null; SP = spBuild({ ex: 'Exam', start: at(-4), exam: at(176), week: [1, 1, 1, 1, 1, 1, 1], forms: 3, review: 3, mode: 'topic' }, Array.from({ length: 18 }, (_, i) => ({ t: 'A long topic name number ' + i, n: 200, ok: true }))); SP.made = 5;
+    const same = JSON.stringify(spUnpack(JSON.parse(JSON.stringify(spPack(SP)))).days) === JSON.stringify(SP.days.map(x => ({ date: x.date, study: !!x.study, kind: x.kind, what: x.what, n: x.n })).map(x => { if (x.n == null) delete x.n; return x; }));
+    const other = JSON.parse(JSON.stringify(SP)); other.saved = 10; other.log = { [at(-4)]: 'done', [at(-3)]: 'half' }; other.at = { [at(-4)]: 1, [at(-3)]: 1 };
+    SP.saved = 20; SP.log = { [at(-2)]: 'done' }; SP.at = { [at(-2)]: 2 }; spTake(other); const merged = Object.keys(SP.log).length;
+    const rebuilt = JSON.parse(JSON.stringify(SP)); rebuilt.made = 50; rebuilt.saved = 15; rebuilt.log = {}; spTake(rebuilt);
+    return [same, merged, SP.made, JSON.stringify(spPack(SP)).length < 9000];
+  });
+  assert.deepEqual(r, [true, 3, 50, true]);
+  await ctx.close();
+});
+test('a question is saved the moment it starts, and one closed while waiting is never sent', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(async () => {
+    const sent = []; let go; const wait = new Promise(res => go = res); splitText = async t => t.split('|');
+    sample = async (p, o) => { sent.push(o.kind); await wait; throw { code: 'x' }; };
+    up = { files: [], text: 'First question here|Second question here|Third question here', mode: 'text', groups: '' }; view = 'coach'; cur = -1; const n0 = cases.length;
+    const b = document.createElement('button'); b.dataset.act = 'start'; stage.appendChild(b); b.click(); await new Promise(r => setTimeout(r, 500));
+    const kept = JSON.parse(localStorage.getItem('sr_cases_v1')).cases.filter(c => c.counted).length; cases.splice(n0 + 1, 2); go(); await new Promise(r => setTimeout(r, 300)); return [sent, kept];
+  });
+  assert.deepEqual(r, [['coach'], 1]);
+  await ctx.close();
+});
+test('a dropped connection does not move the app to the spare server', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(async () => { try { await sample('hi'); } catch (e) { return [e.code, fnUrl().split('/').pop()]; } });
+  assert.deepEqual(r, ['upstream_error', 'resident']);
+  await ctx.close();
+});

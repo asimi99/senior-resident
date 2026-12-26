@@ -142,6 +142,7 @@ if (BILLING_TEST || !CFG.BILLING_LIVE || !CFG.STRIPE_LINK){ CFG.STRIPE_LINK = CF
 function billingLive(){ return !!CFG.BILLING_LIVE || BILLING_TEST; }
 /* until billing is switched on, every signed-in account keeps the Chief plan and all its features. Turn off with BETA_CHIEF:false in config.js */
 function betaChief(){ if (CFG.BETA_CHIEF !== false && !billingLive() && SR.user && plan.name !== 'chief'){ plan.name = 'chief'; plan.trial = false; plan.beta = true; } }
+function isChief(){ return !billingLive() || plan.name==='chief'; }
 function isPro(){ return !billingLive() || plan.name==='pro' || plan.name==='chief'; }
 /* signed out: one coached question to try it, then a free account */
 /* no account: 10 free questions in total (any pace), 1 free exam and 5 free Anki cards, then a free account */
@@ -155,7 +156,7 @@ function guestCardsOut(){ return !!SR.ready && !SR.user && guestState().cards >=
 function guestBump(k){ if (!SR.ready || SR.user) return; var g = guestState(); g[k] = (g[k] || 0) + 1; lsSet('sr_guest', g); }
 /* the server counts and enforces each plan's daily allowance. The browser only stops a signed-out visitor after the free questions. */
 function canStart(){ return !guestOut(); }
-function bumpLocal(){ guestBump('t'); plan.used++; lsSet('sr_used', { day:today(), n:plan.used }); }
+function bumpLocal(){ plan.used++; lsSet('sr_used', { day:today(), n:plan.used }); }
 var planLoaded = false, planRun = 0;
 function planSet(d){
   var on = !!d && ['pro','chief','trial','chief_trial'].indexOf(d.plan) >= 0 && (!d.current_period_end || new Date(d.current_period_end) > new Date());
@@ -184,7 +185,7 @@ async function loadPlan(){
 }
 
 /* ---------- coach service ---------- */
-var FNS = ['resident','coach'], fnIx = (Date.now() - lsGet('sr_fn', 0) < 6*3600*1000) ? 1 : 0;
+var FNS = ['resident','coach'], fnIx = 0;
 function fnUrl(){ return CFG.SUPABASE_URL + '/functions/v1/' + FNS[fnIx]; }
 function toB64(blob){
   return new Promise(function(res, rej){
@@ -236,10 +237,9 @@ async function sample(input, o){
         headers:{ 'Content-Type':'application/json', 'apikey':CFG.SUPABASE_ANON_KEY, 'Authorization':'Bearer '+(tok || CFG.SUPABASE_ANON_KEY) }, body:payload });
     } catch(e){
       if (e && e.name==='AbortError') throw { code:'cancelled', message:'cancelled' };
-      if (fnIx===0){ fnIx = 1; lsSet('sr_fn', Date.now()); continue; }
       throw { code:'upstream_error', message:String(e) };
     }
-    if (res.status===404 && fnIx===0){ fnIx = 1; lsSet('sr_fn', Date.now()); continue; }
+    if (res.status===404 && fnIx===0){ fnIx = 1; continue; }   // only when the server itself is missing, never for a dropped connection or a refresh, and only until the next visit
     break;
   }
   var hu = res.headers.get('x-sr-used'), hl = res.headers.get('x-sr-limit'), hp = res.headers.get('x-sr-plan');
@@ -302,17 +302,17 @@ async function gen(c){
   var my = c.genId = (c.genId || 0) + 1;
   if (!canStart()){ c.error = { code:'rate_limited' }; c.generating = false; if (cases[cur]===c) renderStage(); done(c); return; }
   c.generating = true; c.error = null; c.stopped = false;
+  var again = !!c.counted;   // already counted once: rebuilding it after a refresh or a dropped connection costs nothing
   c.ctl = new AbortController();
   if (cases[cur]===c) renderStage();
-  var counted = false;
   for (var attempt = 0; attempt < 4; attempt++){
     var n = 0; c.error = null;
     if (attempt){ c.steps = []; c.meta = null; c.reveal = null; c.st = fresh(); if (cases[cur]===c) renderStage(); }
     try {
-      var o = { signal:c.ctl.signal, modelTier:'default', kind: counted ? 'retry' : 'coach',
+      var o = { signal:c.ctl.signal, modelTier:'default', kind: c.counted ? 'retry' : 'coach',
         onText:function(u){ if (c.genId !== my) return; var ls=u.text.split('\n'); for(; n<ls.length-1; n++) proc(c, ls[n]); } };
       if (c.files.length) o.images = c.files.map(function(f){ return f.blob; });
-      counted = true;
+      c.counted = true; persist();   // saved from the first moment, so a refresh brings the question back
       var r = await sample(buildPrompt(c), o);
       if (c.genId !== my) return;
       var ls = r.text.split('\n'); for(; n<ls.length; n++) proc(c, ls[n]);
@@ -320,13 +320,14 @@ async function gen(c){
     } catch(e){
       if (e && e.code==='cancelled'){ c.stopped = true; break; }
       c.error = e || { code:'upstream_error' };
-      if (e && e.status === 502) counted = false;   // the server gave this question back, so the next try is the one that counts
+      if (e && (e.status === 502 || e.status === 429)) c.counted = false;   // the server gave this question back, so the next try is the one that counts
     }
     if (!c.error && !c.steps.some(function(x){ return x.type==='final'; })) c.error = { code:'cut_off' };
     var retry = c.error && /^(upstream_error|empty|empty_completion|cut_off)$/.test(c.error.code);
     if (!retry) break;
     await new Promise(function(r){ setTimeout(r, 600 * (attempt + 1)); });
   }
+  if (!c.error && !c.stopped && !again) guestBump('t');   // a visitor's free questions, so "7 left" is true
   if (!c.error && !c.stopped && fnIx===1) bumpLocal();
   c.generating = false;
   if (cases[cur]===c) renderStage();
@@ -578,7 +579,7 @@ async function persistNow(){
   for (var i=0;i<keep.length;i++){
     var c = keep[i];
     if (!c.filesData) c.filesData = await Promise.all((c.files||[]).map(function(f){ return b64(f.blob); }));
-    out.push({ id:c.id, title:c.title, qid:c.qid, mine:c.mine||'', exq:c.exq||'', num:c.num, struck:c.struck||[], src:c.src, text:c.text, level:c.level, meta:c.meta, steps:c.steps, reveal:c.reveal, st:c.st, chat:c.chat, error:c.error, generating:c.generating, saved:c.saved, tries:c.tries, ts:c.ts, key:c.key, exam:c.exam, filesData:c.filesData });
+    out.push({ id:c.id, title:c.title, qid:c.qid, mine:c.mine||'', exq:c.exq||'', num:c.num, struck:c.struck||[], src:c.src, text:c.text, level:c.level, meta:c.meta, steps:c.steps, reveal:c.reveal, st:c.st, chat:c.chat, error:c.error, generating:c.generating, queued:c.queued, counted:c.counted, saved:c.saved, tries:c.tries, ts:c.ts, key:c.key, exam:c.exam, filesData:c.filesData });
   }
   var j; try { j = JSON.stringify({ cur: cases[cur] ? cases[cur].id : '', cases: out }); } catch(e){ return; }
   if (j === lastSaved) return;
@@ -590,8 +591,8 @@ function restore(){
   if (!d || !d.cases || !d.cases.length) return;
   d.cases.forEach(function(o){
     var files = (o.filesData||[]).map(toBlob).filter(Boolean).map(function(b){ return { blob:b, url:URL.createObjectURL(b) }; });
-    var c = Object.assign({ chatBusy:false, queued:false }, o, { files:files, st: Object.assign(fresh(), o.st||{}), steps:o.steps||[], chat:o.chat||[] });
-    var resume = c.generating; c.generating = false;
+    var c = Object.assign({ chatBusy:false }, o, { queued:false,  files:files, st: Object.assign(fresh(), o.st||{}), steps:o.steps||[], chat:o.chat||[] });
+    var resume = c.generating || o.queued; c.generating = false;
     cases.push(c);
     if (resume){ c.steps = []; c.meta = null; c.reveal = null; c.st = fresh(); setTimeout(function(){ gen(c); }, 50); }
   });
