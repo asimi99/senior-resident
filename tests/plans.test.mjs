@@ -223,3 +223,33 @@ test('study planner: editing the plan keeps the work already done', async () => 
   assert.deepEqual(r, [true, 200, true, true]);
   await ctx.close();
 });
+test('study planner: finished questions stay with their own topic when the plan is edited', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(() => {
+    const at = n => { const d = new Date(); d.setDate(d.getDate() + n); return spIso(d); }, T = (t) => ({ t, n: 100, ok: true });
+    SP = spBuild({ ex: 'Exam', subject: '', start: at(-4), exam: at(16), week: [1, 1, 1, 1, 1, 1, 1], forms: 0, review: 1, mode: 'system' }, [T('Heart'), T('Lung'), T('Skin')]); [-4, -3, -2, -1].forEach(n => SP.log[at(n)] = 'done');
+    const done = spDone(); SP = spMove({ ...SP.o }, [T('Skin'), T('Heart'), T('Lung')], ''); const by = {};
+    SP.days.forEach(x => x.kind === 'q' && x.n && x.what.split(/, (?=\d+ )/).forEach(p => { const m = /^(\d+) (.+)$/.exec(p); by[m[2]] = (by[m[2]] || 0) + +m[1]; }));
+    return [done > 0, spDone() === done, by, spStats().total, SP.days.filter(x => x.kind === 'q' && x.n && x.date >= at(0))[0].what.includes('Skin')];
+  });
+  assert.deepEqual(r, [true, true, { Heart: 100, Lung: 100, Skin: 100 }, 300, true]);
+  await ctx.close();
+});
+test('study planner: plain words do what they say', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(() => {
+    const run = s => { const x = spNote(['Cardiovascular system', 'Renal system', 'Skin and subcutaneous tissue', 'Immune system', 'Nervous system'].map(t => ({ t, n: 50, ok: true })), s); return [x.recs.map(q => q.t.slice(0, 2) + (q.ok ? '' : '!') + (q.n === 50 ? '' : q.n)).join(' '), x.unread.join('|')]; };
+    const o = { swNote: 'weak at renal, good at cardio, not strong in neuro', weak: [], strong: [] }; spOwn(o, ['Cardiovascular', 'Renal', 'Nervous system'].map(t => ({ t })));
+    return [run('do not skip cardio'), run('no more than 20 cardio'), run('skip skin and immune'), run('skip skin, immune'), run('start with renal then neuro last'), run('start with neuro, renal. more coffee'), run('no skin'), [o.weakAll.join(), o.strongAll.join()], [spMixed({ mode: 'other', modeNote: 'mixed blocks' }), spMixed({ mode: 'other', modeNote: 'not random' })]];
+  });
+  assert.deepEqual(r, [['Ca Re Sk Im Ne', ''], ['Ca20 Re Sk Im Ne', ''], ['Ca Re Sk! Im! Ne', ''], ['Ca Re Sk! Im! Ne', ''], ['Re Ca Sk Im Ne', ''], ['Ne Re Ca Sk Im', 'more coffee'], ['Ca Re Sk! Im Ne', ''], ['Renal,Nervous system', 'Cardiovascular'], [true, false]]);
+  await ctx.close();
+});
+test('Retest later: a refresh keeps the place, and a changed list keeps the answers', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate('(() => {' + EXAM + `exam(); EX.mode = 'timed'; exStart(); EX.run.answers = { 1: 'B', 2: 'B', 3: 'B', 4: 'B' }; exFinish(); incBuild(); EX.id = 'inc'; exStart();
+    const first = exGet().qs[0].src.n; EX.run.dead = { 2: ['C'] }; EX.run.shown = { 1: true, 2: true }; exPause(); incBuild(); const p = exams.find(e => e.inc).paused, a = [Object.keys(p.shown).length, !!document.querySelector('[data-ex=resume]')];
+    const x = exams.find(e => !e.inc); x.got = { [first]: Date.now() + 5000 }; incBuild(); const q = exams.find(e => e.inc).paused; return [...a, Object.keys(q.shown).join(), JSON.stringify(q.dead), q.i]; })()`);
+  assert.deepEqual(r, [2, true, '1', '{"1":["C"]}', 1]);
+  await ctx.close();
+});

@@ -130,8 +130,8 @@ function spSplit(o){ var w = o.weak || [], st = o.strong || []; o.weak = w.filte
 function spRecommend(o){
   var t = spTopics(o).map(function(x, i){ return { t:x[0], pct:x[1], mid:x[2], i:i, n:'', ok:true }; });
   if (!t.length) t = [{ t:o.subject || 'All topics', pct:'', mid:0, i:0, n:'', ok:true }];
-  spSplit(o);
-  t.forEach(function(x){ x.score = x.mid + ((o.weak || []).indexOf(x.t) >= 0 ? 6 : 0) - ((o.strong || []).indexOf(x.t) >= 0 ? 6 : 0); });
+  spSplit(o); spOwn(o, t);
+  t.forEach(function(x){ x.score = x.mid + (o.weakAll.indexOf(x.t) >= 0 ? 6 : 0) - (o.strongAll.indexOf(x.t) >= 0 ? 6 : 0); });
   t.sort(function(a, b){ return b.score - a.score || a.i - b.i; });
   var prev = SPW.recs || (SP && SP.recs) || [];
   t.forEach(function(x){ var p = prev.find(function(y){ return y.t === x.t; }); if (p){ x.n = p.n; } });
@@ -143,9 +143,10 @@ function spWhy(o, recs){
   var a = have[0], z = have[have.length - 1];
   out.push('Start with <b>' + esc(a.t) + '</b>. It is ' + esc(a.pct) + ' of the exam' + (SP_SRC[o.ex] ? ' per the ' + SP_SRC[o.ex] : '') + '.');
   if (have.length > 1) out.push('End with <b>' + esc(z.t) + '</b> (' + esc(z.pct) + '). It is lower yield, so it costs least if time runs short.');
-  if ((o.weak || []).length) out.push('Your weaker areas moved up: ' + o.weak.map(esc).join(', ') + '.');
-  if ((o.strong || []).length) out.push('Your strengths moved toward the end: ' + o.strong.map(esc).join(', ') + '.');
-  if (o.mode === 'random') out.push('You chose random blocks. The plan gives a daily question count across all systems, and these numbers set the total.');
+  if ((o.weakAll || []).length) out.push('Your weaker areas moved up: ' + o.weakAll.map(esc).join(', ') + '.');
+  if ((o.strongAll || []).length) out.push('Your strengths moved toward the end: ' + o.strongAll.map(esc).join(', ') + '.');
+  if (o.mode === 'other' && o.modeNote && !spMixed(o)) out.push('The plan sets the topics and the daily count. Work through each day your way: ' + esc(o.modeNote) + '.');
+  if (spMixed(o)) out.push('You chose random blocks. The plan gives a daily question count across all systems, and these numbers set the total.');
   if (o.forms) out.push('Your ' + o.forms + ' practice exam' + (o.forms === 1 ? '' : 's') + ' go after the question bank, one a day, never two on the same day.');
   return out;
 }
@@ -167,24 +168,52 @@ function spStep2HTML(){
   h += '<p class="er" id="sperr"></p><div class="row"><button type="button" class="btn ghost" data-sp="back1">Back</button><span class="spacer"></span><button type="button" class="btn" data-sp="build">Build my plan</button></div></section>';
   return h;
 }
-/* plain-words changes: "start with X", "X last", "skip X" */
-function spApplyNote(recs, note){
-  var s = String(note || '').toLowerCase(); if (!s) return recs;
-  var norm = function(t){ return t.toLowerCase().replace(/[^a-z ]/g, ' '); };
-  var key = function(t){ return norm(t).split(/\s+/).filter(function(w){ return w.length > 3 && ['system','processes','special','senses','and','other','general'].indexOf(w) < 0; }); };
-  var alias = { cardio:'cardiovascular', heart:'cardiovascular', gi:'gastrointestinal', renal:'renal', kidney:'renal', neuro:'nervous', psych:'behavioural', endo:'endocrine', heme:'blood', onc:'blood', pulm:'respiratory', lung:'respiratory', msk:'musculoskeletal', ortho:'musculoskeletal', derm:'skin', ethics:'ethics', biostats:'biostatistics', ob:'obstetrics', gyn:'gynecology', repro:'reproductive', newborn:'newborn', multisystem:'multisystem' };
-  s.split(/[,.;\n]| then /).forEach(function(part){
-    part = part.trim(); if (!part) return;
-    var words = part.split(/\s+/).map(function(w){ return alias[w.replace(/[^a-z]/g, '')] || w.replace(/[^a-z]/g, ''); });
-    var hit = recs.find(function(r){ return key(r.t).some(function(k){ return words.indexOf(k) >= 0; }); });
-    if (!hit) return;
-    var i = recs.indexOf(hit);
-    if (/\b(skip|remove|drop|no|without|leave out)\b/.test(part)) hit.ok = false;
-    else if (/\b(last|end|finish)\b/.test(part)){ recs.splice(i, 1); recs.push(hit); }
-    else if (/\b(first|start|begin)\b/.test(part)){ recs.splice(i, 1); recs.unshift(hit); }
+/* which topics some plain words name, in the order they were said */
+var SP_ALIAS = { cardio:'cardiovascular', cardiology:'cardiovascular', heart:'cardiovascular', gi:'gastrointestinal', kidney:'renal', neuro:'nervous', neurology:'nervous', psych:'behavioural', psychiatry:'behavioural', endo:'endocrine', heme:'blood', onc:'blood', pulm:'respiratory', lung:'respiratory', lungs:'respiratory', msk:'musculoskeletal', ortho:'musculoskeletal', derm:'skin', biostats:'biostatistics', ob:'obstetrics', gyn:'gynecology', repro:'reproductive' };
+function spHits(recs, part){
+  var hits = [], other = 0;
+  part.split(/[\s\/]+/).forEach(function(w){
+    w = w.replace(/[^a-z]/g, ''); if (!w) return; w = SP_ALIAS[w] || w;
+    var r = recs.filter(function(x){ return x.t.toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).some(function(k){ return k.length > 3 && ['system','processes','special','senses','other','general'].indexOf(k) < 0 && k === w; }); });
+    if (r.length){ if (!r.some(function(x){ return hits.indexOf(x) >= 0; })) hits.push(r[0]); }
+    else if (['and','or','also','the','my','plus','system','questions'].indexOf(w) < 0) other++;
   });
-  return recs;
+  return { hits:hits, only:!other };
 }
+function spParts(note){ return String(note || '').toLowerCase().replace(/[\u2019]/g, "'").split(/[,.;\n]| then | but /).map(function(p){ return p.trim(); }).filter(Boolean); }
+function spMixed(o){ return o.mode === 'random' || (o.mode === 'other' && /\b(random|mix|mixed|shuffled?)\b/i.test(o.modeNote || '') && !/\b(no|not|don'?t|never)\b/i.test(o.modeNote)); }
+/* the strengths and weak spots typed in their own words join the ones ticked */
+function spOwn(o, recs){
+  var w = (o.weak || []).slice(), st = (o.strong || []).slice();
+  spParts(o.swNote).forEach(function(p){
+    var h = spHits(recs, p).hits, bad = /\b(weak|weaker|weakest|bad|worst|struggl\w*|hard|hate|behind|poor|trouble|difficult|confus\w*|more|need|not|isn't|don't)\b/.test(p), good = /\b(strong|stronger|strongest|good|great|best|comfortable|confident|easy|solid|fine)\b/.test(p);
+    if (bad || good) h.forEach(function(r){ if (w.indexOf(r.t) < 0 && st.indexOf(r.t) < 0) (bad ? w : st).push(r.t); });
+  });
+  o.weakAll = w; o.strongAll = st;
+}
+/* plain-words changes: "start with X", "X last", "skip X and Y", "do not skip X", "no more than 20 X". What is not understood is handed back. */
+function spNote(recs, note){
+  var unread = [], was = '', front = 0, top = 0;
+  spParts(note).forEach(function(part){
+    var f = spHits(recs, part), num = /\b(?:no more than|at most|max(?:imum)?|only|up to|limit)\b\D{0,20}(\d+)/.exec(part) || /\b(\d+)\b\D{0,20}\b(?:max|at most|only)\b/.exec(part), act = '';
+    if (/\b(?:don'?t|do not|never|not)\s+(?:want to\s+)?(?:skip|remove|drop|leave out|cut)\b/.test(part)) act = 'keep';
+    else if (num) act = 'cap';
+    else if (/\b(skip|remove|drop|without|leave out|cut)\b/.test(part) || /\bno\b(?! (?:more|less|fewer))/.test(part)) act = 'skip';
+    else if (/\b(last|end|finish)\b/.test(part)) act = 'last';
+    else if (/\b(first|start|begin)\b/.test(part)) act = 'first';
+    else if (f.only) act = was;   // "skip skin, immune" carries the word on
+    if (!f.hits.length || !act){ unread.push(part); return; }
+    was = act; if (num) top = +num[1];
+    f.hits.forEach(function(hit){
+      if (act === 'keep') hit.ok = true;
+      else if (act === 'skip') hit.ok = false;
+      else if (act === 'cap') hit.n = Math.min(+hit.n || 0, top);
+      else { recs.splice(recs.indexOf(hit), 1); if (act === 'last') recs.push(hit); else recs.splice(front++, 0, hit); }
+    });
+  });
+  return { recs:recs, unread:unread };
+}
+function spApplyNote(recs, note){ return spNote(recs, note).recs; }
 
 /* ---------- step 3: build the days ---------- */
 function spBuild(o, recs, formsDone){
@@ -205,7 +234,7 @@ function spBuild(o, recs, formsDone){
   study.forEach(function(x, i){
     if (i < qDays){
       var n = Math.min(remaining, (baseU + (i < extraU ? 1 : 0)) * 5); remaining -= n; x.kind = 'q'; x.n = n;
-      if (o.mode === 'random' || !queue.length) x.what = n + ' mixed questions, random and timed';
+      if (spMixed(o) || !queue.length) x.what = n + ' mixed questions, random and timed';
       else {
         var parts = [], need = n;
         while (need > 0 && queue.length){ var q = queue[0], take = Math.min(q.n, need); parts.push(take + ' ' + q.t); q.n -= take; need -= take; if (!q.n) queue.shift(); }
@@ -226,7 +255,9 @@ function spMove(o, all, note){
   if (SP.log[today]){ var nx = new Date(); nx.setDate(nx.getDate() + 1); from = spIso(nx); }   // a day already checked in stays as it is
   Object.keys(SP.log).forEach(function(d){ if (d < from) keepLog[d] = SP.log[d]; });
   var past = SP.days.filter(function(x){ return x.date < from; }), doneN = spDone(), recs = all.map(function(r){ return Object.assign({}, r); });
-  /* the questions already done come off the front of the topic order */
+  /* the questions already done come off the topic they were done in. Mixed days name no topic, so theirs come off the front of the order. */
+  var by = spDoneBy(); doneN = by[''] || 0;
+  recs.forEach(function(r){ if (r.ok && +r.n) r.n = Math.max(0, +r.n - (by[r.t] || 0)); });
   recs.forEach(function(r){ if (!r.ok || !(+r.n)) return; var take = Math.min(+r.n, doneN); r.n = +r.n - take; doneN -= take; });
   var fDone = past.filter(function(x){ return x.kind === 'form' && keepLog[x.date] === 'done'; }).length;
   o.start = start > from ? start : from; SPW = { note:note };
@@ -234,12 +265,21 @@ function spMove(o, all, note){
   for (var d = spDate(from); past.length && spIso(d) < o.start; d.setDate(d.getDate() + 1)) gap.push({ date:spIso(d), study:false, kind:'off', what:'Day off' });   // a later start leaves days off in between
   /* what was not done on a past day has moved forward, so that day keeps only what was done */
   past = past.map(function(x){ if (x.kind === 'form' && keepLog[x.date] !== 'done') return Object.assign({}, x, { kind:'rest', what:'Moved to later days' }); if (x.kind !== 'q') return x; var s = keepLog[x.date], n = s === 'done' ? x.n : s === 'half' ? Math.round(x.n / 2) : 0; if (n) keepLog[x.date] = 'done'; return Object.assign({}, x, { n:n, what:n ? x.what : 'Moved to later days' }); });
-  nu.days = past.concat(gap, nu.days); nu.log = keepLog; nu.o.start = past.length ? SP.o.start : start; nu.recs = all; nu.total = all.reduce(function(a, r){ return a + (r.ok ? +r.n || 0 : 0); }, 0); nu.at = {}; nu.made = Date.now();
+  nu.days = past.concat(gap, nu.days); nu.log = keepLog; nu.o.start = past.length ? SP.o.start : start; nu.recs = all; nu.total = nu.days.reduce(function(a, x){ return a + (x.kind === 'q' ? x.n || 0 : 0); }, 0); nu.at = {}; nu.made = Date.now();
   return nu;
 }
 
 /* ---------- the saved plan ---------- */
 function spDone(){ var n = 0; if (!SP) return 0; SP.days.forEach(function(x){ var s = SP.log[x.date]; if (x.kind === 'q' && s) n += s === 'done' ? x.n : s === 'half' ? Math.round(x.n / 2) : 0; }); return n; }
+/* questions done in each topic, read from the days that were checked in ('' is mixed work) */
+function spDoneBy(){
+  var by = {};
+  SP.days.forEach(function(x){
+    var s = SP.log[x.date], left = x.kind !== 'q' || !s ? 0 : s === 'done' ? x.n : s === 'half' ? Math.round(x.n / 2) : 0; if (!left) return;
+    x.what.split(/, (?=\d+ )/).forEach(function(p){ var m = /^(\d+) ([\s\S]+)$/.exec(p), t = !m || /^mixed questions/.test(m[2]) ? '' : m[2], n = Math.min(left, m ? +m[1] : left); by[t] = (by[t] || 0) + n; left -= n; });
+  });
+  return by;
+}
 function spStats(){
   var today = spIso(new Date()), q = SP.days.filter(function(x){ return x.kind === 'q'; });
   var total = q.reduce(function(a, x){ return a + x.n; }, 0), due = q.filter(function(x){ return x.date < today; }).reduce(function(a, x){ return a + x.n; }, 0), done = spDone();
@@ -262,7 +302,7 @@ function spPlanHTML(){
   h += '<div class="spbar"><i style="width:' + (S.total ? Math.min(100, Math.round(S.done / S.total * 100)) : 0) + '%"></i></div>';
   if (t) h += '<div class="sptoday"><span class="splab">Today</span><b>' + esc(t.what) + '</b>' + (t.kind === 'off' ? '' : spCheckHTML(t)) + '</div>';
   if (S.diff < 0) h += '<div class="spshift"><span>Missed some days? Shift the rest of the plan down from today, keeping the same questions.</span><button type="button" class="btn sm" data-sp="shift">Shift the plan</button></div>';
-  if (SP.note) h += '<p class="muted sm">Your note: ' + esc(SP.note) + '</p>';
+  if (SP.note){ var un = spNote(SP.recs.map(function(r){ return Object.assign({}, r); }), SP.note).unread; h += '<p class="muted sm">Your note: ' + esc(SP.note) + (un.length ? '<br>Not used in the plan: ' + esc(un.join(', ')) + '. Try words like start with, last, skip or a number.' : '') + '</p>'; }
   h += '</section><section class="panel sp"><h2>Day by day</h2><div class="sptbl"><table><thead><tr><th>Day</th><th class="n" aria-label="Questions">Q<i>uestions</i></th><th>Topic</th><th>Check in</th></tr></thead><tbody>';
   SP.days.forEach(function(x){
     h += '<tr class="k-' + x.kind + (x.date === S.today ? ' now' : '') + (x.date < S.today ? ' past' : '') + '"><td>' + esc(spNice(x.date)) + '</td><td class="n">' + (x.kind === 'q' ? x.n : '') + '</td><td>' + esc(spTopic(x)) + '</td><td>' + (x.kind === 'off' ? '' : spCheckHTML(x)) + '</td></tr>';

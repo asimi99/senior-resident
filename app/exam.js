@@ -836,6 +836,7 @@ async function aiKey(e, only, quiet){
     saveExams(); if (quiet && view === 'exam' && EX.screen === 'results' && !document.querySelector('.exstem mark')) renderStage();
   }
   if (!e.key && e.qs.some(function(q){ return q.ai; })) e.key = 'ai';
+  if (e.qs.some(function(q){ return q.ai; })) e.attempts.forEach(function(a){ a.score = exScore(e, a); });   // written after the key existed only on paper
   saveExams(); if (!quiet) EX.busy = ''; EX.writing = false; if (view === 'exam') renderStage();
 }
 /* answers the senior wrote (no answer sheet): Sonnet answers each one again on its own, without seeing the first answer.
@@ -895,7 +896,7 @@ function exStart(resume){
   EX.screen = 'run'; renderStage();
 }
 /* the sitting is saved as it goes, so a closed tab or another device can pick it up */
-function exSnap(){ var e = exGet(), r = EX.run; if (!e || !r || r.mode === 'inc') return; var s = JSON.parse(JSON.stringify(r)); s.used = Math.round((Date.now() - r.start) / 1000); e.paused = s; saveExams(); }
+function exSnap(){ var e = exGet(), r = EX.run; if (!e || !r) return; var s = JSON.parse(JSON.stringify(r)); s.used = Math.round((Date.now() - r.start) / 1000); e.paused = s; saveExams(); }
 /* every change is saved a moment later, and once more as the page goes away, so a refresh loses nothing */
 var exSnapT = 0;
 function exSnapSoon(){ clearTimeout(exSnapT); exSnapT = setTimeout(function(){ if (EX.screen === 'run') exSnap(); }, 600); }
@@ -949,6 +950,14 @@ var XI = {
   doc:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>',
   flag:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg>'
 };
+/* a set that was left halfway keeps its answers when the list around it changes */
+function incKeep(cur, qs){
+  var p = cur.paused, to = {}; if (!p) return;
+  cur.qs.forEach(function(q){ var m = qs.filter(function(x){ return x.src.id === q.src.id && x.src.n === q.src.n; })[0]; if (m) to[q.n] = m.n; });
+  ['answers','flags','cross','shown','first','second','hl','dead','tries','qt'].forEach(function(k){ var o = p[k] || {}, nu = {}; Object.keys(o).forEach(function(n){ if (to[n]) nu[to[n]] = o[n]; }); p[k] = nu; });
+  var next = qs.findIndex(function(q){ return !p.shown[q.n]; }); p.i = next < 0 ? 0 : next;
+  if (!Object.keys(p.shown).length && !Object.keys(p.dead).length) delete cur.paused;
+}
 function incBuild(){
   var qs = [];
   exams.slice().reverse().forEach(function(x){
@@ -962,7 +971,7 @@ function incBuild(){
   if (!cur){ cur = { id:'inc', inc:true, title:'Retest later', ts:Date.now(), qs:[], key:'pdf', attempts:[] }; exams.push(cur); }
   if (!(EX.run && EX.id === 'inc')){
     var sig = function(l){ return l.map(function(q){ return q.src.id + ':' + q.src.n; }).join(); };
-    if (sig(cur.qs) !== sig(qs)){ cur.attempts = []; delete cur.pg; }   // a different set of questions: the old result no longer lines up with it
+    if (sig(cur.qs) !== sig(qs)){ cur.attempts = []; delete cur.pg; incKeep(cur, qs); }   // a different set of questions: the old result no longer lines up with it
     cur.qs = qs;
   }
   return cur;
@@ -996,7 +1005,7 @@ function exStartHTML(e){
     + (!SR.user ? exGuestBar() : '')
     + (e.locked ? '<div class="fb warn"><b>Free trial</b>This exam has the first ' + e.qs.length + ' of ' + (e.qs.length + e.locked) + ' questions. The other ' + e.locked + ' unlock when your trial ends and the plan starts. Add the PDF again then.</div>' : '')
     + '<p class="muted">' + e.qs.length + ' questions' + (e.pages ? ' from ' + e.pages + ' pages' : '') + '. ' + (keyed === e.qs.length ? 'Answer key found.' : keyed ? 'Answer key found for ' + keyed + ' of them.' : 'No answer key in this PDF.') + (e.key === 'ai' ? ' Some answers were keyed by My Senior Resident, not the publisher.' : '') + '</p>';
-  if (e.inc) return h + '<p class="muted">One question at a time. A wrong pick gets crossed out and you try again. Right the first time and it leaves this list. Your first answer from the original exam is shown beside each one.</p><div class="row"><button type="button" class="btn" data-ex="start">Start</button>' + (a ? '<button type="button" class="btn ghost" data-ex="results">Last result</button>' : '') + '</div></section>';
+  if (e.inc) return h + '<p class="muted">One question at a time. A wrong pick gets crossed out and you try again. Right the first time and it leaves this list. Your first answer from the original exam is shown beside each one.</p>' + (p ? '<div class="fb note"><b>Paused</b>' + Object.keys(p.shown || {}).length + ' of ' + e.qs.length + ' done.</div>' : '') + '<div class="row">' + (p ? '<button type="button" class="btn" data-ex="resume">Resume</button><button type="button" class="btn ghost" data-ex="start">Start over</button>' : '<button type="button" class="btn" data-ex="start">Start</button>') + (a ? '<button type="button" class="btn ghost" data-ex="results">Last result</button>' : '') + '</div></section>';
   var fR = e.qs.filter(function(q){ return q.flag === 'r'; }).map(function(q){ return q.n; }), fY = e.qs.filter(function(q){ return q.flag === 'y'; }).map(function(q){ return q.n; }), ck = [];
   if ((e.missing || []).length) ck.push('<p><i class="r"></i>' + esc(exCountText(e)) + ' ' + (e.cntAck === 'ok' ? 'You confirmed this.' : e.cntAck === 'no' ? 'You reported this.' : '<button type="button" class="lnk" data-ex="cnt">Confirm or report</button>') + ' ' + (EX.busy === 'read' ? '<span id="exMsg">' + esc(EX.msg || '') + '</span>' : '<button type="button" class="lnk" data-ex="refill">Read again</button>') + '</p>');
   if (e.cut) ck.push('<p><i class="r"></i>Only the first ' + e.cut + ' pages were read. Split the PDF to add the rest.</p>');
@@ -1230,7 +1239,7 @@ function examHTML(){
   document.documentElement.classList.toggle('nbon', on);
   return out;
 }
-function nbModal(h){ openModal('<div class="sheet nb-box">' + h + '</div>'); }
+function nbModal(h){ openModal('<div class="sheet nb-box">' + h + '</div>'); var b = modalEl.querySelector('button'); if (b) b.focus(); }
 function nbReviewModal(){
   var e = exGet(), r = EX.run; if (!e || !r) return;
   var un = e.qs.filter(function(q){ return !r.answers[q.n] && !r.shown[q.n]; }).length;
@@ -1249,10 +1258,19 @@ document.addEventListener('click', function(ev){
   if (m === 'goto' && EX.run){ EX.run.i = +b.dataset.i; renderStage(); }
   else if (m === 'end') exFinish();
   else if (m === 'addansdrop'){ try { srTrack('nokey', 'Chose to add the answers PDF'); } catch (z) {} var fd = document.getElementById('exFile'); if (fd) fd.click(); }
-  else if (m === 'addans'){ try { srTrack('nokey', 'Chose to add the answers PDF'); } catch (z) {} var f = document.getElementById('exAnsFile'); if (f) f.click(); }
+  else if (m === 'addans'){ try { srTrack('nokey', 'Chose to add the answers PDF'); } catch (z) {} exPickAns(); }
   else if (m === 'aikey'){ try { srTrack('nokey', 'Chose senior writes the key'); } catch (z) {} var e1 = exGet(); if (e1 && examGate()) aiKey(e1); }
   else if (m === 'nokeygo'){ try { srTrack('nokey', 'Started without answers'); } catch (z) {} EX.noKeyGo = true; exStart(); }
 });
+
+/* the answers PDF can be picked from any exam screen, also one without the drop box */
+function exPickAns(){
+  var f = document.getElementById('exAnsFile'); if (f){ f.click(); return; }
+  f = document.createElement('input'); f.type = 'file'; f.accept = 'application/pdf,.pdf'; f.id = 'exAnsPick'; f.hidden = true;
+  var old = document.getElementById('exAnsPick'); if (old) old.remove(); document.body.appendChild(f);
+  f.onchange = function(){ var e = exGet(), x = f.files[0]; f.remove(); if (e && x && examGate()) answersFromPdf(e, x); };
+  f.click();
+}
 
 /* only the questions PDF was added: remind them to add the answers PDF (counted in HQ) */
 function exNoKeyPrompt(e, atStart){
@@ -1392,7 +1410,8 @@ stage.addEventListener('click', function(ev){
   else if (r && e){
     var q = e.qs[r.i];
     if (r.mode === 'timed' && txAct(act, el)){ renderStage(); if (/^(calc|txhelp|labs)$/.test(act)) nbRestore(keep); return; }
-    if (act === 'pick'){ if (r.shown[q.n] && r.mode !== 'timed') return; if (r.first[q.n] === el.dataset.k || (r.dead[q.n] || []).indexOf(el.dataset.k) >= 0) return; r.answers[q.n] = r.answers[q.n] === el.dataset.k ? undefined : el.dataset.k; if (!r.answers[q.n]) delete r.answers[q.n]; }
+    if (act === 'pick'){ if (r.shown[q.n]) return;   // seen the answer: locked, in timed mode too
+      if (r.first[q.n] === el.dataset.k || (r.dead[q.n] || []).indexOf(el.dataset.k) >= 0) return; r.answers[q.n] = r.answers[q.n] === el.dataset.k ? undefined : el.dataset.k; if (!r.answers[q.n]) delete r.answers[q.n]; }
     else if (act === 'check'){
       var pk = r.answers[q.n]; if (!pk) return; buzz();
       if (r.mode === 'inc'){ if (pk === q.ans || !q.ans) r.shown[q.n] = true; else { (r.dead[q.n] = r.dead[q.n] || []).push(pk); delete r.answers[q.n]; } }
@@ -1411,6 +1430,17 @@ stage.addEventListener('click', function(ev){
   }
   renderStage(); nbRestore(keep);
 });
+/* a second chance takes the same keys as the exam: letters pick, Shift and a letter cross out, Enter submits, arrows move */
+document.addEventListener('keydown', function(ev){
+  if (view !== 'exam' || EX.screen !== 'review' || EX.run || ev.metaKey || ev.ctrlKey || ev.altKey || !modalEl.hidden) return;
+  if ((ev.target && /^(INPUT|TEXTAREA)$/.test(ev.target.tagName)) || keyOnControl(ev, '.sel')) return;
+  var b = null, live = stage.querySelector('[data-ex="sccheck"]');
+  if (/^[a-t]$/i.test(ev.key)) b = live && stage.querySelector('[data-ex="' + (ev.shiftKey ? 'strike' : 'pick') + '"][data-k="' + ev.key.toUpperCase() + '"]');
+  else if (ev.key === 'Enter') b = live ? stage.querySelector('[data-ex="sccheck"]:not([disabled])') : stage.querySelector('[data-ex="scnext"],[data-ex="revnext"]:not([disabled])');
+  else if (ev.key === 'ArrowRight') b = stage.querySelector('[data-ex="revnext"]:not([disabled])');
+  else if (ev.key === 'ArrowLeft') b = stage.querySelector('[data-ex="revprev"]:not([disabled])');
+  if (b){ ev.preventDefault(); b.click(); }
+});
 document.addEventListener('keydown', function(ev){
   if (view !== 'exam' || EX.screen !== 'run' || !EX.run || ev.metaKey || ev.ctrlKey || ev.altKey) return;
   var tg = ev.target; if (tg && /^(INPUT|TEXTAREA)$/.test(tg.tagName)) return;
@@ -1419,7 +1449,7 @@ document.addEventListener('keydown', function(ev){
   if (r.mode === 'timed' && EX.calc){ var ck = ev.key === 'Enter' ? '=' : ev.key === 'Backspace' ? 'back' : ev.key; if (/^([\d.+*\/=-]|back)$/.test(ck)){ ev.preventDefault(); txKey(ck); return; } }
   if (r.mode === 'timed' && EX.rvs) return;
   if (ev.shiftKey && /^[a-t]$/i.test(ev.key)){ var xk = ev.key.toUpperCase(); if (q.opts.some(function(o){ return o.k === xk; }) && !(r.mode !== 'timed' && r.shown[q.n])){ var xc = r.cross[q.n] = r.cross[q.n] || {}; xc[xk] = !xc[xk]; exCrossSync(e, q, xc); renderStage(); exSnapSoon(); } return; }
-  if (/^[a-t]$/i.test(ev.key)){ var k = ev.key.toUpperCase(); if (q.opts.some(function(o){ return o.k === k; }) && !(r.mode !== 'timed' && r.shown[q.n]) && r.first[q.n] !== k && (r.dead[q.n] || []).indexOf(k) < 0){ r.answers[q.n] = k; renderStage(); exSnapSoon(); } }
+  if (/^[a-t]$/i.test(ev.key)){ var k = ev.key.toUpperCase(); if (q.opts.some(function(o){ return o.k === k; }) && !r.shown[q.n] && r.first[q.n] !== k && (r.dead[q.n] || []).indexOf(k) < 0){ r.answers[q.n] = k; renderStage(); exSnapSoon(); } }
   else if (ev.key === 'Enter' || ev.key === 'ArrowRight'){ var b = stage.querySelector('[data-ex="check"]:not([disabled]),[data-ex="next"]'); if (b){ ev.preventDefault(); b.click(); } }
   else if (ev.key === 'ArrowLeft'){ var p = stage.querySelector('[data-ex="prev"]:not([disabled])'); if (p) p.click(); }
 });

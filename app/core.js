@@ -373,7 +373,8 @@ function groupFiles(u){
   return f.map(function(x){ return [x]; });
 }
 async function splitText(t){
-  if (t.length < 400 || (t.match(/(?:^|\s)\(?A\s*[.)]\s+\S/g) || []).length === 1) return [t];   // one set of choices is one question, so there is nothing to wait for
+  var sets = (t.match(/(?:^|\s)\(?A\s*[.)]\s+\S/g) || []).length;
+  if (sets === 1 || (!sets && t.length < 400)) return [t];   // one set of choices is one question, so there is nothing to wait for
   try {
     var r = await sample('Split the text below into separate exam questions. Each question is its stem plus its own answer choices. Output only a JSON array of strings, one string per question, keeping the original wording. If it is a single question, output an array with one string.\n\n' + t, { feat:'split', modelTier:'quick' });
     var m = r.text.match(/\[[\s\S]*\]/); var a = m ? JSON.parse(m[0]) : null;

@@ -15,10 +15,10 @@ async function load(env = {}, user = null, plan = null) {
     auth: { getUser: async () => ({ data: { user } }) },
     rpc: async (_, { k }) => ({ data: counts[k] = (counts[k] || 0) + 1, error: null }),
     from: table => {
-      let key = '';
+      let key = '', set = null;
       const q = { select: () => q, eq: (c, v) => { if (c === 'key') key = v; return q; }, ilike: () => q, like: () => q, gte: () => q, limit: () => q,
-        maybeSingle: async () => ({ data: table === 'sr_profiles' && plan ? { plan } : null }),
-        insert: async r => { log.push(r); }, then: (a, b) => Promise.resolve({ data: key ? [{ n: counts[key] || 0 }] : [], error: null }).then(a, b) };
+        maybeSingle: async () => ({ data: table === 'usage' ? { n: counts[key] || 0 } : table === 'sr_profiles' && plan ? { plan } : null }), update: v => { set = v; return q; },
+        insert: async r => { log.push(r); }, then: (a, b) => { if (set) counts[key] = set.n; return Promise.resolve({ data: key ? [{ n: counts[key] || 0 }] : [], error: null }).then(a, b); } };
       return q;
     },
   });
@@ -28,7 +28,7 @@ async function load(env = {}, user = null, plan = null) {
     const res = await handler(new Request('http://x', { method: 'POST', headers: { authorization: 'Bearer ' + (user ? 'tok' : 'anon') }, body: JSON.stringify({ kind: 'aux', feat: 'video', dev: 'd1', video: { id: 'abcdefghijk', from: 0 }, ask: 'Make slides', ...body }) }));
     return { status: res.status, text: await res.text() };
   };
-  return { ask, log, sent };
+  return { ask, log, sent, counts };
 }
 const sse = (...evs) => () => new Response(evs.map(e => 'data: ' + JSON.stringify(e) + '\r\n\r\n').join(''));
 const say = (text, finishReason) => ({ candidates: [{ content: { parts: [{ text }] }, finishReason }], usageMetadata: { promptTokenCount: 1000000, candidatesTokenCount: 100000 } });
@@ -69,4 +69,9 @@ test('video: free gets none, Resident an hour a video, Chief any length, and a r
   assert.deepEqual(await run(await load({ VIDEO_ALL_DAILY: '0' }, user), of(60)), [429, 0]);
   assert.deepEqual(await run(await load({}, user), { video: { id: '../../x' } }), [400, 0]);
   assert.deepEqual(await run(await load({ GEMINI_API_KEY: '' }, user), of(60)), [503, 0]);
+});
+test('video: one that gave no slides does not use up the day, one that did always counts', async () => {
+  const f = await load({ BILLING_LIVE: 'true' }, { id: 'u1', email: 'a@b.co', email_confirmed_at: '2026-01-01', app_metadata: { provider: 'google' } }, 'chief'), n = () => [f.counts[Object.keys(f.counts).find(k => /^srv:(?!all)/.test(k))], f.counts['srv:all']];
+  const out = []; for (const g of [() => new Response('no', { status: 403 }), () => new Response('down', { status: 500 }), sse({ promptFeedback: { blockReason: 'X' }, usageMetadata: { promptTokenCount: 9 } }), sse(say('x', 'STOP'))]) { await f.ask({ video: { id: 'abcdefghijk', from: 0, len: 60 } }, g); await new Promise(r => setTimeout(r, 5)); out.push(n().join()); }
+  assert.deepEqual(out, ['0,0', '0,0', '0,1', '1,2']);
 });

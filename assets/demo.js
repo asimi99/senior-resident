@@ -95,7 +95,7 @@
         .then(done, function(code){ done(code === 429 ? 'I have been paged a lot today. Here is the short version. ' + fallback : fallback); });
     }
     var f = el('form', 'd-ask'); f.setAttribute('novalidate', '');
-    f.innerHTML = '<input type="text" maxlength="280" autocomplete="off" enterkeyhint="send" aria-label="Your question for the attending" placeholder="' + (st.solved ? 'Still have a question? Page the attending' : 'What is confusing you on this step?') + '"><button type="submit" class="btn sm" data-track="demo: attending typed ask">Page</button>';
+    f.innerHTML = '<input type="text" maxlength="280" autocomplete="off" enterkeyhint="send" aria-label="Your question for the attending" placeholder="' + (st.solved ? 'Still have a question?' : 'What is confusing you on this step?') + '"><button type="submit" class="btn sm" data-track="demo: attending typed ask">Page</button>';
     if (st.busy != null){ f.firstChild.disabled = true; f.lastChild.disabled = true; }
     f.addEventListener('submit', function(e){ e.preventDefault(); send(f.firstChild.value); });
     box.appendChild(f);

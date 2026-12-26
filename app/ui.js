@@ -274,7 +274,7 @@ function chatHTML(c){
   var h = '<div class="chat"><div class="pagehd">'+IC.pager+'<b>Attending</b>'+attTag(c) + attGear() + '</div>' + attPickHTML();
   c.chat.forEach(function(m){ h += '<div class="bub '+(m.role==='user'?'me':'ai')+'">'+esc(m.content)+'</div>'; });
   h += '<div class="bub ai" id="chatLive"'+(c.chatBusy?'':' hidden')+'>'+esc(c.chatLive||'')+'</div>';
-  h += (attOut(c) && !c.chatBusy ? attVacHTML() : '<div class="askrow"><textarea id="chatTxt" rows="1" placeholder="Still have a question? Page the attending"></textarea><button type="button" class="btn ghost" data-act="ask"'+(c.chatBusy?' disabled':'')+'>Page</button></div>')
+  h += (attOut(c) && !c.chatBusy ? attVacHTML() : '<div class="askrow"><textarea id="chatTxt" rows="1" placeholder="Still have a question?" aria-label="Page the attending"></textarea><button type="button" class="btn ghost" data-act="ask"'+(c.chatBusy?' disabled':'')+'>Page</button></div>')
     + '<p class="muted sm">For the full explanation, read the one in your question bank.</p></div>';
   return h;
 }

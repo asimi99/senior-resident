@@ -105,7 +105,7 @@ function videoStream(id: string, ask: string, done: (r: Record<string, unknown>)
       clearInterval(ping);
       try { out.close(); } catch { /* already closed */ }
       const [pi, po] = PRICE_VIDEO;
-      await done({ ok: end === "STOP" || end === "MAX_TOKENS", status, tin, tout, cost: Math.round((tin * pi + tout * po) / 10) / 100000 });
+      await done({ ok: end === "STOP" || end === "MAX_TOKENS", left: stop.signal.aborted, status, tin, tout, cost: Math.round((tin * pi + tout * po) / 10) / 100000 });
     },
     cancel() { clearInterval(ping); stop.abort(); },
   });
@@ -259,9 +259,9 @@ Deno.serve(async (req) => {
   if (LIVE && userId && !throwaway && !owner && plan !== "chief" && (isRead || feature === "exam_parse")) return fail(402, "pro_only", meter);
   // a question the AI never answered is given back, so an outage does not use up the day
   const counted: string[] = isQuestion ? ["srq:" + who] : [];
-  const giveBack = async () => {
+  const giveBack = async (keys = counted) => {
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Winnipeg" });
-    for (const k of counted) {
+    for (const k of keys) {
       const { data: row } = await admin.from("usage").select("n").eq("key", k).eq("day", today).maybeSingle();
       if (row?.n > 0) await admin.from("usage").update({ n: row.n - 1 }).eq("key", k).eq("day", today);
     }
@@ -315,7 +315,11 @@ Deno.serve(async (req) => {
     if (!owner && (vn as number) > cap) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); return fail(429, "limit", meter); }
     const { data: va, error: ae } = await admin.rpc("bump_usage", { k: "srv:all" });
     if (ae || (va as number) > VIDEO_ALL_DAILY) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); return fail(429, "limit", meter); }
-    return new Response(videoStream(body.video.id, body.ask.slice(0, 6000), (r) => logRow({ plan: planName, model: VIDEO_MODEL, ...r })),
+    return new Response(videoStream(body.video.id, body.ask.slice(0, 6000), async (r) => {
+      // a video that gave no slides is not a video used. The shared ceiling only gets it back when Google read nothing, because that is what it pays for
+      if (!r.ok && !r.tout && !r.left) await giveBack([(more ? "srvm:" : "srv:") + who, ...(r.tin ? [] : ["srv:all"])]);
+      const { left: _left, ...row } = r; await logRow({ plan: planName, model: VIDEO_MODEL, ...row });
+    }),
       { headers: { ...CORS, ...meter, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" } });
   }
   if (isQuestion && (LIVE || beta) && userId && !throwaway && !owner) {
