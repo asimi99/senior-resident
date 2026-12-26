@@ -6,6 +6,7 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 
 | Date | What went wrong | Cause | Fix |
 |---|---|---|---|
+| 2026-12-26 | CT moved into Extra on the sample Anki card | The scan now shows with the answer, under the trap line, labelled "Appendicitis on CT". |
 | 2026-12-26 | The answer and explanation printed after a question showed inside it | Lines after the answer were added to the question | They become the explanation, shown only after answering. Many wordings of the answer line are read |
 | 2026-12-26 | Two-column PDFs were scrambled | Lines at the same height were joined | Each column is read on its own. Repeated headers and footers are dropped |
 | 2026-12-26 | An answers PDF in blocks filled only the first block | Only the first part of the key was used | Each block uses its own part |
