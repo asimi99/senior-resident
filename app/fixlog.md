@@ -73,6 +73,11 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-26 | Phone alerts: the channel name and an email were in shipped files | The name is only a secret now, the alerts carry no email, and Privacy names the service. |
 | 2026-12-26 | Question titles were sent with analytics | They are not sent any more. |
 | 2026-12-26 | Expired reset link said nothing, Stop did nothing in Need more help, windows did not take the keyboard | Fixed. |
+| 2026-12-26 | Exam Builder: a tab left open could replace newer answers in a paused exam | Answers from both devices are joined, and Resume looks at the account first. A deleted exam stays deleted. |
+| 2026-12-26 | Exam Builder: Start over cleared a paused exam in one tap | It asks first. |
+| 2026-12-26 | Typing was cut off when a reply arrived, and Anki instructions were erased in review | The words and the cursor stay. |
+| 2026-12-26 | Text with no question in it used up a daily question | It is given back, up to 5 times a day. |
+| 2026-12-26 | Highlighting by finger did nothing until the next tap | It marks as soon as the selection rests. |
 | 2026-12-01 | Upload failed on scanned PDFs | Scans with a hidden text layer were sent to the text parser | `pdfIsPictures`: picture-based PDFs always go to the page reader |
 | 2026-12-01 | Fewer questions than the exam has (42 or 48 of 50) | A misread item number made two questions merge and one overwrite the other | Questions merge only when stem and choices match (`vqTwin`, `vqSameQ`). Numbering follows page order (`vqNumber`) |
 | 2026-12-01 | A re-read question was dropped | Order within a page used read order, not the printed number | Within a page, sort by the printed number |

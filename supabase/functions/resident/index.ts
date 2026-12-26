@@ -345,7 +345,7 @@ Deno.serve(async (req) => {
   // pass the raw stream through untouched, and read a copy for the token counts
   const [toClient, toLog] = up.body.tee();
   const counting = (async () => {
-    let tin = 0, tout = 0, buf = "";
+    let tin = 0, tout = 0, buf = "", said = "";
     const rd = toLog.getReader(), dec = new TextDecoder();
     try {
       for (;;) {
@@ -357,6 +357,7 @@ Deno.serve(async (req) => {
           try {
             const ev = JSON.parse(line.slice(5));
             const u = ev.type === "message_start" ? ev.message?.usage : ev.type === "message_delta" ? ev.usage : null;
+            if (said.length < 200 && ev.delta?.text) said += ev.delta.text;
             if (u) {
               if (u.input_tokens) tin = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
               if (u.output_tokens) tout = u.output_tokens;
@@ -365,6 +366,11 @@ Deno.serve(async (req) => {
         }
       }
     } catch { /* stream cut */ }
+    // nothing to coach in what was pasted: the question comes back, up to 5 times a day so it cannot be used for free calls
+    if (isQuestion && counted.length && /^[\s`a-z]*\{\s*"kind"\s*:\s*"error"/.test(said)) {
+      const { data: nq } = await admin.rpc("bump_usage", { k: "srn:" + who });
+      if ((nq as number) <= 5) await giveBack();
+    }
     const [pi, po] = PRICE[tier];
     await logRow({ ok: true, status: 200, plan: planName, tin, tout, cost: Math.round((tin * pi + tout * po) / 10) / 100000 });
   })();

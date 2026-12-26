@@ -328,7 +328,7 @@ function spCheckHTML(x){
 
 /* ---------- shared bits ---------- */
 function spStepsHTML(n){
-  return '<ol class="spsteps">' + ['The basics','Recommendations','Your plan'].map(function(s, i){ return '<li class="' + (i + 1 < n ? 'done' : i + 1 === n ? 'on' : '') + '"><b>' + (i + 1) + '</b>' + s + '</li>'; }).join('') + '</ol>';
+  return '<ol class="spsteps">' + ['Basics','Topics','Plan'].map(function(s, i){ return '<li class="' + (i + 1 < n ? 'done' : i + 1 === n ? 'on' : '') + '"><b>' + (i + 1) + '</b>' + s + '</li>'; }).join('') + '</ol>';
 }
 function spCookHTML(lines){
   return '<section class="panel sp spcook"><div class="spcookic"><i></i><i></i><i></i></div><ul>' + lines.map(function(l, i){ return '<li style="animation-delay:' + (i * 0.55) + 's">' + esc(l) + '</li>'; }).join('') + '</ul></section>';

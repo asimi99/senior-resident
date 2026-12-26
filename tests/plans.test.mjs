@@ -308,3 +308,12 @@ test('study planner: a deleted plan stays deleted when another device still has 
   assert.deepEqual(r, [null, null, 3000]);
   await ctx.close();
 });
+test('exams: one sitting paused on two devices keeps every answer', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(() => {
+    const e = (mod, at, answers) => ({ id: 'x', mod, qs: [], attempts: [], paused: { run: 1, at, answers, used: at } });
+    const m = exMerge(e(9, 9, { 1: 'B' }), e(5, 5, { 1: 'A', 2: 'C', 3: 'D' }), true); return [m.paused.answers, m.paused.used];
+  });
+  assert.deepEqual(r, [{ 1: 'B', 2: 'C', 3: 'D' }, 9]);
+  await ctx.close();
+});

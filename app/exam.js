@@ -23,11 +23,17 @@ function exMerge(a, b, aNew){
   e.attempts = (x.attempts || []).map(function(t){ seen[t.ts] = 1; var u = (o.attempts || []).filter(function(y){ return y.ts === t.ts; })[0]; return u ? Object.assign({}, t, { second:Object.assign({}, u.second, t.second) }) : t; })
     .concat((o.attempts || []).filter(function(t){ return !seen[t.ts]; })).sort(function(p, q){ return q.ts - p.ts; });
   if (!e.paused && o.paused && o.paused.run && (o.paused.at || 0) > (x.mod || 0)) e.paused = o.paused;
+  else if (e.paused && o.paused && o.paused.run && e.paused.run === o.paused.run){   // the same sitting left open on two devices: nothing answered on either one is dropped
+    var nw = (o.paused.at || 0) > (e.paused.at || 0) ? o.paused : e.paused, od = nw === e.paused ? o.paused : e.paused, p = Object.assign({}, nw);
+    ['answers','flags','cross','shown','first','second','hl','dead','tries','qt'].forEach(function(k){ p[k] = Object.assign({}, od[k], nw[k]); });
+    p.used = Math.max(nw.used || 0, od.used || 0); p.extra = Math.max(nw.extra || 0, od.extra || 0); if (p.limit) p.limit = Math.max(nw.limit || 0, od.limit || 0); e.paused = p;
+  }
   e.got = Object.assign({}, o.got, x.got);
   e.qs = x.qs.map(function(q){ var y = o.qs.filter(function(z){ return z.n === q.n; })[0]; return !q.ans && y && y.ans && vqSame(y.stem, q.stem) ? Object.assign({}, q, { ans:y.ans, ai:y.ai, why:q.why || y.why, whyo:q.whyo || y.whyo }) : q; });
   exTidy(e); e.attempts = e.attempts.slice(0, 5); return e;
 }
-function exPut(e){ var i = exams.findIndex(function(x){ return x.id === e.id; }); if (i < 0) exams.push(e); else exams[i] = e; }
+function exPut(e){ var i = exams.findIndex(function(x){ return x.id === e.id; }); if (i < 0) exams.push(e); else exams[i] = e;
+  var r = EX.run, p = e.paused; if (r && p && EX.id === e.id && r.run && r.run === p.run) ['answers','shown','first','second'].forEach(function(k){ r[k] = Object.assign({}, p[k], r[k]); }); }   // the sitting on screen takes in what the other device answered
 var exSynced = {}, exAt = {}, exSyncT = 0, exPulled = false;
 function exSyncSoon(){ clearTimeout(exSyncT); exSyncT = setTimeout(exPush, 1500); }
 async function exPush(){
@@ -38,6 +44,8 @@ async function exPush(){
   var due = exams.filter(function(e){ return !e.inc && exSynced[e.id] && exSynced[e.id] !== JSON.stringify(e); }).map(function(e){ return e.id; });
   if (due.length) try {
     var now = await SR.sb.from('sr_exams').select('id,updated_at').eq('user_id', uid).in('id', due); if (now.error) throw now.error;
+    var still = now.data.map(function(r){ return r.id; });
+    exams = exams.filter(function(e){ if (e.inc || !e.sv || due.indexOf(e.id) < 0 || still.indexOf(e.id) >= 0 || (EX.run && EX.id === e.id)) return true; delete exSynced[e.id]; return false; });   // removed on another device, and not being written here
     var moved = now.data.filter(function(r){ return Date.parse(r.updated_at) !== exAt[r.id]; }).map(function(r){ return r.id; });
     if (moved.length){
       var got = await SR.sb.from('sr_exams').select('id,data,updated_at').eq('user_id', uid).in('id', moved); if (got.error) throw got.error;
@@ -74,7 +82,7 @@ async function exPull(){
     (r.data || []).forEach(function(row){
       var d = row.data, l = mine[row.id]; d.sv = 1; exSynced[row.id] = JSON.stringify(d); exAt[row.id] = Date.parse(row.updated_at);
       if (!l){ exams.push(d); return; }
-      if (JSON.stringify(l) !== exSynced[row.id]) exams[exams.indexOf(l)] = exMerge(l, d, (l.mod || 0) >= (d.mod || 0));
+      if (JSON.stringify(l) !== exSynced[row.id]) exPut(exMerge(l, d, (l.mod || 0) >= (d.mod || 0)));
     });
     exams.sort(function(a, b){ return (b.ts || 0) - (a.ts || 0); });
   } catch(e){}
@@ -88,6 +96,10 @@ function exHold(){ if (SR.user || !exams.length) return; var h = { at:Date.now()
 function exUnhold(){ var h = lsGet('sr_exams_hold', null); if (!h) return; try { localStorage.removeItem('sr_exams_hold'); } catch(z){} if (Date.now() - h.at < 36e5) (h.exams || []).forEach(function(e){ if (!e.inc && !exams.some(function(x){ return x.id === e.id; })) exams.unshift(e); }); }
 function exWho(u){ if (u) exUnhold(); exPulled = false; exSynced = {}; exAt = {}; exOwner = false; if (!u) return; exPull(); try { SR.sb.rpc('sr_is_admin').then(function(r){ exOwner = !!(r && r.data === true); }, function(){}); } catch(e){} }
 SR.onAuth(exWho);
+/* coming back to a tab that sat open: look at what other devices did first */
+var exLook = 0;
+async function exFresh(){ if (!(SR.sb && SR.user) || !exPulled || EX.busy || Date.now() - exLook < 5000) return; exLook = Date.now(); clearTimeout(exSyncT); await Promise.race([exPull(), new Promise(function(r){ setTimeout(r, 3000); })]); }
+document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') exFresh(); });
 function exGet(){ return exams.filter(function(e){ return e.id===EX.id; })[0] || null; }
 
 /* ---------- reading the PDF ---------- */
@@ -1020,7 +1032,7 @@ function exHomeHTML(){
   var h = '', incE = SR.user ? incBuild() : null;
   if (!SR.user && guestExamOut() && !exams.filter(function(x){ return !x.inc; }).length && !EX.queue) return '<section class="panel hero"><h2>That was your free exam</h2><p class="muted">' + exMoreText() + '</p><div class="row"><button type="button" class="btn" data-acct="signup">Sign up free</button><button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></section>';
   if (!SR.user) h += exGuestBar();
-  h += '<section class="panel hero"><h2>Turn a PDF of practice questions into an exam</h2><p class="muted">Sit it timed or in tutor mode. Then review every miss with your senior. Your exams and scores are saved to your account.</p>';
+  h += '<section class="panel hero"><h2>Turn a PDF of practice questions into an exam</h2><p class="muted">Sit it timed or in tutor mode. Then review every miss with your senior.' + (SR.user ? ' Your exams and scores are saved to your account.' : '') + '</p>';
   if (SR.user && billingLive() && !isChief()) h += '<div class="fb note"><b>Chief plan</b>Exam Builder comes with Chief. <button type="button" class="lnk" data-act="upgrade">See plans</button></div>';
   var dropH = '<label class="drop" id="exDrop"><strong>Drop your PDFs here, or choose files</strong><span class="muted sm">Questions and answers together is fine. So is several exams at once.</span><input type="file" id="exFile" accept="application/pdf" multiple></label>';
   if (EX.queue) h += exQueueHTML() + dropH.replace('Drop your PDFs here, or choose files', 'Add more PDFs');
@@ -1034,7 +1046,7 @@ function exHomeHTML(){
       var a = e.attempts[0], sc = a && a.score && a.score.pct !== null ? a.score.pct + '%' : (a ? 'Done' : 'New');
       /* asking first: the question lies over its own row, so the list keeps its place */
       var ask = EX.del === e.id, off = ask ? ' inert' : '';
-      return '<div class="exrow' + (ask ? ' asking' : '') + '"><button type="button" class="exopen"' + off + ' data-ex="open" data-id="' + e.id + '">' + XI.doc + '<span><b>' + esc(e.title) + '</b><em>' + e.qs.length + ' questions' + (e.key || e.qs.some(function(q){ return q.ans; }) ? '' : ' · <span class="exnokey">No answers yet, add the answers PDF</span>') + '</em></span></button><span class="exsc' + (a ? '' : ' new') + '">' + sc + '</span><button type="button" class="lnk" data-ex="delask"' + off + ' data-id="' + e.id + '" aria-label="Remove ' + esc(e.title) + '">Remove</button>'
+      return '<div class="exrow' + (ask ? ' asking' : '') + '"><button type="button" class="exopen"' + off + ' data-ex="open" data-id="' + e.id + '">' + XI.doc + '<span><b>' + esc(e.title) + '</b><em>' + e.qs.length + ' question' + (e.qs.length === 1 ? '' : 's') + (e.key || e.qs.some(function(q){ return q.ans; }) ? '' : ' · <span class="exnokey">No answers yet, add the answers PDF</span>') + '</em></span></button><span class="exsc' + (a ? '' : ' new') + '">' + sc + '</span><button type="button" class="lnk" data-ex="delask"' + off + ' data-id="' + e.id + '" aria-label="Remove ' + esc(e.title) + '">Remove</button>'
         + (ask ? '<div class="exdel" role="group" aria-label="Remove ' + esc(e.title) + '?"><span><b>Remove this exam?</b><em>' + esc(e.title) + '</em></span><button type="button" class="btn ghost sm" data-ex="delno">Keep</button><button type="button" class="btn sm danger" data-ex="del" data-id="' + e.id + '">Remove</button></div>' : '') + '</div>';
     }).join('') + '</div></section>';
   }
@@ -1045,7 +1057,7 @@ function exStartHTML(e){
   var h = '<div class="qhead"><button type="button" class="lnk" data-ex="home">All exams</button></div><section class="panel"><h2>' + esc(e.title) + '</h2>'
     + (!SR.user ? exGuestBar() : '')
     + (e.locked ? '<div class="fb warn"><b>Free trial</b>This exam has the first ' + e.qs.length + ' of ' + (e.qs.length + e.locked) + ' questions. The other ' + e.locked + ' unlock when your trial ends and the plan starts. Add the PDF again then.</div>' : '')
-    + '<p class="muted">' + e.qs.length + ' questions' + (e.pages ? ' from ' + e.pages + ' pages' : '') + '. ' + (keyed === e.qs.length ? 'Answer key found.' : keyed ? 'Answer key found for ' + keyed + ' of them.' : 'No answer key in this PDF.') + (e.key === 'ai' ? ' Some answers were keyed by My Senior Resident, not the publisher.' : '') + '</p>';
+    + '<p class="muted">' + e.qs.length + ' question' + (e.qs.length === 1 ? '' : 's') + (e.pages ? ' from ' + e.pages + ' pages' : '') + '. ' + (keyed === e.qs.length ? 'Answer key found.' : keyed ? 'Answer key found for ' + keyed + ' of them.' : 'No answer key in this PDF.') + (e.key === 'ai' ? ' Some answers were keyed by My Senior Resident, not the publisher.' : '') + '</p>';
   if (e.inc) return h + '<p class="muted">One question at a time. A wrong pick gets crossed out and you try again. Right the first time and it leaves this list. Your first answer from the original exam is shown beside each one.</p>' + (p ? '<div class="fb note"><b>Paused</b>' + Object.keys(p.shown || {}).length + ' of ' + e.qs.length + ' done.</div>' : '') + '<div class="row">' + (p ? '<button type="button" class="btn" data-ex="resume">Resume</button><button type="button" class="btn ghost" data-ex="start">Start over</button>' : '<button type="button" class="btn" data-ex="start">Start</button>') + (a ? '<button type="button" class="btn ghost" data-ex="results">Last result</button>' : '') + '</div></section>';
   var fR = e.qs.filter(function(q){ return q.flag === 'r'; }).map(function(q){ return q.n; }), fY = e.qs.filter(function(q){ return q.flag === 'y'; }).map(function(q){ return q.n; }), ck = [];
   if ((e.missing || []).length) ck.push('<p><i class="r"></i>' + esc(exCountText(e)) + ' ' + (e.cntAck === 'ok' ? 'You confirmed this.' : e.cntAck === 'no' ? 'You reported this.' : '<button type="button" class="lnk" data-ex="cnt">Confirm or report</button>') + ' ' + (EX.busy === 'read' ? '<span id="exMsg">' + esc(EX.msg || '') + '</span>' : '<button type="button" class="lnk" data-ex="refill">Read again</button>') + '</p>');
@@ -1298,6 +1310,7 @@ document.addEventListener('click', function(ev){
   var m = b.dataset.nbm; closeModal();
   if (m === 'goto' && EX.run){ EX.run.i = +b.dataset.i; renderStage(); }
   else if (m === 'end') exFinish();
+  else if (m === 'over'){ EX.over = true; var sb = stage.querySelector('[data-ex="start"]'); if (sb) sb.click(); EX.over = false; }
   else if (m === 'addansdrop'){ try { srTrack('nokey', 'Chose to add the answers PDF'); } catch (z) {} var fd = document.getElementById('exFile'); if (fd) fd.click(); }
   else if (m === 'addans'){ try { srTrack('nokey', 'Chose to add the answers PDF'); } catch (z) {} exPickAns(); }
   else if (m === 'aikey'){ try { srTrack('nokey', 'Chose senior writes the key'); } catch (z) {} var e1 = exGet(); if (e1 && examGate()) aiKey(e1); }
@@ -1420,7 +1433,7 @@ stage.addEventListener('click', function(ev){
   else if (act === 'home'){ EX.screen = 'home'; EX.msg = ''; }
   else if (act === 'mode'){ EX.mode = el.dataset.m; }
   else if (act === 'sc'){ var at = e && e.attempts[0]; EX.sc = at ? !at.sc : !EX.sc; if (at){ at.sc = EX.sc; saveExams(); } try { localStorage.setItem('sr_second', EX.sc ? '1' : '0'); } catch(x){} }
-  else if (act === 'resume'){ exStart(true); return; }
+  else if (act === 'resume'){ el.disabled = true; exLook = 0; exFresh().then(function(){ var e2 = exGet(); if (e2 && e2.paused) exStart(true); else { EX.msg = e2 ? '' : 'That exam was removed on another device.'; EX.screen = !e2 ? 'home' : e2.attempts[0] ? 'results' : 'start'; renderStage(); } }); return; }
   else if (act === 'qclear'){ EX.done = null; }
   else if (act === 'toinc' && e && e.qs[EX.rev]){ var tq = e.qs[EX.rev]; e.toInc = e.toInc || {}; if (e.toInc[tq.n]) delete e.toInc[tq.n]; else e.toInc[tq.n] = 1; saveExams(); }
   else if (act === 'refill'){ exRefill(e); return; }
@@ -1442,7 +1455,8 @@ stage.addEventListener('click', function(ev){
     else if (qv && act === 'scskip'){ a0.second[qv.n] = { pick:'', ok:false, skip:true }; EX.pick2 = ''; saveExams(); }
   }
   else if (act === 'key'){ if (e && examGate()) aiKey(e); return; }
-  else if (act === 'start' || act === 'restart'){ if (e && EXBG[e.id] !== 1) { EXBG[e.id] = 0; setTimeout(function(){ exBgExplain(e); }, 2000); } if (e && !e.inc && !e.qs.some(function(q){ return q.ans; }) && !EX.noKeyGo){ exNoKeyPrompt(e, true); return; } EX.noKeyGo = false; exStart(); return; }
+  else if (act === 'start' && e && e.paused && !EX.over && Object.keys(Object.assign({}, e.paused.answers, e.paused.shown, e.paused.dead)).length){ var pn = Object.keys(Object.assign({}, e.paused.answers, e.paused.shown, e.paused.dead)).length; nbModal('<h3>Start over?</h3><p>Your ' + pn + ' answer' + (pn === 1 ? '' : 's') + ' so far will be cleared.</p><div class="row"><button type="button" class="btn ghost" data-nbm="close">Keep my place</button><span class="spacer"></span><button type="button" class="btn red" data-nbm="over">Start over</button></div>'); return; }
+  else if (act === 'start' || act === 'restart'){ EX.over = false; if (e && EXBG[e.id] !== 1) { EXBG[e.id] = 0; setTimeout(function(){ exBgExplain(e); }, 2000); } if (e && !e.inc && !e.qs.some(function(q){ return q.ans; }) && !EX.noKeyGo){ exNoKeyPrompt(e, true); return; } EX.noKeyGo = false; exStart(); return; }
   else if (act === 'results'){ EX.screen = 'results'; }
   else if (act === 'rev'){ EX.rev = Math.max(0, +el.dataset.i); EX.pick2 = ''; EX.screen = 'review'; }
   else if (act === 'coach'){ var q0 = r ? e.qs[r.i] : e.qs[EX.rev]; if (q0) coachFromExam(e, q0); return; }
@@ -1496,7 +1510,10 @@ document.addEventListener('keydown', function(ev){
 });
 
 /* ---------- highlighting: select text in the question to mark it, click a mark to remove it ---------- */
-document.addEventListener('mouseup', function(){
+/* a finger drags the ends of the selection and no mouse button ever lifts, so there it marks once the selection has been still for a moment */
+var hlT = 0; document.addEventListener('selectionchange', function(){ clearTimeout(hlT); if (matchMedia('(pointer:coarse)').matches) hlT = setTimeout(hlMark, 1100); });
+document.addEventListener('mouseup', hlMark);
+function hlMark(){
   if (view !== 'exam' || EX.screen !== 'run' || !EX.run) return;
   var sel = window.getSelection(); if (!sel || sel.isCollapsed) return;
   var stem = stage.querySelector('.exstem[data-hl]'); if (!stem) return;
@@ -1505,7 +1522,7 @@ document.addEventListener('mouseup', function(){
   catch(e){ try { var frag = rg.extractContents(), m2 = document.createElement('mark'); m2.appendChild(frag); rg.insertNode(m2); } catch(e2){ return; } }
   sel.removeAllRanges(); stem.normalize();
   EX.run.hl[+stem.dataset.hl] = stem.innerHTML;
-});
+}
 stage.addEventListener('click', function(ev){
   var m = ev.target.closest && ev.target.closest('.exstem[data-hl] mark'); if (!m || !EX.run) return;
   var stem = m.closest('.exstem'); m.replaceWith.apply(m, Array.prototype.slice.call(m.childNodes)); stem.normalize();

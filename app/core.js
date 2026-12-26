@@ -299,7 +299,8 @@ function proc(c, line){
     c.steps.push(o);
   }
   else if (o.kind==='reveal'){ c.reveal=o; }
-  else if (o.kind==='error'){ c.error={ code:'unreadable', message:String(o.message||'') }; }
+  else if (o.kind==='error'){ if (!c.steps.length && c.counted && !c.backed){ c.backed = true; plan.used = Math.max(0, plan.used - 1); }   // the server gives the question back too
+    c.error={ code:'unreadable', message:String(o.message||'') }; }
   progress(c);
 }
 function newCase(o){

@@ -575,7 +575,10 @@ function keyOnControl(ev, except){
 function keepFocus(draw){
   var a = document.activeElement, on = a && a.matches && stage.contains(a) && a.matches('button:focus-visible') ? a : null;
   var id = on && ['act', 'ex', 'k', 'i', 'id', 'm', 'a', 'spd', 'sps', 'sp'].filter(function(k){ return on.dataset[k] != null; }).map(function(k){ return '[data-' + k + '="' + CSS.escape(on.dataset[k]) + '"]'; }).join('');
+  /* words being typed stay, with the cursor where it was */
+  var tx = a && a.id && stage.contains(a) && /^(TEXTAREA|INPUT)$/.test(a.tagName) && !/^(checkbox|radio|file)$/.test(a.type) ? { id:a.id, v:a.value, s:a.selectionStart, e:a.selectionEnd } : null;
   draw();
+  if (tx){ var nt = document.getElementById(tx.id); if (nt && nt !== document.activeElement && stage.contains(nt) && !nt.disabled){ if (!nt.value) nt.value = tx.v; nt.focus({ preventScroll:true }); try { nt.setSelectionRange(tx.s, tx.e); } catch(z){} } return; }
   if (!id || stage.contains(document.activeElement)) return;
   var t = stage.querySelector('button' + id + ':not([disabled])') || stage.querySelector('button.opt, button[data-ex="pick"], [data-ex="pick"]');
   if (t && t.focus) t.focus({ preventScroll:true, focusVisible:true });
