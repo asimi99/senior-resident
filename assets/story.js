@@ -37,7 +37,7 @@
     [304,  2, ANKI + 'Anki cards', 'That question is already a card.', 'Make a card', 'app/#try', 'anki-cards'],
     [602,  3, 'QBank planner', 'What to do each day until the exam.', 'Build a plan', 'app/#plan', 'study-plan'],
     [714,  4, 'Exam Builder', 'Your PDF as a timed exam.', 'Build an exam', 'app/#exam', 'exam-builder'],
-    [970,  5, 'Video ' + ARR + ' Slides', 'The night before. The slides follow the lecture.', 'Try a question', 'app/#try', 'video-slides']
+    [970,  5, 'Video ' + ARR + ' Slides', 'The slides follow the lecture.', 'Try a question', 'app/#try', 'video-slides']
   ];
   var STRIP = ['Chrome extension', 'Stem Coach', 'Anki cards', 'QBank planner', 'Exam Builder', 'Video ' + ARR + ' Slides'];
 
