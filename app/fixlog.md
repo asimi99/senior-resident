@@ -6,6 +6,7 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 
 | Date | What went wrong | Cause | Fix |
 |---|---|---|---|
+| 2026-12-27 | Laptop story: Stem Coach shows a wrong pick | Steps 1 and 2 instead of the rule-out step. A wrong option is picked, the coach says why it does not fit, then the right one is picked, as in the app. |
 | 2026-12-26 | Study planner is now QBank planner | New name on the homepage, in the Tools menu, the web app, Pricing lines and the help assistant. |
 | 2026-12-26 | CT moved into Extra on the sample Anki card | The scan now shows with the answer, under the trap line, labelled "Appendicitis on CT". |
 | 2026-12-26 | The answer and explanation printed after a question showed inside it | Lines after the answer were added to the question | They become the explanation, shown only after answering. Many wordings of the answer line are read |

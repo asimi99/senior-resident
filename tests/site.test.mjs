@@ -839,7 +839,8 @@ test('the laptop story: fits whole, starts unanswered, holds where the scroll st
     const seen = sel => page.locator(sel).first().evaluate(e => +getComputedStyle(e).opacity);
     await to(12); const b = await page.locator('.st-lap').boundingBox(); assert.ok(b.y >= 56 && b.y + b.height <= viewport.height - 50 && b.x >= 0 && b.x + b.width <= viewport.width, JSON.stringify(b));
     assert.equal(await seen('.q-op u'), 0); assert.equal(await page.locator('.st >> text=Incorrect').count(), 0); assert.equal(await page.locator('.x-top .c b').textContent(), 'Practice exam 1.pdf'); assert.equal(await page.locator('.w-plan em').count(), 1); assert.match(await page.locator('.x-top').textContent(), /1 of 50.*74 min/); assert.doesNotMatch(await page.locator('.p3').textContent(), /appendicitis/i);
-    assert.deepEqual(await page.locator('.st .p-st b').allTextContents(), ['Step 1 of 5', 'Step 4 of 5', 'Step 5 of 5']); assert.equal(await page.locator('.p4 .p-fb').count(), 0);   // a ruled-out choice only goes grey
+    assert.deepEqual(await page.locator('.st .p-st b').allTextContents(), ['Step 1 of 5', 'Step 2 of 5', 'Step 5 of 5']); assert.deepEqual(await page.locator('.st .p-fb b').allTextContents(), ['Not quite', 'Correct', 'Correct']);   // a wrong pick says why, then the right one
+    const see = s => page.evaluate(q => +getComputedStyle(document.querySelector(q)).opacity, s); await to(170); assert.deepEqual([await see('.p-no'), await see('.p-an')], [1, 0]); await to(198); assert.deepEqual([await see('.p-no'), await see('.p-an')], [0, 1]);
     assert.deepEqual(await page.locator('.k-side').allTextContents(), ['Edit', 'More']);
     await to(643); assert.equal(await seen('.r-t .y'), 0); assert.equal(await page.locator('.r-y .y').count(), 2);
     await to(688); assert.equal(await seen('.r-t .y'), 1); assert.equal(await seen('.gl'), 1);                  // today is ticked, then the practice exam lights up
