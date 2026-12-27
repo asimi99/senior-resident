@@ -19,7 +19,7 @@ My Senior Resident sits beside your question bank like a senior resident on roun
 FEATURES
 
 1. QBANK COACHING
-Coaches the question on screen step by step: how sick, where the problem is, the finding that decides it, then ruling out the wrong choices. Uses your own cross-outs to narrow the coaching to the choices you still have open. Page the attending when a step does not click.
+For when you are stuck on a question. It guides you through it step by step: how sick, where the problem is, the finding that decides it, then ruling out the wrong choices. Uses your own cross-outs to narrow the coaching to the choices you still have open. Page the attending when a step does not click.
 
 2. ANKI CARD CREATOR
 Turns what you learned into Anki cards in one tap, sent straight to Anki on your computer. Cloze or basic cards, your pick, with question IDs. On Chief, image occlusion cards from any image, boxed by you or automatically.
@@ -28,7 +28,7 @@ Turns what you learned into Anki cards in one tap, sent straight to Anki on your
 Turns any PDF into a timed practice exam, with second-chance review on the ones you missed.
 
 4. QBANK PLANNER
-Tell it your exam, your question bank and your date. It builds a day-by-day plan, orders topics by yield, and you check in each day.
+Tell it how many qbank questions and practice exams you have, and the days off you want each week. Get a full day by day breakdown. Topics are ordered by yield, and you check in each day.
 
 HOW IT WORKS
 Stuck on a question? Click "Coach this question" in the side panel.

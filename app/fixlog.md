@@ -6,6 +6,7 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 
 | Date | What went wrong | Cause | Fix |
 |---|---|---|---|
+| 2026-12-27 | Stem Coach was described as a tool for questions you got wrong | Early wording that stuck around | It now says it guides you when you are stuck, on the homepage, Pricing, web app, side panel, help assistant, welcome email, store text and link preview picture. The QBank planner line now says what you tell it: qbank questions, practice exams and days off |
 | 2026-12-27 | "Study plan" was still in places after the rename | The first pass covered the menu and headings only | It says QBank planner on the planner form, sign in, sign out, delete account, Support, Privacy, Terms, the help assistant, the dashboard and the welcome email. |
 | 2026-12-27 | Get started no longer says "skip the install" | It reads "Or just try it on the web", on the site and in the web app. |
 | 2026-12-27 | "The night before" removed from Video → Slides on the homepage | The line now says what it does and nothing else. |

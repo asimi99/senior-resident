@@ -177,7 +177,7 @@ var upMsg = '';
 function uploadHTML(){
   var h = '';
   if (EMBED){
-    h += '<section class="panel hero"><h2>Open a question in your question bank</h2><p class="muted">My Senior Resident reads the stem, the answer choices and any images, then walks you to the answer one decision at a time.</p>'
+    h += '<section class="panel hero"><h2>Stuck on a question?</h2><p class="muted">Open it in your question bank. My Senior Resident reads it, images included, and guides you through it step by step.</p>'
       + '<div class="row"><button type="button" class="btn" data-act="grab">'+IC.read+'Read the question on screen</button></div>'
       + (statusMsg?'<p class="muted sm" id="status">'+esc(statusMsg)+'</p>':'') + '</section>';
   }

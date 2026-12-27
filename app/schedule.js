@@ -352,7 +352,7 @@ function spCook(lines, then){
 }
 function spPreviewHTML(){
   var demo = [['Mon','25','Cardiology: heart failure, arrhythmias','✓'],['Tue','25','Pulmonology: asthma, COPD, PE','½'],['Wed','25','Gastroenterology: GI bleed, pancreatitis',''],['Thu','25','Nephrology: AKI, sodium and potassium',''],['Fri','','Practice exam 1, then review every question',''],['Sat','','Review only: misses and flagged topics','']];
-  return '<section class="panel sp sppre"><h2>Build a QBank planner that keeps you honest</h2><p class="muted">Pick your exam and dates. It recommends an order from the published exam percentages, you accept or change it, and you get a day-by-day plan with check-ins and an on-track meter.</p>'
+  return '<section class="panel sp sppre"><h2>Build a QBank planner that keeps you honest</h2><p class="muted">Tell it how many qbank questions and practice exams you have, and the days off you want each week. Get a full day by day breakdown. It also suggests a topic order and shows if you are on track.</p>'
     + '<p class="spexlab">Example plan</p><div class="sppreview" aria-hidden="true"><div class="spstatus s-ontrack"><b>On track</b><span>To finish on time: about 25 a day.</span></div><div class="sptbl"><table><tbody>' + demo.map(function(d){ return '<tr><td>' + d[0] + '</td><td class="n">' + d[1] + '</td><td>' + d[2] + '</td><td>' + (d[3] ? '<span class="spchk"><button class="' + (d[3] === '✓' ? 'done' : 'half') + ' on">' + d[3] + '</button></span>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>'
     + '<div class="row"><button type="button" class="btn" data-go="account">Sign in to build yours</button></div></section>';
 }

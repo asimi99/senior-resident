@@ -897,6 +897,14 @@ test('the laptop story on a phone: turning it sideways and back keeps the featur
   assert.deepEqual(errors, []); await ctx.close();
 });
 
+test('the laptop story: each feature shows one description, the short one on a phone, and Stem Coach is for being stuck', async () => {
+  for (const [viewport, plan] of [[{ width: 1440, height: 750 }, /^Tell it your qbank questions, practice exams and days off each week\. Get a full day by day breakdown\.$/], [{ width: 390, height: 664 }, /^Plans your questions, exams and days off\.$/]]) {
+    const { page, ctx, errors } = await open('index.html', viewport); await page.waitForSelector('.st-cap', { state: 'attached' });
+    const line = id => page.locator('.st-cap[data-id="' + id + '"] p').evaluate(p => { const s = [...p.querySelectorAll('span')].filter(e => getComputedStyle(e).display !== 'none'); return s.map(e => e.textContent).join('|'); });
+    assert.match(await line('study-plan'), plan); assert.match(await line('stem-coach'), /stuck[^|]*guides you[^|]*$/i); assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
 test('the laptop story: every spread-out window opens its own feature, by mouse and by keyboard', async () => {
   const { page, ctx, errors } = await open('index.html', { width: 1440, height: 750 });
   const to = async t => { await page.evaluate(t => scrollTo({ top: document.querySelector('.st').getBoundingClientRect().top + scrollY - 56 + t / 100 * innerHeight, behavior: 'instant' }), t); await page.waitForTimeout(150); };

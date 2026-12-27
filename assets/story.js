@@ -27,15 +27,15 @@
      screen, while the laptop slides to its place. IN is how long that takes, counted before 0. */
   var hero = document.querySelector('main > .n-hero'), IN = hero && wide.matches && /[?&]laptop\b/.test(location.search) ? 70 : 0, lock;
 
-  /* where each feature starts, for the strip and the captions: [from, strip name, heading, line, button, link] */
+  /* where each feature starts, for the strip and the captions: [from, strip name, heading, line, button, link, id, shorter line for a phone, where one line fits] */
   var ARR = (cards.querySelector('#video-slides h2 .arr') || {}).outerHTML || '&rarr;', LOGO = document.querySelector('.brand svg').outerHTML, ANKI = '<img src="assets/anki-logo.png" alt="" width="30" height="30">';
   var STORE = cards.querySelector('#chrome-extension .btn').href;
   var SC = [
     [0,   -1, 'Stuck on a question?', 'Don\'t guess. Page your senior resident.'],
     [46,   0, 'Chrome extension', 'Opens right beside it.', 'Add to Chrome', STORE, 'chrome-extension'],
-    [118,  1, 'Stem Coach', 'Asks you questions until you reach the answer.', 'Try a question', 'app/#try', 'stem-coach'],
+    [118,  1, 'Stem Coach', 'When you are stuck, it guides you through the question step by step.', 'Try a question', 'app/#try', 'stem-coach', 'Stuck? It guides you step by step.'],
     [304,  2, ANKI + 'Anki cards', 'That question is already a card.', 'Make a card', 'app/#try', 'anki-cards'],
-    [602,  3, 'QBank planner', 'What to do each day until the exam.', 'Build a plan', 'app/#plan', 'study-plan'],
+    [602,  3, 'QBank planner', 'Tell it your qbank questions, practice exams and days off each week. Get a full day by day breakdown.', 'Build a plan', 'app/#plan', 'study-plan', 'Plans your questions, exams and days off.'],
     [714,  4, 'Exam Builder', 'Your PDF as a timed exam.', 'Build an exam', 'app/#exam', 'exam-builder'],
     [970,  5, 'Video ' + ARR + ' Slides', 'The slides follow the lecture.', 'Try a question', 'app/#try', 'video-slides']
   ];
@@ -68,7 +68,7 @@
   function build(){
     root = document.createElement('div'); root.className = 'st'; root.innerHTML =
       '<div class="st-stage"><div class="st-in">'
-      + '<div class="st-caps">' + SC.map(function(s, i){ return '<div class="st-cap"' + (s[6] ? ' data-id="' + s[6] + '"' : '') + '><h2>' + s[2] + '</h2><p>' + s[3] + '</p>' + (s[4] ? '<a class="btn" href="' + s[5] + '"' + (s[5] === STORE ? ' target="_blank" rel="noopener"' : '') + ' data-track="story: ' + (s[6] || '') + '">' + s[4] + '</a>' : '') + '</div>'; }).join('') + '</div>'
+      + '<div class="st-caps">' + SC.map(function(s, i){ return '<div class="st-cap"' + (s[6] ? ' data-id="' + s[6] + '"' : '') + '><h2>' + s[2] + '</h2><p>' + (s[7] ? '<span class="cw">' + s[3] + '</span><span class="cn">' + s[7] + '</span>' : s[3]) + '</p>' + (s[4] ? '<a class="btn" href="' + s[5] + '"' + (s[5] === STORE ? ' target="_blank" rel="noopener"' : '') + ' data-track="story: ' + (s[6] || '') + '">' + s[4] + '</a>' : '') + '</div>'; }).join('') + '</div>'
       + '<div class="st-lapbox"><div class="st-lap"><div class="st-lid"><div class="st-scr"><div class="s-notch"></div>' + (IN ? '<div class="s-hero n-hero wide"></div>' : '')
       + '<div class="s-menu"><span class="s-clk c0">Wed 7:42 PM</span><span class="s-clk c1">Fri 8:05 PM</span><span class="s-clk c2">Sat 1:00 PM</span><span class="s-clk c3">Sun 10:48 PM</span></div>'
       /* the later windows wait at the back, so they are already there when the windows spread out */
