@@ -105,7 +105,7 @@ function spStep1HTML(){
   var o = SPW.o;
   var subj = SP_EXAMS[o.ex] ? Object.keys(SP_EXAMS[o.ex]) : [], isOtherSub = o.subject && subj.indexOf(o.subject) < 0;
   var dn = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], tl = spTopics(o).map(function(t){ return t[0]; });
-  var h = spStepsHTML(1) + '<section class="panel sp"><h2>Build your study plan</h2><form id="spform" class="spf">';
+  var h = spStepsHTML(1) + '<section class="panel sp"><h2>Build your QBank planner</h2><form id="spform" class="spf">';
   h += '<div class="spgrid"><label>Which exam are you writing?<input id="spEx" class="inp" value="' + esc(o.exRaw || o.ex || '') + '" placeholder="For example, IM shelf, Step 2 CK or MCCQE Part I"></label>';
   h += subj.length > 1 ? '<label>Which subject?<select id="spSub"><option value="">Choose one</option>' + subj.map(function(s){ return '<option' + (o.subject === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '<option value="other"' + (isOtherSub ? ' selected' : '') + '>Other</option></select></label>' : '';
   h += '<label id="spSubOtherL"' + (isOtherSub ? '' : ' hidden') + '>Subject in your own words<input id="spSubOther" class="inp" value="' + esc(isOtherSub ? o.subject : '') + '"></label>';
@@ -352,7 +352,7 @@ function spCook(lines, then){
 }
 function spPreviewHTML(){
   var demo = [['Mon','25','Cardiology: heart failure, arrhythmias','✓'],['Tue','25','Pulmonology: asthma, COPD, PE','½'],['Wed','25','Gastroenterology: GI bleed, pancreatitis',''],['Thu','25','Nephrology: AKI, sodium and potassium',''],['Fri','','Practice exam 1, then review every question',''],['Sat','','Review only: misses and flagged topics','']];
-  return '<section class="panel sp sppre"><h2>Build a study plan that keeps you honest</h2><p class="muted">Pick your exam and dates. It recommends an order from the published exam percentages, you accept or change it, and you get a day-by-day plan with check-ins and an on-track meter.</p>'
+  return '<section class="panel sp sppre"><h2>Build a QBank planner that keeps you honest</h2><p class="muted">Pick your exam and dates. It recommends an order from the published exam percentages, you accept or change it, and you get a day-by-day plan with check-ins and an on-track meter.</p>'
     + '<p class="spexlab">Example plan</p><div class="sppreview" aria-hidden="true"><div class="spstatus s-ontrack"><b>On track</b><span>To finish on time: about 25 a day.</span></div><div class="sptbl"><table><tbody>' + demo.map(function(d){ return '<tr><td>' + d[0] + '</td><td class="n">' + d[1] + '</td><td>' + d[2] + '</td><td>' + (d[3] ? '<span class="spchk"><button class="' + (d[3] === '✓' ? 'done' : 'half') + ' on">' + d[3] + '</button></span>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div>'
     + '<div class="row"><button type="button" class="btn" data-go="account">Sign in to build yours</button></div></section>';
 }

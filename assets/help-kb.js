@@ -17,7 +17,7 @@ window.SR_HELP_KB = [
  'To undo a choice in a step, click the same option again. Right-click an option to cross it out yourself, and click a crossed-out option to uncross it.',
  'Exam Builder is in the web app only. Without an account you can make one exam.',
  'After an exam: the results page has a Second chance switch. With it on, each missed question keeps its answer hidden until you try once more. The score keeps the first answer. Then you see why the answer is right and why each other choice is wrong. Retest later collects every question you missed. A wrong pick is crossed out and you try again, and a question leaves the list once you get it right the first time.',
- 'What is saved where: signed in, your exams and your study plan are saved to your account and open on your other devices. The PDF file itself, coached questions, statistics and video slides stay in the browser you used, so clearing site data removes them.',
+ 'What is saved where: signed in, your exams and your QBank planner are saved to your account and open on your other devices. The PDF file itself, coached questions, statistics and video slides stay in the browser you used, so clearing site data removes them.',
  'QBank planner: enter your exam, dates, study days and how many questions your bank has in each topic. It lays out questions, practice exams and review days. Check in each day as done, half or missed. If you fall behind, press Shift the plan. Edit my plan keeps the work already done.',
  'Video → Slides: paste the link of a public YouTube lecture and it becomes slides that follow the talk. Private and age-restricted videos cannot be read. A video that fails does not count.',
  'Sign-in: Google or email and password, from the Account button at the top right.',

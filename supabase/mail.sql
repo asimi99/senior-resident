@@ -80,7 +80,7 @@ u + .body .gb-d{background:#000;mix-blend-mode:difference;}</style>
 </tr>
 <tr>
 <td width="44" valign="top" style="padding:0 0 6px 0;"><div style="width:30px;height:30px;border-radius:15px;background:#ffffff;color:#3d7fc0;font-size:14px;font-weight:700;line-height:30px;text-align:center;">3</div></td>
-<td valign="top" style="padding:3px 0 6px 0;"><b style="font-size:15px;color:#14263d;">Study plan</b><br><span style="font-size:14px;line-height:1.55;color:#5a6b80;">Tell it your exam date and get a day by day plan that ends on exam day.</span></td>
+<td valign="top" style="padding:3px 0 6px 0;"><b style="font-size:15px;color:#14263d;">QBank planner</b><br><span style="font-size:14px;line-height:1.55;color:#5a6b80;">Tell it your exam date and get a day by day plan that ends on exam day.</span></td>
 </tr>
 </table>
 </td></tr>

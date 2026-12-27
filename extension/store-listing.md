@@ -27,7 +27,7 @@ Turns what you learned into Anki cards in one tap, sent straight to Anki on your
 3. PDF TO PORTAL EXAM BUILDER
 Turns any PDF into a timed practice exam, with second-chance review on the ones you missed.
 
-4. QBANK STUDY PLAN
+4. QBANK PLANNER
 Tell it your exam, your question bank and your date. It builds a day-by-day plan, orders topics by yield, and you check in each day.
 
 HOW IT WORKS
@@ -55,7 +55,7 @@ My Senior Resident is a study aid, not medical advice. It is an independent prod
   2. The elimination step with cross-outs
   3. Page the attending reply
   4. Anki card preview
-  5. Study plan
+  5. QBank planner
 - Small promo tile 440x280 (optional): logo plus "Your senior resident on every question"
 
 ## Privacy practices tab
