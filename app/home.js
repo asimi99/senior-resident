@@ -96,7 +96,7 @@ function homeHTML(){
 
 
   } else if (pg === 'support'){
-  h += '<section class="hm-sec hm-first" id="setup"><h2>Get started</h2><p class="hm-sub">Two steps, about two minutes. Or start on the web right now.</p>' + setupCardsHTML() + '<a class="sp-web" href="../app/#try"><span class="sp-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span><b>Or skip the install and try it on the web</b><small>Paste a question or a screenshot. Exam Builder and your study plan live there too.</small></span></a>' + '</section>'
+  h += '<section class="hm-sec hm-first" id="setup"><h2>Get started</h2><p class="hm-sub">Two steps, about two minutes. Or start on the web right now.</p>' + setupCardsHTML() + '<a class="sp-web" href="../app/#try"><span class="sp-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span><b>Or just try it on the web</b><small>Paste a question or a screenshot. Exam Builder and your study plan live there too.</small></span></a>' + '</section>'
     ;
   } else if (pg === 'pricing' && C.BETA){
   var later = function(p){ return '<div class="pr"><s class="was">$' + p + '</s> Free</div><p class="later">$' + p + '/month after beta testing</p>'; };
