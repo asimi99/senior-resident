@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
   const now = new Date().toISOString();
 
   if (ev.type === "checkout.session.completed" && o.client_reference_id) {
-    const sub = o.subscription && SK ? await stripe("subscriptions/" + o.subscription) : null;
+    let sub = o.subscription && SK ? await stripe("subscriptions/" + o.subscription) : null;
     if (o.subscription && !sub) return new Response("stripe", { status: 500 });   // Stripe sends it again, rather than us guessing the plan
     // paid twice (an old tab, a phone and a laptop): one plan is kept, the newer one, and the other stops billing before it is lost from view
     if (o.subscription) {
@@ -67,6 +67,23 @@ Deno.serve(async (req) => {
           if (!(await stripe("subscriptions/" + (late ? o.subscription : prior.stripe_sub), undefined, "DELETE"))) return new Response("stripe", { status: 500 });
           if (late) return new Response("ok");
         }
+      }
+    }
+    // one trial per account too, whatever card is used: a second one ends when the first did, which is usually right now.
+    // The first trial's subscription is kept under the account's id, so a message Stripe sends twice changes nothing
+    if (sub?.status === "trialing") {
+      const key = "acct:" + o.client_reference_id;
+      const { data: seen, error: se } = await admin.from("sr_trial_cards").select("stripe_customer").eq("fingerprint", key).maybeSingle();
+      if (se) return new Response("db", { status: 500 });
+      if (!seen) {
+        const { error: ie } = await admin.from("sr_trial_cards").insert({ fingerprint: key, user_id: o.client_reference_id, stripe_customer: o.subscription });
+        if (ie) return new Response("db", { status: 500 });
+      } else if (seen.stripe_customer !== o.subscription) {
+        const first = await stripe("subscriptions/" + seen.stripe_customer);
+        if (!first) return new Response("stripe", { status: 500 });
+        const end = Number(first.trial_end ?? 0), left = end > Date.now() / 1000 + 60;
+        sub = await stripe("subscriptions/" + o.subscription, { trial_end: left ? String(end) : "now", proration_behavior: "none" });
+        if (!sub) return new Response("stripe", { status: 500 });
       }
     }
     const { error } = await admin.from("sr_profiles").upsert({

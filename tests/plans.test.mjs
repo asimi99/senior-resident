@@ -460,3 +460,37 @@ test('signing in with no connection says so in plain words', async () => {
   await page.waitForFunction(() => /Check your internet/.test(document.getElementById('auerr').textContent));
   await ctx.close();
 });
+
+test('Free: the attending and narrowing open the plans, old pages can be read, and Resident has both', async () => {
+  const { ctx, page } = await member('free', { sub: null }); await planIs(page, 'free');
+  const r = await page.evaluate(async () => {
+    const out = [], sent = []; window.sample = async (p, o) => { sent.push([o.feat || o.kind, typeof p === 'string' ? /NARROWING MODE/.test(p) : false]); return { text: 'Look again.' }; };
+    const steps = [{ q: 'Where?', skill: 'x', opts: [{ t: 'A. Lung', v: 'good', fb: 'Yes' }, { t: 'B. Heart', v: 'bad', fb: 'No' }] }, { q: 'Which?', type: 'final', skill: 'x', opts: [{ t: 'A. Lung', v: 'good', fb: 'Yes' }, { t: 'B. Heart', v: 'warn', fb: 'No' }] }];
+    const c = newCase({ text: 'stem' }); c.steps = steps; c.meta = { options: ['A. Lung', 'B. Heart'] }; c.reveal = { headline: 'B. Heart', pearl: 'p' }; cases.length = 0; cases.push(c); view = 'coach'; cur = 0; renderAll();
+    const has = s => !!stage.querySelector(s), tap = s => stage.querySelector(s).click(), sheet = () => { const n = document.querySelectorAll('.sheet.upg').length; closeModal(); return n; };
+    out.push(has('[data-act="pageopen"]')); tap('.pagebtn'); out.push(sheet());
+    c.pending = ['A. Lung']; renderStage(); tap('[data-act="narrow"]'); out.push(sheet(), c.struck.length); c.pending = null;
+    c.st.i = 1; c.st.solved = true; renderStage(); out.push(has('#chatTxt')); tap('.chat .pagebtn'); out.push(sheet());
+    c.chat = [{ role: 'user', content: 'Why?' }, { role: 'assistant', content: 'Old reply' }]; renderStage(); out.push(/Old reply/.test(stage.textContent), has('#chatTxt'), sent.length);
+    const n = newCase({ text: 'stem', struck: ['A. Lung'] }); cases.push(n); n.builds = 5; await gen(n); out.push(sent[0][1], n.struck.length, n.live.length);
+    plan.name = 'pro'; const m = newCase({ text: 'stem', struck: ['A. Lung'] }); cases.push(m); m.builds = 5; sent.length = 0; await gen(m); out.push(sent[0][1]);
+    c.chat = []; cur = 0; c.st.i = 0; renderStage(); tap('[data-act="pageopen"]'); out.push(has('#pageTxt')); return out;
+  });
+  assert.deepEqual(r, [false, 1, 1, 0, false, 1, true, false, 0, false, 0, 1, true, true]);
+  await ctx.close();
+});
+test('Free: paging inside an exam opens the plans, and earlier replies stay readable', async () => {
+  const { ctx, page } = await member('free'); await planIs(page, 'free');
+  const t = await page.evaluate('(async () => {' + EXAM + `exam(); let asked = 0; sample = async () => { asked++; return { text: 'x' }; }; EX.mode = 'tutor'; exStart(); await nbPage(exGet(), exGet().qs[0], 'Why?');
+    const n = document.querySelectorAll('.sheet.upg').length; closeModal(); const e = exGet(), q = e.qs[0]; NBPG.open = true; const none = /nbPgIn|nb-pg"/.test(nbPagerHTML(e, q, true)); e.pg = { [q.n]: [{ role: 'assistant', content: 'Old reply' }] }; NBPG.open = true; const h = nbPagerHTML(e, q, true); return [asked, n, none, /Old reply/.test(h), /nbPgIn/.test(h)]; })()`);
+  assert.deepEqual(t, [0, 1, false, true, false]);
+  await ctx.close();
+});
+test('plans: an account that had its trial is told it is charged today, a new one is offered the trial', async () => {
+  for (const [sub, trial] of [['sub_1', false], [null, true]]) {
+    const { ctx, page } = await member('free', { sub }); await planIs(page, 'free');
+    const t = await page.evaluate(() => { openModal(pricingHTML()); return document.querySelector('.sheet.upg').textContent; });
+    assert.equal(/7 day free trial/.test(t), trial); assert.equal(/already had its free trial, so your card is charged today/.test(t), !trial);
+    await ctx.close();
+  }
+});

@@ -171,6 +171,7 @@ function bumpLocal(){ plan.used++; lsSet('sr_used', { day:today(), n:plan.used }
 var planLoaded = false, planRun = 0;
 function planSet(d){
   var on = !!d && ['pro','chief','trial','chief_trial'].indexOf(d.plan) >= 0 && (!d.current_period_end || new Date(d.current_period_end) > new Date());
+  plan.had = !!d && !!d.stripe_sub;   // paid or tried before, so there is no second free trial
   plan.name = on ? (/^chief/.test(d.plan) ? 'chief' : 'pro') : 'free'; plan.trial = on && /trial$/.test(d.plan);
   /* Stripe's dates are stored with three spare days so a slow renewal never cuts anyone off. The date shown is the real one */
   plan.until = on && d.current_period_end ? new Date(new Date(d.current_period_end) - (d.stripe_sub ? 3 * 864e5 : 0)).toISOString() : null;
@@ -335,6 +336,7 @@ async function gen(c){
   var my = c.genId = (c.genId || 0) + 1;
   if (!canStart()){ c.error = { code:'rate_limited' }; c.generating = false; if (cases[cur]===c) renderStage(); done(c); return; }
   c.generating = true; c.error = null; c.stopped = false;
+  if (!isPro() && c.struck && c.struck.length){ c.live = c.live || c.struck; c.struck = []; }   // narrowing is on the paid plans. The cross-outs still count on the last step
   var again = !!c.counted;   // already counted once: rebuilding it after a refresh or a dropped connection costs nothing
   c.ctl = new AbortController();
   if (cases[cur]===c) renderStage();
@@ -471,7 +473,7 @@ async function ask(c, q){
       c.chatLive = u.text; var el=document.getElementById('chatLive'); if (el && cases[cur]===c){ el.hidden=false; el.textContent=u.text; }
     }});
     c.chat.push({ role:'assistant', content:r.text.trim() });
-  } catch(e){ if (e && e.code==='rate_limited') c.chat.push({ role:'assistant', content:fullCopy(e) || PAGE_LIMIT }); else c.chat.push({ role:'assistant', content:(e&&e.text)||'Could not answer that right now. Try again in a moment.' }); }
+  } catch(e){ if (e && e.code==='rate_limited') c.chat.push({ role:'assistant', content:fullCopy(e) || PAGE_LIMIT }); else c.chat.push({ role:'assistant', content:e && e.code==='pro_only' ? errCopy(e) : (e&&e.text)||'Could not answer that right now. Try again in a moment.' }); }
   c.chatBusy = false; c.chatLive = '';
   if (cases[cur]===c) renderStage();
   persist();
@@ -500,7 +502,7 @@ async function pageAttending(c, i, msg){
       c.pageLive = u.text; var el = document.getElementById('pageLive'); if (el && cases[cur]===c && c.st.i===i){ el.hidden = false; el.lastChild.textContent = u.text; }
     }});
     th.push({ role:'assistant', content:r.text.trim() });
-  } catch(e){ if (e && e.code==='rate_limited') th.push({ role:'assistant', content:fullCopy(e) || PAGE_LIMIT }); else th.push({ role:'assistant', content:'The page did not go through. Try again in a moment.' }); }
+  } catch(e){ if (e && e.code==='rate_limited') th.push({ role:'assistant', content:fullCopy(e) || PAGE_LIMIT }); else th.push({ role:'assistant', content:e && e.code==='pro_only' ? errCopy(e) : 'The page did not go through. Try again in a moment.' }); }
   c.pageBusy = false; c.pageLive = '';
   if (cases[cur]===c) renderStage();
   persist();

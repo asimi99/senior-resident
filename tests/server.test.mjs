@@ -106,9 +106,9 @@ test('an address made of wildcard signs is not an admin', async () => {
   student.email = '%@test.dev';
   try { const f = await load('resident', { user: student, out: ok, db: { sr_admins: [{ email: 'boss@test.dev' }] } }); let n = 0; for (let i = 0; i < 5; i++) if ((await f.post(ask())).status === 200) n++; assert.equal(n, 3); } finally { student.email = 'student@test.dev'; }
 });
-test('one visitor paging a lot does not lock out questions for everyone', async () => {
+test('one visitor making many side calls does not lock out questions for everyone', async () => {
   const f = await load('resident', { user: null, out: ok });
-  for (let i = 0; i < 450; i++) await f.post(ask({ kind: 'aux', feat: 'attending' }), { 'x-forwarded-for': '10.0.0.' + (i % 20) });
+  for (let i = 0; i < 450; i++) await f.post(ask({ kind: 'aux', feat: 'split' }), { 'x-forwarded-for': '10.0.0.' + (i % 20) });
   assert.equal((await f.post(ask(), { 'x-forwarded-for': '10.0.1.1' })).status, 200);
 });
 test('paying twice: the older subscription is stopped, whichever message arrives first', async () => {
@@ -175,7 +175,7 @@ test('labels: a coach question under another name still counts, and unknown call
   const coach = 'You are a clinical reasoning coach for a medical student. A stem';
   const codes = []; for (let i = 0; i < 5; i++) codes.push((await f.post(ask({ kind: 'aux', feat: 'other', input: coach, dev: 'z' + i }))).status);
   assert.deepEqual(codes, [200, 200, 200, 429, 429]);
-  seen.length = 0; for (const feat of ['other', 'anki', 'made-up', 'followup', 'morehelp', 'help']) await f.post(ask({ kind: 'aux', feat, tier: 'default' }));
+  f.DB.sr_profiles[0].plan = 'pro'; seen.length = 0; for (const feat of ['other', 'anki', 'made-up', 'followup', 'morehelp', 'help']) await f.post(ask({ kind: 'aux', feat, tier: 'default' }));
   assert.deepEqual(seen.map(b => [b.model.split('-')[1], b.max_tokens]), [['haiku', 16000], ['haiku', 16000], ['haiku', 16000], ['sonnet', 3000], ['sonnet', 6000], ['sonnet', 4000]]);
 });
 test('sizes: huge calls are refused before anything is counted, and image occlusion is on Chief', async () => {
@@ -220,4 +220,33 @@ test('Anki cards: a Free account has a few in total, a paid one is not counted, 
   await down.post(card()); await new Promise(r => setTimeout(r, 20)); assert.equal(used(down), 0);
   const beta = await load('resident', { user: student, out: ok, env: { BILLING_LIVE: 'false' } });
   for (let i = 0; i < 10; i++) assert.equal((await beta.post(card())).status, 200);
+});
+
+test('Free and signed out: the attending, follow-ups and more help are refused before the AI is asked, paid plans and billing off are not', async () => {
+  const code = async (o, feat) => { const seen = [], f = await load('resident', { out: spent(1, 1, seen), ...o }); const r = await f.post(ask({ kind: 'aux', feat })); return r.status === 402 ? 'pro_only' + seen.length : r.status; };
+  for (const feat of ['attending', 'followup', 'morehelp']) {
+    assert.equal(await code({ user: student, db: paid('free') }, feat), 'pro_only0', feat);
+    assert.equal(await code({ user: null }, feat), 'pro_only0', feat);
+    for (const p of ['trial', 'pro', 'chief_trial', 'chief']) assert.equal(await code({ user: student, db: paid(p) }, feat), 200, feat + ' ' + p);
+    assert.equal(await code({ user: student, db: { ...paid('free'), sr_admins: [{ email: student.email }] } }, feat), 200);
+    assert.equal(await code({ user: student, db: paid('free'), env: { BILLING_LIVE: 'false' } }, feat), 200);
+  }
+  assert.equal(await code({ user: student, db: paid('free') }, 'checkother'), 200);
+});
+
+test('one trial per account: a second card ends the new trial when the first did, and a repeated message changes nothing', async () => {
+  const soon = Math.floor(Date.now() / 1000) + 3 * 86400, past = soon - 30 * 86400;
+  for (const [firstEnd, want, plan] of [[past, 'now', 'pro'], [soon, String(soon), 'trial']]) {
+    const subs = { s1: { id: 's1', status: 'trialing', created: 1, trial_end: firstEnd }, s2: { id: 's2', status: 'trialing', created: 2, trial_end: soon + 4 * 86400 } }, sent = []; let down = false;
+    const out = (u, o) => { const id = u.split('/').pop(), b = subs[id]; if (o.method === 'POST') { if (down) return new Response('', { status: 500 }); const v = new URLSearchParams(o.body).get('trial_end'); sent.push([id, v]); if (v === 'now') b.status = 'active'; else b.trial_end = Number(v); } if (o.method === 'DELETE') b.status = 'canceled'; return Response.json({ ...b, items: { data: [{ current_period_end: 2e9 }] } }); };
+    const f = await load('sr-stripe', { out });
+    const buy = (sub, uid = 'u1') => { const body = JSON.stringify({ type: 'checkout.session.completed', data: { object: { client_reference_id: uid, customer: 'c_' + sub, subscription: sub } } }), t = Math.floor(Date.now() / 1000); return f.post(body, { 'stripe-signature': 't=' + t + ',v1=' + createHmac('sha256', 'wh').update(t + '.' + body).digest('hex') }).then(r => r.status); };
+    assert.equal(await buy('s1'), 200); assert.equal(await buy('s1'), 200); assert.deepEqual(sent, []); assert.equal(f.DB.sr_profiles[0].plan, 'trial');
+    if (firstEnd === past) subs.s1.status = 'canceled';
+    down = true; assert.equal(await buy('s2'), 500); down = false;   // Stripe sends it again
+    assert.equal(await buy('s2'), 200); assert.deepEqual(sent, [['s2', want]]);
+    assert.deepEqual([f.DB.sr_profiles[0].plan, f.DB.sr_profiles[0].stripe_sub], [plan, 's2']);
+    assert.equal(await buy('s2'), 200); assert.equal(subs.s2.status, want === 'now' ? 'active' : 'trialing');
+    subs.s3 = { id: 's3', status: 'trialing', created: 3, trial_end: soon }; assert.equal(await buy('s3', 'u2'), 200); assert.equal(subs.s3.status, 'trialing');   // someone else keeps theirs
+  }
 });

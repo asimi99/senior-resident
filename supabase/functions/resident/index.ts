@@ -45,6 +45,7 @@ const PRICE: Record<string, [number, number]> = {
   default: [Number(Deno.env.get("PRICE_DEFAULT_IN") ?? 2), Number(Deno.env.get("PRICE_DEFAULT_OUT") ?? 10)],
 };
 const FEATURES = new Set(["coach", "attending", "followup", "checkother", "morehelp", "split", "exam_read", "exam_answers", "exam_explain", "exam_parse", "anki", "occlusion", "help", "plan", "video", "other"]);
+const PAID = new Set(["attending", "followup", "morehelp"]);   // refused on Free and signed out once billing is on
 const MODELS: Record<string, string> = {
   quick: Deno.env.get("MODEL_QUICK") ?? "claude-haiku-5-5",
   default: Deno.env.get("MODEL_DEFAULT") ?? "claude-sonnet-5-5",
@@ -275,6 +276,8 @@ Deno.serve(async (req) => {
   if (!owner && !BIG_OUT[feature]) tier = "quick";
   // image occlusion is on the Chief plan
   if (LIVE && userId && !owner && feature === "occlusion" && plan !== "chief") return fail(402, "pro_only");
+  // paging the attending, before or after the answer, and Need more help are on the paid plans
+  if (LIVE && !owner && plan === "free" && PAID.has(feature)) return fail(402, "pro_only");
   const limit = owner ? 100000 : isQuestion ? ((!userId || throwaway) ? ANON_NET : qLimit) : isRead ? ((!userId || throwaway) ? ANON_NET * 10 : EXAM_DAILY) : (!userId || throwaway) ? ANON_NET * 3 : qLimit * 12;
   const { data: n, error } = await admin.rpc("bump_usage", { k: (isQuestion ? "srq:" : isRead ? "srx:" : "sra:") + who });
   if (error) return fail(500, "usage");

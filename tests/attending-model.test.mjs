@@ -44,8 +44,8 @@ test('attending: last month does not count, and earlier days of this month do', 
   const old = await at(month(-1)); await old.page(); assert.deepEqual(old.sent, [S]);
   const now = await at(month(0)); await now.page(); assert.deepEqual(now.sent, [H]);
 });
-test('attending: every plan has the same allowance, and signed-out visitors are counted per browser', async () => {
-  for (const plan of ['free', 'pro', 'chief']) { const f = await load({ env: { ATT_SONNET: '1', BILLING_LIVE: 'true' }, plan }); await f.page(); await f.page(); assert.deepEqual(f.sent, [S, H], plan); }
+test('attending: every paid plan has the same allowance, and signed-out visitors are counted per browser', async () => {
+  for (const plan of ['pro', 'chief']) { const f = await load({ env: { ATT_SONNET: '1', BILLING_LIVE: 'true' }, plan }); await f.page(); await f.page(); assert.deepEqual(f.sent, [S, H], plan); }
   const g = await load({ env: { ATT_SONNET: '1' }, user: null }); await g.page(); await g.page(); await g.page({ dev: 'd2' }); assert.deepEqual(g.sent, [S, H, S]);
 });
 test('attending: other calls keep their model, Exam Builder pages do not use the allowance, and the owner is never switched', async () => {

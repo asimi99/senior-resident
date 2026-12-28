@@ -79,6 +79,7 @@ alter table public.sr_profiles add constraint sr_profiles_plan_check check (plan
 
 -- One free trial per card. The Stripe webhook records each trial card's fingerprint here
 -- and ends the trial at once if the same card already had one on another account.
+-- One per account as well: that row's fingerprint is "acct:" plus the user id, and stripe_customer holds the first trial's subscription.
 create table if not exists public.sr_trial_cards (
   fingerprint text primary key,
   user_id uuid references auth.users(id) on delete set null,

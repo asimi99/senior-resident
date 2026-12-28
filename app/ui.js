@@ -238,14 +238,17 @@ function attPickHTML(){
   var cur = ATTS.filter(function(a){ return a[0]===ATT; })[0] || ATTS[1];
   return '<div class="attpick"><div class="seg" role="radiogroup" aria-label="Who is on call">' + ATTS.map(function(a){ return '<button type="button" role="radio" aria-checked="'+(a[0]===ATT)+'" data-act="att" data-a="'+a[0]+'">'+esc(a[1])+'</button>'; }).join('') + '</div><span>'+esc(cur[2])+'</span></div>';
 }
+/* on Free the attending is a locked button that opens the plans. Pages written earlier can still be read */
+function attLock(t){ return '<button type="button" class="pagebtn" data-act="upgrade">'+IC.pager+'<span><b>'+t+'</b> Page the attending</span>'+IC.bolt+'</button>'; }
 function pageHTML(c, i){
   var st = c.st, th = (st.pages && st.pages[i]) || [], open = st.pageOpen && st.pageOpen[i];
+  if (!isPro() && !th.length) return attLock('Still stuck?');
   if (!open) return '<button type="button" class="pagebtn" data-act="pageopen">'+IC.pager+'<span><b>Still stuck?</b> '+(attOut(c) ? 'The attending went home' : 'Page the attending')+'</span></button>';
   var h = '<div class="pagebox"><div class="pagehd">'+IC.pager+'<b>Attending</b>'+attTag(c) + attGear() + '<span class="spacer"></span><button type="button" class="lnk" data-act="pageopen">Hide</button></div>' + attPickHTML();
   th.forEach(function(m){ h += '<div class="pg '+(m.role==='user'?'me':'att')+'">'+(m.role==='user'?'':'<i>Attending</i>')+'<span>'+esc(m.content)+'</span></div>'; });
   h += '<div class="pg att" id="pageLive"'+(c.pageBusy?'':' hidden')+'><i>Attending</i><span>'+esc(c.pageLive||'')+'</span></div>';
   if (c.pageBusy && !c.pageLive) h += waitHTML('Paging');
-  h += (attOut(c) && !c.pageBusy ? attVacHTML() : '<div class="askrow"><textarea id="pageTxt" rows="1" placeholder="What is confusing you on this step?"></textarea><button type="button" class="btn ghost sm" data-act="pagesend"'+(c.pageBusy?' disabled':'')+'>Page</button></div>') + '</div>';
+  h += (!isPro() ? attLock('Still stuck?') : attOut(c) && !c.pageBusy ? attVacHTML() : '<div class="askrow"><textarea id="pageTxt" rows="1" placeholder="What is confusing you on this step?"></textarea><button type="button" class="btn ghost sm" data-act="pagesend"'+(c.pageBusy?' disabled':'')+'>Page</button></div>') + '</div>';
   return h;
 }
 function narbarHTML(c){
@@ -253,7 +256,7 @@ function narbarHTML(c){
   if (!c.pending || c.generating) return '';
   var n = c.pending.length, was = (c.struck||[]).length;
   var msg = n ? 'You have '+n+' choice'+(n===1?'':'s')+' crossed out.' : 'You uncrossed your choices.';
-  return '<div class="narbar"><span>'+msg+'</span><button type="button" class="btn ghost sm" data-act="narrow">'+(n ? 'Narrow the steps' : 'Rebuild the steps')+'</button><button type="button" class="ibs" data-act="narrowx" aria-label="Dismiss"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+  return '<div class="narbar"><span>'+msg+'</span><button type="button" class="btn ghost sm" data-act="narrow">'+(n ? 'Narrow the steps' : 'Rebuild the steps')+(isPro() ? '' : ' '+IC.bolt)+'</button><button type="button" class="ibs" data-act="narrowx" aria-label="Dismiss"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
 }
 function narrowTo(c, struck){
   c.builds = Math.min(c.builds||0, 4); c.struck = struck; c.pending = null; c.note = ''; c.steps = []; c.meta = null; c.reveal = null; c.st = fresh(); c.error = null; c.saved = false; renderAll(); gen(c);
@@ -274,11 +277,13 @@ function revealHTML(c){
 }
 var CHIPS = ['Why is my first pick wrong?','Give me a way to remember this','Quiz me with a similar question'];
 function chatHTML(c){
+  var full = '<p class="muted sm">For the full explanation, read the one in your question bank.</p>';
+  if (!isPro() && !c.chat.length) return '<div class="chat">'+attLock('Still have a question?')+full+'</div>';
   var h = '<div class="chat"><div class="pagehd">'+IC.pager+'<b>Attending</b>'+attTag(c) + attGear() + '</div>' + attPickHTML();
   c.chat.forEach(function(m){ h += '<div class="bub '+(m.role==='user'?'me':'ai')+'">'+esc(m.content)+'</div>'; });
   h += '<div class="bub ai" id="chatLive"'+(c.chatBusy?'':' hidden')+'>'+esc(c.chatLive||'')+'</div>';
-  h += (attOut(c) && !c.chatBusy ? attVacHTML() : '<div class="askrow"><textarea id="chatTxt" rows="1" placeholder="Still have a question?" aria-label="Page the attending"></textarea><button type="button" class="btn ghost" data-act="ask"'+(c.chatBusy?' disabled':'')+'>Page</button></div>')
-    + '<p class="muted sm">For the full explanation, read the one in your question bank.</p></div>';
+  h += (!isPro() ? attLock('Still have a question?') : attOut(c) && !c.chatBusy ? attVacHTML() : '<div class="askrow"><textarea id="chatTxt" rows="1" placeholder="Still have a question?" aria-label="Page the attending"></textarea><button type="button" class="btn ghost" data-act="ask"'+(c.chatBusy?' disabled':'')+'>Page</button></div>')
+    + full + '</div>';
   return h;
 }
 /* Out of questions: the senior resident and the attending go home until the allowance comes back. */
@@ -547,14 +552,14 @@ function pricingHTML(want){
     + '<div class="prices one"><div class="price"><b>'+money(CFG.PRICE_FELLOW||30)+'</b><span>a month</span><em>Cancel anytime</em></div></div>'
     + '<button type="button" class="btn wide" data-act="buy" data-p="chief">'+(isChief() ? 'Manage subscription' : 'Switch to Chief')+'</button>'
     + '<p class="muted sm c" id="buymsg">'+(isChief() ? '' : 'You see what you pay before you confirm. ')+'Prices in '+esc(CFG.CURRENCY)+'.</p></div>';
-  var live = !!CFG.STRIPE_LINK;
+  var go = plan.had ? '' : ', 7 day free trial';   // one trial per account
   return '<div class="sheet upg" role="dialog" aria-label="Plans"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
     + '<div class="ph2">'+IC.logo+'<h2>My Senior Resident: '+(ch?'Chief':'Resident')+' plan</h2></div><ul class="perks">'+perks.map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
     + '<div class="prices one"><div class="price"><b>'+money(price)+'</b><span>a month</span><em>Cancel anytime</em></div></div>'
-    + '<p class="muted sm c">'+(ch?'':'The Chief plan, '+money(CFG.PRICE_FELLOW||30)+' a month, has '+(CFG.CHIEF_MONTHLY||550)+' questions a month, image occlusion cards and Exam Builder. ')+'A Chief trial turns the first '+(CFG.TRIAL_EXAM_QS||10)+' questions of a PDF into an exam.</p>'
-    + '<button type="button" class="btn'+(want==='chief'?' ghost':'')+' wide" data-act="buy" data-p="month">Start Resident, 7 day free trial</button>'
-    + (CFG.STRIPE_LINK_CHIEF ? '<button type="button" class="btn'+(want==='chief'?'':' ghost')+' wide" data-act="buy" data-p="chief" style="margin-top:8px">Start Chief, 7 day free trial</button>' : '')
-    + '<p class="muted sm c" id="buymsg">'+esc(TRIAL_NOTE)+' Prices in '+esc(CFG.CURRENCY)+'.'+'</p></div>';
+    + '<p class="muted sm c">'+(ch?'':'The Chief plan, '+money(CFG.PRICE_FELLOW||30)+' a month, has '+(CFG.CHIEF_MONTHLY||550)+' questions a month, image occlusion cards and Exam Builder. ')+(plan.had ? '' : 'A Chief trial turns the first '+(CFG.TRIAL_EXAM_QS||10)+' questions of a PDF into an exam.')+'</p>'
+    + '<button type="button" class="btn'+(want==='chief'?' ghost':'')+' wide" data-act="buy" data-p="month">Start Resident'+go+'</button>'
+    + (CFG.STRIPE_LINK_CHIEF ? '<button type="button" class="btn'+(want==='chief'?'':' ghost')+' wide" data-act="buy" data-p="chief" style="margin-top:8px">Start Chief'+go+'</button>' : '')
+    + '<p class="muted sm c" id="buymsg">'+esc(plan.had ? HAD_NOTE : TRIAL_NOTE)+' Prices in '+esc(CFG.CURRENCY)+'.'+'</p></div>';
 }
 /* phones: Continue stays at the bottom of the screen while a step runs past it, and the help bubble steps aside meanwhile */
 function footStuck(){
@@ -907,7 +912,7 @@ stage.addEventListener('click', async function(e){
   var c2 = cases[cur]; if (!c2) return;
   var st = c2.st, i = st.i;
   if (act==='reread'){ statusMsg = ''; if (window.parent!==window) window.parent.postMessage({ type:'sr-grab', reread:true }, '*'); el.classList.add('spin'); return; }
-  if (act==='narrow'){ var nc = cases[cur]; if (nc && nc.pending) narrowTo(nc, nc.pending); return; }
+  if (act==='narrow'){ var nc = cases[cur]; if (nc && nc.pending && proGate()) narrowTo(nc, nc.pending); return; }
   if (act==='narrowx'){ var xc = cases[cur]; if (xc){ xc.skipped = (xc.pending||[]).join('|'); xc.pending = null; renderStage(); } return; }
   if (act==='closecase'){ if (c2.ctl) c2.ctl.abort(); cases.splice(cur, 1); cur = Math.min(cur, cases.length-1); renderStage(); persist(); return; }
   if (act==='cross'){ e.stopPropagation(); crossToggle(c2, i, +el.dataset.k); return; }
@@ -926,7 +931,7 @@ stage.addEventListener('click', async function(e){
   else if (act==='attcfg'){ attOpen = !attOpen; var kp = (document.getElementById('pageTxt')||document.getElementById('chatTxt')||{}).value || ''; renderStage(); var tg = document.getElementById('pageTxt')||document.getElementById('chatTxt'); if (tg) tg.value = kp; }
   else if (act==='att'){ attOpen = false; ATT = el.dataset.a; try{ localStorage.setItem('sr_att', ATT); }catch(x){} var keep = (document.getElementById('pageTxt')||document.getElementById('chatTxt')||{}).value || ''; renderStage(); var tf = document.getElementById('pageTxt')||document.getElementById('chatTxt'); if (tf){ tf.value = keep; tf.focus(); } }
   else if (act==='pageopen'){ st.pageOpen = st.pageOpen || {}; st.pageOpen[i] = !st.pageOpen[i]; renderStage(); var pf = document.getElementById('pageTxt'); if (pf) pf.focus(); }
-  else if (act==='pagesend'){ var pt = (document.getElementById('pageTxt').value||'').trim(); if (pt) pageAttending(c2, i, pt); }
+  else if (act==='pagesend'){ var pt = (document.getElementById('pageTxt').value||'').trim(); if (pt && proGate()) pageAttending(c2, i, pt); }
   else if (act==='chip'){ if (!c2.chatBusy && proGate()) ask(c2, el.textContent); }
   else if (act==='ask'){ var q2 = (document.getElementById('chatTxt').value||'').trim(); if (q2 && !c2.chatBusy && proGate()){ document.getElementById('chatTxt').value = ''; ask(c2, q2); } }
 });
@@ -988,6 +993,7 @@ window.addEventListener('message', async function(e){
     if (ex>=0){
       var oc = cases[ex]; if (d.num) oc.num = String(d.num); if (d.key) oc.key = String(d.key).slice(0,300); if (d.mine) oc.mine = String(d.mine).slice(0,300);
       view = 'coach'; cur = ex;
+      if (d.reread && !isPro()){ oc.live = struck; oc.pending = struck.length ? struck : null; statusMsg = ''; renderAll(); if (!struck.length) flashNote(oc, 'Nothing is crossed out yet.'); return; }   // narrowing is offered, locked
       if (d.reread && !oc.generating && struck.join('|') !== (oc.struck||[]).join('|')){ narrowTo(oc, struck); return; }
       renderAll(); if (d.reread){ statusMsg = ''; flashNote(oc, struck.length ? 'Same cross-outs as before. Nothing to change.' : 'Nothing is crossed out yet.'); }
       if (!oc.generating) done(oc); return;

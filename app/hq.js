@@ -630,8 +630,8 @@ function extHTML(){
 /* u = US dollars each when too few calls were logged to measure it, on = the plans that have it (f, r, c), top = where the slider ends */
 var PF = [
   { k:'q', n:'Stem Coach questions', u:0.04, m:'coach', on:'frc', g:'#2a2e32' },
-  { k:'p', n:'Attending pages', u:0.007, m:'attending', on:'frc', top:600, g:'#5d646b' },
-  { k:'h', n:'Follow-ups and more help', u:0.014, m:'side', on:'frc', top:600, g:'#737a81' },
+  { k:'p', n:'Attending pages', u:0.007, m:'attending', on:'rc', top:600, g:'#5d646b' },
+  { k:'h', n:'Follow-ups and more help', u:0.014, m:'side', on:'rc', top:600, g:'#737a81' },
   { k:'a', n:'Cloze Anki cards', u:0.0012, m:'anki', on:'frc', top:700, g:'#858c93' },
   { k:'v', n:'Hours of video to slides', u:0.062, on:'rc', top:60, g:'#a3a9af' },
   { k:'w', n:'Weak topics reviews', u:0.003, on:'rc', top:30, g:'#b7bcc1' },
@@ -642,10 +642,10 @@ var PP = { f:{ n:'Free', d:0, day:3, m:30, vid:0 },
   c:{ n:'Chief', d:30, day:CFG.CHIEF_DAILY || 40, m:CFG.CHIEF_MONTHLY || 550, vid:60, vday:6 } };
 /* the switches. live = the server does this today. Turn one off to see what it saves, or an idea on to see what it would */
 var LIMS = [
-  { k:'att', on:'frc', live:1, n:'Attending pages: 300 a month on Sonnet, then Haiku' },
+  { k:'att', on:'rc', live:1, n:'Attending pages: 300 a month on Sonnet, then Haiku' },
   { k:'vid', on:'rc', live:1, n:'Video: 20 hours a month on Resident, 60 on Chief' },
   { k:'ex', on:'r', live:1, n:'Resident: one Exam Builder exam ever, to try it' },
-  { k:'fu', on:'frc', live:0, n:'Follow-ups and more help: 300 a month on Sonnet, then Haiku' },
+  { k:'fu', on:'rc', live:0, n:'Follow-ups and more help: 300 a month on Sonnet, then Haiku' },
   { k:'th', on:'frc', live:0, n:'Coach: still Sonnet, with less hidden thinking' }];
 var THINK = 0.42;   // the most that switch could save on a question, an estimate until it is tested
 var LIGHT = 0.0005, SONNET_FIRST = 300;   // an attending page on Haiku, measured Dec 27

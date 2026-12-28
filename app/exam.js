@@ -1371,17 +1371,19 @@ function nbPagerHTML(e, q, ok){
   var k = exAnkiKey(e, q); if (NBPG.key !== k){ NBPG.key = k; NBPG.draft = ''; }
   var th = ((e.pg || {})[q.n]) || [];   // e.pages is the number of pages in the PDF
   var h = '<button type="button" class="nb-pager' + (NBPG.open ? ' on' : '') + '" data-ex="pgopen" aria-label="Page the attending" title="Page the attending">' + NB_PAGER + '</button>';
+  if (!isPro() && !th.length) return h;
   if (!NBPG.open) return h;
   h += '<div class="nb-pg" role="dialog" aria-label="Page the attending"><div class="nb-pgh"><b>Page the attending</b><span>Question ' + (e.qs.indexOf(q) + 1) + '</span><button type="button" class="nb-pgx" data-ex="pgclose" aria-label="Close">&#10005;</button></div><div class="nb-pglog" id="nbPgLog">';
   if (!th.length && !NBPG.busy) h += '<p class="nb-pghint">Ask anything about this question. You can also select words in the question or explanation and page about them.</p>';
   th.forEach(function(m){ h += '<div class="hm ' + (m.role === 'user' ? 'me' : 'ai') + '">' + esc(m.content) + '</div>'; });
   if (NBPG.busy) h += '<div class="hm ai" id="nbPgLive">' + (NBPG.live ? esc(NBPG.live) : '<span class="dotsw"><i></i><i></i><i></i></span>') + '</div>';
+  if (!isPro()) return h + '</div><div class="hrow"><button type="button" class="btn wide" data-act="upgrade">See plans to page again</button></div></div>';
   h += '</div><div class="hrow"><textarea id="nbPgIn" rows="2" placeholder="Why is it not B?">' + esc(NBPG.draft) + '</textarea><button type="button" class="nb-sub" data-ex="pgsend"' + (NBPG.busy ? ' disabled' : '') + '>Send</button></div></div>';
   return h;
 }
 function nbPgScroll(){ var lg = document.getElementById('nbPgLog'); if (lg) lg.scrollTop = lg.scrollHeight; }
 async function nbPage(e, q, msg){
-  msg = String(msg || '').trim(); if (!msg || NBPG.busy || !e || !q) return;
+  msg = String(msg || '').trim(); if (!msg || NBPG.busy || !e || !q || !proGate()) return;
   e.pg = e.pg || {}; var th = e.pg[q.n] = e.pg[q.n] || [];
   var a = e.attempts[0] || {}, pick = a.answers ? a.answers[q.n] : '', sec = (a.second || {})[q.n];
   th.push({ role:'user', content:msg }); NBPG.busy = true; NBPG.live = ''; NBPG.draft = ''; NBPG.open = true;
@@ -1447,6 +1449,7 @@ stage.addEventListener('click', function(ev){
   if (r) exSnapSoon();
   if (act === 'anki'){ var qa = e && e.qs[EX.screen === 'review' ? EX.rev : (EX.run || {}).i]; if (qa) exAnki(e, qa); return; }
   if (act === 'pgsend'){ var pin = document.getElementById('nbPgIn'), pq = nbPgQ(); if (pin && pq) nbPage(e, pq, pin.value); return; }
+  if (act === 'pgopen' && !isPro()){ var lq = nbPgQ(), le = exGet(); if (!lq || !((le.pg || {})[lq.n] || []).length){ proGate(); return; } }
   if (act === 'pgopen' || act === 'pgclose'){ var pk0 = nbKeep(); NBPG.open = act === 'pgopen' ? !NBPG.open : false; renderStage(); nbRestore(pk0); if (NBPG.open){ nbPgScroll(); var pi = document.getElementById('nbPgIn'); if (pi) pi.focus(); } return; }
   if (act === 'delask'){ EX.del = el.dataset.id; renderStage(); var kb = stage.querySelector('[data-ex="delno"]'); if (kb) kb.focus({ preventScroll:true }); return; }
   if (act === 'delno'){ var was = EX.del; EX.del = ''; renderStage(); [].forEach.call(stage.querySelectorAll('[data-ex="delask"]'), function(b){ if (b.dataset.id === was) b.focus({ preventScroll:true }); }); return; }
