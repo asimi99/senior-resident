@@ -253,16 +253,18 @@ async function sample(input, o){
     if (res.status===404 && fnIx===0){ fnIx = 1; continue; }   // only when the server itself is missing, never for a dropped connection or a refresh, and only until the next visit
     break;
   }
+  var m = ''; if (!res.ok) try { m = await res.text(); } catch(e){}
+  var full = res.status === 429 && /^spend/.test(m);   // a money ceiling, mostly the one everybody shares. It says nothing about this student's own questions
   var hu = res.headers.get('x-sr-used'), hl = res.headers.get('x-sr-limit'), hp = res.headers.get('x-sr-plan');
   if (hp){ plan.name = hp==='chief' ? 'chief' : hp==='pro' ? 'pro' : 'free'; betaChief(); }
-  if (hu!=null && hl!=null && body.kind==='coach'){ plan.metered = true; plan.used = +hu; plan.limit = +hl; plan.period = res.headers.get('x-sr-period') || 'day'; plan.beta = res.headers.get('x-sr-beta')==='1' || (!billingLive() && !!SR.user && CFG.BETA_CHIEF !== false); plan.bonus = +(res.headers.get('x-sr-bonus')||0); lsSet('sr_used', { day:today(), n:plan.used }); if (window.onPlan) window.onPlan(); }
+  if (hu!=null && hl!=null && body.kind==='coach' && !full){ plan.metered = true; plan.used = +hu; plan.limit = +hl; plan.period = res.headers.get('x-sr-period') || 'day'; plan.beta = res.headers.get('x-sr-beta')==='1' || (!billingLive() && !!SR.user && CFG.BETA_CHIEF !== false); plan.bonus = +(res.headers.get('x-sr-bonus')||0); lsSet('sr_used', { day:today(), n:plan.used }); if (window.onPlan) window.onPlan(); }
   if (!res.ok){
-    var m = ''; try { m = await res.text(); } catch(e){}
     if (!SR.user && res.headers.get('x-sr-period') === 'total'){ var gs = guestState(); if (body.kind === 'coach') gs.t = GUEST_FREE; else if (/^exam/.test(body.feat)) gs.ex = GUEST_EXAMS; else if (body.feat === 'anki') gs.cards = GUEST_CARDS; lsSet('sr_guest', gs); }
     if (res.status === 403 && /signup_required/.test(m)) throw { code:'signup_required', message:m };
     if (res.status === 403 && /exam_cap/.test(m)) throw { code:'exam_cap', message:m };
     if (res.status === 402 && /one_exam/.test(m)) throw { code:'one_exam', message:m };
     if (res.status === 402 && /free_cards/.test(m)){ lsSet('sr_cards', GUEST_CARDS); throw { code:'free_cards', message:m }; }
+    if (full) throw { status:429, code:'rate_limited', full:res.headers.get('x-sr-period') === 'month' ? 'month' : 'day', message:m };
     throw { status:res.status, code: res.status===429 ? 'rate_limited' : (res.status===402 ? 'pro_only' : (res.status===401||res.status===403 ? 'session_expired' : 'upstream_error')), message:m };
   }
   var out;
@@ -381,7 +383,10 @@ async function done(c){
   try { await persistNow(); } catch(e){}
   if (EMBED && window.parent !== window) window.parent.postMessage({ type:'sr-done', qid:c.qid||'', ok:!c.error && !c.stopped && c.steps.length>0 }, '*');
 }
+/* the coach is out for everyone, so no plan or account is offered */
+function fullCopy(e){ return e && e.full ? 'The coach is full ' + (e.full === 'month' ? 'for this month. It opens again on the 1st.' : 'for today. It opens again at midnight Winnipeg time.') : ''; }
 function errCopy(e){
+  if (e && e.full) return fullCopy(e);
   var m = {
     rate_limited:'Your senior resident went home for the night. Back at midnight Winnipeg time.',
     pro_only:'That is part of the paid plans.',
@@ -466,7 +471,7 @@ async function ask(c, q){
       c.chatLive = u.text; var el=document.getElementById('chatLive'); if (el && cases[cur]===c){ el.hidden=false; el.textContent=u.text; }
     }});
     c.chat.push({ role:'assistant', content:r.text.trim() });
-  } catch(e){ if (e && e.code==='rate_limited') c.chat.push({ role:'assistant', content:PAGE_LIMIT }); else c.chat.push({ role:'assistant', content:(e&&e.text)||'Could not answer that right now. Try again in a moment.' }); }
+  } catch(e){ if (e && e.code==='rate_limited') c.chat.push({ role:'assistant', content:fullCopy(e) || PAGE_LIMIT }); else c.chat.push({ role:'assistant', content:(e&&e.text)||'Could not answer that right now. Try again in a moment.' }); }
   c.chatBusy = false; c.chatLive = '';
   if (cases[cur]===c) renderStage();
   persist();
@@ -495,7 +500,7 @@ async function pageAttending(c, i, msg){
       c.pageLive = u.text; var el = document.getElementById('pageLive'); if (el && cases[cur]===c && c.st.i===i){ el.hidden = false; el.lastChild.textContent = u.text; }
     }});
     th.push({ role:'assistant', content:r.text.trim() });
-  } catch(e){ if (e && e.code==='rate_limited') th.push({ role:'assistant', content:PAGE_LIMIT }); else th.push({ role:'assistant', content:'The page did not go through. Try again in a moment.' }); }
+  } catch(e){ if (e && e.code==='rate_limited') th.push({ role:'assistant', content:fullCopy(e) || PAGE_LIMIT }); else th.push({ role:'assistant', content:'The page did not go through. Try again in a moment.' }); }
   c.pageBusy = false; c.pageLive = '';
   if (cases[cur]===c) renderStage();
   persist();

@@ -426,3 +426,30 @@ test('exam answers written by the coach go four groups at a time, and a limit st
   assert.deepEqual(r, [{ most: 4, calls: 10, right: 80, key: 'ai' }, { most: 4, calls: 4, right: 0, key: '' }]);
   await ctx.close();
 });
+
+test('when the coach is out of budget for everyone, nobody is told it is their own limit', async () => {
+  const { ctx, page } = await member('free'); await planIs(page, 'free');
+  const r = await page.evaluate(async () => {
+    const before = JSON.stringify([plan.used, plan.limit]), out = {};
+    for (const period of ['day', 'month']) {
+      window.fetch = async () => new Response('spend', { status: 429, headers: { 'x-sr-used': '1', 'x-sr-limit': '1', 'x-sr-period': period, 'x-sr-plan': 'free' } });
+      const c = newCase({ text: 'x' }); cases = [c]; cur = 0; view = 'coach'; await gen(c); renderAll();
+      out[period] = document.querySelector('.paywall').innerText; out.up = (out.up || 0) + document.querySelectorAll('.paywall [data-act=upgrade], .paywall [data-acct]').length;
+    }
+    out.same = before === JSON.stringify([plan.used, plan.limit]);
+    window.fetch = async () => new Response('daily_limit', { status: 429, headers: { 'x-sr-used': '3', 'x-sr-limit': '3', 'x-sr-period': 'day', 'x-sr-plan': 'free' } });
+    const c = newCase({ text: 'y' }); cases = [c]; await gen(c); renderAll(); out.own = document.querySelector('.paywall').innerText;
+    return out;
+  });
+  assert.match(r.day, /coach is full for today[\s\S]*saved here/); assert.match(r.month, /full this month[\s\S]*on the 1st/);
+  assert.equal(r.up, 0); assert.equal(r.same, true); assert.match(r.own, /went home for the night/);
+  await ctx.close();
+});
+test('This looks wrong files a report with the takeaway and not the question', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  await page.evaluate(() => { window.sent = []; window.pushTicket = async r => { sent.push(r); }; const o = v => ({ t: 'Option ' + v, v, fb: 'x' }); const c = newCase({ text: 'secret stem' }); c.steps = [{ kind: 'step', type: 'final', q: 'Pick', opts: [o('good'), o('warn'), o('bad')] }]; c.reveal = { pearl: 'The rule "here"', trap: 'The trap' }; c.st.sel[0] = 0; c.st.solved = true; cases = [c]; cur = 0; view = 'coach'; renderAll(); });
+  await page.getByRole('button', { name: 'This looks wrong' }).click(); await page.fill('#hfb', 'The dose is off'); await page.locator('[data-h=sendfb]').click();
+  await page.waitForFunction(() => sent.length); const s = await page.evaluate(() => sent[0]);
+  assert.equal(s.kind, 'error'); assert.equal(s.meta.err.code, 'looks_wrong'); assert.match(s.meta.err.message, /The rule "here" \| The trap/); assert.doesNotMatch(JSON.stringify(s), /secret stem/);
+  await ctx.close();
+});

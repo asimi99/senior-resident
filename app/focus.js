@@ -138,7 +138,7 @@ async function foFind(){
     }).filter(function(l){ return l.t && l.d && l.n >= 2; }).slice(0, 4);   // a link has to point at two real mistakes
     lsSet('sr_links_v1', { at:foMark(d), links:links });
     if (!links.length) FO.msg = 'No clear link between your mistakes yet. Try again after a few more questions.';
-  } catch(e){ FO.msg = e && e.code === 'rate_limited' ? 'You have reached today\'s limit. Try again tomorrow.' : 'That did not work. Try again in a moment.'; }
+  } catch(e){ FO.msg = fullCopy(e) ? fullCopy(e) : e && e.code === 'rate_limited' ? 'You have reached today\'s limit. Try again tomorrow.' : 'That did not work. Try again in a moment.'; }
   FO.busy = false; if (view === 'review') renderStage();
 }
 document.addEventListener('click', function(ev){

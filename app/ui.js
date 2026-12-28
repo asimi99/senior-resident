@@ -269,6 +269,7 @@ function revealHTML(c){
   var r = c.reveal, h = '<div class="reveal"><p class="stood">One choice is left standing. You ruled out the rest yourself.</p>';
   if (r.pearl) h += '<div class="pearl"><b>Takeaway</b>'+esc(r.pearl)+'</div>';
   h += recapHTML(c);
+  h += '<button type="button" class="lnk sm" data-h="report" data-code="looks_wrong" data-where="explanation" data-msg="' + esc([r.headline, r.pearl, r.trap].filter(Boolean).join(' | ')) + '">This looks wrong</button>';
   return h + '</div>';
 }
 var CHIPS = ['Why is my first pick wrong?','Give me a way to remember this','Quiz me with a similar question'];
@@ -320,6 +321,7 @@ function cardHTML(c){
   if (c.held && !c.steps.length) return '<div class="held"><button type="button" class="heldgo" data-act="coachheld"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Coach this question</span></button><p class="muted sm">Your senior has read it. One tap and it starts.</p></div>';
   var st=c.st, i=st.i, s=c.steps[i], h='';
   if (!s){
+    if (c.error && c.error.full) return '<div class="paywall vac">'+MOON+'<h2>The coach is full '+(c.error.full==='month'?'this month':'for today')+'</h2><p class="muted">Your question is saved here. Try again '+(c.error.full==='month'?'on the 1st':'after '+MIDNIGHT)+'.</p><div class="row c"><button type="button" class="btn ghost" data-act="retry">Try again</button></div></div>';
     if (c.error && c.error.code==='rate_limited') return paywallHTML();
     if (c.error) return fbHtml('bad', esc(errCopy(c.error)), 'Could not continue') + '<div class="row"><button type="button" class="btn" data-act="retry">Try again</button><button type="button" class="btn ghost" data-h="report" data-where="case">Report this</button></div>';
     if (c.stopped) return fbHtml('note','Stopped. Start again when you are ready.','Stopped') + '<div class="row"><button type="button" class="btn" data-act="retry">Try again</button><button type="button" class="btn ghost" data-h="report" data-where="case">Report this</button></div>';

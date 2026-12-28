@@ -688,7 +688,7 @@ async function answersFromPdf(e, file, quiet){
       e.key = 'pdf'; exFlags(e, true); e.attempts.forEach(function(a){ a.score = exScore(e, a); }); saveExams(); EX.msg = ''; EXBG[e.id] = 0; setTimeout(function(){ exBgExplain(e); }, 500);
     }
     else EX.msg = 'No answers could be read from that PDF.';
-  } catch(err){ EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Add the answers again tomorrow.' : err && /^(exam_cap|one_exam|pro_only|signup_required|session_expired)$/.test(err.code) ? errCopy(err) : 'That file could not be read as a PDF.'; }
+  } catch(err){ EX.msg = fullCopy(err) ? fullCopy(err) : err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Add the answers again tomorrow.' : err && /^(exam_cap|one_exam|pro_only|signup_required|session_expired)$/.test(err.code) ? errCopy(err) : 'That file could not be read as a PDF.'; }
   EX.busy = ''; renderStage();
 }
 /* several PDFs at once: questions and answers are paired by name and read one after another */
@@ -881,7 +881,7 @@ async function examFromPdf(file, quiet){
     exCountNote(e);
     exFlags(e, false); saveExams();
     if (!quiet){ EX.id = e.id; EX.screen = 'start'; } EX.busy = ''; EX.msg = '';
-  } catch(err){ EX.busy = ''; EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Try this PDF again tomorrow.' : err && /^(exam_cap|one_exam|pro_only|signup_required|session_expired)$/.test(err.code) ? errCopy(err) : 'That file could not be read as a PDF.'; }
+  } catch(err){ EX.busy = ''; EX.msg = fullCopy(err) ? fullCopy(err) : err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Try this PDF again tomorrow.' : err && /^(exam_cap|one_exam|pro_only|signup_required|session_expired)$/.test(err.code) ? errCopy(err) : 'That file could not be read as a PDF.'; }
   renderStage(); return made;
 }
 async function aiKey(e, only, quiet){
@@ -1399,7 +1399,7 @@ async function nbPage(e, q, msg){
       NBPG.live = u.text; var el = document.getElementById('nbPgLive'); if (el){ el.textContent = u.text; nbPgScroll(); }
     }});
     th.push({ role:'assistant', content:r.text.trim() });
-  } catch (z){ if (z && z.code === 'rate_limited') th.push({ role:'assistant', content:'You have hit the limit for today. Pages open up again tomorrow.' }); else if (z && z.code === 'signup_required') th.push({ role:'assistant', content:'Make a free account to page the attending.' }); else th.push({ role:'assistant', content:'The page did not go through. Try again in a moment.' }); }
+  } catch (z){ if (z && z.code === 'rate_limited') th.push({ role:'assistant', content:fullCopy(z) || 'You have hit the limit for today. Pages open up again tomorrow.' }); else if (z && z.code === 'signup_required') th.push({ role:'assistant', content:'Make a free account to page the attending.' }); else th.push({ role:'assistant', content:'The page did not go through. Try again in a moment.' }); }
   NBPG.busy = false; NBPG.live = ''; saveExams();
   try { srTrack('attending', 'Paged from Exam Builder', { n:q.n }); } catch (z2) {}
   if (view === 'exam' && exGet() === e){ var kp2 = nbKeep(); renderStage(); nbRestore(kp2); nbPgScroll(); }

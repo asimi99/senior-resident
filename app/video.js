@@ -209,7 +209,7 @@ async function vdMake(v){
   }
   VD.busy = '';
   if (!err && !v.s.length) err = { code:'empty' };
-  if (err) VD.err = /video_hours/.test(err.message) ? VD_HOURS : err.code === 'rate_limited' ? 'You have reached today\'s limit. Try again tomorrow.' : err.code === 'signup_required' ? 'Sign in to make slides.' : /too_long/.test(err.message) ? 'Resident goes up to 1 hour. Chief has no length limit.' : err.code === 'pro_only' ? 'This needs a Resident or Chief plan.' : err.code === 'empty' ? 'No teaching points found in that video.'
+  if (err) VD.err = /video_hours/.test(err.message) ? VD_HOURS : err.full ? fullCopy(err) : err.code === 'rate_limited' ? 'You have reached today\'s limit. Try again tomorrow.' : err.code === 'signup_required' ? 'Sign in to make slides.' : /too_long/.test(err.message) ? 'Resident goes up to 1 hour. Chief has no length limit.' : err.code === 'pro_only' ? 'This needs a Resident or Chief plan.' : err.code === 'empty' ? 'No teaching points found in that video.'
     : err.message === 'video_unavailable' ? 'That video could not be read. Private and age-restricted videos do not work.' : v.s.length ? 'The slides stopped early.' : 'The slides could not be made.';
   if (!v.more) vdIntro(v);
   if (v.s.length){ if (vids.indexOf(v) < 0) vids.unshift(v); vdSave(); }
