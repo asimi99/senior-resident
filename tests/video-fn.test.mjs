@@ -43,6 +43,7 @@ test('video: Google is given the link once, and its answer reaches the app in th
   assert.equal(f.sent.length, 1);
   assert.equal(f.sent[0].body.contents[0].parts[0].fileData.fileUri, 'https://www.youtube.com/watch?v=abcdefghijk');
   assert.ok(!f.sent[0].url.includes('test') && f.sent[0].headers['x-goog-api-key'] === 'test');   // the key is never in the address
+  for (let i = 0; i < 40 && !f.log.length; i++) await new Promise(ok => setTimeout(ok, 5));   // the usage row is written just after the answer ends
   assert.deepEqual([f.log.length, f.log[0].feature, f.log[0].cost, f.log[0].ok], [1, 'video', 0.55, true]);
 });
 

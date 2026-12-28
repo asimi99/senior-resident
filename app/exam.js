@@ -888,8 +888,9 @@ async function aiKey(e, only, quiet){
   if (EX.busy && !quiet) return;
   if (!quiet){ EX.busy = 'key'; renderStage(); }
   var todo = (only || e.qs).filter(function(q){ return !q.ans || !q.why || !woHas(q); });
-  for (var i = 0; i < todo.length; i += 8){
-    var part = todo.slice(i, i + 8);
+  var parts = []; for (var i = 0; i < todo.length; i += 8) parts.push(todo.slice(i, i + 8));
+  await lanes(parts, 4, async function(part){
+    var more = true;
     try {
       var r = await sample('For each multiple-choice question below, write a short teaching explanation. Output only one JSON object mapping the question number to {"a":"B","why":"...","opts":{"A":"...","C":"..."}}. No other text.\n'
         + '- "a" is the single best answer letter. If the question says "Keyed answer", use that letter and explain it, never argue with it.\n- "why": 2 or 3 plain sentences. Name the diagnosis or concept, then the clue in the stem that decides it.\n- "opts": for EVERY other choice, one short sentence on why it is wrong for this patient (what finding it would need that is missing, or what in the stem rules it out).\n- Plain words a clerk can read fast. Canadian spelling. No em dashes or semicolons.\n\n'
@@ -904,9 +905,10 @@ async function aiKey(e, only, quiet){
         if (!q.whyo) q.whyo = {};
       });
       await aiKeyCheck(part.filter(function(q){ return q.ai && !q.aiChecked; }));
-    } catch(err){ if (err && err.code === 'rate_limited') break; }
+    } catch(err){ if (err && err.code === 'rate_limited') more = false; }
     saveExams(); if (quiet && view === 'exam' && EX.screen === 'results' && !document.querySelector('.exstem mark')) renderStage();
-  }
+    return more;
+  });
   if (!e.key && e.qs.some(function(q){ return q.ai; })) e.key = 'ai';
   if (e.qs.some(function(q){ return q.ai; })) e.attempts.forEach(function(a){ a.score = exScore(e, a); });   // written after the key existed only on paper
   saveExams(); if (!quiet) EX.busy = ''; EX.writing = false; if (view === 'exam') renderStage();

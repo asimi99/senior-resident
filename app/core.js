@@ -370,6 +370,13 @@ async function gen(c){
   if (window.onPlan) window.onPlan();
   done(c);
 }
+/* runs fn over a list, n at a time, in order. fn returning false starts no more */
+async function lanes(list, n, fn){
+  var next = 0, stop = false;
+  async function lane(){ while (next < list.length && !stop) if (await fn(list[next++]) === false) stop = true; }
+  for (var all = [], k = 0; k < n; k++) all.push(lane());
+  await Promise.all(all);
+}
 async function done(c){
   try { await persistNow(); } catch(e){}
   if (EMBED && window.parent !== window) window.parent.postMessage({ type:'sr-done', qid:c.qid||'', ok:!c.error && !c.stopped && c.steps.length>0 }, '*');

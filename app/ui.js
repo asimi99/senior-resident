@@ -898,7 +898,8 @@ stage.addEventListener('click', async function(e){
     if (texts.rest){ up.text = texts.rest; up.more = true; lsSet('sr_qdraft', { t:up.text, at:Date.now() }); var moreMsg = 'The first ' + texts.length + ' question' + (texts.length === 1 ? ' was' : 's were') + ' added. The rest is waiting in Stem Coach, under New.'; }
     renderStage(); window.scrollTo({top:0}); await persistNow(); if (!texts.rest) try { localStorage.removeItem('sr_qdraft'); } catch(x){}   // the typed text is let go only once the questions themselves are saved
     if (texts.rest){ made[0].note = moreMsg; renderStage(); setTimeout(function(){ if (made[0].note === moreMsg){ made[0].note = ''; renderStage(); } }, 15000); }
-    for (var q=0;q<made.length;q++){ if (cases.indexOf(made[q]) < 0) continue; made[q].queued=false; await gen(made[q]); }   // one closed while it waited is never sent
+    /* five at once, two on Free: the server sets aside the most each could cost, and a Free day holds three */
+    await lanes(made, isPro() ? 5 : 2, function(c){ if (cases.indexOf(c) < 0) return; c.queued = false; return gen(c); });   // one closed while it waited is never sent
     return;
   }
   var c2 = cases[cur]; if (!c2) return;

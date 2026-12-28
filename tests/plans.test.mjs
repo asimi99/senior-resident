@@ -132,11 +132,11 @@ test('a question is saved the moment it starts, and one closed while waiting is 
   const r = await page.evaluate(async () => {
     const sent = []; let go; const wait = new Promise(res => go = res); splitText = async t => t.split('|');
     sample = async (p, o) => { sent.push(o.kind); await wait; throw { code: 'x' }; };
-    up = { files: [], text: 'First question here|Second question here|Third question here', mode: 'text', groups: '' }; view = 'coach'; cur = -1; const n0 = cases.length;
+    up = { files: [], text: Array.from({ length: 7 }, (_, i) => 'Question here ' + i).join('|'), mode: 'text', groups: '' }; view = 'coach'; cur = -1; const n0 = cases.length;
     const b = document.createElement('button'); b.dataset.act = 'start'; stage.appendChild(b); b.click(); await new Promise(r => setTimeout(r, 500));
-    const kept = JSON.parse(localStorage.getItem('sr_cases_v1')).cases.filter(c => c.counted).length; cases.splice(n0 + 1, 2); go(); await new Promise(r => setTimeout(r, 300)); return [sent, kept];
+    const kept = JSON.parse(localStorage.getItem('sr_cases_v1')).cases.filter(c => c.counted).length; cases.splice(n0 + 5, 2); go(); await new Promise(r => setTimeout(r, 300)); return [sent, kept];
   });
-  assert.deepEqual(r, [['coach'], 1]);
+  assert.deepEqual(r, [Array(5).fill('coach'), 5]);   // five at a time
   await ctx.close();
 });
 test('a dropped connection does not move the app to the spare server', async () => {
@@ -382,5 +382,47 @@ test('video slides: a part that keeps missing minutes is written as two halves',
   });
   assert.deepEqual(r.calls, [[0, 1333, 0], [0, 1333, 1], [0, 666, 1], [666, 1333, 1], [1333, 2666, 0], [2666, 4000, 0]]);
   assert.equal(r.more, false); assert.ok(r.hole <= 40);
+  await ctx.close();
+});
+test('several pasted questions are built side by side, in order, and a closed one is never sent', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(async () => {
+    let now = 0, most = 0; const sent = [];
+    window.sample = async (p, o) => {
+      now++; most = Math.max(most, now); const n = +p.match(/stem number (\d+)/)[1]; sent.push(n);
+      if (n === 1) cases.splice(cases.findIndex(c => /stem number 9\b/.test(c.text)), 1);   // closed while it waits
+      await new Promise(f => setTimeout(f, 60)); now--;
+      const opts = ['one option', 'two option', 'three option'].map((t, i) => ({ t, v: i ? 'warn' : 'good', fb: 'x' }));
+      return { text: JSON.stringify({ kind: 'step', type: 'final', q: 'q' + n, opts }) };
+    };
+    window.splitText = async () => Array.from({ length: 10 }, (_, i) => 'stem number ' + i);
+    go('new'); up.text = 'x'; renderStage();
+    document.querySelector('[data-act="start"]').disabled = false; document.querySelector('[data-act="start"]').click();
+    await new Promise(f => { const t = setInterval(() => { if (sent.length >= 9 && !now) { clearInterval(t); f(); } }, 20); });
+    await new Promise(f => setTimeout(f, 150));
+    const own = cases.every(c => c.steps.length === 1 && c.steps[0].q === 'q' + c.text.match(/\d+/)[0]);
+    return { sent, most, own, left: cases.length, waiting: cases.some(c => c.queued || c.generating) };
+  });
+  assert.deepEqual(r, { sent: [0, 1, 2, 3, 4, 5, 6, 7, 8], most: 5, own: true, left: 9, waiting: false });
+  await ctx.close();
+});
+test('exam answers written by the coach go four groups at a time, and a limit starts no more', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(async () => {
+    const run = async limitAt => {
+      let now = 0, most = 0, calls = 0;
+      const qs = Array.from({ length: 80 }, (_, i) => ({ n: i + 1, stem: 's', opts: ['A', 'B'].map(k => ({ k, t: k })) })), e = { id: 'x' + limitAt, title: 't', qs, attempts: [], key: '' };
+      window.sample = async p => {
+        const ns = [...p.matchAll(/^(\d+)\. s$/gm)].map(m => +m[1]), first = /short teaching explanation/.test(p);
+        if (first) calls++; now++; most = Math.max(most, now); await new Promise(f => setTimeout(f, 20)); now--;
+        if (first && calls >= limitAt) throw { code: 'rate_limited' };
+        return { text: JSON.stringify(Object.fromEntries(ns.map(n => [n, first ? { a: 'A', why: 'w' + n, opts: { B: 'b' + n } } : 'A']))) };
+      };
+      await aiKey(e, null, true);
+      return { most, calls, right: qs.filter(q => q.ans === 'A' && q.why === 'w' + q.n && q.whyo.B === 'b' + q.n && q.aiChecked === 'agree').length, key: e.key };
+    };
+    return [await run(99), await run(1)];
+  });
+  assert.deepEqual(r, [{ most: 4, calls: 10, right: 80, key: 'ai' }, { most: 4, calls: 4, right: 0, key: '' }]);
   await ctx.close();
 });
