@@ -460,12 +460,12 @@ Deno.serve(async (req) => {
   const settle = await setAside(((chars / 3 + images.length * 5000) * inP + maxOut * outP) / 1e6);
   if (settle instanceof Response) return settle;
 
-  // coach question: the fixed part goes first in its own block and is kept. Pictures and the student's text follow. Not one word of it changes.
-  if (COACH_CACHE && tier === "default" && turns.length === 1) {
-    const c = turns[0].content, text: string = typeof c === "string" ? c : c.at(-1).text, cut = text.indexOf("\n\nINPUT: ");
+  // typed coach question: the fixed part goes in its own block and is kept. Not one word or its order changes.
+  // Pictures stay ahead of the instructions, as before, so those questions are not kept: with the order swapped the coach skipped its last step 2 times in 14.
+  if (COACH_CACHE && tier === "default" && turns.length === 1 && typeof turns[0].content === "string") {
+    const text: string = turns[0].content, cut = text.indexOf("\n\nINPUT: ");
     if (text.startsWith(COACH_MARK) && cut > 0) turns[0].content = [
       { type: "text", text: text.slice(0, cut), cache_control: { type: "ephemeral", ttl: "1h" } },
-      ...(typeof c === "string" ? [] : c.slice(0, -1)),
       { type: "text", text: text.slice(cut) },
     ];
   }

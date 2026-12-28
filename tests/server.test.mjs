@@ -197,7 +197,7 @@ test('saving: the fixed coach instructions go first and are kept for an hour, no
   assert.equal(read.tin, 5000); assert.equal(read.cost, 0.0124);   // 1000 + 4000 * 0.05 in, 1000 out
   assert.equal((await run({ input_tokens: 1000, cache_read_input_tokens: 0, cache_creation_input_tokens: 4000 })).cost, 0.028);
   assert.equal((await run({ input_tokens: 5000 })).cost, 0.02);
-  await run({ input_tokens: 1 }, { images: [{ media_type: 'image/png', data: 'aaaa' }] }); assert.deepEqual(seen.at(-1).messages[0].content.map(b => b.type), ['text', 'image', 'text']);
+  await run({ input_tokens: 1 }, { images: [{ media_type: 'image/png', data: 'aaaa' }] }); assert.deepEqual(seen.at(-1).messages[0].content.map(b => b.type), ['image', 'text']); assert.equal(seen.at(-1).messages[0].content[1].text, fixed + rest);
   await run({ input_tokens: 1 }, { kind: 'aux', feat: 'morehelp', input: 'Another prompt' }); assert.equal(seen.at(-1).messages[0].content, 'Another prompt');
   await run({ input_tokens: 1 }, {}, { env: { COACH_CACHE: 'off' } }); assert.equal(seen.at(-1).messages[0].content, fixed + rest);
 });
