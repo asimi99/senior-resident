@@ -813,7 +813,7 @@ stage.addEventListener('submit', async function(e){
   var lab0 = btn.textContent; btn.disabled = true; btn.textContent = authMode==='in' ? 'Signing in' : 'Creating your account'; er.textContent = '';
   var r = await (authMode==='in' ? SR.signIn(em, pw) : SR.signUp(em, pw, nm));
   btn.disabled = false; btn.textContent = lab0;
-  if (r.error) er.textContent = /invalid login/i.test(r.error.message) ? 'That email and password do not match.' : (/registered/i.test(r.error.message) ? 'That email already has an account. Sign in instead.' : r.error.message);
+  if (r.error) er.textContent = /invalid login/i.test(r.error.message) ? 'That email and password do not match.' : (/registered/i.test(r.error.message) ? 'That email already has an account. Sign in instead.' : (/fetch|network|load failed/i.test(r.error.message) ? 'No connection to the server. Check your internet and try again.' : (/rate limit|too many/i.test(r.error.message) ? 'Too many tries right now. Wait a minute and try again.' : r.error.message)));
 });
 function crossToggle(c, i, k){
   var st = c.st;

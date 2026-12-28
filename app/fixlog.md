@@ -326,3 +326,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-28 | When the coach's shared daily budget ran out, a student was told their own questions were used up, and a visitor was asked to sign up | The app treated every refusal as a personal limit | It now says the coach is full for today, keeps the question, and leaves the student's own count alone. |
 | 2026-12-28 | A finished explanation that read wrong had no way to report it | The report link was only on errors | "This looks wrong" sits under the takeaway and files a normal report. The question itself is not attached. |
 | 2026-12-28 | The pricing FAQ left out the monthly cap on Free | It only named 3 a day | It now says up to 30 a month. |
+| 2026-12-28 | Signing up or in with no connection showed "Failed to fetch" | The raw browser error was shown | It says to check the internet, and a busy sign-up says to wait a minute. |

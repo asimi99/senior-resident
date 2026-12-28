@@ -453,3 +453,10 @@ test('This looks wrong files a report with the takeaway and not the question', a
   assert.equal(s.kind, 'error'); assert.equal(s.meta.err.code, 'looks_wrong'); assert.match(s.meta.err.message, /The rule "here" \| The trap/); assert.doesNotMatch(JSON.stringify(s), /secret stem/);
   await ctx.close();
 });
+test('signing in with no connection says so in plain words', async () => {
+  const ctx = await browser.newContext(); ctx.setDefaultTimeout(5000); await ctx.route(u => !u.toString().startsWith(srv.url), r => r.abort());
+  const page = await ctx.newPage(); await page.goto(srv.url + '/app/#account'); await page.waitForFunction(() => window.SR && SR.ready); await page.evaluate(() => { authMode = 'in'; go('account'); });
+  await page.fill('#aue', 's@test.dev'); await page.fill('#aup', 'test-only-1'); await page.locator('#authform [type=submit]').click();
+  await page.waitForFunction(() => /Check your internet/.test(document.getElementById('auerr').textContent));
+  await ctx.close();
+});
