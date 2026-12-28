@@ -17,7 +17,7 @@ async function load(name, { db = {}, env = {}, user = null, out = () => new Resp
       insert: v => (op = 'insert', val = v, q), update: v => (op = 'update', val = v, q), upsert: v => (op = 'upsert', val = v, q), maybeSingle: async () => ({ data: hit()[0] || null, error: null }), then: (a, b) => Promise.resolve(run()).then(a, b) };
     return q;
   };
-  const rpc = async (_, { k }) => { let r = DB.usage.find(x => x.key === k && x.day === day()); if (!r) DB.usage.push(r = { key: k, day: day(), n: 0 }); return { data: ++r.n, error: null }; };
+  const rpc = async (fn, { k, by = 1, d = day() }) => { if (!['bump_usage', 'add_usage'].includes(fn)) return { data: null, error: { message: 'no such function' } }; let r = DB.usage.find(x => x.key === k && x.day === d); if (!r) DB.usage.push(r = { key: k, day: d, n: 0 }); r.n = Math.max(0, r.n + by); return { data: r.n, error: null }; };
   const vars = { SUPABASE_URL: 'x', SUPABASE_SERVICE_ROLE_KEY: 'x', SUPABASE_ANON_KEY: 'anon', BILLING_LIVE: 'true', BETA: 'false', STRIPE_SECRET_KEY: 'sk', STRIPE_WEBHOOK_SECRET: 'wh', ...env };
   let handler;
   globalThis.Deno = { env: { get: k => vars[k] }, serve: f => { handler = f; } };
@@ -156,6 +156,12 @@ test('ceilings: many calls at once cannot slip past', async () => {
   const s = await Promise.all(Array.from({ length: 12 }, (_, i) => f.post(ask({ dev: 'x' + i })).then(r => r.status)));
   assert.ok(s.filter(x => x === 200).length <= 2, String(s)); await rest();
   assert.ok(purse(f, 'usd:u:u1') <= 2500);
+});
+test('ceilings: 60 calls that finish at the same moment are all counted', async () => {
+  const f = await load('resident', { user: student, db: paid('chief'), env: { USD_CHIEF_DAY: '999', USD_CHIEF_MONTH: '999' }, out: spent(3411, 3133) });
+  const s = await Promise.all(Array.from({ length: 60 }, (_, i) => f.post(ask({ dev: 'y' + i })).then(r => r.status))); await rest();
+  const ok = s.filter(x => x === 200).length; assert.ok(ok >= 40, String(ok));
+  assert.deepEqual([purse(f, 'usd:u:u1'), purse(f, 'usd:all')], [ok * 382, ok * 382]);
 });
 test('ceilings: everyone together and all signed-out visitors have their own, and the owner is never stopped', async () => {
   const all = await load('resident', { user: student, db: paid('chief'), out: ok }); all.DB.usage.push({ key: 'usd:all', day: day(), n: 400000 });

@@ -303,27 +303,21 @@ Deno.serve(async (req) => {
   }
   // a question the AI never answered is given back, so an outage does not use up the day
   const counted: string[] = isQuestion ? ["srq:" + who] : [];
-  const giveBack = async (keys = counted) => {
-    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Winnipeg" });
-    for (const k of keys) {
-      const { data: row } = await admin.from("usage").select("n").eq("key", k).eq("day", today).maybeSingle();
-      if (row?.n > 0) await admin.from("usage").update({ n: row.n - 1 }).eq("key", k).eq("day", today);
+  const localDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Winnipeg" });
+  // the database adds in one step (supabase/add-usage.sql), so calls that finish at the same moment all count. Never goes below 0
+  const addTo = async (k: string, by: number, d = localDay()): Promise<number | null> => {
+    for (let i = 0; i < 3; i++) {
+      const { data, error: e } = await admin.rpc("add_usage", { k, by, d });
+      if (!e) return data as number;
+      await new Promise((ok) => setTimeout(ok, 100 * (i + 1)));
     }
-  };
-  // money: the most a call could cost is set aside before it starts, and corrected to what it did cost when it ends, so many calls at once cannot slip past
-  const now = new Date().toLocaleDateString("en-CA", { timeZone: "America/Winnipeg" });
-  const addUsd = async (k: string, by: number): Promise<number | null> => {
-    for (let i = 0; i < 15; i++) {
-      const { data: row, error: re } = await admin.from("usage").select("n").eq("key", k).eq("day", now).maybeSingle();
-      if (re) return null;
-      if (!row) { const { error: be } = await admin.rpc("bump_usage", { k }); if (be) return null; by--; continue; }   // the row starts at 1
-      const n = Math.max(0, row.n + by);
-      const { data: done } = await admin.from("usage").update({ n }).eq("key", k).eq("day", now).eq("n", row.n).select("n");   // only if nobody else wrote in between
-      if (done?.length) return n;
-      await new Promise((ok) => setTimeout(ok, 5 + Math.random() * 40));
-    }
+    console.error("add_usage failed", k.split(":")[0], by);
     return null;
   };
+  const giveBack = async (keys = counted) => { for (const k of keys) await addTo(k, -1); };
+  // money: the most a call could cost is set aside before it starts, and corrected to what it did cost when it ends, so many calls at once cannot slip past
+  const now = localDay();
+  const addUsd = (k: string, by: number) => addTo(k, by, now);
   const setAside = async (most: number): Promise<Response | ((cost: number) => Promise<void>)> => {
     const est = Math.ceil(most * 10000), mk = "usd:" + who, guest = !userId || throwaway, cap = USD[guest ? "guest" : beta || !LIVE ? "beta" : plan];
     const shared = ["usd:all", ...(guest ? ["usd:guests"] : [])];
@@ -402,10 +396,7 @@ Deno.serve(async (req) => {
     const more = Number(body.video.from) > 0 || (part && a > 0), side = (part ? "srvp:" : "srvm:") + who, hk = "srvh:" + who, today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Winnipeg" });
     // minutes of video this month. A length the app could not read counts as an hour
     const secs = Number(body.video.len), mins = more ? 0 : Math.ceil((secs > 0 ? Math.min(secs, 43200) : 3600) / 60);
-    const addMins = async (by: number) => {
-      const { data: row } = await admin.from("usage").select("n").eq("key", hk).eq("day", today).maybeSingle();
-      if (row) await admin.from("usage").update({ n: Math.max(0, (row.n ?? 0) + by) }).eq("key", hk).eq("day", today);
-    };
+    const addMins = (by: number) => addTo(hk, by, today);
     if (!owner && !more) {
       const { data: hrs, error: he } = await admin.from("usage").select("n").eq("key", hk).gte("day", today.slice(0, 7) + "-01");
       if (he) return fail(500, "usage");
@@ -422,7 +413,7 @@ Deno.serve(async (req) => {
     const whole = !(part && more);   // everyone's daily count is in videos, so the later parts of one do not add to it. The money ceilings count every part
     const { data: va, error: ae } = whole ? await admin.rpc("bump_usage", { k: "srv:all" }) : { data: 0, error: null };
     if (ae || (va as number) > VIDEO_ALL_DAILY) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); await settle(0); return fail(429, "limit", meter); }
-    if (!owner && mins) { const { error: me } = await admin.rpc("bump_usage", { k: hk }); if (!me) await addMins(mins - 1); }
+    if (!owner && mins) await addMins(mins);
     const clip = part ? { startOffset: a + "s", endOffset: b + "s" } : null;
     return new Response(videoStream(body.video.id, body.ask.slice(0, 6000), clip, async (r) => {
       // a video that gave no slides is not a video used. The shared ceiling only gets it back when Google read nothing, because that is what it pays for

@@ -13,7 +13,7 @@ async function load({ env = {}, user = { id: 'u1', email: 'a@b.co' }, plan = nul
   globalThis.Deno = { env: { get: k => all[k] }, serve: f => { handler = f; } };
   globalThis.fakeClient = () => ({
     auth: { getUser: async () => ({ data: { user } }) },
-    rpc: async (_, { k }) => { let r = rows.find(x => x.key === k && x.day === today); if (!r) rows.push(r = { key: k, day: today, n: 0 }); return { data: ++r.n, error: null }; },
+    rpc: async (_, { k, by = 1, d = today }) => { let r = rows.find(x => x.key === k && x.day === d); if (!r) rows.push(r = { key: k, day: d, n: 0 }); r.n = Math.max(0, r.n + by); return { data: r.n, error: null }; },
     from: table => {
       let hit = () => true, set = null; const and = f => { const h = hit; hit = r => h(r) && f(r); return q; };
       const found = () => table === 'usage' ? rows.filter(hit) : table === 'sr_admins' ? admins.map(email => ({ email })) : [];

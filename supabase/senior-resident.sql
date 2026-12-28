@@ -19,6 +19,14 @@ begin
 end $$;
 revoke all on function public.bump_usage(text) from public, anon, authenticated;
 grant execute on function public.bump_usage(text) to service_role;
+create or replace function public.add_usage(k text, by int, d date) returns int
+language sql security definer set search_path = public as $$
+  insert into public.usage(key, day, n) values (k, d, greatest(0, by))
+  on conflict (key, day) do update set n = greatest(0, public.usage.n + by)
+  returning n;
+$$;
+revoke all on function public.add_usage(text, int, date) from public, anon, authenticated;
+grant execute on function public.add_usage(text, int, date) to service_role;
 
 -- Plans. Only the Stripe webhook (service role) writes here. People can read their own row.
 create table if not exists public.sr_profiles (

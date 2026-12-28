@@ -13,7 +13,7 @@ async function load(env = {}, user = null, plan = null) {
   globalThis.Deno = { env: { get: k => all[k] }, serve: f => { handler = f; } };
   globalThis.fakeClient = () => ({
     auth: { getUser: async () => ({ data: { user } }) },
-    rpc: async (_, { k }) => ({ data: counts[k] = (counts[k] || 0) + 1, error: null }),
+    rpc: async (_, { k, by = 1 }) => ({ data: counts[k] = Math.max(0, (counts[k] || 0) + by), error: null }),
     from: table => {
       let key = '', set = null;
       const q = { select: () => q, eq: (c, v) => { if (c === 'key') key = v; return q; }, ilike: () => q, like: () => q, gte: () => q, limit: () => q,
