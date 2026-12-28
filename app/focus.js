@@ -32,7 +32,7 @@ function foLog(c){
   (c.steps || []).forEach(function(s, i){ var f = c.st.first[i]; if (f === undefined || f === 'good') return; var pk = s.opts[(c.st.pick1 || {})[i]]; slips.push({ k:s.skill || 'discriminate', q:String(s.q || '').slice(0, 160), p:pk ? String(pk.t).slice(0, 110) : '' }); });
   if (!slips.length) return;
   var log = lsGet('sr_miss_v1', []).filter(function(m){ return m.id !== c.id; });
-  log.unshift({ id:c.id, src:c.src || '', num:c.num || '', ts:Date.now(), slips:slips });
+  log.unshift({ id:c.id, src:c.src || '', num:c.num || '', qid:c.qid && !/^h/.test(c.qid) ? String(c.qid).slice(0, 20) : '', ts:Date.now(), slips:slips });
   lsSet('sr_miss_v1', log.slice(0, 200));
 }
 
@@ -56,7 +56,7 @@ function foData(){
   hist.forEach(function(h){
     var sys = foSys(h.topic);
     if (!(h.src && done[h.src])) add(sys, !h.clean);   // a coached exam question already counts through its exam
-    if (!h.clean) misses.push({ ts:h.ts || 0, title:h.title, sys:sys, rule:rule[h.id] || '', slips:(log[h.id] || {}).slips || [] });
+    if (!h.clean) misses.push({ ts:h.ts || 0, title:h.title + ((log[h.id] || {}).qid ? ', QID ' + log[h.id].qid : (log[h.id] || {}).num ? ', question ' + log[h.id].num : ''), sys:sys, rule:rule[h.id] || '', slips:(log[h.id] || {}).slips || [] });
   });
   misses.sort(function(a, b){ return b.ts - a.ts; });
   var topics = Object.keys(T).map(function(k){ return T[k]; });

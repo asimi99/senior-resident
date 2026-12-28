@@ -25,7 +25,7 @@ function wkNums(s){ s = s || {}; return { days:s.days || {}, skills:s.skills || 
 var WK_LIST = {
   hist:{ key:'sr_hist_v1', max:200 },
   pearls:{ key:'sr_pearls_v1', max:400 },
-  miss:{ key:'sr_miss_v1', max:200, out:function(m){ return { id:m.id, src:m.src || '', num:m.num || '', ts:m.ts || 0, slips:(m.slips || []).map(function(s){ return { k:s.k }; }) }; } }
+  miss:{ key:'sr_miss_v1', max:200, out:function(m){ return { id:m.id, src:m.src || '', num:m.num || '', qid:m.qid || '', ts:m.ts || 0, slips:(m.slips || []).map(function(s){ return { k:s.k }; }) }; } }
 };
 /* both lists, each item once. What this device holds wins, because it can carry more than the account does */
 function wkMerge(mine, theirs, max){
