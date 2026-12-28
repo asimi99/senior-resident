@@ -1,5 +1,5 @@
 // Supabase Edge Function "resident". Deploy with JWT verification OFF so people can try it before signing in.
-// Secrets: ANTHROPIC_API_KEY (required). GEMINI_API_KEY (video slides only). Optional: BILLING_LIVE=true, FREE_DAILY, PRO_DAILY, PRO_MONTHLY, EARLY_DAILY, MODEL_QUICK, MODEL_DEFAULT.
+// Secrets: ANTHROPIC_API_KEY (required). GEMINI_API_KEY (video slides only). Optional: BILLING_LIVE=true, FREE_DAILY, PRO_DAILY, PRO_MONTHLY, EARLY_DAILY, MODEL_QUICK, MODEL_DEFAULT, ATT_SONNET.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const CORS = {
@@ -21,6 +21,7 @@ const ANON_NET = Number(Deno.env.get("ANON_NET") ?? 40);   // signed out, per ne
 const PRO_DAILY = Number(Deno.env.get("PRO_DAILY") ?? 20);
 const PRO_MONTHLY = Number(Deno.env.get("PRO_MONTHLY") ?? 400);
 const CHIEF_DAILY = Number(Deno.env.get("CHIEF_DAILY") ?? 40);
+const ATT_SONNET = Number(Deno.env.get("ATT_SONNET") ?? 300);   // attending pages one person gets each month on the bigger model. After that they are answered by the small one, never refused
 const CHIEF_MONTHLY = Number(Deno.env.get("CHIEF_MONTHLY") ?? 550);
 const GUEST_SIDE_DAILY = Number(Deno.env.get("GUEST_SIDE_DAILY") ?? 400);   // signed-out side calls (attending, sorting pasted text), apart, so one visitor paging a lot never locks out questions
 const GUEST_ALL_DAILY = Number(Deno.env.get("GUEST_ALL_DAILY") ?? 400);   // every signed-out call together, so faked IPs and device ids cannot run up the bill   // at about CA$0.05 a question, every plan stays above cost at its cap
@@ -215,7 +216,7 @@ Deno.serve(async (req) => {
   // Signed-out visitors are logged by browser or extension install, not by network, so a whole school on one Wi-Fi is not one "visitor".
   const devId = typeof body.dev === "string" ? body.dev.slice(0, 64) : "";
   const logWho = !userId && devId ? "d:" + (await sha(devId)).slice(0, 32) : who;
-  const tier = MODELS[body.tier as string] ? String(body.tier) : "default";
+  let tier = MODELS[body.tier as string] ? String(body.tier) : "default";
   const feature = FEATURES.has(String(body.feat)) ? String(body.feat) : (body.kind === "coach" ? "coach" : "other");
   const logRow = (extra: Record<string, unknown>) => {
     const p = admin.from("sr_events").insert({ user_id: userId, email: email || null, name: name || null, who: logWho, feature,
@@ -332,6 +333,19 @@ Deno.serve(async (req) => {
     const month = (rows ?? []).reduce((a: number, r: any) => a + Math.min(r.n ?? 0, qLimit), 0);   // tries refused at the daily limit are not questions
     const cap = beta ? BETA_MONTHLY + bonus * 15 : plan === "chief" ? CHIEF_MONTHLY : plan === "pro" ? PRO_MONTHLY : FREE_MONTHLY;
     if (month > cap){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", { ...meter, "x-sr-used": String(month), "x-sr-limit": String(cap), "x-sr-period": "month" }); }
+  }
+
+  // attending pages: past the month's allowance on the bigger model, the small one answers. Decided here, because the app only asks for a model
+  if (feature === "attending" && tier === "default" && !owner) {
+    const ak = "srp:" + (userId ? who : logWho), first = new Date().toLocaleDateString("en-CA", { timeZone: "America/Winnipeg" }).slice(0, 7) + "-01";
+    const { error: ae } = await admin.rpc("bump_usage", { k: ak });
+    const { data: pages } = await admin.from("usage").select("n").eq("key", ak).gte("day", first);
+    if (!ae && (pages ?? []).reduce((a: number, r: any) => a + (r.n ?? 0), 0) > ATT_SONNET) {
+      tier = "quick";
+      const last = turns[turns.length - 1];   // without this the small model gave the answer away in 2 of 12 test pages
+      if (typeof last.content === "string") last.content += "\n\n(Reminder for the attending, not from the student: unless this message asks outright for the answer, do not say or confirm which answer choice, treatment or option is right. Point to the stem finding and let the student decide.)";
+    }
+    else if (!ae) counted.push(ak);   // given back if the AI never answers
   }
 
   const up = await fetch("https://api.anthropic.com/v1/messages", {
