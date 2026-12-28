@@ -67,3 +67,26 @@ test('a pasted question is restored after the tab or app is closed', () => {
   const old = new Map([['sr_qdraft', JSON.stringify({ t: 'old', at: Date.now() - 13 * 3600 * 1000 })]]);
   assert.equal(loadCore(old).up.text, '');
 });
+
+/* a missing last step is asked for alone */
+const S1 = { kind: 'step', type: 'single', q: 'How sick is he?', opts: [{ t: 'Stable now', v: 'good', fb: 'x' }, { t: 'In shock', v: 'bad', fb: 'x' }, { t: 'Septic', v: 'bad', fb: 'x' }] };
+const ELIM = { kind: 'step', type: 'elim', opts: [{ t: 'A. Aspirin', v: 'good', fb: 'x' }, { t: 'B. Heparin', v: 'warn', fb: 'x' }, { t: 'C. Surgery', v: 'warn', fb: 'x' }] };
+const FINAL = { kind: 'step', type: 'final', q: 'Two are left. Which one goes?', opts: [{ t: 'B. Heparin', v: 'good', fb: 'x' }, { t: 'C. Surgery', v: 'warn', fb: 'x' }] };
+const META = o => ({ kind: 'meta', title: 't', stemSummary: 'A stem in short', options: o || ['A. Aspirin', 'B. Heparin', 'C. Surgery'] });
+const jl = a => a.map(x => JSON.stringify(x)).join('\n');
+async function build(replies, o = {}) {
+  const X = loadCore(), seen = []; X.canStart = () => true; X.persistNow = async () => {}; X.setTimeout = f => f();
+  X.sample = async (p, q) => { seen.push({ p, kind: q.kind }); const r = replies[Math.min(seen.length - 1, replies.length - 1)]; if (q.onText) q.onText({ text: r }); return { text: r }; };
+  const c = X.newCase({ text: 'A stem', ...o }); await X.gen(c); return { X, c, seen };
+}
+test('a missing last step is asked for alone, and what the student sees stays', async () => {
+  const { c, seen } = await build([jl([META(), S1, ELIM]), jl([FINAL, { kind: 'reveal', headline: 'C', pearl: 'p' }])]);
+  assert.equal(seen.length, 2); assert.equal(c.error, null); assert.deepEqual([...c.steps.map(s => s.kind2)], ['single', 'elim', 'final']); assert.equal(c.reveal.headline, 'C');
+  assert.equal(seen[1].kind, 'retry'); assert.ok(seen[1].p.length < 4000 && seen[1].p.includes('Question summary: A stem in short') && seen[1].p.includes('LAST LINE') && !seen[1].p.includes('You are a clinical reasoning coach for a medical student'));
+  assert.equal(c.builds, 1);
+});
+test('the same question is never rebuilt without end', async () => {
+  const { X, c, seen } = await build([jl([META(), S1])]);
+  assert.equal(seen.length, 4); assert.equal(c.error.code, 'cut_off');
+  await X.gen(c); await X.gen(c); await X.gen(c); assert.equal(seen.length, 6); assert.equal(c.error.code, 'cut_off');
+});

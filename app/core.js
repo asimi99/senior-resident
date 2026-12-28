@@ -311,6 +311,23 @@ function proc(c, line){
 function newCase(o){
   return Object.assign({ id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), title:'', qid:'', num:'', struck:[], src:'', files:[], text:'', level:LEVEL, meta:null, steps:[], reveal:null, st:fresh(), chat:[], chatBusy:false, error:null, generating:false, queued:false, ts:Date.now() }, o);
 }
+/* Everything arrived except the last step: ask for that step alone and keep what the student already sees. True when it worked. */
+async function finishLast(c, my){
+  var has = function(k){ return c.steps.some(function(x){ return x.kind2===k; }); };
+  if ((c.struck && c.struck.length) || !has('single') || !has('elim') || has('final') || !(c.meta && (c.meta.options||[]).length)) return false;
+  var line = function(s){ return RULES.split('\n').filter(function(x){ return x.indexOf(s)===0; })[0]; };
+  var p = 'You are the coach finishing a session for a medical student. The steps below are written. Only the ending is missing.\n\n' + ctxText(c) + coachSaid(c)
+    + '\n\nOutput JSON Lines only, no other text: first the final step, then the last line.\n' + line('NEXT, the final step') + '\n' + line('LAST LINE')
+    + '\nBoth choices of the final step must be ones the elimination step kept in play. Feedback is 1 or 2 self-contained sentences that point back to a specific line of the stem. Never name the answer or the diagnosis before the last line. ' + SPELL[REGION] + ' Never use em dashes or semicolons.';
+  try {
+    var o = { signal:c.ctl.signal, modelTier:'default', kind:'retry', feat:'coach' };
+    if (c.files.length) o.images = c.files.map(function(f){ return f.blob; });
+    var r = await sample(p, o); if (c.genId !== my) return true;
+    r.text.split('\n').forEach(function(l){ if (/"kind"\s*:\s*"(step|reveal)"/.test(l)) proc(c, l); });
+  } catch(e){ if (e && e.code==='cancelled'){ c.stopped = true; return true; } }
+  return has('final');
+}
+var MAX_BUILDS = 6;   // full builds of one question, however often the page is opened again. Try again allows 2 more.
 async function gen(c){
   if (c.generating) return;                       // one build at a time per question, or two streams interleave and repeat steps
   var my = c.genId = (c.genId || 0) + 1;
@@ -320,7 +337,9 @@ async function gen(c){
   c.ctl = new AbortController();
   if (cases[cur]===c) renderStage();
   for (var attempt = 0; attempt < 4; attempt++){
-    var n = 0; c.error = null;
+    var n = 0;
+    if ((c.builds||0) >= MAX_BUILDS){ c.error = c.error || { code:'cut_off' }; break; }
+    c.builds = (c.builds||0) + 1; c.error = null;
     if (attempt){ c.steps = []; c.meta = null; c.reveal = null; c.st = fresh(); if (cases[cur]===c) renderStage(); }
     try {
       var o = { signal:c.ctl.signal, modelTier:'default', kind: c.counted ? 'retry' : 'coach',
@@ -334,9 +353,12 @@ async function gen(c){
     } catch(e){
       if (e && e.code==='cancelled'){ c.stopped = true; break; }
       c.error = e || { code:'upstream_error' };
-      if (e && (e.status === 502 || e.status === 429)) c.counted = false;   // the server gave this question back, so the next try is the one that counts
+      if (e && (e.status === 502 || e.status === 429)){ c.counted = false; c.builds--; }   // the server gave this question back, so the next try is the one that counts
     }
-    if (!c.error && !c.steps.some(function(x){ return x.type==='final'; })) c.error = { code:'cut_off' };
+    if ((!c.error || c.error.code==='cut_off') && !c.steps.some(function(x){ return x.type==='final'; })){
+      if (await finishLast(c, my)){ if (c.genId !== my) return; c.error = null; if (c.stopped) break; }
+      else c.error = { code:'cut_off' };
+    }
     var retry = c.error && /^(upstream_error|empty|empty_completion|cut_off)$/.test(c.error.code);
     if (!retry) break;
     await new Promise(function(r){ setTimeout(r, 600 * (attempt + 1)); });
@@ -599,7 +621,7 @@ function toBlob(u){ try { var p = u.split(','), m = (p[0].match(/:(.*?);/)||[])[
 function persist(){ clearTimeout(persistT); persistT = setTimeout(persistNow, 250); }
 /* what this tab last read or wrote for each question, so a second tab's work is never written over */
 var caseBase = {}, caseSeen = {};
-function caseOut(c){ return { id:c.id, title:c.title, qid:c.qid, mine:c.mine||'', exq:c.exq||'', num:c.num, struck:c.struck||[], src:c.src, text:c.text, level:c.level, meta:c.meta, steps:c.steps, reveal:c.reveal, st:c.st, chat:c.chat, error:c.error, generating:c.generating, queued:c.queued, counted:c.counted, saved:c.saved, tries:c.tries, ts:c.ts, key:c.key, exam:c.exam, filesData:c.filesData }; }
+function caseOut(c){ return { id:c.id, title:c.title, qid:c.qid, mine:c.mine||'', exq:c.exq||'', num:c.num, struck:c.struck||[], src:c.src, text:c.text, level:c.level, meta:c.meta, steps:c.steps, reveal:c.reveal, st:c.st, chat:c.chat, error:c.error, builds:c.builds||0, generating:c.generating, queued:c.queued, counted:c.counted, saved:c.saved, tries:c.tries, ts:c.ts, key:c.key, exam:c.exam, filesData:c.filesData }; }
 function caseMerge(out){
   var had = (lsGet(SKEY, null) || {}).cases || [], mine = {}; out.forEach(function(o, i){ mine[o.id] = i; });
   had.forEach(function(s){

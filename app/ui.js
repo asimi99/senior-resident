@@ -256,7 +256,7 @@ function narbarHTML(c){
   return '<div class="narbar"><span>'+msg+'</span><button type="button" class="btn ghost sm" data-act="narrow">'+(n ? 'Narrow the steps' : 'Rebuild the steps')+'</button><button type="button" class="ibs" data-act="narrowx" aria-label="Dismiss"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
 }
 function narrowTo(c, struck){
-  c.struck = struck; c.pending = null; c.note = ''; c.steps = []; c.meta = null; c.reveal = null; c.st = fresh(); c.error = null; c.saved = false; renderAll(); gen(c);
+  c.builds = Math.min(c.builds||0, 4); c.struck = struck; c.pending = null; c.note = ''; c.steps = []; c.meta = null; c.reveal = null; c.st = fresh(); c.error = null; c.saved = false; renderAll(); gen(c);
 }
 function flashNote(c, t){ c.note = t; renderStage(); setTimeout(function(){ if (c.note === t){ c.note = ''; renderStage(); } }, 2400); }
 function recapHTML(c){
@@ -919,7 +919,7 @@ stage.addEventListener('click', async function(e){
   else if (act==='morehelp'){ if (proGate()) moreHelp(c2); }
   else if (act==='restart'){ c2.st = fresh(); renderStage(); window.scrollTo({top:0}); }
   else if (act==='stop'){ if (c2.ctl) c2.ctl.abort(); }
-  else if (act==='retry'){ c2.steps=[]; c2.reveal=null; c2.meta=null; c2.st=fresh(); c2.error=null; c2.stopped=false; renderStage(); gen(c2); }
+  else if (act==='retry'){ c2.builds = Math.min(c2.builds||0, 4); c2.steps=[]; c2.reveal=null; c2.meta=null; c2.st=fresh(); c2.error=null; c2.stopped=false; renderStage(); gen(c2); }
   else if (act==='attcfg'){ attOpen = !attOpen; var kp = (document.getElementById('pageTxt')||document.getElementById('chatTxt')||{}).value || ''; renderStage(); var tg = document.getElementById('pageTxt')||document.getElementById('chatTxt'); if (tg) tg.value = kp; }
   else if (act==='att'){ attOpen = false; ATT = el.dataset.a; try{ localStorage.setItem('sr_att', ATT); }catch(x){} var keep = (document.getElementById('pageTxt')||document.getElementById('chatTxt')||{}).value || ''; renderStage(); var tf = document.getElementById('pageTxt')||document.getElementById('chatTxt'); if (tf){ tf.value = keep; tf.focus(); } }
   else if (act==='pageopen'){ st.pageOpen = st.pageOpen || {}; st.pageOpen[i] = !st.pageOpen[i]; renderStage(); var pf = document.getElementById('pageTxt'); if (pf) pf.focus(); }
