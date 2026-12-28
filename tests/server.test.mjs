@@ -7,12 +7,12 @@ import { stripTypeScriptTypes } from 'node:module';
 
 const day = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Winnipeg' });
 let turn = 0;
-async function load(name, { db = {}, env = {}, user = null, out = () => new Response('', { status: 500 }) } = {}) {
+async function load(name, { db = {}, env = {}, user = null, users = 1, out = () => new Response('', { status: 500 }) } = {}) {
   const DB = { usage: [], sr_profiles: [], sr_admins: [], sr_events: [], sr_trial_cards: [], ...db }, deleted = [];
   const from = t => {
     const f = [], rows = DB[t] = DB[t] || []; let op = '', val;
     const hit = () => rows.filter(r => f.every(x => x(r)));
-    const run = () => { if (op === 'insert') rows.push(val); else if (op === 'update'){ const h = hit(); h.forEach(r => Object.assign(r, val)); return { data: h, error: null }; } else if (op === 'upsert') { const o = rows.find(r => r.user_id === val.user_id); o ? Object.assign(o, val) : rows.push(val); } return { data: hit(), error: null }; };
+    const run = () => { if (op === 'insert') rows.push(val); else if (op === 'update'){ const h = hit(); h.forEach(r => Object.assign(r, val)); return { data: h, error: null }; } else if (op === 'upsert') { const o = rows.find(r => r.user_id === val.user_id); o ? Object.assign(o, val) : rows.push(val); } return { data: hit(), count: hit().length, error: null }; };
     const q = { select: () => q, limit: () => q, eq: (k, v) => (f.push(r => r[k] === v), q), ilike: (k, v) => (f.push(r => r[k] === v), q), gte: (k, v) => (f.push(r => r[k] >= v), q), like: (k, v) => (f.push(r => r[k].startsWith(v.slice(0, -1))), q),
       insert: v => (op = 'insert', val = v, q), update: v => (op = 'update', val = v, q), upsert: v => (op = 'upsert', val = v, q), maybeSingle: async () => ({ data: hit()[0] || null, error: null }), then: (a, b) => Promise.resolve(run()).then(a, b) };
     return q;
@@ -21,7 +21,7 @@ async function load(name, { db = {}, env = {}, user = null, out = () => new Resp
   const vars = { SUPABASE_URL: 'x', SUPABASE_SERVICE_ROLE_KEY: 'x', SUPABASE_ANON_KEY: 'anon', BILLING_LIVE: 'true', BETA: 'false', STRIPE_SECRET_KEY: 'sk', STRIPE_WEBHOOK_SECRET: 'wh', ...env };
   let handler;
   globalThis.Deno = { env: { get: k => vars[k] }, serve: f => { handler = f; } };
-  globalThis.fakeClient = () => ({ from, rpc, auth: { getUser: async t => ({ data: { user: t === 'tok' ? user : null } }), admin: { deleteUser: async id => { deleted.push(id); return {}; } } } });
+  globalThis.fakeClient = () => ({ from, rpc, auth: { getUser: async t => ({ data: { user: t === 'tok' ? user : null } }), admin: { listUsers: async () => users === null ? { data: null, error: { message: 'down' } } : { data: { users: [], total: users }, error: null }, deleteUser: async id => { deleted.push(id); return {}; } } } });
   const src = readFileSync(new URL('../supabase/functions/' + name + '/index.ts', import.meta.url), 'utf8').replace(/^import \{ createClient \}.*$/m, 'const createClient = globalThis.fakeClient;');
   await import('data:text/javascript;base64,' + Buffer.from(stripTypeScriptTypes(src) + '\n//s' + (++turn)).toString('base64'));
   const post = async (body, headers = {}) => { const saved = globalThis.fetch; globalThis.fetch = async (u, o) => out(String(u), o); try { const r = await handler(new Request('http://x', { method: 'POST', headers: { authorization: 'Bearer tok', ...headers }, body })); if (r.body) await r.text().catch(() => ''); return r; } finally { globalThis.fetch = saved; } };
@@ -169,6 +169,23 @@ test('ceilings: everyone together and all signed-out visitors have their own, an
   const g = await load('resident', { out: ok }); g.DB.usage.push({ key: 'usd:guests', day: day(), n: 100000 }); assert.equal((await g.post(ask())).status, 429);
   const s = await load('resident', { user: student, db: paid('pro'), out: ok }); s.DB.usage.push({ key: 'usd:guests', day: day(), n: 100000 }); assert.equal((await s.post(ask())).status, 200);
   const o = await load('resident', { user: student, db: { ...paid('free'), sr_admins: [{ email: student.email }] }, out: ok }); o.DB.usage.push({ key: 'usd:all', day: day(), n: 9e6 }, { key: 'usd:e:x', day: day(), n: 9e6 }); assert.equal((await o.post(ask())).status, 200);
+});
+test('ceilings: the shared one grows with sign-ups, stops at the top, and falls back when students cannot be counted', async () => {
+  const code = async (n, o, when = day()) => { const f = await load('resident', { user: student, db: { sr_profiles: [] }, out: ok, ...o }); f.DB.usage.push({ key: 'usd:all', day: when, n: n * 10000 }); return (await f.post(ask())).status; };
+  const beta = { BILLING_LIVE: 'false' }, high = { USD_TOP_DAY: '9999', USD_TOP_MONTH: '99999' };
+  assert.deepEqual([await code(69, { users: 10, env: { ...beta, ...high } }), await code(70, { users: 10, env: { ...beta, ...high } })], [200, 429]);   // 10 x 6 + 10
+  assert.deepEqual([await code(649, { users: 10, env: { ...beta, ...high, USD_ALL_DAY: '9999' } }), await code(650, { users: 10, env: { ...beta, ...high, USD_ALL_DAY: '9999' } })], [200, 429]);   // 10 x 34 + 310
+  assert.deepEqual([await code(89, { users: 5000, env: beta }), await code(90, { users: 5000, env: beta })], [200, 429]);
+  assert.deepEqual([await code(449, { users: 5000, env: { ...beta, USD_ALL_DAY: '9999' } }), await code(450, { users: 5000, env: { ...beta, USD_ALL_DAY: '9999' } })], [200, 429]);
+  assert.deepEqual([await code(39, { users: null, env: beta }), await code(40, { users: null, env: beta })], [200, 429]);
+  const mix = { users: 110, env: high, db: { sr_profiles: [...paid('pro').sr_profiles, ...Array.from({ length: 4 }, (_, i) => ({ user_id: 'c' + i, plan: 'chief' }))] } };
+  assert.deepEqual([await code(78, mix), await code(79, mix)], [200, 429]);   // 1 x 3 + 4 x 6 + 105 x 0.4 + 10
+});
+test('ceilings: the owner hears once a day at 80% of the monthly top, and the student still gets an answer', async () => {
+  const sent = [], f = await load('resident', { user: student, db: paid('pro'), env: { NTFY_TOPIC: 't', USD_ALL_DAY: '9999' }, out: (u, o) => { if (u.includes('ntfy')) { sent.push(JSON.parse(o.body).title); return new Response(''); } return ok(); } });
+  f.DB.usage.push({ key: 'usd:all', day: day(), n: 3600000 });
+  for (let i = 0; i < 2; i++) assert.equal((await f.post(ask({ dev: 'n' + i }))).status, 200);
+  assert.deepEqual(sent, ['AI spending is at 80% of the monthly top']);
 });
 test('labels: a coach question under another name still counts, and unknown calls get the small model', async () => {
   const seen = [], f = await load('resident', { user: student, db: paid('free'), out: spent(1, 1, seen) });

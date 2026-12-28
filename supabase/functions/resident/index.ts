@@ -1,5 +1,5 @@
 // Supabase Edge Function "resident". Deploy with JWT verification OFF so people can try it before signing in.
-// Secrets: ANTHROPIC_API_KEY (required). GEMINI_API_KEY (video slides only). Optional: BILLING_LIVE=true, FREE_DAILY, PRO_DAILY, PRO_MONTHLY, EARLY_DAILY, MODEL_QUICK, MODEL_DEFAULT, ATT_SONNET, VIDEO_PRO_HOURS, VIDEO_CHIEF_HOURS, PRO_EXAMS, COACH_EFFORT, and the USD_ ceilings below.
+// Secrets: ANTHROPIC_API_KEY (required). GEMINI_API_KEY (video slides only). Optional: BILLING_LIVE=true, FREE_DAILY, PRO_DAILY, PRO_MONTHLY, EARLY_DAILY, MODEL_QUICK, MODEL_DEFAULT, ATT_SONNET, VIDEO_PRO_HOURS, VIDEO_CHIEF_HOURS, PRO_EXAMS, COACH_EFFORT, and the USD_ ceilings below (USD_TOP_MONTH is the most the shared one can grow to).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const CORS = {
@@ -71,7 +71,28 @@ const USD: Record<string, [number, number]> = {
   beta: [usd("USD_CHIEF_DAY", 6), usd("USD_CHIEF_MONTH", 34)],
 };
 const USD_GUESTS_DAY = usd("USD_GUESTS_DAY", 10);   // every signed-out visitor together
-const USD_ALL_DAY = usd("USD_ALL_DAY", 40), USD_ALL_MONTH = usd("USD_ALL_MONTH", 400);   // everyone together
+const USD_ALL_DAY = usd("USD_ALL_DAY", 40), USD_ALL_MONTH = usd("USD_ALL_MONTH", 400);   // everyone together, the least it is ever set to
+// Past that, the shared ceiling grows with sign-ups to the most those students could spend, and never past the top, because anyone can sign up. Keep the monthly limit in the Anthropic Console just above USD_TOP_MONTH
+const USD_TOP_MONTH = Math.max(USD_ALL_MONTH, usd("USD_TOP_MONTH", 450)), USD_TOP_DAY = Math.max(USD_ALL_DAY, usd("USD_TOP_DAY", 90));
+let grown: { at: number; day: number; month: number } | null = null;
+async function ceiling(admin: any): Promise<{ day: number; month: number }> {
+  if (grown && Date.now() - grown.at < 600000) return grown;
+  const least = { day: USD_ALL_DAY, month: USD_ALL_MONTH };
+  try {
+    const { data, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 1 });
+    const total = Number(data?.total);
+    if (error || !Number.isFinite(total)) return least;
+    const n: Record<string, number> = { pro: 0, chief: 0 };
+    if (LIVE) for (const [k, plans] of [["pro", ["pro", "trial"]], ["chief", ["chief", "chief_trial"]]] as [string, string[]][]) for (const p of plans) {
+      const { count, error: e } = await admin.from("sr_profiles").select("user_id", { count: "exact", head: true }).eq("plan", p);
+      if (e) return least;
+      n[k] += count ?? 0;
+    }
+    const rest = Math.max(0, total - n.pro - n.chief), sum = (i: number) => n.pro * USD.pro[i] + n.chief * USD.chief[i] + rest * USD[LIVE ? "free" : "beta"][i];
+    grown = { at: Date.now(), day: Math.min(USD_TOP_DAY, Math.max(USD_ALL_DAY, sum(0) + USD_GUESTS_DAY)), month: Math.min(USD_TOP_MONTH, Math.max(USD_ALL_MONTH, sum(1) + USD_GUESTS_DAY * 31)) };
+    return grown;
+  } catch { return least; }
+}
 
 // Video slides: Google reads a public YouTube video from its link. A video over an hour is asked for in parts of up to 30 minutes, which keeps the times right. Google bills only the part.
 const VIDEO_MODEL = Deno.env.get("MODEL_VIDEO") ?? "gemini-3.5-flash-lite";
@@ -330,15 +351,19 @@ Deno.serve(async (req) => {
     if (owner) return settle;
     const sum = async (k: string) => { const { data, error: se } = await admin.from("usage").select("day,n").eq("key", k).gte("day", now.slice(0, 7) + "-01"); return se ? null : { day: (data ?? []).filter((r: any) => r.day === now).reduce((a: number, r: any) => a + r.n, 0), month: (data ?? []).reduce((a: number, r: any) => a + r.n, 0) }; };
     const [me, all, guests] = await Promise.all([sum(mk), sum("usd:all"), guest ? sum("usd:guests") : { day: 0, month: 0 }]);
-    const over = !me || !all || !guests ? "error" : mine > cap[0] ? "day" : me.month > cap[1] ? "month" : all.day >= USD_ALL_DAY || guests.day >= USD_GUESTS_DAY ? "day" : all.month >= USD_ALL_MONTH ? "month" : "";
+    // students are only counted once the least is used up
+    const top = all && (all.day >= USD_ALL_DAY || all.month >= USD_ALL_MONTH) ? await ceiling(admin) : { day: USD_ALL_DAY, month: USD_ALL_MONTH };
+    const tell = async (key: string, title: string, message: string) => {   // the owner hears about it once a day
+      const { data: first } = await admin.rpc("bump_usage", { k: key });
+      if (NTFY_TOPIC && first === 1) await fetch("https://ntfy.sh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: NTFY_TOPIC, title, priority: 5, tags: ["warning"], message }) }).catch(() => {});
+    };
+    if (all && all.month >= USD_TOP_MONTH * 0.8 && all.month < USD_TOP_MONTH) await tell("ntf:usd80", "AI spending is at 80% of the monthly top", "Raise USD_TOP_MONTH and the Anthropic Console limit, or students will be turned away.");
+    const over = !me || !all || !guests ? "error" : mine > cap[0] ? "day" : me.month > cap[1] ? "month" : all.day >= top.day || guests.day >= USD_GUESTS_DAY ? "day" : all.month >= top.month ? "month" : "";
     if (!over) return settle;
     await Promise.all([addUsd(mk, -est), giveBack()]);
     if (over === "error") return fail(500, "usage");
     logRow({ ok: false, status: 429, plan: planName });
-    if (all!.day >= USD_ALL_DAY || all!.month >= USD_ALL_MONTH) {   // everyone is stopped, so the owner hears about it, once a day
-      const { data: first } = await admin.rpc("bump_usage", { k: "ntf:usd" });
-      if (NTFY_TOPIC && first === 1) await fetch("https://ntfy.sh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: NTFY_TOPIC, title: "AI spending ceiling reached", priority: 5, tags: ["warning"], message: "Students are being turned away until the " + over + " ends or the ceiling is raised." }) }).catch(() => {});
-    }
+    if (all!.day >= top.day || all!.month >= top.month) await tell("ntf:usd", "AI spending ceiling reached", "Students are being turned away until the " + over + " ends or the ceiling is raised.");
     return fail(429, "spend", { ...meter, "x-sr-period": over });
   };
   // one free allowance per browser or extension install, however many free accounts sign in on it
