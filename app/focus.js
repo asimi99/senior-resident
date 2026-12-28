@@ -50,7 +50,7 @@ function foData(){
     if (x.qs.some(function(q){ return q.sys; })) done[x.e.title] = 1;
     x.qs.forEach(function(q){
       var bad = x.a.answers[q.n] !== q.ans; add(q.sys, bad);
-      if (bad) misses.push({ ts:x.a.ts || 0, title:x.e.title + ', question ' + q.n, sys:q.sys || '', rule:q.rule || '', p:foOpt(q, x.a.answers[q.n]), g:foOpt(q, q.ans), slips:[], dup:!!coached[x.e.title + '|' + q.n] });
+      if (bad) misses.push({ ts:x.a.ts || 0, title:x.e.title + ', question ' + q.n, sys:q.sys || '', rule:q.rule || '', p:foOpt(q, x.a.answers[q.n]), g:foOpt(q, q.ans), stem:String(q.stem || '').replace(/\s+/g, ' ').slice(0, 260), slips:[], dup:!!coached[x.e.title + '|' + q.n] });
     });
   });
   hist.forEach(function(h){

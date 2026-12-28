@@ -698,13 +698,14 @@ test('video slides: a slide says which practice question you got wrong, and some
     const { page, ctx, errors } = await open('app/index.html#video', viewport);
     await page.waitForFunction(() => view === 'video');
     const out = await page.evaluate(async () => {
-      const wait = ms => new Promise(r => setTimeout(r, ms)), asks = [];
+      const wait = ms => new Promise(r => setTimeout(r, ms)), asks = [], checks = [];
       SR.user = { id: 'u', email: 'a@b.c', user_metadata: { full_name: 'Sam Test' } };
       hist = [{ id: 'c1', title: 'Hot swollen toe', topic: 'Musculoskeletal', clean: false, ts: 5, src: '' }, { id: 'c2', title: 'Clean one', topic: 'Renal', clean: true, ts: 4, src: '' }];
       pearls = [{ id: 'c1', pearl: 'Needle-shaped negatively birefringent crystals mean gout.' }];
       localStorage.setItem('sr_miss_v1', JSON.stringify([{ id: 'c1', src: '', num: '7', qid: '104233', ts: 5, slips: [{ k: 'discriminate' }] }]));
       window.sample = async p => {
         if (/got the practice questions below wrong/.test(p)){ asks.push(p); return { text: '{"n":1,"m":1}\n{"n":2,"m":1}\n{"n":3,"m":1}\n{"n":0,"m":1}\n{"n":2,"m":9}' }; }
+        if (/^Below are pairs/.test(p)){ checks.push(p); return { text: '{"k":1,"ok":true}\n{"k":2,"ok":true}\n{"k":3,"ok":true}\n{"k":9,"ok":true}' }; }
         if (/Write practice questions/.test(p)) return { text: '{"n":1,"q":"A man has a hot first toe. Fluid shows needle-shaped crystals. What is the diagnosis?","o":["Gout","Pseudogout","Septic arthritis","Reactive arthritis"],"a":0,"e":"Needle-shaped negatively birefringent crystals are gout."}\n{"n":2,"q":"Bad","o":["a","a","b","c"],"a":0,"e":"x"}\n{"n":3,"q":"Bad","o":["a","b","c","d"],"a":4,"e":"x"}' };
         return { text: 'none' };
       };
@@ -712,9 +713,9 @@ test('video slides: a slide says which practice question you got wrong, and some
       vids = [{ id: 'abcdefghijk', title: '', ts: 1, tb: 1, bd: 1, pc: VDP_V, s: [s(0, 'Intro', ['Gout']), s(60, 'Gout', ['Needle-shaped crystals', 'Negative birefringence']), s(120, 'Gout Treatment', ['NSAIDs first', 'Allopurinol later']), s(180, 'Study habits', ['Review a little every day'])] }];
       VD.id = 'abcdefghijk'; renderStage(); await wait(120);
       const again = asks.length; VD.id = ''; renderStage(); VD.id = 'abcdefghijk'; VD.cur = null; renderStage(); await wait(80);   // opened again with the same mistakes: not asked twice
-      return { w: vids[0].s.map(x => x.w ? x.w.t : ''), q: vids[0].s.map(x => x.q ? 1 : 0).join(''), asked: [again, asks.length], listed: /1\. Musculoskeletal, Hot swollen toe, QID 104233\. Rule: Needle/.test(asks[0]) && !/Clean one/.test(asks[0]), saved: !!JSON.parse(localStorage.getItem('sr_vids_v1'))[0].s[1].q };
+      return { w: vids[0].s.map(x => x.w ? x.w.t : ''), q: vids[0].s.map(x => x.q ? 1 : 0).join(''), asked: [again, asks.length], listed: /1\. Musculoskeletal, Hot swollen toe, QID 104233\. Rule: Needle/.test(asks[0]) && !/Clean one/.test(asks[0]), saved: !!JSON.parse(localStorage.getItem('sr_vids_v1'))[0].s[1].q, checked: checks.map(c => (c.match(/^Pair \d/gm) || []).length + (/Study habits/.test(c) ? ' with a slide that shares no word' : '')) };
     });
-    assert.deepEqual(out, { w: ['', 'Hot swollen toe, QID 104233', 'Hot swollen toe, QID 104233', ''], q: '0100', asked: [1, 1], listed: true, saved: true });   // at most two slides a question, never the opening, and a broken question is dropped
+    assert.deepEqual(out, { w: ['', 'Hot swollen toe, QID 104233', 'Hot swollen toe, QID 104233', ''], q: '0100', asked: [1, 1], listed: true, saved: true, checked: ['2'] });   // at most two slides a question, never the opening, and a broken question is dropped
     await page.addScriptTag({ content: AXE });
     const fits = () => page.locator('.vdslide').evaluate(e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth), axe = async () => assert.deepEqual(await page.evaluate(async () => (await axe.run('.vdslide, .vdnav', { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id)), []);
     await page.evaluate(() => vdGo(1)); await page.waitForTimeout(150);
