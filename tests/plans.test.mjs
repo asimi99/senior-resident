@@ -354,11 +354,11 @@ test('Free account: 5 Anki cards in total, none spent in the background, then th
 test('video slides: a long video is written in parts, a bad part is redone, and one that stops carries on', async () => {
   const { ctx, page } = await member('chief'); await planIs(page, 'chief');
   const r = await page.evaluate(async () => {
-    const LEN = 7000, calls = [], ids = []; let fail = 3; window.vdPolish = () => {}; go('video');
+    const LEN = 7000, calls = [], ids = []; let fail = 3; VD_WAIT = 1; window.vdPolish = () => {}; go('video');
     const set = (from, L, step) => { let t = ''; for (let s = 0; s < L; s += step) t += JSON.stringify({ t: vdTime(from + s), h: 'S' + (from + s), b: ['x'] }) + '\n'; return t; };
     window.sample = async (p, o) => {
       const v = o.video, L = v.b - v.a; calls.push([v.a, v.b, v.from]); ids.push(/cut from a longer video/.test(p));
-      if (v.a === 5250 && fail-- > 2) throw { code: 'upstream_error' };
+      if (v.a === 5250 && fail-- > 1) throw { code: 'upstream_error' };
       if (v.a === 1750 && !v.from) return { text: set(0, 300, 60) };          // too few
       return { text: set(v.a === 3500 ? v.a : 0, L, 60) };                      // the third answers in whole-video times
     };
@@ -367,8 +367,20 @@ test('video slides: a long video is written in parts, a bad part is redone, and 
     await vdMake(v); const ts = v.s.map(s => s.t);
     return { calls, one, two: [v.more, 'at' in v, ts.length, ts[ts.length - 1], ts.every((t, i) => !i || t > ts[i - 1]), VD.err], hole: vdHole(v.s, LEN), all: ids.every(Boolean) };
   });
-  assert.deepEqual(r.calls, [[0, 1750, 0], [1750, 3500, 0], [1750, 3500, 1], [3500, 5250, 0], [5250, 7000, 0], [5250, 7000, 0]]);
+  assert.deepEqual(r.calls, [[0, 1750, 0], [1750, 3500, 0], [1750, 3500, 1], [3500, 5250, 0], [5250, 7000, 0], [5250, 7000, 1], [5250, 7000, 0]]);
   assert.deepEqual(r.one, [true, 5250, 90, 1, 'The slides stopped early.']);
   assert.deepEqual(r.two, [false, false, 120, 6990, true, '']); assert.ok(r.hole <= 60 && r.all);
+  await ctx.close();
+});
+test('video slides: a part that keeps missing minutes is written as two halves', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(async () => {
+    const calls = []; VD_WAIT = 1; window.vdPolish = () => {}; go('video');
+    window.sample = async (p, o) => { const v = o.video, L = v.b - v.a; calls.push([v.a, v.b, v.from]); let t = ''; for (let s = 0; s < (v.a === 0 && L > 1000 ? L - 400 : L); s += 40) t += JSON.stringify({ t: vdTime(s), h: 'S', b: ['x'] }) + '\n'; return { text: t }; };
+    VD.ready = true; VD.yt = { getDuration: () => 4000 }; const v = { id: 'abcdefghijk', title: '', ts: 1, s: [] }; VD.cur = v; VD.id = v.id;
+    await vdMake(v); return { calls, more: v.more, hole: vdHole(v.s, 4000) };
+  });
+  assert.deepEqual(r.calls, [[0, 1333, 0], [0, 1333, 1], [0, 666, 1], [666, 1333, 1], [1333, 2666, 0], [2666, 4000, 0]]);
+  assert.equal(r.more, false); assert.ok(r.hole <= 40);
   await ctx.close();
 });

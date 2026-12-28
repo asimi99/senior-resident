@@ -142,7 +142,7 @@ async function vdAgain(v, ctl, live){
   } catch(e){}   // the first set stands
 }
 /* a video over an hour, in even parts of up to 30 minutes */
-var VD_PART = 1800;
+var VD_PART = 1800, VD_WAIT = 3000;   // a dropped or failed part is asked for again after a moment
 function vdParts(len){ if (len < VD_RES + 60) return null; var n = Math.ceil(len / VD_PART), out = []; for (var k = 0; k < n; k++) out.push([Math.floor(len * k / n), Math.floor(len * (k + 1) / n)]); return out; }
 /* the slides of one part, with their times in the whole video. Now and then the model answers in whole-video times already. bad: times that jump back or run past the part, or topics missing */
 function vdPart(text, p){
@@ -150,22 +150,23 @@ function vdPart(text, p){
   all.forEach(function(s){ s.t += add; var q = out[out.length - 1]; if (s.t < p[0] || s.t >= p[1] || (q && s.t <= q.t)) bad++; else out.push(s); });
   return { s:out, hole:out.length ? Math.max(out[0].t - p[0], vdHole(out, p[1])) : L, ok:bad < 2 && out.length >= L / 100 };
 }
-/* writes the parts still missing. v.at is where the finished ones end, so Try again carries on from there. A bad part is written once more and the fuller one is kept */
+/* writes the parts still missing. v.at is where the finished ones end, so Try again carries on from there. A bad part is written once more and the fuller one is kept. When minutes are still missing, it is written as two halves */
 async function vdLongMake(v, parts, ctl, live){
   for (var k = 0; k < parts.length; k++){
     var p = parts[k], best = null, err = null, keep = v.s.filter(function(s){ return s.t < p[0]; });
     if (p[1] <= (v.at || 0)) continue;
     for (var go = 0; go < 2; go++){
       try {
-        var r = await sample(vdPrompt(0, p[1] - p[0], !k), { feat:'video', video:{ id:v.id, from:go, len:v.len, a:p[0], b:p[1] }, signal:ctl.signal, onText:function(u){ if (live() && !best){ v.s = keep.concat(vdPart(u.text.slice(0, u.text.lastIndexOf('\n') + 1), p).s); vdPaint(); } } });
+        var r = await sample(vdPrompt(0, p[1] - p[0], !p[0]), { feat:'video', video:{ id:v.id, from:p[2] || go, len:v.len, a:p[0], b:p[1] }, signal:ctl.signal, onText:function(u){ if (live() && !best){ v.s = keep.concat(vdPart(u.text.slice(0, u.text.lastIndexOf('\n') + 1), p).s); vdPaint(); } } });
         if (!live()) return null;
         var got = vdPart(r.text, p); got.ok = got.ok && got.hole <= 300 && !r.truncated;
         if (!best || got.ok || got.hole < best.hole) best = got;
         if (best.ok) break;
-      } catch(e){ if (!live()) return null; err = e || {}; if (err.code !== 'cut_off') break; }
+      } catch(e){ if (!live()) return null; err = e || {}; if (!/^(cut_off|upstream_error)$/.test(err.code) || /video_unavailable|blocked/.test(err.message)) break; await new Promise(function(r){ setTimeout(r, VD_WAIT); }); if (!live()) return null; }
     }
     v.s = keep.concat(best ? best.s : []);
     if (!best) return err;
+    if (best.hole > 300 && p[1] - p[0] > 1000){ var mid = Math.floor((p[0] + p[1]) / 2); v.s = keep; parts.splice(k--, 1, [p[0], mid, 1], [mid, p[1], 1]); continue; }
     v.at = p[1]; if (vids.indexOf(v) < 0) vids.unshift(v); vdSave(); vdPaint();
   }
   v.more = false; delete v.at;
