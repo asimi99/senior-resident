@@ -630,22 +630,36 @@ function extHTML(){
 var PF = [
   { k:'q', n:'Stem Coach questions', u:0.04, m:'coach', on:'frc', g:'#2a2e32' },
   { k:'p', n:'Attending pages', u:0.007, m:'attending', on:'frc', top:600, g:'#5d646b' },
+  { k:'h', n:'Follow-ups and more help', u:0.014, m:'side', on:'frc', top:600, g:'#737a81' },
   { k:'a', n:'Cloze Anki cards', u:0.0012, m:'anki', on:'frc', top:700, g:'#858c93' },
-  { k:'v', n:'Hours of video to slides', u:0.062, on:'rc', top:90, g:'#a3a9af' },
+  { k:'v', n:'Hours of video to slides', u:0.062, on:'rc', top:60, g:'#a3a9af' },
   { k:'w', n:'Weak topics reviews', u:0.003, on:'rc', top:30, g:'#b7bcc1' },
   { k:'o', n:'Image occlusion cards', u:0.029, m:'occlusion', on:'c', top:120, g:'#6f767d' },
   { k:'e', n:'Exams built, 50 questions', u:0.19, on:'c', top:10, g:'#949ba1' }];
-var PP = { f:{ n:'Free', d:0, day:3, m:30, says:'5 cards in total, no video, no Exam Builder' },
-  r:{ n:'Resident', d:20, day:CFG.PRO_DAILY || 20, m:CFG.PRO_MONTHLY || 400, says:'cloze cards, 3 videos a day up to 1 hour each, no Exam Builder' },
-  c:{ n:'Chief', d:30, day:CFG.CHIEF_DAILY || 40, m:CFG.CHIEF_MONTHLY || 550, says:'cloze and image cards, 6 videos a day, 10 exams per account' } };
+var PP = { f:{ n:'Free', d:0, day:3, m:30, vid:0 },
+  r:{ n:'Resident', d:20, day:CFG.PRO_DAILY || 20, m:CFG.PRO_MONTHLY || 400, vid:20, vday:3 },
+  c:{ n:'Chief', d:30, day:CFG.CHIEF_DAILY || 40, m:CFG.CHIEF_MONTHLY || 550, vid:60, vday:6 } };
+/* the switches. live = the server does this today. Turn one off to see what it saves, or an idea on to see what it would */
+var LIMS = [
+  { k:'att', on:'frc', live:1, n:'Attending pages: 300 a month on Sonnet, then Haiku' },
+  { k:'vid', on:'rc', live:1, n:'Video: 20 hours a month on Resident, 60 on Chief' },
+  { k:'ex', on:'r', live:1, n:'Resident: one Exam Builder exam ever, to try it' },
+  { k:'fu', on:'frc', live:0, n:'Follow-ups and more help: 300 a month on Sonnet, then Haiku' },
+  { k:'th', on:'frc', live:0, n:'Coach: still Sonnet, with less hidden thinking' }];
+var THINK = 0.42;   // the most that switch could save on a question, an estimate until it is tested
+var LIGHT = 0.0005, SONNET_FIRST = 300;   // an attending page on Haiku, measured Dec 27
 var PT = { avg:'Average', busy:'Heaviest real', max:'Maxed out', lim:'Every limit' }, OFFS = [0, 25, 50];
-var PL = { p:'r', t:'max', off:0, cap:{ r:PP.r.m, c:PP.c.m }, n:25, cr:false, no:{}, q:{} }, SLIDING = false;
-function capOf(p){ return p === 'f' ? PP.f.m : PL.cap[p]; }
-function capList(p){ return [PP[p].m].concat((p === 'r' ? [350, 300, 250, 200] : [450, 400, 350, 300, 250]).filter(function(x){ return x < PP[p].m; })); }
+var PL = { p:'r', t:'max', off:0, lim:{}, n:25, cr:false, no:{}, q:{} }, SLIDING = false;
+LIMS.forEach(function(l){ PL.lim[l.k] = !!l.live; });
+function hasIt(f, p){ return f.on.indexOf(p) >= 0 || (f.k === 'e' && p === 'r' && PL.lim.ex); }
+/* the most of a thing one month allows on a plan */
+function mostOf(k, p){ return k === 'q' ? PP[p].m : k === 'e' ? (p === 'r' ? 1 : 10) : k === 'a' && p === 'f' ? 5 : k === 'v' ? (PL.lim.vid ? PP[p].vid : PP[p].vday * 30) : Infinity; }
+/* US dollars for n of a thing. Past the first 300, pages (and follow-ups, if that switch is on) drop to Haiku, which costs a twentieth of Sonnet */
+function costOf(k, n, U){ if (k === 'q' && PL.lim.th) return n * U.q * (1 - THINK); var low = k === 'p' && PL.lim.att ? LIGHT : k === 'h' && PL.lim.fu ? U.h / 20 : null; return low == null ? n * U[k] : Math.min(n, SONNET_FIRST) * U[k] + Math.max(0, n - SONNET_FIRST) * low; }
 function planUsers(){ var o = {}; D.real.forEach(function(e){ if (e.user_id) o[e.user_id] = 1; }); return Object.keys(o); }
-function grpOf(f){ return /^exam_/.test(f) ? 'e' : { attending:'p', anki:'a', occlusion:'o', video:'v' }[f] || 'q'; }
+function grpOf(f){ return /^exam_/.test(f) ? 'e' : { attending:'p', anki:'a', occlusion:'o', video:'v', followup:'h', checkother:'h', morehelp:'h' }[f] || 'q'; }
 /* what one of each costs: the average of the calls logged since launch, once there are ten */
-function unitCosts(){ var by = {}, u = {}; D.launchEv.forEach(function(e){ if (!e.ok) return; var x = by[e.feature] = by[e.feature] || { n:0, c:0 }; x.n++; x.c += +e.cost || 0; }); PF.forEach(function(f){ var x = by[f.m]; f.live = !!x && x.n >= 10; u[f.k] = f.live ? x.c / x.n : f.u; }); return u; }
+function unitCosts(){ var by = {}, u = {}; D.launchEv.forEach(function(e){ if (!e.ok || (e.feature === 'attending' && /haiku/.test(e.model))) return; var g = grpOf(e.feature) === 'h' ? 'side' : e.feature, x = by[g] = by[g] || { n:0, c:0 }; x.n++; x.c += +e.cost || 0; }); PF.forEach(function(f){ var x = by[f.m]; f.live = !!x && x.n >= 10; u[f.k] = f.live ? x.c / x.n : f.u; }); return u; }
 /* each real student at their own pace, stretched to 30 days. One day of use says nothing about a month, so those are left out, and nobody is stretched from less than a week. */
 function planReal(){
   var by = {}; D.real.forEach(function(e){ if (!e.user_id) return; var x = by[e.user_id] = by[e.user_id] || { id:e.user_id, days:{}, a:e.ts, b:e.ts, n:{}, c:{} }, g = grpOf(e.feature); x.days[fDay.format(new Date(e.ts))] = 1; if (e.ts < x.a) x.a = e.ts; if (e.ts > x.b) x.b = e.ts; x.c[g] = (x.c[g] || 0) + (+e.cost || 0); if (g !== 'q' || e.feature === 'coach') x.n[g] = (x.n[g] || 0) + 1; });
@@ -654,17 +668,18 @@ function planReal(){
     .filter(function(x){ return Object.keys(x.days).length > 1 && x.month > 0; }).sort(function(a, b){ return b.month - a.month; });
 }
 /* that student on this plan: what the plan does not have goes, what it limits is cut to the limit */
-function onPlan(x, p, U){ return Object.keys(x.c).reduce(function(t, g){ var f = PF.filter(function(y){ return y.k === g; })[0], c = x.c[g] * x.f, n = (g === 'e' ? c / U.e : (x.n[g] || 0) * x.f), most = g === 'q' ? capOf(p) : g === 'e' ? 10 : g === 'a' && p === 'f' ? 5 : Infinity; return f.on.indexOf(p) < 0 ? t : t + (n > most ? c * most / n : c); }, 0); }
+function onPlan(x, p, U){ return PF.reduce(function(t, f){ var g = f.k, c = (x.c[g] || 0) * x.f, n = g === 'e' || g === 'v' ? c / U[g] : (x.n[g] || 0) * x.f, m = Math.min(n, mostOf(g, p)); if (!c || !hasIt(f, p)) return t; return t + (n ? c * costOf(g, m, U) / (n * U[g]) : c); }, 0); }
 function planQty(t, p, R, U){
-  var M = capOf(p), q, L;
-  if (t === 'max') q = { q:M, p:M, a:M, v:30, w:30, o:60, e:10 };
-  else if (t === 'lim') q = { q:M, p:PP[p].day * 12 * 30, a:0, v:p === 'c' ? 180 : 90, w:30, o:0, e:10 };
+  var M = PP[p].m, side = PP[p].day * 12 * 30, q, L;
+  if (t === 'max') q = { q:M, p:M, h:0, a:M, v:30, w:30, o:60, e:10 };
+  /* pages, follow-ups and more help share one daily limit, 12 times the questions. The worst case spends it on whatever costs most: follow-ups, unless they have their own monthly mark */
+  else if (t === 'lim') q = PL.lim.fu ? { q:M, p:side - SONNET_FIRST, h:SONNET_FIRST, a:0, v:180, w:30, o:0, e:10 } : { q:M, p:0, h:side, a:0, v:180, w:30, o:0, e:10 };
   else { L = t === 'busy' ? R.slice(0, 1) : R; q = {}; if (t === 'busy' && L[0]) PF.forEach(function(f){ q[f.k] = f.k === 'e' || f.k === 'v' ? (L[0].c[f.k] || 0) * L[0].f / U[f.k] : (L[0].n[f.k] || 0) * L[0].f; });
     if (t === 'avg'){ var k = 30 / Math.max(1, (Date.now() - LAUNCH) / 864e5) / Math.max(1, planUsers().length); D.real.forEach(function(e){ if (!e.user_id) return; var g = grpOf(e.feature); if (g === 'e' || g === 'v') q[g] = (q[g] || 0) + (+e.cost || 0) / U[g] * k; else if (g !== 'q' || e.feature === 'coach') q[g] = (q[g] || 0) + k; }); } }
-  PF.forEach(function(f){ var v = f.on.indexOf(p) < 0 ? 0 : q[f.k] || 0; if (f.k === 'q') v = Math.min(v, M); if (f.k === 'e') v = Math.min(v, 10); if (f.k === 'a' && p === 'f') v = Math.min(v, 5); q[f.k] = Math.round(v); });
+  PF.forEach(function(f){ q[f.k] = hasIt(f, p) ? Math.round(Math.min(q[f.k] || 0, mostOf(f.k, p))) : 0; });
   return q;
 }
-function qtyCost(q, U){ return PF.reduce(function(t, f){ return t + (q[f.k] || 0) * U[f.k]; }, 0); }
+function qtyCost(q, U){ return PF.reduce(function(t, f){ return t + costOf(f.k, q[f.k] || 0, U); }, 0); }
 /* what is left of the price after Stripe: 2.9% and 30 cents, plus 0.7% for subscriptions. Canadian dollars. */
 function keeps(p, off){ var x = PP[p].d * (1 - off / 100); return x ? x - x * 0.036 - 0.3 : 0; }
 function ca(n){ return (n < -0.004 ? '-' : '') + '$' + Math.abs(n).toFixed(2); }
@@ -676,7 +691,7 @@ function planHTML(){
     + '<div class="plt"><span>AI cost a month</span><b id="pl-tot"></b></div>'
     + '<div class="plm"><label for="pl-n">Students like this one: <b id="pl-nv"></b></label><input type="range" id="pl-n" min="1" max="200"><label class="plk"><input type="checkbox" id="pl-cr"> Take off a US$100 monthly API credit</label><p id="pl-all"></p></div></section>'
     + '<section><h2>What you keep per student <small>after AI and card fees</small></h2><table class="st"><thead><tr><th>Pays</th><th>Average</th><th>Heaviest real</th><th>Maxed out</th></tr></thead><tbody id="pl-tb"></tbody></table>'
-    + '<p class="muted sm plz">Measured: questions, attending pages and cards, from the calls logged since launch. Estimated: video hours, weak topics, image cards and exams. Maxed out means one attending page and one card per question, an hour of video a day, and 10 exams on Chief. Not included: tax, hosting, foreign card fees and trials.</p></section></div>';
+    + '<p class="muted sm plz">Measured: questions, attending pages, follow-ups and cards, from the calls logged since launch. Estimated: video hours, weak topics, image cards and exams. Maxed out means one attending page and one card per question, an hour of video a day, and every exam the plan allows. Follow-ups are left out of it, because students rarely use them. Exams count once per account, not every month. Not included: tax, hosting, foreign card fees and trials.</p></section></div>';
 }
 /* on the Overview: the one-line answer, and the way in */
 function planLinkHTML(){
@@ -685,35 +700,35 @@ function planLinkHTML(){
 }
 function drawPlan(){
   var $ = function(i){ return document.getElementById('pl-' + i); }; if (!$('pick')) return;
-  var p = PL.p, P = PP[p], M = capOf(p), U = unitCosts(), R = planReal(), one = function(f, q){ return (q[f.k] || 0) * U[f.k] * FX; };
+  var p = PL.p, P = PP[p], M = P.m, U = unitCosts(), R = planReal(), one = function(f, q){ return costOf(f.k, q[f.k] || 0, U) * FX; };
   var mx = planQty('max', p, R, U), X = qtyCost(mx, U) * FX, N = keeps(p, PL.off), G = N - X;
-  $('pick').innerHTML = seg('Plan', 'p', [['f', 'Free'], ['r', 'Resident $20'], ['c', 'Chief $30']], p) + (p === 'f' ? '' : seg('Discount', 'off', OFFS.map(function(x){ return [x, x ? x + '% off' : 'None']; }), PL.off) + seg('Questions a month', 'cap', capList(p).map(function(x, i){ return [x, x + (i ? '' : ' today')]; }), M));
+  $('pick').innerHTML = seg('Plan', 'p', [['f', 'Free'], ['r', 'Resident $20'], ['c', 'Chief $30']], p) + (p === 'f' ? '' : seg('Discount', 'off', OFFS.map(function(x){ return [x, x ? x + '% off' : 'None']; }), PL.off))
+    + '<div class="seg" role="group" aria-label="Limits"><span>Limits</span><div>' + LIMS.filter(function(l){ return l.on.indexOf(p) >= 0; }).map(function(l){ return '<label class="plk"><input type="checkbox" id="pl-l-' + l.k + '" data-pll="' + l.k + '"' + (PL.lim[l.k] ? ' checked' : '') + '><span>' + l.n + ' <small>' + (l.live ? 'Live' : l.k === 'th' ? 'Idea, not tested, best case' : 'Idea, not built') + '</small></span></label>'; }).join('') + '</div></div>';
   $('head').innerHTML = p === 'f' ? 'A maxed-out Free student costs you <b>' + ca(X) + '</b>.' : G < 0 ? 'A maxed-out ' + P.n + ' student loses you <b class="bad">' + ca(-G) + '</b>.' : 'A maxed-out ' + P.n + ' student still makes you <b>' + ca(G) + '</b>.';
-  $('sub').textContent = P.day + ' questions a day and ' + M + ' a month, ' + P.says + '.';
+  $('sub').innerHTML = P.day + ' questions a day, ' + M + ' a month' + (p === 'f' ? ', 5 cards in total, no video, no Exam Builder' : ', ' + (PL.lim.vid ? P.vid + ' hours of video a month' : P.vday + ' videos a day') + ', ' + (p === 'c' ? '10 exams per account' : PL.lim.ex ? 'one exam to try' : 'no Exam Builder')) + '.<br>Hitting every daily limit all month, at normal length: <b id="pl-worst">' + ca(qtyCost(planQty('lim', p, R, U), U) * FX) + '</b>. No student has come close.';
   var rows = []; if (N) rows.push({ n:'What you keep', s:'They pay ' + ca(P.d * (1 - PL.off / 100)) + ', then card fees', v:N, pay:1 });
   rows.push({ n:'Maxed out', s:'Every feature, used hard', v:X, parts:1 });
   R.slice(0, 4).sort(function(a, b){ return onPlan(b, p, U) - onPlan(a, p, U); }).forEach(function(x){ var u = D.users.filter(function(y){ return y.id === x.id; })[0] || {}, v = onPlan(x, p, U) * FX, real = x.month * FX, used = [x.n.q ? num(x.n.q, 'question') : '', x.n.a ? num(x.n.a, 'card') : '', x.ex ? num(x.ex, 'exam') : '', x.n.v ? num(x.n.v, 'video call') : ''].filter(Boolean).join(', ');
     rows.push({ uid:x.id, n:u.name || u.email || 'A student', s:(used ? used + ' in ' : 'Used it over ') + num(x.span, 'day') + (v < real * 0.98 ? '. ' + ca(real) + ' before this plan\'s limits' : ''), v:v }); });
   var sc = Math.max.apply(null, [0.01].concat(rows.map(function(r){ return r.v; })));
   $('bars').innerHTML = rows.map(function(r){ return '<div class="plb' + (r.pay ? ' pay' : '') + (r.uid ? ' go" tabindex="0" role="button" data-uid="' + esc(r.uid) : '') + '"><span><b>' + esc(r.n) + '</b><small>' + r.s + '</small></span><div>' + (r.parts ? PF.map(function(f){ var c = one(f, mx); return c ? '<i style="width:' + c / sc * 100 + '%;background:' + f.g + '" title="' + f.n + ' ' + ca(c) + '"></i>' : ''; }).join('') : '<i style="width:' + r.v / sc * 100 + '%"></i>') + '</div><em' + (N && !r.pay && r.v > N ? ' class="bad"' : '') + '>' + ca(r.v) + '</em></div>'
-      + (r.parts ? '<p class="plkey">' + PF.filter(function(f){ return one(f, mx) >= 0.25; }).map(function(f){ return '<span><i style="background:' + f.g + '"></i>' + f.n + ' ' + ca(one(f, mx)) + '</span>'; }).join('') + '<span>Hitting every daily limit all month: ' + ca(qtyCost(planQty('lim', p, R, U), U) * FX) + '</span></p>' : ''); }).join('')
+      + (r.parts ? '<p class="plkey">' + PF.filter(function(f){ return one(f, mx) >= 0.25; }).map(function(f){ return '<span><i style="background:' + f.g + '"></i>' + f.n + ' ' + ca(one(f, mx)) + '</span>'; }).join('') + '</p>' : ''); }).join('')
     + '<p class="muted sm">Real students are shown at the pace they kept while they were using it, stretched to 30 days. Anyone who used it on one day only is left out. Red means more than they would pay you.</p>';
   if (PL.t) PL.q = planQty(PL.t, p, R, U);
   $('pre').innerHTML = seg('Start from', 't', Object.keys(PT).map(function(k){ return [k, PT[k]]; }), PL.t);
-  var Q = {}; PF.forEach(function(f){ var no = f.on.indexOf(p) < 0, off = no || !!PL.no[f.k], r = $('r-' + f.k), i = $('i-' + f.k), x = $('x-' + f.k); Q[f.k] = off ? 0 : PL.q[f.k] || 0;
-    i.max = f.k === 'q' ? M : f.k === 'a' && p === 'f' ? 5 : Math.max(f.top, PL.t ? Q[f.k] : +i.max || 0); i.value = Q[f.k]; i.disabled = off; x.checked = !off; x.disabled = no; r.classList.toggle('off', off);
+  var Q = {}; PF.forEach(function(f){ var no = !hasIt(f, p), most = mostOf(f.k, p), off = no || !!PL.no[f.k], r = $('r-' + f.k), i = $('i-' + f.k), x = $('x-' + f.k); Q[f.k] = off ? 0 : Math.min(PL.q[f.k] || 0, most);
+    i.max = most < Infinity ? most : Math.max(f.top, PL.t ? Q[f.k] : +i.max || 0); i.value = Q[f.k]; i.disabled = off; x.checked = !off; x.disabled = no; r.classList.toggle('off', off);
     r.querySelector('small').textContent = (f.live ? 'Measured, ' : 'Estimate, ') + (U[f.k] * FX * 100).toFixed(U[f.k] < 0.01 ? 2 : 1) + '¢ each'; r.querySelector('.pln').textContent = no ? 'Not on ' + P.n : Q[f.k]; r.querySelector('.plc').textContent = ca(one(f, Q)); });
-  var C = qtyCost(Q, U) * FX, cred = PL.cr ? Math.min(100 * FX, PL.n * (C - one(PF[3], Q))) : 0, all = PL.n * (N - C) + cred;   // Google bills the video, so the credit does not touch it
+  var C = qtyCost(Q, U) * FX, cred = PL.cr ? Math.min(100 * FX, PL.n * (C - one(PF.filter(function(f){ return f.k === 'v'; })[0], Q))) : 0, all = PL.n * (N - C) + cred;   // Google bills the video, so the credit does not touch it
   $('tot').textContent = ca(C); $('n').value = PL.n; $('nv').textContent = PL.n; $('cr').checked = PL.cr;
   $('all').innerHTML = 'You ' + (all < 0 ? 'lose' : 'keep') + ' <b' + (all < 0 ? ' class="bad"' : '') + '>' + ca(Math.abs(all)) + '</b> a month on ' + P.n + '. AI bill ' + ca(PL.n * C) + (cred ? ', the credit pays ' + ca(cred) + ' of it' : '') + '.';
   $('tb').innerHTML = [['f', 0]].concat(OFFS.map(function(o){ return ['r', o]; }), OFFS.map(function(o){ return ['c', o]; })).map(function(z){ var a = z[0], o = z[1], top = R[0];
-    return '<tr><td>' + two(PP[a].n + (PP[a].d ? ' ' + ca(PP[a].d * (1 - o / 100)).replace('.00', '') : ''), PP[a].d ? (o ? o + '% off' : 'Full price') + ', ' + capOf(a) + ' questions' : 'Pays nothing') + '</td>' + [[qtyCost(planQty('avg', a, R, U), U), 'average'], [top ? onPlan(top, a, U) : null, 'heaviest real'], [qtyCost(planQty('max', a, R, U), U), 'maxed out']].map(function(c){ var g = keeps(a, o) - c[0] * FX; return '<td>' + (c[0] == null ? '' : two((g < -0.004 ? '<span class="bad">' + ca(g) + '</span>' : ca(g)), '', c[1])) + '</td>'; }).join('') + '</tr>'; }).join('');
+    return '<tr><td>' + two(PP[a].n + (PP[a].d ? ' ' + ca(PP[a].d * (1 - o / 100)).replace('.00', '') : ''), PP[a].d ? (o ? o + '% off' : 'Full price') : 'Pays nothing') + '</td>' + [[qtyCost(planQty('avg', a, R, U), U), 'average'], [top ? onPlan(top, a, U) : null, 'heaviest real'], [qtyCost(planQty('max', a, R, U), U), 'maxed out']].map(function(c){ var g = keeps(a, o) - c[0] * FX; return '<td>' + (c[0] == null ? '' : two((g < -0.004 ? '<span class="bad">' + ca(g) + '</span>' : ca(g)), '', c[1])) + '</td>'; }).join('') + '</tr>'; }).join('');
 }
 main.addEventListener('click', function(e){ var b = e.target.closest('[data-pl]'); if (!b) return; var k = b.dataset.pl, v = b.dataset.v;
-  if (k === 'cap') PL.cap[PL.p] = +v; else if (k === 'off') PL.off = +v; else PL[k] = v;
-  if (k === 't') PL.no = {}; if ((k === 'p' || k === 'cap') && !PL.t) PL.q.q = Math.min(PL.q.q || 0, capOf(PL.p));
+  if (k === 'off') PL.off = +v; else PL[k] = v; if (k === 't') PL.no = {};
   drawPlan(); var n = document.getElementById(b.id); if (n) n.focus({ preventScroll:true }); });
-main.addEventListener('input', function(e){ var t = e.target, d = t.dataset; if (d.plq){ PL.q[d.plq] = +t.value; PL.t = ''; } else if (d.plx) PL.no[d.plx] = !t.checked; else if (t.id === 'pl-n') PL.n = +t.value; else if (t.id === 'pl-cr') PL.cr = t.checked; else return; drawPlan(); });
+main.addEventListener('input', function(e){ var t = e.target, d = t.dataset; if (d.plq){ PL.q[d.plq] = +t.value; PL.t = ''; } else if (d.plx) PL.no[d.plx] = !t.checked; else if (d.pll){ PL.lim[d.pll] = t.checked; drawPlan(); var l = document.getElementById(t.id); if (l) l.focus({ preventScroll:true }); return; } else if (t.id === 'pl-n') PL.n = +t.value; else if (t.id === 'pl-cr') PL.cr = t.checked; else return; drawPlan(); });
 main.addEventListener('pointerdown', function(e){ if (e.target.type === 'range') SLIDING = true; }); ['pointerup', 'pointercancel'].forEach(function(n){ window.addEventListener(n, function(){ SLIDING = false; }); });
 
 /* who costs the most: every account plus visitors without one, last 30 days, highest first. Click a row for details. */

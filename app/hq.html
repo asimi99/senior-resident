@@ -100,7 +100,7 @@ i.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:va
 .plkey{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:12.5px;color:var(--muted);padding:0 0 10px}.plkey i{display:inline-block;width:10px;height:10px;margin-right:6px}#pl-bars>.sm{border-top:1px solid var(--line);padding-top:10px}
 input[type=range],.plr input,.plk input{accent-color:var(--fg)}input[type=range]{width:100%;padding:0;margin:0;height:28px;background:none;border:0}
 .plr{display:grid;grid-template-columns:200px minmax(0,1fr) 78px 58px;gap:4px 14px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}.plr label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.plr label input{margin:4px 0 0;flex:none}.plr label b{font-weight:500}.pln,.plc{text-align:right;font-variant-numeric:tabular-nums}.pln{font-size:12.5px;color:var(--muted)}.plc{font-weight:600}.plr.off label span,.plr.off .plc{color:var(--muted)}#pl-pre{margin-bottom:8px}
-.plt{display:flex;justify-content:space-between;align-items:baseline;border-block:1px solid var(--line);padding:10px 0;font-weight:600}.plt b{font-size:19px}.plm{margin-top:18px}.plm .plk{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer}.plm p{margin-top:4px}.plz{margin-top:12px}
+.plt{display:flex;justify-content:space-between;align-items:baseline;border-block:1px solid var(--line);padding:10px 0;font-weight:600}.plt b{font-size:19px}.plm{margin-top:18px}.plk{display:flex;gap:10px;align-items:center;min-height:30px;cursor:pointer}.plk small{color:var(--muted);font-size:12.5px;margin-left:6px}.seg .plk{padding-left:10px}.plm p{margin-top:4px}.plz{margin-top:12px}
 
 /* traffic, versions */
 .surf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px}.sf h3{margin:0;font-size:14px}.sflive{margin:10px 0}.sflive b{font-size:26px;font-weight:600;letter-spacing:-.02em;margin-right:4px}
@@ -138,7 +138,7 @@ main{padding:18px 16px 100px;gap:26px}.stage{grid-template-columns:minmax(0,1fr)
 section:not(.stage){overflow-x:auto}.tools #q{width:100%;font-size:16px}.tools .efl{margin:0}
 /* on a phone each row stacks: who, then the facts side by side, then what to do. No sideways scrolling. */
 .st,.st tbody{display:block}.st thead{display:none}.st tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;padding:12px 0;border-bottom:1px solid var(--line);position:relative}.st td{display:block;border:0;padding:0;text-align:left;min-width:0}.st td.n{text-align:left}.st td:first-child{grid-column:1/-1;padding-right:44px}.st td:empty{display:none}.st td.acts{grid-column:1/-1}.st td.more{position:absolute;top:6px;right:0;width:auto}.st td.more:empty{display:none}.st .u{display:inline;font-weight:400}.act{padding:8px 12px}.dots{width:44px;height:44px}.fi.rp{grid-template-columns:minmax(0,1fr) auto}.fi.rp .ft{grid-column:1/-1}.fi.rp .act{justify-self:start}
-.plb{grid-template-columns:minmax(0,1fr) auto}.plb>div{grid-column:1/-1;grid-row:2}.plr{grid-template-columns:minmax(0,1fr) auto 58px}.plr>input{grid-column:1/-1;grid-row:2;height:40px}.seg{display:block}.seg .efl{margin:2px 0 8px}.seg .efl button{padding:9px 10px}
+.plb{grid-template-columns:minmax(0,1fr) auto}.plb>div{grid-column:1/-1;grid-row:2}.plr{grid-template-columns:minmax(0,1fr) auto 58px}.plr>input{grid-column:1/-1;grid-row:2;height:40px}.seg{display:block}.seg .efl{margin:2px 0 8px}.seg .efl button{padding:9px 10px}.plk{min-height:44px}.seg .plk{padding-left:0}
 .feed .fi{grid-template-columns:minmax(0,1fr) auto}.feed .tag{grid-column:1/-1;margin-bottom:-10px}.hbar{grid-template-columns:120px minmax(0,1fr) 44px}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 </style>
@@ -151,6 +151,6 @@ section:not(.stage){overflow-x:auto}.tools #q{width:100%;font-size:16px}.tools .
 <main id="main"><div class="skg" role="status" aria-label="Loading"><div class="stage"><div class="lead"><div class="sk" style="height:64px;width:110px"></div><div class="sk" style="height:18px;margin:36px 0 12px"></div><div class="sk" style="height:40px"></div></div><div class="sk" style="min-height:190px"></div><div class="sk" style="min-height:190px"></div></div><div class="sk" style="height:98px"></div><div class="two"><div class="sk"></div><div class="sk"></div></div></div></main>
 <script src="../assets/vendor/supabase-2.45.4.min.js"></script>
 <script src="../config.js?v=30"></script>
-<script src="hq.js?v=61"></script>
+<script src="hq.js?v=62"></script>
 </body>
 </html>

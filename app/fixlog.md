@@ -317,3 +317,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-27 | Sent emails could not be opened | Click any email in the Emails tab to see it as the student did. |
 | 2026-12-27 | Dashboard costs read about twice too high | The log keeps the server's older, higher AI prices. The dashboard now works every cost out again from the tokens at today's list prices. |
 | 2026-12-27 | No way to see what one student costs on each plan | New Cost per student tab, marked in the menu and on the Overview. Switch between Free, Resident and Chief, set a discount or a monthly limit, and see a maxed-out student next to the heaviest real ones. |
+| 2026-12-28 | Cost per student did not know the new limits | Added switches for the 300 attending pages, the monthly video hours and the one Resident exam, and two for ideas that are not built. Turning a switch updates the maxed-out student, the worst case, the real students and the table. |
