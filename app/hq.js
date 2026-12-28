@@ -166,7 +166,7 @@ function render(){
   fails24 = fails24.filter(function(e){ if (!e.who) e.who = whoAt[Math.round(new Date(e.ts) / 1000)] || ''; return !HIDDEN[e.who]; });
   fails24.slice(0, 40).forEach(function(e){ var a = ADMIN_IDS[e.user_id] ? { name:'Me' } : (acc[e.user_id] || {}), who = a.name || e.email || (e.user_id ? 'A student' : 'A visitor without an account');
     if (+e.status === 429) feed.push({ uid:e.user_id, who:e.who, at:e.ts, ts:e.ts, t:'limit', h:'<b>' + esc(who) + '</b> ' + (e.user_id ? 'hit the daily limit on ' : 'used up the free try and wanted more on ') + esc(FEAT[e.feature] || e.feature) });
-    else feed.push({ uid:e.user_id, who:e.who, at:e.ts, ts:e.ts, t:'fail', h:'<b>' + esc(who) + '</b>: ' + esc(FEAT[e.feature] || e.feature) + ' broke. A ticket was opened in Feedback' }); });
+    else feed.push({ uid:e.user_id, who:e.who, at:e.ts, ts:e.ts, t:'fail', h:'<b>' + esc(who) + '</b> ' + esc(FEAT[e.feature] || e.feature) + ' broke. A ticket was opened in Feedback' }); });
   anonList().forEach(function(x){ feed.push({ who:x.who, ts:x.first, t:'free', h:'<b>Someone</b> tried it free on the ' + (x.surf.Extension ? 'extension' : 'web') + (x.q ? ', ' + x.q + ' question' + (x.q > 1 ? 's' : '') + ' so far' : '') }); });
   feed.sort(function(a, b){ return a.ts < b.ts ? 1 : -1; }); feed = feed.slice(0, 40);
   var lastSeen = SEEN; SEEN = feed.length ? feed[0].ts : SEEN;
@@ -223,12 +223,11 @@ function render(){
     + (V.commits.length ? '<h3>Latest changes</h3>' + V.commits.map(function(c){ return '<div class="fi"><span class="muted sm mono">' + c.sha + '</span><span class="ft">' + esc(c.msg) + '</span><span class="muted sm">' + ago(c.ts) + '</span></div>'; }).join('') : '') + '</section>'
     + '<section><h2>Fix log <small>' + V.fixes.length + ' bugs fixed so far</small></h2>' + V.fixes.slice().reverse().slice(0, 14).map(function(f){ return '<div class="fi"><span class="tag">' + esc(f.area.replace('Exam Builder', 'Exam')) + '</span><span class="ft"><b>' + esc(f.what) + '.</b> ' + esc(f.fix) + '</span><span class="muted sm">' + esc(f.date.slice(5)) + '</span></div>'; }).join('') + '</section></div>';
 
-  P.traffic = surfHTML() + P.traffic;
+  P.traffic = surfHTML() + daysH + P.traffic;
   P.ext = extHTML(); P.emails = emailsHTML(); P.stems = stemsHTML(rows) + '<div class="two">' + featH + heatHTML() + '</div>';
   P.users = h; P.todo = TODO_HTML; P.site = SITE_HTML;
   P.home = stageHTML(rows, activeWeek)
-    + '<div class="kpis">' + kpi(Object.keys(usedToday).length, 'Used it today', '', '', '#users') + kpi(D.users.length, 'Accounts', new7.length ? '+' + new7.length + ' this week' : '', '', '#users') + launchCostKPI() + paceKPI() + '</div>'
-    + '<div class="two"><div>' + needsHTML(openFb, realFb, acc) + daysH + '</div>' + feedH + '</div>';
+    + moneyHTML(rows) + '<div class="two"><div>' + needsHTML(openFb, realFb, acc) + quietHTML(rows) + '</div>' + feedH + '</div>';
 
   var was = MOVE && main.dataset.tab === TAB ? rowTops() : null; MOVE = false;
   /* redraw without losing your place: the search box, and how far each list was scrolled */
@@ -238,7 +237,6 @@ function render(){
   main.innerHTML = (D.setup ? '<p class="bar">Setup is not finished. Run supabase/hq.sql in Supabase to see full 30-day totals, the exam table and the to-do lists.</p>' : '') + '<h1 class="ttl">' + TABS[TAB] + '</h1>' + P[TAB];
   if (same) [].forEach.call(main.querySelectorAll('.feed,.scroll'), function(x, i){ x.scrollTop = tops[i] || 0; });
   [].forEach.call(main.querySelectorAll('.go:not(a)'), function(x){ x.tabIndex = 0; });
-  if (TAB === 'home') mountField();
   if (qf){ var q = document.getElementById('q'); if (q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
   stamp(); roll(same); if (was) travel(was);
 }
@@ -332,7 +330,7 @@ main.addEventListener('keydown', function(e){
 main.addEventListener('focusout', function(e){ var ds = e.target.dataset || {}; if (ds.tdw || ds.tdn){ var k = ds.tdw ? 'who' : 'note', iid = +(ds.tdw || ds.tdn), tt = D.todo.filter(function(x){ return x.id === iid; })[0], vv = e.target.textContent.trim(); if (tt && vv !== (tt[k] || '')){ var pp = {}; pp[k] = vv; todoSave(iid, pp); } return; } var id = e.target.dataset && e.target.dataset.td; if (!id) return; var t = D.todo.filter(function(x){ return x.id === +id; })[0], v = e.target.textContent.trim(); if (t && v !== t.text){ if (!v){ if (confirm('Remove this task?')) sb.from('sr_admin_todo').delete().eq('id', +id).then(function(){ D.todo = D.todo.filter(function(x){ return x.id !== +id; }); render(); }); else render(); } else todoSave(+id, { text:v }); } });
 
 /* live: realtime pushes when it can, a 30 second refresh always. Never re-render while you are typing. */
-function busy(){ if (Field.dragging() || document.getElementById('menu')) return true; var a = document.activeElement; return a && (a.isContentEditable || (a.tagName === 'INPUT' && a.type === 'text')); }
+function busy(){ if (document.getElementById('menu')) return true; var a = document.activeElement; return a && (a.isContentEditable || (a.tagName === 'INPUT' && a.type === 'text')); }
 var due = null; function soon(){ clearTimeout(due); due = setTimeout(function(){ if (busy()) return soon(); load(); }, 1500); }
 function goLive(){
   var ch = sb.channel('hq');
@@ -411,36 +409,45 @@ document.addEventListener('click', function(e){ if (!e.target.closest) return; v
 /* students who used it in a week: 0 is the last 7 days, 1 the 7 before that. Signed in, not you. */
 function weekPeople(back){ var to = Date.now() - back * 7 * 864e5, from = to - 7 * 864e5, o = {}; D.real.forEach(function(e){ var t = +new Date(e.ts); if (e.user_id && t > from && t <= to) o[e.user_id] = 1; }); return Object.keys(o); }
 
-/* Overview: the goal and who is on now, beside the 3D view of the last 14 days */
+/* Overview: the goal, how the weeks compare, and where people stop */
 var GOAL = 25, GOAL_BY = '2027-01-31';
+function useMap(){ var o = {}; D.real.forEach(function(e){ if (!e.user_id) return; var x = o[e.user_id] = o[e.user_id] || { n:0, q:0, d:{}, last:'' }; x.n++; if (e.feature === 'coach') x.q++; x.d[fDay.format(new Date(e.ts))] = 1; if (e.ts > x.last) x.last = e.ts; }); return o; }
+function isQuiet(a){ return !!a.use && !a.on && Date.now() - new Date(a.use.last) > 7 * 864e5; }
+function cad(n){ return 'CA$' + (n * FX).toFixed(2); }
+function hbar(label, n, max, cls){ return '<div class="hbar' + (cls || '') + '"><span>' + label + '</span><div><i style="width:' + Math.min(100, n / Math.max(1, max) * 100) + '%"></i></div><em>' + n + '</em></div>'; }
 function stageHTML(rows, n){
-  var before = weekPeople(1).length, left = Math.ceil((new Date(GOAL_BY + 'T23:59:59-06:00') - Date.now()) / 864e5), G = guestsNow();
+  var left = Math.floor((new Date(GOAL_BY + 'T23:59:59-06:00') - Date.now()) / 864e5), G = guestsNow();
   var on = rows.filter(isOn).map(function(a){ return '<li class="go" data-uid="' + esc(a.id) + '"><b>' + esc(a.name || a.email) + '</b><span>' + esc(whereNow(a)) + '</span></li>'; })
     .concat(G.map(function(g){ return '<li class="go" ' + (g.fromEv ? 'data-who' : 'data-vid') + '="' + esc(g.vid) + '"><b>No account</b><span>' + esc(g.where) + '</span></li>'; }));
-  var more = on.length - 4; if (more > 0) on = on.slice(0, 4).concat('<li><a href="#users">' + more + ' more</a></li>');
-  var tk = ''; for (var i = 0; i < GOAL; i++) tk += '<i' + (i < n ? ' class="f"' : '') + '></i>';
-  return '<section class="stage"><div class="lead"><p class="big"><b>' + n + '</b> student' + (n === 1 ? '' : 's') + ' this week</p>'
-    + '<div class="ticks" role="img" aria-label="' + n + ' of ' + GOAL + '">' + tk + '</div>'
-    + '<p class="muted">' + (n >= GOAL ? 'Goal of ' + GOAL + ' reached.' : (GOAL - n) + ' to go to reach ' + GOAL + (left > 0 ? ', ' + left + ' day' + (left === 1 ? '' : 's') + ' left' : ', the date has passed') + '.') + ' The week before had ' + before + '.</p>'
-    + '<h2>' + (on.length ? '<i class="live"></i>On now' : 'Nobody on right now') + '</h2>' + (on.length ? '<ul class="onnow">' + on.join('') + '</ul>' : '')
-    + '</div><div class="fwrap"><div id="field"></div><p class="muted sm">AI replies by hour, last 14 days. Drag to turn it, click a bar to see who.</p></div></section>';
+  var more = on.length - 3; if (more > 0) on = on.slice(0, 3).concat('<li><a href="#users">' + more + ' more</a></li>');
+  /* week by week, each bar against the goal */
+  var wks = ''; for (var i = 0; i < 6 && Date.now() - i * 7 * 864e5 > +LAUNCH; i++){ var to = new Date(Date.now() - i * 7 * 864e5), from = new Date(Math.max(+LAUNCH, +to - 7 * 864e5 + 864e5)); wks += hbar(i ? fShort.format(from) + ' to ' + fShort.format(to) : 'Last 7 days', weekPeople(i).length, GOAL, i ? '' : ' on'); }
+  var used = rows.filter(function(a){ return a.use; }), back = used.filter(function(a){ return Object.keys(a.use.d).length > 1; }).length, never = rows.length - used.length, quiet = used.filter(isQuiet).length;
+  return '<section class="stage"><div class="lead"><p class="big"><b>' + n + '</b> student' + (n === 1 ? '' : 's') + ' in the last 7 days</p>'
+    + '<p class="muted">' + (n >= GOAL ? 'Goal of ' + GOAL + ' reached.' : 'Goal is ' + GOAL + (left > 0 ? ', with ' + left + ' day' + (left === 1 ? '' : 's') + ' left.' : left === 0 ? ', and today is the last day.' : ', and the date has passed.')) + '</p>'
+    + (on.length ? '<h2><i class="live"></i>On now</h2><ul class="onnow">' + on.join('') + '</ul>' : '<p class="muted">Nobody on right now.</p>') + '</div>'
+    + '<div><h2>Week by week <small>a full bar is ' + GOAL + '</small></h2>' + wks + '</div>'
+    + '<div><h2>Where people stop</h2>' + hbar('Signed up', rows.length, rows.length) + hbar('Used the AI', used.length, rows.length) + hbar('Came back another day', back, rows.length) + hbar('In the last 7 days', n, rows.length, ' on')
+    + '<p class="sm links">' + [never ? '<button type="button" class="lnk" data-pf="none">' + never + ' never used it</button>' : '', quiet ? '<button type="button" class="lnk" data-pf="quiet">' + quiet + ' went quiet</button>' : ''].join('') + '</p></div></section>';
 }
-function fieldDays(){
-  var by = {}, now = new Date(), out = [];
-  D.real.forEach(function(e){ var d = new Date(e.ts), k = fDay.format(d) + ' ' + hourOf(d), c = by[k] = by[k] || { n:0, who:{} }; c.n++; c.who[e.user_id || e.who] = 1; });
-  for (var i = 13; i >= 0; i--){ var d = new Date(+now - i * 864e5), k = fDay.format(d), hs = []; for (var h = 0; h < 24; h++){ var c = by[k + ' ' + h]; hs.push({ n:c ? c.n : 0, people:c ? Object.keys(c.who).length : 0 }); }
-    out.push({ key:k, label:i ? fShort.format(d) : 'Today', hours:hs, now:i ? -1 : hourOf(now) }); }
-  return out;
+/* is it paying for itself: use, what it costs, and the one student who costs the most against the Resident price */
+function moneyHTML(rows){
+  var wk = Date.now() - 7 * 864e5, q7 = 0, q14 = 0, c7 = 0, cq = 0, q = 0, day = Math.max(1, Math.min(7, (Date.now() - LAUNCH) / 864e5));
+  D.real.forEach(function(e){ var t = +new Date(e.ts), c = +e.cost || 0; if (e.feature === 'coach'){ q++; if (t > wk) q7++; else if (t > wk - 7 * 864e5) q14++; } if (/^(coach|followup|checkother|morehelp|attending|split)$/.test(e.feature)) cq += c; if (t > wk) c7 += c; });
+  var top = rows.slice().sort(function(a, b){ return b.cost - a.cost; })[0], plan = function(re){ return rows.filter(function(a){ return re.test(a.plan); }).length; }, trial = plan(/trial/);
+  return '<div class="kpis">' + kpi(q7, 'Questions, last 7 days', q14 + ' the 7 days before', '', '#stems') + kpi(cad(c7), 'Cost, last 7 days', cad(c7 / day) + ' a day', '', '#cost') + kpi(q ? cad(cq / q) : 'None', 'Cost per question', 'follow-ups included', '', '#cost')
+    + kpi(top && top.cost ? cad(top.cost) : 'None', 'Most expensive student', top && top.cost ? firstName(top.name || top.email) + ', 30 days. Resident is $20' : '', '', '#cost')
+    + (CFG.BILLING_LIVE ? kpi(plan(/^(pro|resident|chief)$/), 'Paying', num(trial, 'trial') + ' running', '', '#users') : kpi('Off', 'Billing', 'nobody is charged yet')) + '</div>';
 }
+/* used it, then nothing for a week: the ones worth a personal email, heaviest users first */
+function quietHTML(rows){
+  var L = rows.filter(isQuiet).sort(function(a, b){ return b.use.n - a.use.n; }), days = function(a){ return Object.keys(a.use.d).length; };
+  return '<section><h2>Went quiet <small>used it, then nothing for a week</small></h2>' + (L.slice(0, 5).map(function(a){ return '<div class="fi rp"><span class="ft"><b>' + esc(a.name || a.email) + '</b><span class="sub">' + (a.use.q ? num(a.use.q, 'question') : num(a.use.n, 'AI reply', 'AI replies')) + ' over ' + num(days(a), 'day') + ', last used ' + ago(a.use.last) + '</span></span>' + (a.email ? act('Write an email', '', 'href="mailto:' + esc(a.email) + '?subject=' + encodeURIComponent('Your senior resident') + '"') : '<span></span>') + '<button type="button" class="dots" data-uid="' + esc(a.id) + '" aria-haspopup="menu" aria-label="More for ' + esc(a.name || a.email) + '">⋯</button></div>'; }).join('') || '<p class="muted">Nobody. Everyone who tried it was back within the week.</p>')
+    + (L.length > 5 ? '<p class="rest"><button type="button" class="lnk" data-pf="quiet">' + (L.length - 5) + ' more</button></p>' : '') + '</section>';
+}
+document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-pf]'); if (b){ EFILT = b.dataset.pf; Q = ''; goTab('users'); } });
 var fHour = new Intl.DateTimeFormat('en-CA', { timeZone:TZ, hour:'numeric', hour12:false });
 function hourOf(d){ return parseInt(fHour.format(d), 10) % 24; }
-function mountField(){ var el = document.getElementById('field'); if (!el) return; var days = fieldDays(); el.appendChild(Field.el); Field.set(days, function(z, x){ showHour(days[z], x); }); }
-/* click a bar: who was on in that hour and what they used */
-function showHour(day, h){
-  var by = {}; D.real.forEach(function(e){ var d = new Date(e.ts); if (fDay.format(d) !== day.key || hourOf(d) !== h) return; var k = e.user_id || e.who, x = by[k] = by[k] || { uid:e.user_id, who:e.who, n:0, f:{} }; x.n++; x.f[FEAT[e.feature] || e.feature] = 1; });
-  var L = Object.keys(by).map(function(k){ return by[k]; }).sort(function(a, b){ return b.n - a.n; }), nm = function(x){ var u = x.uid && D.users.filter(function(z){ return z.id === x.uid; })[0]; return u ? u.name || u.email : 'Visitor without an account'; };
-  openPanel('<h2>' + esc(day.label) + ', ' + (h % 12 || 12) + ' to ' + ((h + 1) % 12 || 12) + (h < 11 || h === 23 ? ' a.m.' : ' p.m.') + '</h2><p class="muted">Click a person to see everything they did.</p>' + L.map(function(x){ return '<div class="fi go" tabindex="0" ' + (x.uid ? 'data-uid="' + esc(x.uid) + '"' : 'data-who="' + esc(x.who) + '"') + '><span class="ft"><b>' + esc(nm(x)) + '</b><br><span class="muted sm">' + esc(Object.keys(x.f).join(', ')) + '</span></span><span class="muted sm">' + x.n + (x.n === 1 ? ' reply' : ' replies') + '</span></div>'; }).join(''));
-}
 /* Overview: only what needs Asim, or one line saying nothing does */
 function needsHTML(openFb, realFb, acc){
   var L = [];
@@ -502,13 +509,13 @@ function todosFor(rows, openFb, realFb){
 }
 /* one list of people: filter, search and sort. Whoever is on right now stays at the top. */
 function peopleHTML(rows, openFb, realFb){
-  var wk = Date.now() - 7 * 864e5, G = guestsNow(); todosFor(rows, openFb, realFb);
-  rows.forEach(function(a){ a.on = isOn(a); a.seen = [seenOf(a.id).ts, a.last, a.signin, exSaveAt(a.id)].filter(Boolean).sort().pop() || ''; });
-  var F = { all:['Everyone', function(){ return true; }], todo:['Needs you', function(a){ return a.todo; }], now:['On now', function(a){ return a.on; }], week:['Last 7 days', function(a){ return a.on || new Date(a.seen || 0) > wk; }], fresh:['New this week', function(a){ return new Date(a.joined) > wk; }], none:['Never used the AI', function(a){ return !a.calls; }] };
+  var wk = Date.now() - 7 * 864e5, G = guestsNow(), U = useMap(); todosFor(rows, openFb, realFb);
+  rows.forEach(function(a){ a.use = U[a.id]; a.on = isOn(a); a.seen = [seenOf(a.id).ts, a.last, a.signin, exSaveAt(a.id)].filter(Boolean).sort().pop() || ''; });
+  var F = { all:['Everyone', function(){ return true; }], todo:['Needs you', function(a){ return a.todo; }], now:['On now', function(a){ return a.on; }], week:['Last 7 days', function(a){ return a.on || new Date(a.seen || 0) > wk; }], fresh:['New this week', function(a){ return new Date(a.joined) > wk; }], quiet:['Went quiet', isQuiet], none:['Never used the AI', function(a){ return !a.use; }] };
   var cols = [['name','Person'],['seen','Last seen'],['q','Questions'],['exams','Exams'],['todo','To do']], gOk = { all:1, now:1, week:1 };
   var list = rows.filter((F[EFILT] || F.all)[1]).filter(function(a){ return !Q || (a.name + ' ' + a.email).toLowerCase().indexOf(Q.toLowerCase()) >= 0; });
   list.sort(function(a, b){ if (a.on !== b.on) return a.on ? -1 : 1; var x = a[SORT.k], y = b[SORT.k]; if (typeof x === 'string') x = x.toLowerCase(); if (typeof y === 'string') y = y.toLowerCase(); if (x == null) x = typeof y === 'number' ? 0 : ''; if (y == null) y = typeof x === 'number' ? 0 : ''; return (x > y ? 1 : x < y ? -1 : 0) * SORT.d; });
-  var guests = !gOk[EFILT] || Q ? [] : G, paid = { resident:'Resident plan', chief:'Chief plan', pro:'Pro plan' };
+  var guests = !gOk[EFILT] || Q ? [] : G, paid = { resident:'Resident plan', chief:'Chief plan', pro:'Resident plan', trial:'Resident trial', chief_trial:'Chief trial' };
   return '<section id="people"><div class="tools"><input id="q" type="search" aria-label="Search people" placeholder="Search name or email" value="' + esc(Q) + '">' + pills('ef', EFILT, Object.keys(F).map(function(k){ return [k, F[k][0], rows.filter(F[k][1]).length + (gOk[k] ? G.length : 0)]; })) + '</div>'
     + '<table class="st"><thead><tr>' + cols.map(function(c){ var on = SORT.k === c[0]; return '<th data-k="' + c[0] + '" tabindex="0"' + (on ? ' aria-sort="' + (SORT.d > 0 ? 'ascending' : 'descending') + '"' : '') + '>' + c[1] + (on ? (SORT.d > 0 ? ' ▲' : ' ▼') : '') + '</th>'; }).join('') + '<th><span class="vh">More</span></th></tr></thead><tbody>'
     + guests.map(function(g){ return '<tr class="go" ' + (g.fromEv ? 'data-who' : 'data-vid') + '="' + esc(g.vid) + '"><td>' + two('No account', 'Visitor ' + esc(String(g.vid || '').slice(-6))) + '</td><td>' + two('<span class="ok"><i class="live"></i>On now</span>', esc(g.where)) + '</td><td></td><td></td><td class="acts"></td><td class="more"></td></tr>'; }).join('')
@@ -619,11 +626,32 @@ function emailsHTML(){
   var L = D.emails;
   if (!L) return '<section><h2>Emails</h2><p class="muted">The email log turns on after the setup query is run in Supabase.</p></section>';
   var by = {}; L.forEach(function(e){ by[e.kind] = (by[e.kind] || 0) + 1; });
-  var h = '<div class="kpis">' + kpi(L.length, 'Emails sent') + Object.keys(by).map(function(k){ return kpi(by[k], esc(k)); }).join('') + '</div>';
-  return h + '<section><h2>Every email <small>newest first, all went out unless it says so</small></h2>' + (L.length ? '<table class="st"><thead><tr><th>Sent to</th><th>Email</th><th>When</th></tr></thead><tbody>' + L.map(function(e){
+  var h = '<div class="kpis">' + kpi(L.length, 'Emails sent') + Object.keys(by).map(function(k){ return kpi(by[k], esc(MKIND[k] || k)); }).join('') + '</div>';
+  return h + '<section><h2>Every email <small>newest first, click one to see it. All went out unless it says so</small></h2>' + (L.length ? '<table class="st"><thead><tr><th>Sent to</th><th>Email</th><th>When</th></tr></thead><tbody>' + L.map(function(e, i){
     var ok = (e.status && e.status < 300) || (!e.status && Date.now() - new Date(e.ts) > 10 * 60000);
-    return '<tr><td>' + (e.to_email ? two(esc(e.name || e.to_email), e.name ? esc(e.to_email) : '') : two('Visitor', 'Address not kept')) + '</td><td>' + two(esc(e.kind), ok ? '' : e.status ? '<span class="bad">Failed, code ' + esc(e.status) + '</span>' : 'Sending') + '</td><td>' + when(e.ts) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No emails yet.</p>') + '</section>';
+    return '<tr class="go" data-mail="' + i + '"><td>' + (e.to_email ? two(esc(e.name || e.to_email), e.name ? esc(e.to_email) : '') : two('Visitor', 'Address not kept')) + '</td><td>' + two(esc(MKIND[e.kind] || e.kind), ok ? '' : e.status ? '<span class="bad">Failed, code ' + esc(e.status) + '</span>' : 'Sending') + '</td><td>' + when(e.ts) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No emails yet.</p>') + '</section>';
 }
+/* click an email: what the student saw. New emails keep an exact copy in the log. Older ones are put back together from the wording used that day (emails/sent). */
+var MAILS = { Welcome:['welcome-3', 'Welcome to My Senior Resident!'], Survey:['survey', "How's studying going? 📚"], 'Answers reminder':['answers-reminder', 'A quick note about your exams'], 'Check-in':['check-in', 'Glad you found us 👋'], back_up:['back-up', "We're back up"], back_up_copy:['back-up', "We're back up"], exam_checkin:['exam-checkin', 'How did your first exam go?'], 'Send to my computer':['send-link', 'Your My Senior Resident link'] };
+var MKIND = { back_up:'Back up', back_up_copy:'Back up, your copy', exam_checkin:'Exam check-in' };
+async function showMail(e){
+  var head = function(subj, note){ return '<h2>' + esc(subj) + '</h2><p class="muted">To ' + esc(e.to_email ? (e.name && e.name !== e.to_email ? e.name + ', ' : '') + e.to_email : 'a visitor, address not kept') + '<br>' + fShort.format(new Date(e.ts)) + ', ' + fTime.format(new Date(e.ts)) + '</p>' + (note ? '<p class="muted sm">' + note + '</p>' : ''); };
+  var M = MAILS[e.kind], tok = showMail.tok = {}, html = '', subj = M ? M[1] : MKIND[e.kind] || e.kind, note = '';
+  openPanel(head(subj) + '<div class="sk mailsk" role="status" aria-label="Loading the email"></div>');
+  try { var r = await sb.from('sr_email_log').select('subject,html,to_email').eq('ts', e.ts).limit(20), x = (r.data || []).filter(function(y){ return y.html && (y.to_email || '') === (e.to_email || ''); })[0]; if (x){ html = x.html; subj = x.subject || subj; } } catch (z) {}
+  if (!html && M) try {
+    var f = M[0]; if (e.kind === 'Welcome') f = e.ts < '2026-12-04' ? 'welcome-1' : e.ts < '2026-12-10' ? 'welcome-2' : f;
+    var q = await fetch('../emails/sent/' + f + '.html'); if (!q.ok) throw 0; html = await q.text(); var nm = esc(firstName(e.name).trim());
+    html = html.replace(/\{\{name_part\}\}/g, function(){ return nm ? ' ' + nm : ''; }).replace(/\{\{comma_name\}\}/g, function(){ return nm ? ', ' + nm : ''; }).replace(/\{\{first(_name)?\}\}/g, function(){ return nm || 'there'; }).replace(/\{\{exams\}\}/g, '[the names of their exams]');
+    note = 'No copy was kept of this one, so it is rebuilt from the wording used that day.';
+  } catch (z) { html = ''; }
+  var m = document.getElementById('hqpanel'); if (showMail.tok !== tok || !m.classList.contains('on') || !m.querySelector('.mailsk')) return;
+  openPanel(head(subj, note) + (html ? '<iframe class="mail" title="The email" sandbox="allow-same-origin"></iframe>' : '<p>Could not show this email. No copy of it was kept.</p>'));
+  var fr = m.querySelector('iframe'); if (!fr) return;   // no scripts run in there and its links are off, so a look can never count as a student's click
+  fr.onload = function(){ try { fr.style.height = fr.contentDocument.documentElement.scrollHeight + 'px'; } catch (z) {} };
+  fr.srcdoc = html.replace(/<\/head>/i, '<style>a{pointer-events:none}</style></head>');
+}
+document.addEventListener('click', function(e){ var t = e.target.closest && e.target.closest('[data-mail]'); if (t && D.emails[+t.dataset.mail]) showMail(D.emails[+t.dataset.mail]); });
 /* Stem Coach tab: steps clicked through and Anki cards, per person */
 function stemsHTML(rows){
   var R = rows.filter(function(a){ return !ADMIN_IDS[a.id] && (a.q || a.steps || a.anki); }).sort(function(a, b){ return (b.q || 0) - (a.q || 0); });

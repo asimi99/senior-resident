@@ -2,6 +2,9 @@
 -- (address in the Vault secret owner_copy_email, so it is not in this public file). Every send is logged for HQ.
 create extension if not exists pg_net with schema extensions;
 create table if not exists public.sr_email_log (id bigint generated always as identity primary key, ts timestamptz not null default now(), kind text not null, to_email text, name text, req bigint);
+-- what was sent, word for word, so the dashboard can show it. Goes when the account is deleted, like the rest of the row.
+alter table public.sr_email_log add column if not exists subject text;
+alter table public.sr_email_log add column if not exists html text;
 alter table public.sr_email_log enable row level security;
 drop policy if exists "admins read email log" on public.sr_email_log;
 create policy "admins read email log" on public.sr_email_log for select using (public.sr_is_admin());
@@ -16,7 +19,7 @@ begin
   rid := net.http_post(url := 'https://api.resend.com/emails',
     body := jsonb_build_object('from', 'My Senior Resident <hello@myseniorresident.com>', 'reply_to', 'hello@myseniorresident.com', 'to', jsonb_build_array(to_email), 'subject', subject, 'html', html),
     headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || k));
-  insert into public.sr_email_log (kind, to_email, name, req) values (kind, case when keep_address then to_email end, who, rid);
+  insert into public.sr_email_log (kind, to_email, name, req, subject, html) values (kind, case when keep_address then to_email end, who, rid, subject, html);
   select decrypted_secret into me from vault.decrypted_secrets where name = 'owner_copy_email' limit 1;
   if me is not null and lower(me) <> lower(to_email) then
     perform net.http_post(url := 'https://api.resend.com/emails',
