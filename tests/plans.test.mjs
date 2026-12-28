@@ -317,3 +317,20 @@ test('exams: one sitting paused on two devices keeps every answer', async () => 
   assert.deepEqual(r, [{ 1: 'B', 2: 'C', 3: 'D' }, 9]);
   await ctx.close();
 });
+test('Resident: one exam to try, its own files still open it, and the next PDF asks for Chief', async () => {
+  const { ctx, page } = await member('pro'); await planIs(page, 'pro');
+  const r = await page.evaluate(async () => {
+    go('exam'); const f = n => new File(['x'], n, { type: 'application/pdf' }), note = () => document.querySelector('.fb.note').innerText, ask = (...a) => { closeModal(); const y = examGate(...a); const sheet = !!document.querySelector('.sheet'); closeModal(); return y + ':' + sheet; };
+    const before = [note(), ask([f('Cardio form 1.pdf')])]; const k = exKeyOf(exStem('Cardio form 1.pdf')); exTasteSet(k); exTasteSet('kother'); renderStage();
+    return [...before, note(), exTaste() === k, ask([f('Cardio form 1.pdf')]), ask([f('Renal form 2.pdf')]), ask(null, { srKey: k }), ask(null, { srKey: 'kold' }), errCopy({ code: 'one_exam' })];
+  });
+  assert.match(r[0], /One exam to try/); assert.match(r[2], /That was your one exam/);
+  assert.deepEqual([r[1], ...r.slice(3, 8)], ['true:false', true, 'true:false', 'false:true', 'true:false', 'false:true']); assert.match(r[8], /one exam to try/);
+  await ctx.close();
+});
+test('video slides: a used-up month says so, not "try again tomorrow"', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(async () => { VD.ready = true; const v = { id: 'abcdefghijk', s: [] }; VD.cur = v; VD.id = v.id; VD.yt = { getDuration: () => 600 }; window.sample = async () => { throw { code: 'rate_limited', status: 429, message: 'video_hours' }; }; try { await vdMake(v); } catch (e) { return String(e); } return VD.err; });
+  assert.match(r, /this month's video hours/);
+  await ctx.close();
+});

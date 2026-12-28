@@ -123,6 +123,7 @@ async function vdPics(v){
 }
 /* now and then a video comes back with most of its topics missing. It is then written once more, and the fuller set is kept */
 function vdLen(v){ return VD.ready && VD.id === v.id && VD.yt.getDuration ? VD.yt.getDuration() || 0 : 0; }
+var VD_HOURS = 'You have used this month\'s video hours. They start again on the 1st.';
 function vdCap(){ return isChief() ? 0 : VD_RES; }
 /* the player knows the length before it plays, so a video that is too long is turned away before Google is paid for it */
 async function vdRoom(v, live){
@@ -145,7 +146,8 @@ async function vdMake(v){
   if (VD.ctl) VD.ctl.abort();
   var my = ++VD.run, ctl = VD.ctl = new AbortController(), live = function(){ return VD.run === my; }, err = null;
   VD.busy = v.id; VD.err = ''; v.more = true;
-  if (vdCap()){
+  if (!vdCap()){ await vdRoom(v, live); if (!live()) return; }   // Chief has no length limit, but the length counts toward the month
+  else {
     err = await vdRoom(v, live); if (!live()) return;
     if (err){
       var why = err.code === 'too_long' ? 'This video is ' + vdLong(err.len) + '. Resident goes up to 1 hour. Chief has no length limit.' : 'The length of this video could not be read, so no slides were made. Try again.';
@@ -173,7 +175,7 @@ async function vdMake(v){
   }
   VD.busy = '';
   if (!err && !v.s.length) err = { code:'empty' };
-  if (err) VD.err = err.code === 'rate_limited' ? 'You have reached today\'s limit. Try again tomorrow.' : err.code === 'signup_required' ? 'Sign in to make slides.' : /too_long/.test(err.message) ? 'Resident goes up to 1 hour. Chief has no length limit.' : err.code === 'pro_only' ? 'This needs a Resident or Chief plan.' : err.code === 'empty' ? 'No teaching points found in that video.'
+  if (err) VD.err = /video_hours/.test(err.message) ? VD_HOURS : err.code === 'rate_limited' ? 'You have reached today\'s limit. Try again tomorrow.' : err.code === 'signup_required' ? 'Sign in to make slides.' : /too_long/.test(err.message) ? 'Resident goes up to 1 hour. Chief has no length limit.' : err.code === 'pro_only' ? 'This needs a Resident or Chief plan.' : err.code === 'empty' ? 'No teaching points found in that video.'
     : err.message === 'video_unavailable' ? 'That video could not be read. Private and age-restricted videos do not work.' : v.s.length ? 'The slides stopped early.' : 'The slides could not be made.';
   if (!v.more) vdIntro(v);
   if (v.s.length){ if (vids.indexOf(v) < 0) vids.unshift(v); vdSave(); }

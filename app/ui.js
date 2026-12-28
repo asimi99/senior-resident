@@ -537,7 +537,7 @@ function pricingHTML(want){
   if (CFG.BETA && !billingLive()) return '<div class="sheet" role="dialog" aria-label="Free beta"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
     + '<div class="ph2">'+IC.logo+'<h2>My Senior Resident is in free beta</h2></div><ul class="perks">'+['Every feature is open, Anki cards and exam mode included','Your daily questions grow each time you send feedback','Early testers get founding-member pricing when paid plans launch','No card, nothing to pay'].map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
     + '<button type="button" class="btn wide" data-act="closemodal">Keep studying</button></div>';
-  var perks = [(CFG.PRO_MONTHLY||400)+' questions a month, up to '+(CFG.PRO_DAILY||20)+' a day','Narrowing from your cross-outs','Page the attending','Reasoning profile: where you lose points','One tap cloze Anki cards, with question IDs'];
+  var perks = [(CFG.PRO_MONTHLY||400)+' questions a month, up to '+(CFG.PRO_DAILY||20)+' a day','Narrowing from your cross-outs','Page the attending','Reasoning profile: where you lose points','One tap cloze Anki cards, with question IDs','One Exam Builder exam to try'];
   var ch = want === 'chief', price = ch ? (CFG.PRICE_FELLOW||30) : CFG.PRICE_MONTH;
   if (ch) perks = ['Everything in Resident',(CFG.CHIEF_MONTHLY||550)+' questions a month, up to '+(CFG.CHIEF_DAILY||40)+' a day','Exam Builder for your PDFs','Image occlusion Anki cards','Video to slides, any length'];
   if (billingLive() && isPro() && !plan.beta) return '<div class="sheet upg" role="dialog" aria-label="Plans"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'   // already a member: a switch, never a new trial
@@ -851,7 +851,9 @@ function pick(c, k){
 }
 function proGate(){ if (isPro()) return true; openModal(pricingHTML()); return false; }
 /* Exam Builder is on Chief. Signed out keeps its one free exam, counted in exam.js. */
-function examGate(){ if (!billingLive() || plan.name==='chief' || !SR.user) return true; openModal(pricingHTML('chief')); return false; }
+function examGate(files, e){ if (!billingLive() || plan.name==='chief' || !SR.user) return true;
+  if (exOne()){ var k = exTaste(); if (e ? e.srKey === k : !k || Array.prototype.some.call(files || [], function(f){ return exKeyOf(exStem(f.name)) === k; })) return true; }   // the one exam Resident comes with
+  openModal(pricingHTML('chief')); return false; }
 stage.addEventListener('click', async function(e){
   var z = e.target.closest('[data-zoomurl]');
   if (z){ document.getElementById('zoomImg').src = z.dataset.zoomurl; zoomEl.hidden = false; return; }

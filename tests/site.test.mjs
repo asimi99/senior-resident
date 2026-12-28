@@ -407,11 +407,11 @@ test('pricing: no beta wording, and an organization can ask for a quote', async 
   const size = () => page.locator('.n-plan li').evaluateAll(a => JSON.stringify(a.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })));
   const before = await size();
   await page.locator('.n-plan li:nth-child(7)').first().hover(); await page.waitForTimeout(300);          // one line lights up in both paid plans, and nothing moves
-  assert.deepEqual(await row(), [['1', 'no'], ['1', '']]);
+  assert.deepEqual(await row(), [['1', 'part'], ['1', '']]);
   assert.equal(await size(), before);
   assert.equal(await page.locator('.n-plan.free li').count(), 1);
   await page.locator('.n-plan .price').first().hover(); await page.waitForTimeout(300);
-  assert.deepEqual((await row()).map(x => x[0]), ['0', '1']);                                        // at rest the plus and minus show, the red x waits for the pointer
+  assert.deepEqual((await row()).map(x => x[0]), ['1', '1']);                                        // at rest the plus and minus show
   await page.setViewportSize({ width: 390, height: 844 });
   assert.match(await page.locator('main').innerText(), /Unless you cancel, your card is charged on day 8, then monthly/);   // the billing line stays
   assert.equal(await page.locator('.orgf').isVisible(), false);                 // the fields wait in a popup
@@ -546,7 +546,7 @@ test('video slides: reads links, and the slide follows the video both ways', asy
     assert.equal(await page.evaluate(() => asks.length), 0);
     await page.fill('#vdUrl', 'https://youtu.be/abcdefghijk'); await page.click('[data-vd=make]');
     await page.waitForFunction(() => /1 \/ 3$/.test(document.querySelector('.vdn').textContent));
-    assert.deepEqual(await page.evaluate(() => [asks[0].video, yt.host, vids[0].s.map(s => s.t)]), [{ id: 'abcdefghijk', from: 0, len: 0 }, 'https://www.youtube-nocookie.com', [0, 60, 120]]);   // a time past the end of the video is dropped
+    assert.deepEqual(await page.evaluate(() => [asks[0].video, yt.host, vids[0].s.map(s => s.t)]), [{ id: 'abcdefghijk', from: 0, len: 180 }, 'https://www.youtube-nocookie.com', [0, 60, 120]]);   // a time past the end of the video is dropped
     await page.waitForFunction(() => document.getElementById('vdTitle').textContent === 'Cardio <i>review</i>');
     const size = () => page.locator('.vdslide').evaluate(e => [e.offsetWidth, e.offsetHeight]);
     const before = await size();

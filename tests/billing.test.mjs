@@ -67,8 +67,9 @@ test('web app with billing on: who gets what, and nobody is sold a second plan',
   }, [name, trial, user]);
   assert.deepEqual(await look('chief', true), { exam: true, attending: true, io: true, checkout: 0, portal: 1, badge: 'Chief trial' });
   assert.deepEqual(await look('chief', false), { exam: true, attending: true, io: true, checkout: 0, portal: 1, badge: 'Chief' });
-  assert.deepEqual(await look('pro', false), { exam: false, attending: true, io: false, checkout: 0, portal: 1, badge: 'Resident' });
+  assert.deepEqual(await look('pro', false), { exam: true, attending: true, io: false, checkout: 0, portal: 1, badge: 'Resident' });
   assert.deepEqual(await look('free', false), { exam: false, attending: false, io: false, checkout: 1, portal: 0, badge: 'Free' });
+  await page.evaluate(() => lsSet('sr_taste', 'kother')); assert.equal((await look('pro', false)).exam, false); await page.evaluate(() => localStorage.removeItem('sr_taste'));   // Resident gets one exam, then Chief
   assert.equal((await look('free', false, false)).exam, true);   // signed out keeps the one free exam
   await page.evaluate(() => { SR.user = { id: 'u1', email: 'a@example.com' }; plan.name = 'chief'; plan.trial = false; go('plan'); });
   assert.equal(await page.locator('.sheet').count(), 0);         // a Chief member sees the account, not a price list

@@ -1,5 +1,5 @@
 // Supabase Edge Function "resident". Deploy with JWT verification OFF so people can try it before signing in.
-// Secrets: ANTHROPIC_API_KEY (required). GEMINI_API_KEY (video slides only). Optional: BILLING_LIVE=true, FREE_DAILY, PRO_DAILY, PRO_MONTHLY, EARLY_DAILY, MODEL_QUICK, MODEL_DEFAULT, ATT_SONNET.
+// Secrets: ANTHROPIC_API_KEY (required). GEMINI_API_KEY (video slides only). Optional: BILLING_LIVE=true, FREE_DAILY, PRO_DAILY, PRO_MONTHLY, EARLY_DAILY, MODEL_QUICK, MODEL_DEFAULT, ATT_SONNET, VIDEO_PRO_HOURS, VIDEO_CHIEF_HOURS, PRO_EXAMS.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const CORS = {
@@ -13,6 +13,7 @@ const FREE_DAILY = Number(Deno.env.get("FREE_DAILY") ?? 3);
 const FREE_MONTHLY = Number(Deno.env.get("FREE_MONTHLY") ?? 30);
 const ANON_DAILY = Number(Deno.env.get("ANON_DAILY") ?? 3);   // signed out, per browser or extension install, each day
 const EXAM_MAX = Number(Deno.env.get("EXAM_MAX") ?? 10);   // exams one account can add, in total
+const PRO_EXAMS = Number(Deno.env.get("PRO_EXAMS") ?? 1);   // exams a Resident account can make, ever, to try Exam Builder. Chief has the rest
 const EXAM_CALLS_EACH = Number(Deno.env.get("EXAM_CALLS_EACH") ?? 400);   // reads one exam can use, so a key cannot be reused for endless exams
 const ANON_FREE = Number(Deno.env.get("ANON_FREE") ?? 10);   // signed out: free questions per browser or extension install, in total
 const ANON_EXAM_CALLS = Number(Deno.env.get("ANON_EXAM_CALLS") ?? 150);   // signed out: one free exam (questions and answers) is about 50 to 100 reads
@@ -55,6 +56,7 @@ const VIDEO_FPS = Number(Deno.env.get("VIDEO_FPS") ?? 0.2);   // one picture eve
 const PRICE_VIDEO: [number, number] = [Number(Deno.env.get("PRICE_VIDEO_IN") ?? 0.3), Number(Deno.env.get("PRICE_VIDEO_OUT") ?? 2.5)];
 const VIDEO_DAILY: Record<string, number> = { beta: Number(Deno.env.get("VIDEO_BETA_DAILY") ?? 3), pro: Number(Deno.env.get("VIDEO_PRO_DAILY") ?? 3), chief: Number(Deno.env.get("VIDEO_CHIEF_DAILY") ?? 6) };
 const VIDEO_PRO_SECONDS = Number(Deno.env.get("VIDEO_PRO_SECONDS") ?? 3600);   // the longest video on Resident. Free and signed-out visitors get none, Chief any length
+const VIDEO_HOURS: Record<string, number> = { beta: Number(Deno.env.get("VIDEO_CHIEF_HOURS") ?? 60), pro: Number(Deno.env.get("VIDEO_PRO_HOURS") ?? 20), chief: Number(Deno.env.get("VIDEO_CHIEF_HOURS") ?? 60) };   // hours of video in a month. The one that crosses the line still goes through
 const VIDEO_ALL_DAILY = Number(Deno.env.get("VIDEO_ALL_DAILY") ?? 100);   // everyone together, so the Google bill has a ceiling
 
 // Google's stream, rewritten as the events the app already reads. Pings keep the connection open while Google watches the video.
@@ -256,8 +258,19 @@ Deno.serve(async (req) => {
     const { data: asked } = await admin.from("usage").select("n").eq("key", "srq:" + who).eq("day", day).maybeSingle();
     if ((rt as number) > 3 * Math.max(1, Math.min(asked?.n ?? 0, qLimit))){ logRow({ ok: false, status: 429, plan: planName }); return fail(429, "limit", meter); }
   }
-  // Exam Builder is on the Chief plan
-  if (LIVE && userId && !throwaway && !owner && plan !== "chief" && (isRead || feature === "exam_parse")) return fail(402, "pro_only", meter);
+  // Exam Builder is on the Chief plan. Resident gets PRO_EXAMS to try it, told apart by the key the app sends for each PDF, so adding answers to the same one still works
+  if (LIVE && userId && !throwaway && !owner && plan !== "chief" && (isRead || feature === "exam_parse")) {
+    if (plan !== "pro") return fail(402, "pro_only", meter);
+    const pre = "srxt:" + userId + ":", key = pre + (String(body.exam ?? "none").replace(/[^\w-]/g, "").slice(0, 40) || "none");
+    const { data: had, error: he } = await admin.from("usage").select("key").like("key", pre + "%");
+    if (he) return fail(500, "usage");
+    const keys = new Set((had ?? []).map((r: any) => r.key));
+    if (!keys.has(key)) {
+      if (keys.size >= PRO_EXAMS) { logRow({ ok: false, status: 402, plan: planName }); return fail(402, "one_exam", meter); }
+      const { error: ke } = await admin.rpc("bump_usage", { k: key });
+      if (ke) return fail(500, "usage");
+    }
+  }
   // a question the AI never answered is given back, so an outage does not use up the day
   const counted: string[] = isQuestion ? ["srq:" + who] : [];
   const giveBack = async (keys = counted) => {
@@ -310,18 +323,32 @@ Deno.serve(async (req) => {
       if (len >= VIDEO_PRO_SECONDS + 60) { logRow({ ok: false, status: 402, plan: planName, model: VIDEO_MODEL }); return fail(402, "too_long", meter); }
     }
     // a slide set that stopped early carries on in another call, counted apart so it does not use up a second video
-    const more = Number(body.video.from) > 0, cap = VIDEO_DAILY[kind] * (more ? 3 : 1);
+    const more = Number(body.video.from) > 0, hk = "srvh:" + who, today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Winnipeg" });
+    // minutes of video this month. A length the app could not read counts as an hour
+    const secs = Number(body.video.len), mins = more ? 0 : Math.ceil((secs > 0 ? Math.min(secs, 43200) : 3600) / 60);
+    const addMins = async (by: number) => {
+      const { data: row } = await admin.from("usage").select("n").eq("key", hk).eq("day", today).maybeSingle();
+      if (row) await admin.from("usage").update({ n: Math.max(0, (row.n ?? 0) + by) }).eq("key", hk).eq("day", today);
+    };
+    if (!owner && !more) {
+      const { data: hrs, error: he } = await admin.from("usage").select("n").eq("key", hk).gte("day", today.slice(0, 7) + "-01");
+      if (he) return fail(500, "usage");
+      const used = (hrs ?? []).reduce((a: number, r: any) => a + (r.n ?? 0), 0);
+      if (used >= VIDEO_HOURS[kind] * 60) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); return fail(429, "video_hours", { ...meter, "x-sr-used": String(Math.floor(used / 60)), "x-sr-limit": String(VIDEO_HOURS[kind]), "x-sr-period": "month" }); }
+    }
+    const cap = VIDEO_DAILY[kind] * (more ? 3 : 1);
     const { data: vn, error: ve } = await admin.rpc("bump_usage", { k: (more ? "srvm:" : "srv:") + who });
     if (ve) return fail(500, "usage");
     if (!owner && (vn as number) > cap) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); return fail(429, "limit", meter); }
     const { data: va, error: ae } = await admin.rpc("bump_usage", { k: "srv:all" });
     if (ae || (va as number) > VIDEO_ALL_DAILY) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); return fail(429, "limit", meter); }
+    if (!owner && mins) { const { error: me } = await admin.rpc("bump_usage", { k: hk }); if (!me) await addMins(mins - 1); }
     // one stretch of a long video, for the owner only until its cost and timing are measured
     const a = Math.floor(Number(body.video.a)), b = Math.floor(Number(body.video.b));
     const clip = owner && a >= 0 && b > a ? { startOffset: a + "s", endOffset: b + "s" } : null;
     return new Response(videoStream(body.video.id, body.ask.slice(0, 6000), clip, async (r) => {
       // a video that gave no slides is not a video used. The shared ceiling only gets it back when Google read nothing, because that is what it pays for
-      if (!r.ok && !r.tout && !r.left) await giveBack([(more ? "srvm:" : "srv:") + who, ...(r.tin ? [] : ["srv:all"])]);
+      if (!r.ok && !r.tout && !r.left) { await giveBack([(more ? "srvm:" : "srv:") + who, ...(r.tin ? [] : ["srv:all"])]); if (!owner && mins) await addMins(-mins); }
       const { left: _left, ...row } = r; await logRow({ plan: planName, model: VIDEO_MODEL, ...row });
     }),
       { headers: { ...CORS, ...meter, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" } });

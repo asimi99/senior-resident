@@ -300,6 +300,10 @@ async function aiParse(lines){
 /* ---------- scanned PDFs: each page is read as a picture and typed out as real text ---------- */
 var EX_CAP = (window.CFG && CFG.BETA_EXAMS) || 10;   // scanned exams one account can convert
 function exUsed(){ var u = SR.user, m = (u && u.user_metadata) || {}; return Math.max(+m.sr_exams || 0, +lsGet('sr_exn', 0) || 0); }
+/* Resident comes with one exam to try, once. Its key is kept with the account, so the same PDF can be added again and its answers PDF still goes in */
+function exOne(){ return billingLive() && !!SR.user && plan.name === 'pro' && !exOwner; }
+function exTaste(){ var u = SR.user; return ((u && u.user_metadata) || {}).sr_taste || lsGet('sr_taste', '') || ''; }
+function exTasteSet(k){ if (!exOne() || exTaste()) return; lsSet('sr_taste', k); try { if (SR.sb && SR.user) SR.sb.auth.updateUser({ data:{ sr_taste:k } }); } catch(e){} }
 function exBump(){ var n = exUsed() + 1; lsSet('sr_exn', n); try { if (SR.sb && SR.user) SR.sb.auth.updateUser({ data:{ sr_exams:n } }); } catch(e){} }
 async function pageBlob(doc, p, w){
   var page = await doc.getPage(p), v1 = page.getViewport({ scale:1 }), vp = page.getViewport({ scale:Math.min(3.2, (w || 1900) / v1.width) });
@@ -369,7 +373,7 @@ async function visionRead(buf, prompt, label, only){
           a.forEach(function(o){ o.page = p; if (Array.isArray(o.fig) && o.fig.length === 4){ var b = pb.box, f = o.fig.map(Number); o.fig = [b[0] + f[0] * (b[2] - b[0]), b[1] + f[1] * (b[3] - b[1]), b[0] + f[2] * (b[2] - b[0]), b[1] + f[3] * (b[3] - b[1])].map(function(v){ return Math.round(v * 1000) / 1000; }); } });
           return a;
         }
-      } catch(e){ if (e && (e.code === 'rate_limited' || e.code === 'session_expired' || e.code === 'pro_only' || e.code === 'signup_required' || e.code === 'exam_cap')){ stop = e; break; } }
+      } catch(e){ if (e && (e.code === 'rate_limited' || e.code === 'session_expired' || e.code === 'pro_only' || e.code === 'one_exam' || e.code === 'signup_required' || e.code === 'exam_cap')){ stop = e; break; } }
       await nap(1500 + t * 4000);
     }
     return null;
@@ -684,7 +688,7 @@ async function answersFromPdf(e, file, quiet){
       e.key = 'pdf'; exFlags(e, true); e.attempts.forEach(function(a){ a.score = exScore(e, a); }); saveExams(); EX.msg = ''; EXBG[e.id] = 0; setTimeout(function(){ exBgExplain(e); }, 500);
     }
     else EX.msg = 'No answers could be read from that PDF.';
-  } catch(err){ EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Add the answers again tomorrow.' : err && /^(exam_cap|pro_only|signup_required|session_expired)$/.test(err.code) ? errCopy(err) : 'That file could not be read as a PDF.'; }
+  } catch(err){ EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Add the answers again tomorrow.' : err && /^(exam_cap|one_exam|pro_only|signup_required|session_expired)$/.test(err.code) ? errCopy(err) : 'That file could not be read as a PDF.'; }
   EX.busy = ''; renderStage();
 }
 /* several PDFs at once: questions and answers are paired by name and read one after another */
@@ -719,6 +723,10 @@ async function exQueue(files){
     if (guestExamOut()){ exSignupModal('That was your free exam', exMoreText()); return; }
     var stem0 = exStem(files[0].name); files = files.length === 2 && exIsAns(files[0].name) !== exIsAns(files[1].name) ? files : files.filter(function(f){ return exStem(f.name) === stem0; }).slice(0, 2);   // one exam: its questions PDF and its answers PDF
     if (EX.queue) return;
+  }
+  if (exOne()){   // one exam: its questions PDF and its answers PDF, never a batch
+    if (EX.queue) return;
+    var stem1 = exStem(files[0].name); files = files.length === 2 && exIsAns(files[0].name) !== exIsAns(files[1].name) ? files : files.filter(function(f){ return exStem(f.name) === stem1; }).slice(0, 2);
   }
   var by = {}, order = [];
   /* one questions PDF and one answers PDF picked together belong together, whatever they are called */
@@ -866,13 +874,14 @@ async function examFromPdf(file, quiet){
     if (plan.trial && qs.length > cap){ locked = qs.length - cap; qs = qs.slice(0, cap); vMiss = []; }   // a trial shows how it works without converting the whole PDF
     var e = { id:'x' + Date.now().toString(36), srKey:window.SR_EXAM_KEY, locked:locked, title:exTitle(file.name).slice(0, 70), ts:Date.now(), pages:d.pages, qs:qs, expect:(typeof vExp !== 'undefined' && vExp) || qs.length + (qs.missing || []).length, missing:(typeof vMiss !== 'undefined' && vMiss) || qs.missing || [], key:qs.some(function(q){ return q.ans; }) ? 'pdf' : '', attempts:[] };
     if (d.cut) e.cut = PDF_PAGES;
+    exTasteSet(e.srKey);
     exams.unshift(e); saveExams(); setTimeout(function(){ exBgExplain(e); }, 3000);
     idbPut(e.id, keep); made = e;
     if (viaScan) exCutNote(e);
     exCountNote(e);
     exFlags(e, false); saveExams();
     if (!quiet){ EX.id = e.id; EX.screen = 'start'; } EX.busy = ''; EX.msg = '';
-  } catch(err){ EX.busy = ''; EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Try this PDF again tomorrow.' : err && /^(exam_cap|pro_only|signup_required|session_expired)$/.test(err.code) ? errCopy(err) : 'That file could not be read as a PDF.'; }
+  } catch(err){ EX.busy = ''; EX.msg = err && err.code === 'rate_limited' ? 'Your senior resident went home for the night. Try this PDF again tomorrow.' : err && /^(exam_cap|one_exam|pro_only|signup_required|session_expired)$/.test(err.code) ? errCopy(err) : 'That file could not be read as a PDF.'; }
   renderStage(); return made;
 }
 async function aiKey(e, only, quiet){
@@ -1046,7 +1055,8 @@ function exHomeHTML(){
   if (!SR.user && guestExamOut() && !exams.filter(function(x){ return !x.inc; }).length && !EX.queue) return '<section class="panel hero"><h2>That was your free exam</h2><p class="muted">' + exMoreText() + '</p><div class="row"><button type="button" class="btn" data-acct="signup">Sign up free</button><button type="button" class="btn ghost" data-acct="signin">Sign in</button></div></section>';
   if (!SR.user) h += exGuestBar();
   h += '<section class="panel hero"><h2>Turn a PDF of practice questions into an exam</h2><p class="muted">Sit it timed or in tutor mode. Then review every miss with your senior.' + (SR.user ? ' Your exams and scores are saved to your account.' : '') + '</p>';
-  if (SR.user && billingLive() && !isChief()) h += '<div class="fb note"><b>Chief plan</b>Exam Builder comes with Chief. <button type="button" class="lnk" data-act="upgrade">See plans</button></div>';
+  if (exOne()) h += '<div class="fb note"><b>' + (exTaste() ? 'That was your one exam' : 'One exam to try') + '</b>' + (exTaste() ? 'You can keep using it. More exams come with Chief. ' : 'Resident includes one exam. More come with Chief. ') + '<button type="button" class="lnk" data-act="upgrade">See plans</button></div>';
+  else if (SR.user && billingLive() && !isChief()) h += '<div class="fb note"><b>Chief plan</b>Exam Builder comes with Chief. <button type="button" class="lnk" data-act="upgrade">See plans</button></div>';
   var dropH = '<label class="drop" id="exDrop"><strong>Drop your PDFs here, or choose files</strong><span class="muted sm">Questions and answers together is fine. So is several exams at once.</span><input type="file" id="exFile" accept="application/pdf" multiple></label>';
   if (EX.queue) h += exQueueHTML() + dropH.replace('Drop your PDFs here, or choose files', 'Add more PDFs');
   else if (EX.busy === 'read') h += waitHTML(EX.msg || 'Reading the PDF').replace('<span>', '<span id="exMsg">');
@@ -1326,7 +1336,7 @@ document.addEventListener('click', function(ev){
   else if (m === 'over'){ EX.over = true; var sb = stage.querySelector('[data-ex="start"]'); if (sb) sb.click(); EX.over = false; }
   else if (m === 'addansdrop'){ try { srTrack('nokey', 'Chose to add the answers PDF'); } catch (z) {} var fd = document.getElementById('exFile'); if (fd) fd.click(); }
   else if (m === 'addans'){ try { srTrack('nokey', 'Chose to add the answers PDF'); } catch (z) {} exPickAns(); }
-  else if (m === 'aikey'){ try { srTrack('nokey', 'Chose senior writes the key'); } catch (z) {} var l1 = (EX.noKeys || []).map(function(id){ return exams.filter(function(x){ return x.id === id; })[0]; }).filter(Boolean), e1 = exGet(); if (!l1.length && e1) l1 = [e1]; EX.noKeys = null; if (l1.length && examGate()) l1.reduce(function(p, x){ return p.then(function(){ return aiKey(x); }); }, Promise.resolve()); }
+  else if (m === 'aikey'){ try { srTrack('nokey', 'Chose senior writes the key'); } catch (z) {} var l1 = (EX.noKeys || []).map(function(id){ return exams.filter(function(x){ return x.id === id; })[0]; }).filter(Boolean), e1 = exGet(); if (!l1.length && e1) l1 = [e1]; EX.noKeys = null; if (l1.length && examGate(null, l1[0])) l1.reduce(function(p, x){ return p.then(function(){ return aiKey(x); }); }, Promise.resolve()); }
   else if (m === 'nokeygo'){ try { srTrack('nokey', 'Started without answers'); } catch (z) {} EX.noKeyGo = true; exStart(); }
 });
 
@@ -1335,7 +1345,7 @@ function exPickAns(){
   var f = document.getElementById('exAnsFile'); if (f){ f.click(); return; }
   f = document.createElement('input'); f.type = 'file'; f.accept = 'application/pdf,.pdf'; f.id = 'exAnsPick'; f.hidden = true;
   var old = document.getElementById('exAnsPick'); if (old) old.remove(); document.body.appendChild(f);
-  f.onchange = function(){ var e = exGet(), x = f.files[0]; f.remove(); if (e && x && examGate()) answersFromPdf(e, x); };
+  f.onchange = function(){ var e = exGet(), x = f.files[0]; f.remove(); if (e && x && examGate(null, e)) answersFromPdf(e, x); };
   f.click();
 }
 
@@ -1419,8 +1429,8 @@ document.addEventListener('click', function(ev){
 });
 
 /* ---------- input ---------- */
-stage.addEventListener('change', function(ev){ if (ev.target.id === 'exFile'){ if (!examGate()) return; exQueue(ev.target.files); } else if (ev.target.id === 'exAnsFile'){ var e0 = exGet(); if (e0 && examGate()) answersFromPdf(e0, ev.target.files[0]); } });
-stage.addEventListener('drop', function(ev){ if (ev.target.closest('#exDrop')){ ev.preventDefault(); if (ev.dataTransfer.files.length && examGate()) exQueue(ev.dataTransfer.files); } else if (ev.target.closest('#exAnsDrop')){ ev.preventDefault(); var e1 = exGet(), f1 = ev.dataTransfer.files[0]; if (e1 && f1 && examGate()) answersFromPdf(e1, f1); } });
+stage.addEventListener('change', function(ev){ if (ev.target.id === 'exFile'){ if (!examGate(ev.target.files)) return; exQueue(ev.target.files); } else if (ev.target.id === 'exAnsFile'){ var e0 = exGet(); if (e0 && examGate(null, e0)) answersFromPdf(e0, ev.target.files[0]); } });
+stage.addEventListener('drop', function(ev){ if (ev.target.closest('#exDrop')){ ev.preventDefault(); if (ev.dataTransfer.files.length && examGate(ev.dataTransfer.files)) exQueue(ev.dataTransfer.files); } else if (ev.target.closest('#exAnsDrop')){ ev.preventDefault(); var e1 = exGet(), f1 = ev.dataTransfer.files[0]; if (e1 && f1 && examGate(null, e1)) answersFromPdf(e1, f1); } });
 ['dragover','dragenter'].forEach(function(n){ stage.addEventListener(n, function(ev){ var d = ev.target.closest('#exDrop, #exAnsDrop'); if (d){ ev.preventDefault(); d.classList.add('over'); } }); });
 stage.addEventListener('contextmenu', function(ev){
   if (view === 'exam' && !EX.run && EX.screen === 'review'){ var ro = ev.target.closest('[data-ex="pick"], [data-xok]'); if (!ro) return; ev.preventDefault(); var re = exGet(), rq = re && re.qs[EX.rev], ra = re && re.attempts[0]; if (!rq || !ra) return; var rk = ro.dataset.k || ro.dataset.xok; ra.cross = ra.cross || {}; var rc = ra.cross[rq.n] = ra.cross[rq.n] || {}; rc[rk] = !rc[rk]; saveExams(); var rkp = nbKeep(); exCrossSync(re, rq, rc); renderStage(); nbRestore(rkp); return; }
@@ -1468,7 +1478,7 @@ stage.addEventListener('click', function(ev){
     else if (qv && act === 'sccheck' && EX.pick2){ buzz(); a0.second[qv.n] = { pick:EX.pick2, ok:EX.pick2 === qv.ans }; EX.pick2 = ''; saveExams(); }
     else if (qv && act === 'scskip'){ a0.second[qv.n] = { pick:'', ok:false, skip:true }; EX.pick2 = ''; saveExams(); }
   }
-  else if (act === 'key'){ if (e && examGate()) aiKey(e); return; }
+  else if (act === 'key'){ if (e && examGate(null, e)) aiKey(e); return; }
   else if (act === 'start' && e && e.paused && !EX.over && Object.keys(Object.assign({}, e.paused.answers, e.paused.shown, e.paused.dead)).length){ var pn = Object.keys(Object.assign({}, e.paused.answers, e.paused.shown, e.paused.dead)).length; nbModal('<h3>Start over?</h3><p>Your ' + pn + ' answer' + (pn === 1 ? '' : 's') + ' so far will be cleared.</p><div class="row"><button type="button" class="btn ghost" data-nbm="close">Keep my place</button><span class="spacer"></span><button type="button" class="btn red" data-nbm="over">Start over</button></div>'); return; }
   else if (act === 'start' || act === 'restart'){ EX.over = false; if (e && EXBG[e.id] !== 1) { EXBG[e.id] = 0; setTimeout(function(){ exBgExplain(e); }, 2000); } if (e && !e.inc && !e.qs.some(function(q){ return q.ans; }) && !EX.noKeyGo){ exNoKeyPrompt(e, true); return; } EX.noKeyGo = false; exStart(); return; }
   else if (act === 'results'){ EX.screen = 'results'; }

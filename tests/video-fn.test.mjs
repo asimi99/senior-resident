@@ -80,3 +80,18 @@ test('video: one stretch of a video is for the owner only', async () => {
   await f.ask({ video: { id: 'abcdefghijk', from: 0, a: 1800, b: 3600 } }, sse(say('x', 'STOP')));
   assert.deepEqual(f.sent[0].body.contents[0].parts[0].videoMetadata, { fps: 0.2 });
 });
+test('video: Resident gets 20 hours a month and Chief 60, and carrying on or a failed video costs none', async () => {
+  const ok = sse(say('x', 'STOP')), user = { id: 'u1', email: 'a@b.co' }, of = (len, from = 0) => ({ video: { id: 'abcdefghijk', from, len } }), H = 'srvh:u:u1';
+  for (const [plan, hours] of [['pro', 20], ['chief', 60]]) {
+    const f = await load({ BILLING_LIVE: 'true' }, user, plan);
+    f.counts[H] = hours * 60 - 1; assert.equal((await f.ask(of(3000), ok)).status, 200, plan);   // the one that crosses the line still goes through
+    assert.equal(f.counts[H], hours * 60 + 49);
+    const r = await f.ask(of(60), ok); assert.deepEqual([r.status, r.text, f.sent.length], [429, 'video_hours', 1]);
+    assert.equal((await f.ask(of(60, 30), ok)).status, 200);   // finishing a slide set that stopped early
+    assert.equal(f.counts[H], hours * 60 + 49);
+  }
+  const c = await load({ BILLING_LIVE: 'true' }, user, 'chief');
+  await c.ask(of(0), ok); assert.equal(c.counts[H], 60);   // no length read: counts as an hour
+  await c.ask(of(1800), () => new Response('no', { status: 403 })); await new Promise(r => setTimeout(r, 5)); assert.equal(c.counts[H], 60);
+  const beta = await load({}, user); beta.counts[H] = 3600; assert.equal((await beta.ask(of(60), ok)).status, 429);   // before billing, everyone has what Chief has
+});

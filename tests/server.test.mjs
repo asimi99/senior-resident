@@ -86,14 +86,20 @@ test('signing up after free questions starts on a full day, and a second account
   for (let i = 0; i < 3; i++) assert.equal((await f.post(ask())).status, 200);
   student.email = 'other@test.dev'; try { assert.equal((await f.post(ask())).status, 429); } finally { student.email = 'student@test.dev'; }
 });
-test('retries are free only for questions really asked, and exam reading needs the Chief plan', async () => {
+test('retries are free only for questions really asked, and exam reading is for Chief, with one exam on Resident', async () => {
   const f = await load('resident', { user: student, out: ok }); let n = 0;
   await f.post(ask()); for (let i = 0; i < 12; i++) if ((await f.post(ask({ kind: 'retry' }))).status === 200) n++;
   assert.equal(n, 3);
-  for (const [plan, want] of [['free', 402], ['pro', 402], ['chief', 200], ['chief_trial', 200]]) {
+  for (const [plan, want] of [['free', 402], ['pro', 200], ['chief', 200], ['chief_trial', 200]]) {
     const g = await load('resident', { user: student, out: ok, db: { sr_profiles: [{ user_id: 'u1', plan }] } });
     assert.equal((await g.post(ask({ kind: 'aux', feat: 'exam_read' }))).status, want, plan);
   }
+});
+test('Resident: one exam ever, its answers PDF and a re-read still work, and a second PDF is refused', async () => {
+  const f = await load('resident', { user: student, out: ok, db: { sr_profiles: [{ user_id: 'u1', plan: 'pro' }] } }), read = (exam, feat = 'exam_read') => f.post(ask({ kind: 'aux', feat, exam })).then(r => r.status);
+  assert.deepEqual([await read('k1', 'exam_parse'), await read('k1'), await read('k1', 'exam_answers'), await read('k2'), await read('k2', 'exam_parse'), await read('k1')], [200, 200, 200, 402, 402, 200]);
+  f.DB.usage.forEach(r => { r.day = '2026-01-01'; }); assert.equal(await read('k3'), 402);   // months later it is still one
+  f.DB.sr_profiles[0].plan = 'chief'; assert.equal(await read('k3'), 200);
 });
 
 test('an address made of wildcard signs is not an admin', async () => {
