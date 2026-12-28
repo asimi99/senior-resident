@@ -1761,6 +1761,8 @@ html .vdslide h2{margin:0;padding:.42em 3.4cqw;background:var(--fg);color:#fff;f
 .vdslide figure{contain:size;margin:0;display:flex;flex-direction:column;gap:4px;min-height:0;min-width:0}
 .vdslide figure button{flex:1;min-height:0;min-width:0;padding:0;border:0;background:none;cursor:zoom-in}
 .vdslide figure img{display:block;width:100%;height:100%;object-fit:contain}
+/* drawings come as see-through PNGs, so they get a white sheet behind them */
+.vdslide figure img[src$=".svg.png"],#zoomImg[src$=".svg.png"]{background:#fff}
 .vdslide figcaption{font-size:max(12px,1.75cqw);line-height:1.22;font-weight:600}
 .vdslide figcaption small{display:block;margin-top:2px;font-size:max(10.5px,1.35cqw);font-weight:400;color:var(--muted)}
 .vdslide figcaption a{color:inherit}
