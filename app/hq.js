@@ -1,5 +1,5 @@
 /* launch: new-user counts start here. Accounts made before stay listed. */
-var HIDDEN = {}, ADMIN_IDS = {}, TAB = 'home', TODO_HTML = '', SITE_HTML = '', FX = 1.37;
+var HIDDEN = {}, ADMIN_IDS = {}, TAB = 'home', TODO_HTML = '', SITE_HTML = '', FX = 1.43;
 var LAUNCH = new Date('2026-12-03T17:25:00Z');
 /* running total: everything on the Anthropic console from day 1 up to BILL_AT (US dollars), plus every AI reply logged since */
 var BILL_USD = 66.35, BILL_AT = '2026-12-03T16:09:00Z';   // went live 11:25 a.m. Winnipeg
@@ -18,6 +18,10 @@ var fShort = new Intl.DateTimeFormat('en-CA', { timeZone:TZ, month:'short', day:
 var fTime = new Intl.DateTimeFormat('en-CA', { timeZone:TZ, hour:'numeric', minute:'2-digit' });
 function ago(ts){ if (!ts) return 'never'; var m = (Date.now() - new Date(ts)) / 60000; return m < 1 ? 'just now' : m < 60 ? Math.round(m) + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; }
 function when(ts){ return fDay.format(new Date(ts)) === fDay.format(new Date()) ? fTime.format(new Date(ts)) : fShort.format(new Date(ts)) + ', ' + fTime.format(new Date(ts)); }
+/* what a call costs at today's list price (US dollars per million tokens, platform.claude.com/docs/en/about-claude/pricing, checked Dec 27, 2026).
+   The log keeps the cost the server worked out when it ran, with older and higher prices, so it is worked out again here from the tokens. Anything not listed (Google's video reading) keeps the logged cost. */
+var LIST = { 'claude-sonnet-5-5':[2, 10], 'claude-haiku-5-5':[0.1, 0.5] }, HAIKU_LONG = [0.5, 2.5];   // Haiku costs more once a prompt passes 100,000 tokens
+function reprice(ev){ (ev || []).forEach(function(e){ var p = LIST[e.model]; if (!p || e.tin == null || e.tout == null) return; if (p === LIST['claude-haiku-5-5'] && e.tin > 1e5) p = HAIKU_LONG; e.cost = (e.tin * p[0] + e.tout * p[1]) / 1e6; }); return ev; }
 function summarise(ev){
   var u = {}, d = {}, f = {}, today = fDay.format(new Date()), tw = {}, tc = 0, wk = {}, sp = 0, fails = [];
   ev.forEach(function(e){ var dk = fDay.format(new Date(e.ts)), c = +e.cost || 0;
@@ -77,9 +81,9 @@ async function read(){
     sb.from('sr_admin_todo').select('*').order('pos'),
     sb.rpc('sr_admin_traffic', { days:7 }),
     sb.from('sr_bill').select('day,usd,as_of'),
-    pg(function(){ return sb.from('sr_events').select('ts,who,feature,ok,status,surface,user_id,cost').gte('ts', BILL_AT).order('ts', { ascending:false }); }, 50000),
+    pg(function(){ return sb.from('sr_events').select('ts,who,feature,ok,status,surface,user_id,cost,model,tin,tout').gte('ts', BILL_AT).order('ts', { ascending:false }); }, 50000),
     pg(function(){ return sb.from('sr_hits').select('ts,vid,target').eq('ev', 'nokey').gte('ts', LAUNCH.toISOString()).order('ts', { ascending:false }); }, 5000),
-    pg(function(){ return sb.from('sr_events').select('ts,who,user_id,feature,ok,status,cost').eq('surface', 'ext').gte('ts', LAUNCH.toISOString()).order('ts', { ascending:false }); }, 10000),
+    pg(function(){ return sb.from('sr_events').select('ts,who,user_id,feature,ok,status,cost,model,tin,tout').eq('surface', 'ext').gte('ts', LAUNCH.toISOString()).order('ts', { ascending:false }); }, 10000),
     pg(function(){ return sb.from('sr_hits').select('ts,vid,ev').eq('surface', 'ext').gte('ts', LAUNCH.toISOString()).order('ts', { ascending:false }); }, 20000),
     sb.rpc('sr_admin_emails'),
     pg(function(){ return sb.from('stemcoach_history').select('*'); }, 10000),
@@ -92,11 +96,12 @@ async function read(){
     sb.from('sr_hits').select('ts,vid,meta').eq('ev', 'survey').order('ts', { ascending:false }).limit(500),
     sb.from('sr_events').select('ts,who,feature,surface').is('user_id', null).gte('ts', new Date(Date.now() - 6 * 60000).toISOString()).order('ts', { ascending:false }).limit(200)
   ]);
+  reprice(res[8].data); reprice(res[10].data);
   if (res[8].data) res[8].data.reverse();   // read newest first, used oldest first
   var S = res[0].data, setup = !!res[0].error;
   if (setup){   // before the setup SQL runs: a light read of the latest usage only
-    var ev = (await sb.from('sr_events').select('ts,user_id,email,who,feature,cost,ok,status').order('ts', { ascending:false }).limit(3000)).data || [];
-    S = summarise(ev);
+    var ev = (await sb.from('sr_events').select('ts,user_id,email,who,feature,cost,ok,status,model,tin,tout').order('ts', { ascending:false }).limit(3000)).data || [];
+    S = summarise(reprice(ev));
   }
   /* admin accounts (the owner's own sign-ins) are not users: left out of every count, list and cost */
   var adm = {}; (ad.data || []).forEach(function(a){ adm[String(a.email || '').toLowerCase()] = 1; });
@@ -134,6 +139,10 @@ function render(){
   var acc = {};
   D.users.forEach(function(u){ acc[u.id] = { id:u.id, email:u.email, name:u.name, provider:u.provider, joined:u.created_at, signin:u.last_sign_in_at, plan:plans[u.id] || 'beta', cost:0, today:0, q:0, reads:0, calls:0, fails:0, limits:0, last:null, exams:0, fb:0 }; });
   (S.users || []).forEach(function(x){ var a = acc[x.id]; if (!a) return; a.cost = +x.cost || 0; a.today = +x.today || 0; a.q = +x.q || 0; a.reads = +x.reads || 0; a.calls = +x.calls || 0; a.fails = +x.fails || 0; a.limits = +x.limits || 0; a.last = x.last; });
+  if (D.allEv.length){   // the summary adds up the logged costs, so take them from the repriced calls instead
+    var m30 = Date.now() - 30 * 864e5; Object.keys(acc).forEach(function(k){ acc[k].cost = 0; acc[k].today = 0; });
+    D.allEv.forEach(function(e){ var a = acc[e.user_id]; if (!a || !e.ok || new Date(e.ts) < m30) return; a.cost += +e.cost || 0; if (fDay.format(new Date(e.ts)) === today) a.today += +e.cost || 0; });
+  }
   var byDay = {}, feats = {};
   D.real.forEach(function(e){ var k = fDay.format(new Date(e.ts)), x = byDay[k] = byDay[k] || { who:{}, calls:0 }; x.who[e.user_id || e.who] = 1; x.calls++; var f = feats[e.feature] = feats[e.feature] || { n:0 }; f.n++; });
   var fails24 = S.fails24 || [];
@@ -153,7 +162,7 @@ function render(){
     + kpi(D.users.length, 'Accounts', newToday.length ? '+' + newToday.length + ' today' : '') + kpi(newL.length, 'New since launch', new7.length + ' in the last 7 days')
     + kpi(anonList().length, 'Free tries, no account', 'since launch', '', '#freetries')
     + kpi(Object.keys(usedToday).length, 'Used it today') + kpi(activeWeek, 'Students this week')
-    + '</div>'; P.cost = '<div class="kpis">' + launchCostKPI() + startCostKPI() + paceKPI() + '</div>';
+    + '</div>'; P.cost = '<div class="kpis">' + launchCostKPI() + paceKPI() + startCostKPI() + '</div>'; P.plan = planHTML();
   P.reports = '<div class="kpis">' + kpi(openFb.length, 'Reports waiting on you', realFb.length ? realFb.length + ' look real' : '', realFb.length ? 'r' : '', 'feedback.html') + '</div>'; P.exams = '<div class="kpis">' + kpi(D.exams.filter(function(x){ return !ADMIN_IDS[x.user_id]; }).length, 'Exams saved', '', '', '#exams') + noKeyKPIs() + '</div>';
 
   /* live feed */
@@ -227,7 +236,7 @@ function render(){
   P.ext = extHTML(); P.emails = emailsHTML(); P.stems = stemsHTML(rows) + '<div class="two">' + featH + heatHTML() + '</div>';
   P.users = h; P.todo = TODO_HTML; P.site = SITE_HTML;
   P.home = stageHTML(rows, activeWeek)
-    + moneyHTML(rows) + '<div class="two"><div>' + needsHTML(openFb, realFb, acc) + quietHTML(rows) + '</div>' + feedH + '</div>';
+    + planLinkHTML() + moneyHTML(rows) + '<div class="two"><div>' + needsHTML(openFb, realFb, acc) + quietHTML(rows) + '</div>' + feedH + '</div>';
 
   var was = MOVE && main.dataset.tab === TAB ? rowTops() : null; MOVE = false;
   /* redraw without losing your place: the search box, and how far each list was scrolled */
@@ -237,6 +246,7 @@ function render(){
   main.innerHTML = (D.setup ? '<p class="bar">Setup is not finished. Run supabase/hq.sql in Supabase to see full 30-day totals, the exam table and the to-do lists.</p>' : '') + '<h1 class="ttl">' + TABS[TAB] + '</h1>' + P[TAB];
   if (same) [].forEach.call(main.querySelectorAll('.feed,.scroll'), function(x, i){ x.scrollTop = tops[i] || 0; });
   [].forEach.call(main.querySelectorAll('.go:not(a)'), function(x){ x.tabIndex = 0; });
+  if (TAB === 'plan'){ drawPlan(); var pf = same && a0 && /^pl-/.test(a0.id) && document.getElementById(a0.id); if (pf) pf.focus({ preventScroll:true }); }
   if (qf){ var q = document.getElementById('q'); if (q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
   stamp(); roll(same); if (was) travel(was);
 }
@@ -330,7 +340,7 @@ main.addEventListener('keydown', function(e){
 main.addEventListener('focusout', function(e){ var ds = e.target.dataset || {}; if (ds.tdw || ds.tdn){ var k = ds.tdw ? 'who' : 'note', iid = +(ds.tdw || ds.tdn), tt = D.todo.filter(function(x){ return x.id === iid; })[0], vv = e.target.textContent.trim(); if (tt && vv !== (tt[k] || '')){ var pp = {}; pp[k] = vv; todoSave(iid, pp); } return; } var id = e.target.dataset && e.target.dataset.td; if (!id) return; var t = D.todo.filter(function(x){ return x.id === +id; })[0], v = e.target.textContent.trim(); if (t && v !== t.text){ if (!v){ if (confirm('Remove this task?')) sb.from('sr_admin_todo').delete().eq('id', +id).then(function(){ D.todo = D.todo.filter(function(x){ return x.id !== +id; }); render(); }); else render(); } else todoSave(+id, { text:v }); } });
 
 /* live: realtime pushes when it can, a 30 second refresh always. Never re-render while you are typing. */
-function busy(){ if (document.getElementById('menu')) return true; var a = document.activeElement; return a && (a.isContentEditable || (a.tagName === 'INPUT' && a.type === 'text')); }
+function busy(){ if (SLIDING) return true; if (document.getElementById('menu')) return true; var a = document.activeElement; return a && (a.isContentEditable || (a.tagName === 'INPUT' && a.type === 'text')); }
 var due = null; function soon(){ clearTimeout(due); due = setTimeout(function(){ if (busy()) return soon(); load(); }, 1500); }
 function goLive(){
   var ch = sb.channel('hq');
@@ -370,25 +380,29 @@ function anonHTML(){
    Left out: the signed-in owner, and accounts that no longer exist (deleted test accounts). */
 function launchCostKPI(){
   var tot = D.real.reduce(function(a, e){ return a + (+e.cost || 0); }, 0);
-  return kpi('CA$' + (tot * FX).toFixed(2), 'Cost since launch', 'not counting you', '', 'https://platform.claude.com/cost');
+  return kpi(cad(tot), 'AI bill from students', 'since launch, not counting you');
 }
+/* the same bill as a month: on average, at the busiest seven days, and for the average student */
 function paceKPI(){
-  var wk = Date.now() - 7 * 864e5, last7 = D.real.reduce(function(a, e){ return a + (new Date(e.ts) > wk ? +e.cost || 0 : 0); }, 0);
-  var days = Math.max(1, Math.min(7, (Date.now() - LAUNCH) / 864e5));
-  return kpi('CA$' + (last7 / days * 30 * FX).toFixed(2), 'Month at this pace', 'from the last ' + Math.round(days) + ' days');
+  var days = Math.max(1, (Date.now() - LAUNCH) / 864e5), by = {}, tot = 0, best = 0;
+  D.real.forEach(function(e){ var i = Math.floor((new Date(e.ts) - LAUNCH) / 864e5), c = +e.cost || 0; tot += c; by[i] = (by[i] || 0) + c; });
+  for (var i = 0; i < days; i++){ var w = 0; for (var k = 0; k < 7; k++) w += by[i + k] || 0; if (w > best) best = w; }
+  var n = planUsers().length;
+  return kpi(cad(tot / days * 30), 'A month, on average', 'since launch') + kpi(cad(best / Math.min(7, days) * 30), 'A month at your busiest', 'the busiest 7 days, all month') + (n ? kpi(cad(tot / days * 30 / n), 'Average student, a month', num(n, 'student') + ' used the AI') : '');
 }
 
 /* the menu on the left (along the top on a phone) */
-var TABS = { home:'Overview', users:'People', ext:'Extension', emails:'Emails', stems:'Stem Coach', exams:'Exams', traffic:'Traffic', cost:'Cost', reports:'Reports', todo:'To-do', site:'Versions and fixes' };
+var TABS = { home:'Overview', users:'People', ext:'Extension', emails:'Emails', stems:'Stem Coach', exams:'Exams', traffic:'Traffic', plan:'Cost per student', cost:'AI bill', reports:'Reports', todo:'To-do', site:'Versions and fixes' };
 var ANCHOR = { freetries:'users', people:'users' };   // sections inside a tab that a link can jump to
-var GROUPS = [['home'], ['users', 'ext', 'emails'], ['stems', 'exams', 'traffic'], ['cost'], ['reports', 'todo', 'site']];
+var SHORT = { plan:'Per student' };   // where the full name does not fit, under the phone icons
+var GROUPS = [['home', 'plan'], ['users', 'ext', 'emails'], ['stems', 'exams', 'traffic'], ['cost'], ['reports', 'todo', 'site']];
 /* on a phone: the four you open most, within reach of a thumb, and More for the rest */
-var DOCK = { home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>', users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 2.5-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.3.7 3.5 2.6 3.5 5.5"/>', cost:'<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.3c-.5-.9-1.5-1.3-2.8-1.3-1.6 0-2.7.7-2.7 1.9 0 2.8 5.6 1.3 5.6 4.2 0 1.2-1.2 2-2.9 2-1.4 0-2.5-.5-3-1.5M12 6.3v11.4"/>', reports:'<path d="M4 5h16v11h-8l-4.5 4v-4H4z"/>', more:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>' };
+var DOCK = { home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>', users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 2.5-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.3.7 3.5 2.6 3.5 5.5"/>', plan:'<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.3c-.5-.9-1.5-1.3-2.8-1.3-1.6 0-2.7.7-2.7 1.9 0 2.8 5.6 1.3 5.6 4.2 0 1.2-1.2 2-2.9 2-1.4 0-2.5-.5-3-1.5M12 6.3v11.4"/>', reports:'<path d="M4 5h16v11h-8l-4.5 4v-4H4z"/>', more:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>' };
 /* the menu is built once and then only updated, so the highlight can slide from one tab to the next */
 function drawNav(rep, real){
   var nav = document.getElementById('nav'), dock = document.getElementById('dock');
   if (!nav.firstChild){
-    var b = function(k, inner){ return '<button type="button" data-hqtab="' + k + '">' + (inner || '') + '<em>' + TABS[k] + '</em><span></span></button>'; };
+    var b = function(k, inner){ return '<button type="button" data-hqtab="' + k + '"' + (inner && SHORT[k] ? ' aria-label="' + TABS[k] + '"' : '') + '>' + (inner || '') + '<em>' + (inner && SHORT[k] || TABS[k]) + '</em><span></span></button>'; };
     nav.innerHTML = '<i class="pill"></i>' + GROUPS.map(function(g){ return '<div>' + g.map(function(k){ return b(k); }).join('') + '</div>'; }).join('');
     var ic = function(k){ return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' + DOCK[k] + '</svg>'; };
     dock.innerHTML = '<i class="pill"></i>' + Object.keys(DOCK).map(function(k){ return k === 'more' ? '<button type="button" id="dmore" aria-haspopup="menu">' + ic(k) + '<em>More</em><span></span></button>' : b(k, ic(k)); }).join('');
@@ -436,7 +450,7 @@ function moneyHTML(rows){
   D.real.forEach(function(e){ var t = +new Date(e.ts), c = +e.cost || 0; if (e.feature === 'coach'){ q++; if (t > wk) q7++; else if (t > wk - 7 * 864e5) q14++; } if (/^(coach|followup|checkother|morehelp|attending|split)$/.test(e.feature)) cq += c; if (t > wk) c7 += c; });
   var top = rows.slice().sort(function(a, b){ return b.cost - a.cost; })[0], plan = function(re){ return rows.filter(function(a){ return re.test(a.plan); }).length; }, trial = plan(/trial/);
   return '<div class="kpis">' + kpi(q7, 'Questions, last 7 days', q14 + ' the 7 days before', '', '#stems') + kpi(cad(c7), 'Cost, last 7 days', cad(c7 / day) + ' a day', '', '#cost') + kpi(q ? cad(cq / q) : 'None', 'Cost per question', 'follow-ups included', '', '#cost')
-    + kpi(top && top.cost ? cad(top.cost) : 'None', 'Most expensive student', top && top.cost ? firstName(top.name || top.email) + ', 30 days. Resident is $20' : '', '', '#cost')
+    + kpi(top && top.cost ? cad(top.cost) : 'None', 'Most expensive student', top && top.cost ? firstName(top.name || top.email) + ', 30 days. Resident is $20' : '', '', '#plan')
     + (CFG.BILLING_LIVE ? kpi(plan(/^(pro|resident|chief)$/), 'Paying', num(trial, 'trial') + ' running', '', '#users') : kpi('Off', 'Billing', 'nobody is charged yet')) + '</div>';
 }
 /* used it, then nothing for a week: the ones worth a personal email, heaviest users first */
@@ -458,13 +472,13 @@ function needsHTML(openFb, realFb, acc){
   (D.emails || []).filter(function(e){ return e.status >= 300 && Date.now() - new Date(e.ts) < 7 * 864e5; }).slice(0, 2).forEach(function(e){ L.push(row(esc(e.kind) + ' email failed', esc(e.name || e.to_email || 'A visitor') + ', ' + ago(e.ts), act('Check email', 'r', 'href="#emails"'))); });
   return '<section class="needs"><h2>Needs you</h2>' + (L.join('') || '<p class="muted">Nothing. No open reports, failed emails or unusual use.</p>') + '</section>';
 }
-/* US dollars to Canadian: live rate, 1.37 if the rate service is down */
+/* US dollars to Canadian: live rate, 1.43 if the rate service is down */
 fetch('https://open.er-api.com/v6/latest/USD').then(function(r){ return r.json(); }).then(function(j){ var r = j && j.rates && +j.rates.CAD; if (r > 1 && r < 2){ FX = r; if (D) render(); } }).catch(function(){});
 
 /* everything the project has cost on Anthropic since the first call, testing included: daily totals from the console */
 function startCostKPI(){
   var since = (D.allEv || []).reduce(function(a, e){ return a + (+e.cost || 0); }, 0);
-  return kpi('CA$' + ((BILL_USD + since) * FX).toFixed(2), 'Total cost since day 1', '', '', 'https://platform.claude.com/cost');
+  return kpi('CA$' + ((BILL_USD + since) * FX).toFixed(2), 'Total since day 1', 'your testing included', '', 'https://platform.claude.com/cost');
 }
 
 
@@ -550,7 +564,7 @@ async function showPerson(o){
   openPanel('<h2>' + esc(title) + '</h2><p class="muted">Loading…</p>');
   var q = sb.from('sr_events').select('*').order('ts', { ascending:false }).limit(60);
   q = o.uid ? q.eq('user_id', o.uid) : q.eq('who', o.who || '-');
-  var r = await q, ev = r.data || [];
+  var r = await q, ev = reprice(r.data || []);
   var hr = o.uid ? await sb.from('stemcoach_history').select('*').eq('user_id', o.uid).limit(500) : { data:[] }, H = (hr.data || []).map(function(x){ return { ts:x.ts || x.created_at || x.at, title:x.title, steps:x.steps, answered:x.answered, slips:x.slips, tries:x.tries }; }).filter(function(x){ return x.ts; });
   /* each coached question: the steps clicked and Anki cards made before the next question started */
   var asc = ev.slice().sort(function(a, b){ return a.ts < b.ts ? -1 : 1; }), coachTs = asc.filter(function(e){ return e.ok && e.feature === 'coach'; }).map(function(e){ return e.ts; });
@@ -609,6 +623,98 @@ function extHTML(){
     return '<tr class="go" ' + (x.uid ? 'data-uid="' + esc(x.uid) + '"' : 'data-who="' + esc(x.who) + '"') + '><td>' + two(esc(u ? u.name || u.email || 'A student' : 'No account'), esc(u ? (u.name ? u.email || '' : '') : 'Visitor ' + String(x.who).slice(-6))) + '</td><td>' + two(liveDot({ id:x.uid, last:x.last }) + ago(x.last), 'First ' + ago(x.first)) + '</td><td>' + two(x.q, num(x.rep, 'AI reply', 'AI replies'), x.q === 1 ? 'question' : 'questions') + '</td><td class="acts">' + (tr ? '<span class="chk"><i class="' + (x.err ? 'r' : 'w') + '"></i>' + tr + '</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Nobody has used the extension yet.</p>') + '</section>';
   return h;
 }
+
+/* Cost per student tab: what a maxed-out student costs on each plan, next to what the heaviest real ones use.
+   Only public facts are written here (plan prices, limits, list prices). What real students used is worked out from the signed-in data. */
+/* u = US dollars each when too few calls were logged to measure it, on = the plans that have it (f, r, c), top = where the slider ends */
+var PF = [
+  { k:'q', n:'Stem Coach questions', u:0.04, m:'coach', on:'frc', g:'#2a2e32' },
+  { k:'p', n:'Attending pages', u:0.007, m:'attending', on:'frc', top:600, g:'#5d646b' },
+  { k:'a', n:'Cloze Anki cards', u:0.0012, m:'anki', on:'frc', top:700, g:'#858c93' },
+  { k:'v', n:'Hours of video to slides', u:0.062, on:'rc', top:90, g:'#a3a9af' },
+  { k:'w', n:'Weak topics reviews', u:0.003, on:'rc', top:30, g:'#b7bcc1' },
+  { k:'o', n:'Image occlusion cards', u:0.029, m:'occlusion', on:'c', top:120, g:'#6f767d' },
+  { k:'e', n:'Exams built, 50 questions', u:0.19, on:'c', top:10, g:'#949ba1' }];
+var PP = { f:{ n:'Free', d:0, day:3, m:30, says:'5 cards in total, no video, no Exam Builder' },
+  r:{ n:'Resident', d:20, day:CFG.PRO_DAILY || 20, m:CFG.PRO_MONTHLY || 400, says:'cloze cards, 3 videos a day up to 1 hour each, no Exam Builder' },
+  c:{ n:'Chief', d:30, day:CFG.CHIEF_DAILY || 40, m:CFG.CHIEF_MONTHLY || 550, says:'cloze and image cards, 6 videos a day, 10 exams per account' } };
+var PT = { avg:'Average', busy:'Heaviest real', max:'Maxed out', lim:'Every limit' }, OFFS = [0, 25, 50];
+var PL = { p:'r', t:'max', off:0, cap:{ r:PP.r.m, c:PP.c.m }, n:25, cr:false, no:{}, q:{} }, SLIDING = false;
+function capOf(p){ return p === 'f' ? PP.f.m : PL.cap[p]; }
+function capList(p){ return [PP[p].m].concat((p === 'r' ? [350, 300, 250, 200] : [450, 400, 350, 300, 250]).filter(function(x){ return x < PP[p].m; })); }
+function planUsers(){ var o = {}; D.real.forEach(function(e){ if (e.user_id) o[e.user_id] = 1; }); return Object.keys(o); }
+function grpOf(f){ return /^exam_/.test(f) ? 'e' : { attending:'p', anki:'a', occlusion:'o', video:'v' }[f] || 'q'; }
+/* what one of each costs: the average of the calls logged since launch, once there are ten */
+function unitCosts(){ var by = {}, u = {}; D.launchEv.forEach(function(e){ if (!e.ok) return; var x = by[e.feature] = by[e.feature] || { n:0, c:0 }; x.n++; x.c += +e.cost || 0; }); PF.forEach(function(f){ var x = by[f.m]; f.live = !!x && x.n >= 10; u[f.k] = f.live ? x.c / x.n : f.u; }); return u; }
+/* each real student at their own pace, stretched to 30 days. One day of use says nothing about a month, so those are left out, and nobody is stretched from less than a week. */
+function planReal(){
+  var by = {}; D.real.forEach(function(e){ if (!e.user_id) return; var x = by[e.user_id] = by[e.user_id] || { id:e.user_id, days:{}, a:e.ts, b:e.ts, n:{}, c:{} }, g = grpOf(e.feature); x.days[fDay.format(new Date(e.ts))] = 1; if (e.ts < x.a) x.a = e.ts; if (e.ts > x.b) x.b = e.ts; x.c[g] = (x.c[g] || 0) + (+e.cost || 0); if (g !== 'q' || e.feature === 'coach') x.n[g] = (x.n[g] || 0) + 1; });
+  return Object.keys(by).map(function(k){ var x = by[k]; x.span = Math.round((new Date(fDay.format(new Date(x.b))) - new Date(fDay.format(new Date(x.a)))) / 864e5) + 1; x.f = 30 / Math.max(7, x.span); x.ex = D.exams.filter(function(e){ return e.user_id === k; }).length;
+      x.month = Object.keys(x.c).reduce(function(t, g){ return t + x.c[g]; }, 0) * x.f; return x; })
+    .filter(function(x){ return Object.keys(x.days).length > 1 && x.month > 0; }).sort(function(a, b){ return b.month - a.month; });
+}
+/* that student on this plan: what the plan does not have goes, what it limits is cut to the limit */
+function onPlan(x, p, U){ return Object.keys(x.c).reduce(function(t, g){ var f = PF.filter(function(y){ return y.k === g; })[0], c = x.c[g] * x.f, n = (g === 'e' ? c / U.e : (x.n[g] || 0) * x.f), most = g === 'q' ? capOf(p) : g === 'e' ? 10 : g === 'a' && p === 'f' ? 5 : Infinity; return f.on.indexOf(p) < 0 ? t : t + (n > most ? c * most / n : c); }, 0); }
+function planQty(t, p, R, U){
+  var M = capOf(p), q, L;
+  if (t === 'max') q = { q:M, p:M, a:M, v:30, w:30, o:60, e:10 };
+  else if (t === 'lim') q = { q:M, p:PP[p].day * 12 * 30, a:0, v:p === 'c' ? 180 : 90, w:30, o:0, e:10 };
+  else { L = t === 'busy' ? R.slice(0, 1) : R; q = {}; if (t === 'busy' && L[0]) PF.forEach(function(f){ q[f.k] = f.k === 'e' || f.k === 'v' ? (L[0].c[f.k] || 0) * L[0].f / U[f.k] : (L[0].n[f.k] || 0) * L[0].f; });
+    if (t === 'avg'){ var k = 30 / Math.max(1, (Date.now() - LAUNCH) / 864e5) / Math.max(1, planUsers().length); D.real.forEach(function(e){ if (!e.user_id) return; var g = grpOf(e.feature); if (g === 'e' || g === 'v') q[g] = (q[g] || 0) + (+e.cost || 0) / U[g] * k; else if (g !== 'q' || e.feature === 'coach') q[g] = (q[g] || 0) + k; }); } }
+  PF.forEach(function(f){ var v = f.on.indexOf(p) < 0 ? 0 : q[f.k] || 0; if (f.k === 'q') v = Math.min(v, M); if (f.k === 'e') v = Math.min(v, 10); if (f.k === 'a' && p === 'f') v = Math.min(v, 5); q[f.k] = Math.round(v); });
+  return q;
+}
+function qtyCost(q, U){ return PF.reduce(function(t, f){ return t + (q[f.k] || 0) * U[f.k]; }, 0); }
+/* what is left of the price after Stripe: 2.9% and 30 cents, plus 0.7% for subscriptions. Canadian dollars. */
+function keeps(p, off){ var x = PP[p].d * (1 - off / 100); return x ? x - x * 0.036 - 0.3 : 0; }
+function ca(n){ return (n < -0.004 ? '-' : '') + '$' + Math.abs(n).toFixed(2); }
+function seg(label, k, list, on){ return '<div class="seg" role="group" aria-label="' + label + '"><span>' + label + '</span><div class="efl">' + list.map(function(x){ return '<button type="button" id="pl-' + k + '-' + x[0] + '" data-pl="' + k + '" data-v="' + x[0] + '" aria-pressed="' + (String(x[0]) === String(on)) + '"' + (String(x[0]) === String(on) ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div>'; }
+function planHTML(){
+  return '<section id="plan"><h2>What one student costs you a month <small>Canadian dollars</small></h2><div id="pl-pick"></div><p class="plh" id="pl-head" aria-live="polite"></p><p class="muted" id="pl-sub"></p><div id="pl-bars"></div></section>'
+    + '<div class="two"><section><h2>Build a student <small>switch things off or drag them</small></h2><div id="pl-pre"></div>'
+    + PF.map(function(f){ return '<div class="plr" id="pl-r-' + f.k + '"><label><input type="checkbox" id="pl-x-' + f.k + '" data-plx="' + f.k + '"><span><b>' + f.n + '</b><small></small></span></label><input type="range" min="0" id="pl-i-' + f.k + '" data-plq="' + f.k + '" aria-label="' + f.n + ' a month"><span class="pln"></span><b class="plc"></b></div>'; }).join('')
+    + '<div class="plt"><span>AI cost a month</span><b id="pl-tot"></b></div>'
+    + '<div class="plm"><label for="pl-n">Students like this one: <b id="pl-nv"></b></label><input type="range" id="pl-n" min="1" max="200"><label class="plk"><input type="checkbox" id="pl-cr"> Take off a US$100 monthly API credit</label><p id="pl-all"></p></div></section>'
+    + '<section><h2>What you keep per student <small>after AI and card fees</small></h2><table class="st"><thead><tr><th>Pays</th><th>Average</th><th>Heaviest real</th><th>Maxed out</th></tr></thead><tbody id="pl-tb"></tbody></table>'
+    + '<p class="muted sm plz">Measured: questions, attending pages and cards, from the calls logged since launch. Estimated: video hours, weak topics, image cards and exams. Maxed out means one attending page and one card per question, an hour of video a day, and 10 exams on Chief. Not included: tax, hosting, foreign card fees and trials.</p></section></div>';
+}
+/* on the Overview: the one-line answer, and the way in */
+function planLinkHTML(){
+  var U = unitCosts(), g = function(p){ var n = keeps(p, 0) - qtyCost(planQty('max', p, [], U), U) * FX; return 'a ' + PP[p].n + ' student ' + (n < 0 ? 'loses' : 'makes') + ' you ' + ca(Math.abs(n)); };
+  return '<a class="plink" href="#plan"><span><b>Cost per student</b><small>Maxed out, ' + g('r') + ' a month and ' + g('c') + '.</small></span><em>Open</em></a>';
+}
+function drawPlan(){
+  var $ = function(i){ return document.getElementById('pl-' + i); }; if (!$('pick')) return;
+  var p = PL.p, P = PP[p], M = capOf(p), U = unitCosts(), R = planReal(), one = function(f, q){ return (q[f.k] || 0) * U[f.k] * FX; };
+  var mx = planQty('max', p, R, U), X = qtyCost(mx, U) * FX, N = keeps(p, PL.off), G = N - X;
+  $('pick').innerHTML = seg('Plan', 'p', [['f', 'Free'], ['r', 'Resident $20'], ['c', 'Chief $30']], p) + (p === 'f' ? '' : seg('Discount', 'off', OFFS.map(function(x){ return [x, x ? x + '% off' : 'None']; }), PL.off) + seg('Questions a month', 'cap', capList(p).map(function(x, i){ return [x, x + (i ? '' : ' today')]; }), M));
+  $('head').innerHTML = p === 'f' ? 'A maxed-out Free student costs you <b>' + ca(X) + '</b>.' : G < 0 ? 'A maxed-out ' + P.n + ' student loses you <b class="bad">' + ca(-G) + '</b>.' : 'A maxed-out ' + P.n + ' student still makes you <b>' + ca(G) + '</b>.';
+  $('sub').textContent = P.day + ' questions a day and ' + M + ' a month, ' + P.says + '.';
+  var rows = []; if (N) rows.push({ n:'What you keep', s:'They pay ' + ca(P.d * (1 - PL.off / 100)) + ', then card fees', v:N, pay:1 });
+  rows.push({ n:'Maxed out', s:'Every feature, used hard', v:X, parts:1 });
+  R.slice(0, 4).sort(function(a, b){ return onPlan(b, p, U) - onPlan(a, p, U); }).forEach(function(x){ var u = D.users.filter(function(y){ return y.id === x.id; })[0] || {}, v = onPlan(x, p, U) * FX, real = x.month * FX, used = [x.n.q ? num(x.n.q, 'question') : '', x.n.a ? num(x.n.a, 'card') : '', x.ex ? num(x.ex, 'exam') : '', x.n.v ? num(x.n.v, 'video call') : ''].filter(Boolean).join(', ');
+    rows.push({ uid:x.id, n:u.name || u.email || 'A student', s:(used ? used + ' in ' : 'Used it over ') + num(x.span, 'day') + (v < real * 0.98 ? '. ' + ca(real) + ' before this plan\'s limits' : ''), v:v }); });
+  var sc = Math.max.apply(null, [0.01].concat(rows.map(function(r){ return r.v; })));
+  $('bars').innerHTML = rows.map(function(r){ return '<div class="plb' + (r.pay ? ' pay' : '') + (r.uid ? ' go" tabindex="0" role="button" data-uid="' + esc(r.uid) : '') + '"><span><b>' + esc(r.n) + '</b><small>' + r.s + '</small></span><div>' + (r.parts ? PF.map(function(f){ var c = one(f, mx); return c ? '<i style="width:' + c / sc * 100 + '%;background:' + f.g + '" title="' + f.n + ' ' + ca(c) + '"></i>' : ''; }).join('') : '<i style="width:' + r.v / sc * 100 + '%"></i>') + '</div><em' + (N && !r.pay && r.v > N ? ' class="bad"' : '') + '>' + ca(r.v) + '</em></div>'
+      + (r.parts ? '<p class="plkey">' + PF.filter(function(f){ return one(f, mx) >= 0.25; }).map(function(f){ return '<span><i style="background:' + f.g + '"></i>' + f.n + ' ' + ca(one(f, mx)) + '</span>'; }).join('') + '<span>Hitting every daily limit all month: ' + ca(qtyCost(planQty('lim', p, R, U), U) * FX) + '</span></p>' : ''); }).join('')
+    + '<p class="muted sm">Real students are shown at the pace they kept while they were using it, stretched to 30 days. Anyone who used it on one day only is left out. Red means more than they would pay you.</p>';
+  if (PL.t) PL.q = planQty(PL.t, p, R, U);
+  $('pre').innerHTML = seg('Start from', 't', Object.keys(PT).map(function(k){ return [k, PT[k]]; }), PL.t);
+  var Q = {}; PF.forEach(function(f){ var no = f.on.indexOf(p) < 0, off = no || !!PL.no[f.k], r = $('r-' + f.k), i = $('i-' + f.k), x = $('x-' + f.k); Q[f.k] = off ? 0 : PL.q[f.k] || 0;
+    i.max = f.k === 'q' ? M : f.k === 'a' && p === 'f' ? 5 : Math.max(f.top, PL.t ? Q[f.k] : +i.max || 0); i.value = Q[f.k]; i.disabled = off; x.checked = !off; x.disabled = no; r.classList.toggle('off', off);
+    r.querySelector('small').textContent = (f.live ? 'Measured, ' : 'Estimate, ') + (U[f.k] * FX * 100).toFixed(U[f.k] < 0.01 ? 2 : 1) + '¢ each'; r.querySelector('.pln').textContent = no ? 'Not on ' + P.n : Q[f.k]; r.querySelector('.plc').textContent = ca(one(f, Q)); });
+  var C = qtyCost(Q, U) * FX, cred = PL.cr ? Math.min(100 * FX, PL.n * (C - one(PF[3], Q))) : 0, all = PL.n * (N - C) + cred;   // Google bills the video, so the credit does not touch it
+  $('tot').textContent = ca(C); $('n').value = PL.n; $('nv').textContent = PL.n; $('cr').checked = PL.cr;
+  $('all').innerHTML = 'You ' + (all < 0 ? 'lose' : 'keep') + ' <b' + (all < 0 ? ' class="bad"' : '') + '>' + ca(Math.abs(all)) + '</b> a month on ' + P.n + '. AI bill ' + ca(PL.n * C) + (cred ? ', the credit pays ' + ca(cred) + ' of it' : '') + '.';
+  $('tb').innerHTML = [['f', 0]].concat(OFFS.map(function(o){ return ['r', o]; }), OFFS.map(function(o){ return ['c', o]; })).map(function(z){ var a = z[0], o = z[1], top = R[0];
+    return '<tr><td>' + two(PP[a].n + (PP[a].d ? ' ' + ca(PP[a].d * (1 - o / 100)).replace('.00', '') : ''), PP[a].d ? (o ? o + '% off' : 'Full price') + ', ' + capOf(a) + ' questions' : 'Pays nothing') + '</td>' + [[qtyCost(planQty('avg', a, R, U), U), 'average'], [top ? onPlan(top, a, U) : null, 'heaviest real'], [qtyCost(planQty('max', a, R, U), U), 'maxed out']].map(function(c){ var g = keeps(a, o) - c[0] * FX; return '<td>' + (c[0] == null ? '' : two((g < -0.004 ? '<span class="bad">' + ca(g) + '</span>' : ca(g)), '', c[1])) + '</td>'; }).join('') + '</tr>'; }).join('');
+}
+main.addEventListener('click', function(e){ var b = e.target.closest('[data-pl]'); if (!b) return; var k = b.dataset.pl, v = b.dataset.v;
+  if (k === 'cap') PL.cap[PL.p] = +v; else if (k === 'off') PL.off = +v; else PL[k] = v;
+  if (k === 't') PL.no = {}; if ((k === 'p' || k === 'cap') && !PL.t) PL.q.q = Math.min(PL.q.q || 0, capOf(PL.p));
+  drawPlan(); var n = document.getElementById(b.id); if (n) n.focus({ preventScroll:true }); });
+main.addEventListener('input', function(e){ var t = e.target, d = t.dataset; if (d.plq){ PL.q[d.plq] = +t.value; PL.t = ''; } else if (d.plx) PL.no[d.plx] = !t.checked; else if (t.id === 'pl-n') PL.n = +t.value; else if (t.id === 'pl-cr') PL.cr = t.checked; else return; drawPlan(); });
+main.addEventListener('pointerdown', function(e){ if (e.target.type === 'range') SLIDING = true; }); ['pointerup', 'pointercancel'].forEach(function(n){ window.addEventListener(n, function(){ SLIDING = false; }); });
 
 /* who costs the most: every account plus visitors without one, last 30 days, highest first. Click a row for details. */
 function costPeopleHTML(rows){
