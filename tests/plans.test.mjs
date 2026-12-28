@@ -334,3 +334,41 @@ test('video slides: a used-up month says so, not "try again tomorrow"', async ()
   assert.match(r, /this month's video hours/);
   await ctx.close();
 });
+test('Free account: 5 Anki cards in total, none spent in the background, then the plans', async () => {
+  const { ctx, page } = await member('free'); await planIs(page, 'free');
+  const r = await page.evaluate(async () => {
+    let asked = 0; const out = [];
+    window.sample = async () => { asked++; return { text: JSON.stringify({ title: 'T', topic: 'x', rows: [['A', '{{c1::b}}']], extra: '' }) }; };
+    window.ankiCheck = async () => { ANKI.status = 'off'; };
+    const c = { id: 'c1', text: 'stem', meta: {}, steps: [], key: 'A', st: { solved: true }, reveal: { headline: 'A. x', pearl: 'p' }, explNo: 1 };
+    SR.solvedNow = { c1: 1 }; ANKI.sent = 1; ankiPrefetch(c); out.push(asked);
+    for (let i = 0; i < 6; i++){ closeModal(); await ankiMake(c); }
+    out.push(asked, lsGet('sr_cards', 0), document.querySelectorAll('.sheet.upg').length); closeModal();
+    plan.name = 'pro'; await ankiMake(c); out.push(asked, lsGet('sr_cards', 0));
+    plan.name = 'free'; localStorage.removeItem('sr_cards'); window.sample = async () => { lsSet('sr_cards', 5); throw { code: 'free_cards' }; };
+    await ankiMake(c); out.push(c.ankiMsg); return out;
+  });
+  assert.deepEqual(r, [0, 5, 5, 1, 6, 5, 'That is your 5 free Anki cards. Resident and Chief keep making them.']);
+  await ctx.close();
+});
+test('video slides: a long video is written in parts, a bad part is redone, and one that stops carries on', async () => {
+  const { ctx, page } = await member('chief'); await planIs(page, 'chief');
+  const r = await page.evaluate(async () => {
+    const LEN = 7000, calls = [], ids = []; let fail = 3; window.vdPolish = () => {}; go('video');
+    const set = (from, L, step) => { let t = ''; for (let s = 0; s < L; s += step) t += JSON.stringify({ t: vdTime(from + s), h: 'S' + (from + s), b: ['x'] }) + '\n'; return t; };
+    window.sample = async (p, o) => {
+      const v = o.video, L = v.b - v.a; calls.push([v.a, v.b, v.from]); ids.push(/cut from a longer video/.test(p));
+      if (v.a === 5250 && fail-- > 2) throw { code: 'upstream_error' };
+      if (v.a === 1750 && !v.from) return { text: set(0, 300, 60) };          // too few
+      return { text: set(v.a === 3500 ? v.a : 0, L, 60) };                      // the third answers in whole-video times
+    };
+    VD.ready = true; VD.yt = { getDuration: () => LEN }; const v = { id: 'abcdefghijk', title: '', ts: 1, s: [] }; VD.cur = v; VD.id = v.id;
+    await vdMake(v); const one = [v.more, v.at, v.s.length, lsGet('sr_vids_v1', []).length, VD.err];
+    await vdMake(v); const ts = v.s.map(s => s.t);
+    return { calls, one, two: [v.more, 'at' in v, ts.length, ts[ts.length - 1], ts.every((t, i) => !i || t > ts[i - 1]), VD.err], hole: vdHole(v.s, LEN), all: ids.every(Boolean) };
+  });
+  assert.deepEqual(r.calls, [[0, 1750, 0], [1750, 3500, 0], [1750, 3500, 1], [3500, 5250, 0], [5250, 7000, 0], [5250, 7000, 0]]);
+  assert.deepEqual(r.one, [true, 5250, 90, 1, 'The slides stopped early.']);
+  assert.deepEqual(r.two, [false, false, 120, 6990, true, '']); assert.ok(r.hole <= 60 && r.all);
+  await ctx.close();
+});

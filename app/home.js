@@ -33,7 +33,7 @@ function cmpTableHTML(C){
     + '<tr><td>Narrowing from your cross-outs</td>' + '<td class="n"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td>Page the attending</td>' + '<td class="n"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td>Reasoning profile (where you lose points)</td>' + '<td class="n"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
-    + '<tr><td>One tap Anki cards, cloze or basic, with question IDs</td>' + '<td class="n"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
+    + '<tr><td>One tap Anki cards, cloze or basic</td>' + '<td>5 in total</td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td>Image occlusion cards, boxed by you or automatically</td>' + '<td class="n"></td>' + '<td class="n"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td><b>Exam Builder:</b> any PDF becomes a timed practice exam</td>' + '<td class="n"></td>' + '<td class="n"></td>' + '<td class="y"></td>' + '</tr>'
     + '</tbody></table></div>';
@@ -111,7 +111,7 @@ function homeHTML(){
   } else if (pg === 'pricing'){
   h += '<section class="hm-sec hm-first" id="plans"><h2>Pricing</h2><p class="hm-sub">Start free. Move up when it is part of your routine. Prices in ' + esc(C.CURRENCY) + '.</p>'
     + '<div class="hm-plans">'
-    + '<div class="hm-plan"><h3>Free</h3><p class="pk">Try Stem Coach</p><div class="pr">$0</div>' + li([C.FREE_DAILY + ' questions a day, ' + C.FREE_MONTHLY + ' a month', 'QBank planner with daily check-ins', 'Works with any question bank']) + '<button type="button" class="btn ghost wide" data-hm="try">Try a question</button></div>'
+    + '<div class="hm-plan"><h3>Free</h3><p class="pk">Try Stem Coach</p><div class="pr">$0</div>' + li([C.FREE_DAILY + ' questions a day, ' + C.FREE_MONTHLY + ' a month', '5 Anki cards in total', 'QBank planner with daily check-ins', 'Works with any question bank']) + '<button type="button" class="btn ghost wide" data-hm="try">Try a question</button></div>'
     + '<div class="hm-plan pro"><span class="tag">Most popular</span><h3>Resident</h3><p class="pk">Your coach for every block</p><div class="pr">$' + C.PRICE_MONTH + ' <small>a month</small></div>'
     + li([C.PRO_MONTHLY + ' questions a month, up to ' + C.PRO_DAILY + ' a day', 'Narrowing from your cross-outs', 'Page the attending', 'Reasoning profile: where you lose points', 'One tap Anki cards, cloze or basic, with question IDs'])
     + '<button type="button" class="btn wide" data-act="buy" data-p="month">Start the 7 day free trial</button></div>'

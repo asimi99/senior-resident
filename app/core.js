@@ -89,7 +89,7 @@ var SR = { sb:null, user:null, ready:false, listeners:[] };
 /* a saved session is often read before the later scripts load, so a listener that arrives late is told who is signed in straight after its own script */
 SR.onAuth = function(f){ SR.listeners.push(f); if (SR.known) Promise.resolve().then(function(){ if (!SR.wiping) f(SR.user); }); };
 /* what this browser keeps is one person's: a different account signing in, or signing out, clears it so the next person never sees it */
-var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_taste','sr_used','sr_tried','sr_guest','sr_plan_v2_anon','sr_plan_seen','sr_want','sr_qdraft','sr_plan_gone','sr_exams_hold','sr_ex_gone','sr_plan_due'];
+var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_taste','sr_used','sr_tried','sr_guest','sr_plan_v2_anon','sr_plan_seen','sr_want','sr_qdraft','sr_plan_gone','sr_exams_hold','sr_ex_gone','sr_plan_due','sr_cards'];
 SR.wipeLocal = function(){ SR.wiping = true; SR_MINE.concat(Object.keys(localStorage).filter(function(k){ return /^sr_plan_v2_/.test(k); })).forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} }); up.text = ''; try { if (window.exams) exams.length = 0; if (window.cases) cases.length = 0; } catch(e){} try { indexedDB.deleteDatabase('sr_pdfs'); } catch(e){} };
 SR.onAuth(function(u){
   var id = u ? u.id : '', prev = ''; try { prev = localStorage.getItem('sr_owner') || ''; } catch(e){}
@@ -162,6 +162,8 @@ function guestDaysUp(){ return false; }
 function guestOut(){ if (!SR.ready || SR.user) return false; return guestState().t >= GUEST_FREE; }
 function guestExamOut(){ return !!SR.ready && !SR.user && guestState().ex >= GUEST_EXAMS; }
 function guestCardsOut(){ return !!SR.ready && !SR.user && guestState().cards >= GUEST_CARDS; }
+/* a Free account gets the same 5 Anki cards in total. The server counts them too */
+function freeCardsOut(){ return !!SR.user && !isPro() && lsGet('sr_cards', 0) >= GUEST_CARDS; }
 function guestBump(k){ if (!SR.ready || SR.user) return; var g = guestState(); g[k] = (g[k] || 0) + 1; lsSet('sr_guest', g); }
 /* the server counts and enforces each plan's daily allowance. The browser only stops a signed-out visitor after the free questions. */
 function canStart(){ return !guestOut(); }
@@ -260,6 +262,7 @@ async function sample(input, o){
     if (res.status === 403 && /signup_required/.test(m)) throw { code:'signup_required', message:m };
     if (res.status === 403 && /exam_cap/.test(m)) throw { code:'exam_cap', message:m };
     if (res.status === 402 && /one_exam/.test(m)) throw { code:'one_exam', message:m };
+    if (res.status === 402 && /free_cards/.test(m)){ lsSet('sr_cards', GUEST_CARDS); throw { code:'free_cards', message:m }; }
     throw { status:res.status, code: res.status===429 ? 'rate_limited' : (res.status===402 ? 'pro_only' : (res.status===401||res.status===403 ? 'session_expired' : 'upstream_error')), message:m };
   }
   var out;

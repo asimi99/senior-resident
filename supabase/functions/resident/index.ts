@@ -17,7 +17,7 @@ const PRO_EXAMS = Number(Deno.env.get("PRO_EXAMS") ?? 1);   // exams a Resident 
 const EXAM_CALLS_EACH = Number(Deno.env.get("EXAM_CALLS_EACH") ?? 400);   // reads one exam can use, so a key cannot be reused for endless exams
 const ANON_FREE = Number(Deno.env.get("ANON_FREE") ?? 10);   // signed out: free questions per browser or extension install, in total
 const ANON_EXAM_CALLS = Number(Deno.env.get("ANON_EXAM_CALLS") ?? 150);   // signed out: one free exam (questions and answers) is about 50 to 100 reads
-const ANON_CARD_CALLS = Number(Deno.env.get("ANON_CARD_CALLS") ?? 8);   // signed out: 5 free Anki cards, plus a few retries
+const ANON_CARD_CALLS = Number(Deno.env.get("ANON_CARD_CALLS") ?? 8);   // signed out and on Free: 5 Anki cards in total, plus a few retries
 const ANON_NET = Number(Deno.env.get("ANON_NET") ?? 40);   // signed out, per network each day: a hospital or campus shares one address
 const PRO_DAILY = Number(Deno.env.get("PRO_DAILY") ?? 20);
 const PRO_MONTHLY = Number(Deno.env.get("PRO_MONTHLY") ?? 400);
@@ -72,13 +72,15 @@ const USD: Record<string, [number, number]> = {
 const USD_GUESTS_DAY = usd("USD_GUESTS_DAY", 10);   // every signed-out visitor together
 const USD_ALL_DAY = usd("USD_ALL_DAY", 40), USD_ALL_MONTH = usd("USD_ALL_MONTH", 400);   // everyone together
 
-// Video slides: Google reads a public YouTube video from its link. It is one call for the whole video, because Google bills the full audio even when a clip is asked for.
+// Video slides: Google reads a public YouTube video from its link. A video over an hour is asked for in parts of up to 30 minutes, which keeps the times right. Google bills only the part.
 const VIDEO_MODEL = Deno.env.get("MODEL_VIDEO") ?? "gemini-3.5-flash-lite";
 const VIDEO_FPS = Number(Deno.env.get("VIDEO_FPS") ?? 0.2);   // one picture every 5 seconds is enough for a talk, and costs a fifth of the default
 const PRICE_VIDEO: [number, number] = [Number(Deno.env.get("PRICE_VIDEO_IN") ?? 0.3), Number(Deno.env.get("PRICE_VIDEO_OUT") ?? 2.5)];
 const VIDEO_DAILY: Record<string, number> = { beta: Number(Deno.env.get("VIDEO_BETA_DAILY") ?? 3), pro: Number(Deno.env.get("VIDEO_PRO_DAILY") ?? 3), chief: Number(Deno.env.get("VIDEO_CHIEF_DAILY") ?? 6) };
 const VIDEO_PRO_SECONDS = Number(Deno.env.get("VIDEO_PRO_SECONDS") ?? 3600);   // the longest video on Resident. Free and signed-out visitors get none, Chief any length
 const VIDEO_HOURS: Record<string, number> = { beta: Number(Deno.env.get("VIDEO_CHIEF_HOURS") ?? 60), pro: Number(Deno.env.get("VIDEO_PRO_HOURS") ?? 20), chief: Number(Deno.env.get("VIDEO_CHIEF_HOURS") ?? 60) };   // hours of video in a month. The one that crosses the line still goes through
+const VIDEO_PART = 1800;   // the longest part, in seconds
+const VIDEO_PARTS = Number(Deno.env.get("VIDEO_PARTS") ?? 12);   // parts a day, for each video a day the plan has. Room for long videos and a second try at a bad part
 const VIDEO_ALL_DAILY = Number(Deno.env.get("VIDEO_ALL_DAILY") ?? 100);   // everyone together, so the Google bill has a ceiling
 
 // Google's stream, rewritten as the events the app already reads. Pings keep the connection open while Google watches the video.
@@ -359,6 +361,14 @@ Deno.serve(async (req) => {
     const mine = (xr ?? []).filter((r: any) => r.key === pre + ek).reduce((a: number, r: any) => a + (r.n ?? 0), 0);
     if (!xe && (keys.size > EXAM_MAX || mine > EXAM_CALLS_EACH)){ logRow({ ok: false, status: 403, plan: planName }); return fail(403, "exam_cap", { ...meter, "x-sr-used": String(keys.size), "x-sr-limit": String(EXAM_MAX), "x-sr-period": "total" }); }
   }
+  // Free accounts: a few Anki cards in total, the same as signed out
+  if (feature === "anki" && LIVE && userId && !throwaway && !owner && plan === "free") {
+    const ck = "srk:u:" + who, { error: ce } = await admin.rpc("bump_usage", { k: ck });
+    const { data: rows, error: re } = await admin.from("usage").select("n").eq("key", ck);
+    if (ce || re) return fail(500, "usage");
+    counted.push(ck);
+    if ((rows ?? []).reduce((a: number, r: any) => a + (r.n ?? 0), 0) > ANON_CARD_CALLS) { await giveBack(); logRow({ ok: false, status: 402, plan: planName }); return fail(402, "free_cards", { ...meter, "x-sr-period": "total" }); }
+  }
   // signed out: a set number of free questions, one free exam and a few Anki cards per install, in total (not per day)
   if (!userId || throwaway) {
     const isCard = feature === "anki";
@@ -384,8 +394,12 @@ Deno.serve(async (req) => {
       if (!(len > 0)) return fail(400, "no_length", meter);
       if (len >= VIDEO_PRO_SECONDS + 60) { logRow({ ok: false, status: 402, plan: planName, model: VIDEO_MODEL }); return fail(402, "too_long", meter); }
     }
+    // one part of a long video. The first counts the whole video and its minutes, the rest are counted apart
+    const a = Math.floor(Number(body.video.a)), b = Math.floor(Number(body.video.b)), part = a >= 0 && b > a;
+    if (part && !owner && b - a > VIDEO_PART) return fail(400, "bad_part", meter);
+    if (part && !owner && LIVE && plan === "pro" && b >= VIDEO_PRO_SECONDS + 60) return fail(402, "too_long", meter);
     // a slide set that stopped early carries on in another call, counted apart so it does not use up a second video
-    const more = Number(body.video.from) > 0, hk = "srvh:" + who, today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Winnipeg" });
+    const more = Number(body.video.from) > 0 || (part && a > 0), side = (part ? "srvp:" : "srvm:") + who, hk = "srvh:" + who, today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Winnipeg" });
     // minutes of video this month. A length the app could not read counts as an hour
     const secs = Number(body.video.len), mins = more ? 0 : Math.ceil((secs > 0 ? Math.min(secs, 43200) : 3600) / 60);
     const addMins = async (by: number) => {
@@ -398,22 +412,21 @@ Deno.serve(async (req) => {
       const used = (hrs ?? []).reduce((a: number, r: any) => a + (r.n ?? 0), 0);
       if (used >= VIDEO_HOURS[kind] * 60) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); return fail(429, "video_hours", { ...meter, "x-sr-used": String(Math.floor(used / 60)), "x-sr-limit": String(VIDEO_HOURS[kind]), "x-sr-period": "month" }); }
     }
-    const cap = VIDEO_DAILY[kind] * (more ? 3 : 1);
-    const { data: vn, error: ve } = await admin.rpc("bump_usage", { k: (more ? "srvm:" : "srv:") + who });
+    const cap = VIDEO_DAILY[kind] * (!more ? 1 : part ? VIDEO_PARTS : 3), mine = more ? side : "srv:" + who;
+    const { data: vn, error: ve } = await admin.rpc("bump_usage", { k: mine });
     if (ve) return fail(500, "usage");
     if (!owner && (vn as number) > cap) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); return fail(429, "limit", meter); }
-    const [vi, vo] = PRICE_VIDEO, hours = (secs > 0 ? Math.min(secs, 43200) : 3600) / 3600;
+    const [vi, vo] = PRICE_VIDEO, hours = part ? (b - a) / 3600 : (secs > 0 ? Math.min(secs, 43200) : 3600) / 3600;
     const settle = await setAside((hours * 140000 * vi + 20000 * vo) / 1e6);   // Google reads about 140,000 tokens an hour
-    if (settle instanceof Response) { await giveBack([(more ? "srvm:" : "srv:") + who]); return settle; }
-    const { data: va, error: ae } = await admin.rpc("bump_usage", { k: "srv:all" });
+    if (settle instanceof Response) { await giveBack([mine]); return settle; }
+    const whole = !(part && more);   // everyone's daily count is in videos, so the later parts of one do not add to it. The money ceilings count every part
+    const { data: va, error: ae } = whole ? await admin.rpc("bump_usage", { k: "srv:all" }) : { data: 0, error: null };
     if (ae || (va as number) > VIDEO_ALL_DAILY) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); await settle(0); return fail(429, "limit", meter); }
     if (!owner && mins) { const { error: me } = await admin.rpc("bump_usage", { k: hk }); if (!me) await addMins(mins - 1); }
-    // one stretch of a long video, for the owner only until its cost and timing are measured
-    const a = Math.floor(Number(body.video.a)), b = Math.floor(Number(body.video.b));
-    const clip = owner && a >= 0 && b > a ? { startOffset: a + "s", endOffset: b + "s" } : null;
+    const clip = part ? { startOffset: a + "s", endOffset: b + "s" } : null;
     return new Response(videoStream(body.video.id, body.ask.slice(0, 6000), clip, async (r) => {
       // a video that gave no slides is not a video used. The shared ceiling only gets it back when Google read nothing, because that is what it pays for
-      if (!r.ok && !r.tout && !r.left) { await giveBack([(more ? "srvm:" : "srv:") + who, ...(r.tin ? [] : ["srv:all"])]); if (!owner && mins) await addMins(-mins); }
+      if (!r.ok && !r.tout && !r.left) { await giveBack([mine, ...(r.tin || !whole ? [] : ["srv:all"])]); if (!owner && mins) await addMins(-mins); }
       await settle(Number(r.cost) || 0);
       const { left: _left, ...row } = r; await logRow({ plan: planName, model: VIDEO_MODEL, ...row });
     }),

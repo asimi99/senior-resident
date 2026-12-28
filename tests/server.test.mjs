@@ -201,3 +201,17 @@ test('saving: the fixed coach instructions go first and are kept for an hour, no
   await run({ input_tokens: 1 }, { kind: 'aux', feat: 'morehelp', input: 'Another prompt' }); assert.equal(seen.at(-1).messages[0].content, 'Another prompt');
   await run({ input_tokens: 1 }, {}, { env: { COACH_CACHE: 'off' } }); assert.equal(seen.at(-1).messages[0].content, fixed + rest);
 });
+test('Anki cards: a Free account has a few in total, a paid one is not counted, and a card the AI never wrote is given back', async () => {
+  const card = () => ask({ kind: 'aux', feat: 'anki', tier: 'quick' }), k = 'srk:u:', used = f => f.DB.usage.filter(r => r.key.startsWith(k)).reduce((a, r) => a + r.n, 0);
+  const free = await load('resident', { user: student, out: ok, db: { sr_profiles: [{ user_id: 'u1', plan: 'free' }] } });
+  const got = []; for (let i = 0; i < 10; i++) got.push((await free.post(card())).status);
+  assert.deepEqual(got, [...Array(8).fill(200), 402, 402]); assert.equal(used(free), 8);
+  free.DB.usage.filter(r => r.key.startsWith(k)).forEach(r => { r.day = '2026-01-01'; });   // in total, not a day
+  const r = await free.post(card()); assert.deepEqual([r.status, r.headers.get('x-sr-period')], [402, 'total']);
+  const pro = await load('resident', { user: student, out: ok, db: { sr_profiles: [{ user_id: 'u1', plan: 'pro' }] } });
+  for (let i = 0; i < 10; i++) assert.equal((await pro.post(card())).status, 200); assert.equal(used(pro), 0);
+  const down = await load('resident', { user: student, db: { sr_profiles: [{ user_id: 'u1', plan: 'free' }] } });
+  await down.post(card()); await new Promise(r => setTimeout(r, 20)); assert.equal(used(down), 0);
+  const beta = await load('resident', { user: student, out: ok, env: { BILLING_LIVE: 'false' } });
+  for (let i = 0; i < 10; i++) assert.equal((await beta.post(card())).status, 200);
+});

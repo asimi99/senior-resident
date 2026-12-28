@@ -75,10 +75,18 @@ test('video: one that gave no slides does not use up the day, one that did alway
   const out = []; for (const g of [() => new Response('no', { status: 403 }), () => new Response('down', { status: 500 }), sse({ promptFeedback: { blockReason: 'X' }, usageMetadata: { promptTokenCount: 9 } }), sse(say('x', 'STOP'))]) { await f.ask({ video: { id: 'abcdefghijk', from: 0, len: 60 } }, g); await new Promise(r => setTimeout(r, 5)); out.push(n().join()); }
   assert.deepEqual(out, ['0,0', '0,0', '0,1', '1,2']);
 });
-test('video: one stretch of a video is for the owner only', async () => {
-  const f = await load({}, { id: 'u1', email: 'a@b.co' });
-  await f.ask({ video: { id: 'abcdefghijk', from: 0, a: 1800, b: 3600 } }, sse(say('x', 'STOP')));
-  assert.deepEqual(f.sent[0].body.contents[0].parts[0].videoMetadata, { fps: 0.2 });
+test('video: a long one in parts counts as one video, and a part is never longer than 30 minutes', async () => {
+  const ok = sse(say('x', 'STOP')), user = { id: 'u1', email: 'a@b.co' }, live = { BILLING_LIVE: 'true' };
+  const part = (a, b, from = 0) => ({ video: { id: 'abcdefghijk', from, len: 11559, a, b } });
+  const c = await load(live, user, 'chief'), n = k => c.counts[Object.keys(c.counts).find(x => x.startsWith(k))] || 0;
+  for (let k = 0; k < 7; k++) assert.equal((await c.ask(part(k * 1651, (k + 1) * 1651), ok)).status, 200);
+  assert.equal((await c.ask(part(0, 1651, 1), ok)).status, 200);   // the first part again
+  assert.deepEqual([n('srv:u'), n('srvp:'), n('srv:all'), n('srvh:')], [1, 7, 1, 193]);
+  assert.deepEqual(c.sent[1].body.contents[0].parts[0].videoMetadata, { fps: 0.2, startOffset: '1651s', endOffset: '3302s' });
+  assert.equal((await c.ask(part(0, 1801), ok)).status, 400); assert.equal(c.sent.length, 8);
+  c.counts[Object.keys(c.counts).find(x => x.startsWith('srvp:'))] = 72; assert.equal((await c.ask(part(1651, 3302), ok)).status, 429);
+  const pro = await load(live, user, 'pro');   // a false length does not open the rest of a long video on Resident
+  assert.match((await pro.ask({ video: { id: 'abcdefghijk', from: 0, len: 60, a: 3600, b: 5400 } }, ok)).text, /too_long/); assert.equal(pro.sent.length, 0);
 });
 test('video: Resident gets 20 hours a month and Chief 60, and carrying on or a failed video costs none', async () => {
   const ok = sse(say('x', 'STOP')), user = { id: 'u1', email: 'a@b.co' }, of = (len, from = 0) => ({ video: { id: 'abcdefghijk', from, len } }), H = 'srvh:u:u1';

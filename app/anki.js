@@ -200,22 +200,24 @@ async function ankiDraft(c, ask, type){
 /* the default card is drafted in the background once the question is solved, so "Make card" is near instant */
 function ankiPrefetch(c){
   if (!SR.user || !(SR.solvedNow && SR.solvedNow[c.id])) return;   // only for a signed-in student, on a question finished in this sitting (never for old questions reloaded from history)
+  if (!isPro()) return;   // a Free account's 5 cards are only spent when asked for
   if (c.ankiPre || !c.reveal || !(c.st && c.st.solved) || !(ANKI.sent || ANKI.queue.length || ANKI.status === 'on')) return;
   var type = ANKI.type; c.ankiPre = { type:type, p:ankiDraft(c, '', type).catch(function(){ return null; }) };
 }
 async function ankiMake(c){
   if (!SR.user && guestCardsOut()){ try { srPopup('Anki sign-up wall: 5 free cards used'); } catch (z) {} c.ankiMsg = 'That is your 5 free Anki cards. Make a free account to keep making them. It takes a few seconds.'; renderStage(); setTimeout(function(){ try { authMode = 'up'; go('account'); } catch (z) {} }, 900); return; }
+  if (freeCardsOut()){ proGate(); return; }
   var t = document.getElementById('ankiTxt'); c.ankiTxt = t ? t.value : (c.ankiTxt || '');
   var ask = (c.ankiTxt || '').trim(), type = ANKI.type;
   /* the box closes at once and the card finishes in the background. The tick only shows once Anki has it. */
   c.ankiBusy = true; c.ankiMsg = ''; c.ankiOpen = false; c.ankiTxt = ''; renderStage();
-  var card = null;
+  var card = null, out = false;
   try {
     if (!ask && c.ankiPre && c.ankiPre.type === type) card = await c.ankiPre.p;
     if (!card) card = await ankiDraft(c, ask, type);
-  } catch(e){ card = null; }
+  } catch(e){ card = null; out = !!e && e.code === 'free_cards'; }
   c.ankiPre = null;
-  if (!card){ c.ankiBusy = false; c.ankiOpen = true; c.ankiTxt = ask; c.ankiMsg = 'Could not write the card. Try again.'; renderStage(); return; }
+  if (!card){ c.ankiBusy = false; c.ankiOpen = true; c.ankiTxt = ask; c.ankiMsg = out ? 'That is your 5 free Anki cards. Resident and Chief keep making them.' : 'Could not write the card. Try again.'; renderStage(); return; }
   var res = await ankiDeliver(c, card, type);
   c.ankiBusy = false;
   if (res.dup){ c.ankiOpen = true; c.ankiMsg = res.msg; renderStage(); return; }
@@ -225,6 +227,7 @@ async function ankiMake(c){
 /* builds the note from a drafted card and sends it to Anki, or keeps it for export. Used by Stem Coach and by exam review. */
 async function ankiDeliver(c, card, type){
   if (!SR.user){ guestBump('cards'); if (guestState().cards === GUEST_CARDS - 1){ try { srPopup('Anki guest nudge: 1 free card left'); } catch (z) {} } }
+  else if (!isPro()) lsSet('sr_cards', lsGet('sr_cards', 0) + 1);
   var msg = '';
   c.ankiWhyNot = card && card.whynot ? String(card.whynot).slice(0, 400) : '';
   var useQid = c.qid && !/^h/.test(c.qid) && ANKI.qid && isPro();
@@ -366,7 +369,7 @@ stage.addEventListener('click', function(e){
   if (k === 'allow'){ ankiAllow(); return; }
   if (k === 'recheck'){ ankiCheck().then(renderStage); renderStage(); return; }
   if (!c) return;
-  if (k === 'open'){ if (SR.user && !proGate()) return;   /* signed out keeps its 5 free cards, counted when a card is made */ c.ankiOpen = true; c.ankiMsg = ''; if (!c.mine && EMBED && !c.exam){ c.explTxt = ''; c.explNo = 0; ankiExpl(c); } renderStage(); var t = document.getElementById('ankiTxt'); if (t) t.focus({ preventScroll:true }); if (ANKI.status !== 'on') ankiCheck().then(function(){ if (c.ankiOpen) renderStage(); }); return; }
+  if (k === 'open'){ if (freeCardsOut() && !proGate()) return;   /* signed out and Free have 5 cards, counted when a card is made */ c.ankiOpen = true; c.ankiMsg = ''; if (!c.mine && EMBED && !c.exam){ c.explTxt = ''; c.explNo = 0; ankiExpl(c); } renderStage(); var t = document.getElementById('ankiTxt'); if (t) t.focus({ preventScroll:true }); if (ANKI.status !== 'on') ankiCheck().then(function(){ if (c.ankiOpen) renderStage(); }); return; }
   if (k === 'close'){ var tx = document.getElementById('ankiTxt'); c.ankiTxt = tx ? tx.value : ''; c.ankiOpen = false; renderStage(); return; }
   if (k === 'mine'){ var tx2 = document.getElementById('ankiTxt'); c.ankiTxt = tx2 ? tx2.value : c.ankiTxt; c.mine = c.mine === el.dataset.v ? '' : el.dataset.v; c.ankiPre = null; renderStage(); persist(); return; }
   if (k === 'make'){

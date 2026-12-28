@@ -1636,6 +1636,7 @@ async function exAnki(e, q){
   var key = exAnkiKey(e, q), a = (e.attempts || [])[0] || {}, r = EX.screen === 'run' ? EX.run : null;
   var picked = (r && r.answers ? r.answers[q.n] : '') || ((a.second || {})[q.n] || {}).pick || (a.answers || {})[q.n] || '';
   if (!SR.user && guestCardsOut()){ EXAK[key] = { st:'err', msg:'That is your 5 free Anki cards. Make a free account to keep making them.' }; try { srPopup('Exam Anki: free cards used'); } catch (z) {} renderStage(); return; }
+  if (freeCardsOut()){ proGate(); return; }
   EXAK[key] = { st:'busy' }; renderStage();
   var opt = function(k){ var o = q.opts.filter(function(x){ return x.k === k; })[0]; return o ? k + '. ' + o.t : k; };
   var expl = (q.why ? 'Why ' + q.ans + ' is right: ' + q.why : '') + (q.whyo ? '\n' + Object.keys(q.whyo).map(function(k){ return 'Why not ' + k + ': ' + q.whyo[k]; }).join('\n') : '');
@@ -1645,7 +1646,7 @@ async function exAnki(e, q){
     var res = await ankiDeliver(c, card, ANKI.type);
     EXAK[key] = res.dup ? { st:'done', msg:res.msg } : res.sent ? { st:'done', msg:'Added to your Anki deck.', fresh:true } : { st:'queued', msg:res.msg || 'Card saved.', fresh:true };
     try { srTrack('exam_anki', res.sent ? 'sent' : 'saved'); } catch (z) {}
-  } catch (err) { EXAK[key] = { st:'err', msg:'Could not make the card. Try again.' }; }
+  } catch (err) { EXAK[key] = { st:'err', msg:err && err.code === 'free_cards' ? 'That is your 5 free Anki cards. Resident and Chief keep making them.' : 'Could not make the card. Try again.' }; }
   renderStage();
 }
 
