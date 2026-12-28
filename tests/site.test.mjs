@@ -403,13 +403,13 @@ test('pricing: no beta wording, and an organization can ask for a quote', async 
   assert.deepEqual((await page.locator('.n-plan li', { hasText: 'questions a day' }).allInnerTexts()).map(x => x.match(/^\d+/)[0]), cfg);
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const s of ['h2', '.price', 'ul', 'li:nth-child(2)', 'li:nth-child(7)', '.btn']) assert.equal(new Set(await page.locator('.n-plan ' + s).evaluateAll(a => a.map(e => Math.round(e.getBoundingClientRect().top)))).size, 1, s);   // the three plans line up
-  const row = () => page.locator('.n-plan li:nth-child(7)').evaluateAll(a => a.map(e => [getComputedStyle(e, '::after').opacity, e.className]));
+  const row = () => page.locator('.n-plan:not(.free) li:nth-child(7)').evaluateAll(a => a.map(e => [getComputedStyle(e, '::after').opacity, e.className]));
   const size = () => page.locator('.n-plan li').evaluateAll(a => JSON.stringify(a.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })));
   const before = await size();
-  await page.locator('.n-plan li:nth-child(7)').first().hover(); await page.waitForTimeout(300);          // one line lights up in both paid plans, and nothing moves
+  await page.locator('.n-plan:not(.free) li:nth-child(7)').first().hover(); await page.waitForTimeout(300);          // one line lights up in both paid plans, and nothing moves
   assert.deepEqual(await row(), [['1', 'part'], ['1', '']]);
   assert.equal(await size(), before);
-  assert.equal(await page.locator('.n-plan.free li').count(), 2);
+  assert.deepEqual([await page.locator('.n-plan.free li').count(), await page.locator('.n-plan.free li.no').count()], [7, 5]);          // Free also lists what it does not have
   await page.locator('.n-plan .price').first().hover(); await page.waitForTimeout(300);
   assert.deepEqual((await row()).map(x => x[0]), ['1', '1']);                                        // at rest the plus and minus show
   await page.setViewportSize({ width: 390, height: 844 });

@@ -162,10 +162,9 @@ mark{background:var(--mark);color:inherit}
 .n-plan li::before{content:"";position:absolute;left:1px;top:.42em;width:10px;height:5px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg)}
 .n-plan li.key{font-weight:700}
 .n-plan .btn{margin-top:auto}
-.n-plan.pro{background:var(--ink);color:#fff}
-.n-plan.pro .for{color:#c5d3e6}
-.n-plan.pro ul{border-top-color:rgba(255,255,255,.25)}
-.n-plan .yours{align-self:flex-start;margin:-6px 0 14px;background:var(--hl);color:var(--ink);font-size:13.5px;font-weight:700;padding:3px 9px}
+.n-plan.pro{background:#e3edfa}
+.n-plan.pro ul{border-top-color:#bcd0e8}
+.n-plan .yours{align-self:flex-start;margin:-6px 0 14px;background:#fff;color:var(--ink);font-size:13.5px;font-weight:700;padding:3px 9px}
 .n-fine{margin-top:28px;font-size:14.5px;color:var(--muted);max-width:70ch}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
@@ -601,7 +600,7 @@ body{background:var(--page)}
 .d-take{border:1px solid var(--edge)}
 
 .n-plans{border:1px solid var(--edge);box-shadow:var(--lift)}
-.n-plan{border-left:1px solid var(--edge)}
+.n-plan{border-left:1px solid var(--edge)}@media (max-width:900px){.n-plan{border-left:0;border-top-width:1px;border-top-color:var(--edge)}}
 .n-setup,.n-org{border:1px solid var(--edge)}
 .n-org{border-left:1px solid var(--edge)}
 .n-rows>*,.n-rows>*:last-child,.n-rows.ic>*{border:1px solid var(--edge);border-top-width:1px;border-top-color:var(--edge)}
@@ -819,7 +818,7 @@ h1,h2,h3{letter-spacing:-.02em}
   .n-plan li.no::before{left:calc(var(--pl) + 1px);top:18px}
   .n-plan li::after{left:calc(var(--pl) - 3px);top:19px;transition:opacity .15s var(--ease)}
   .n-plans:has(.n-plan:not(.free) li:nth-child(1):hover) .n-plan:not(.free) li:nth-child(1),.n-plans:has(.n-plan:not(.free) li:nth-child(2):hover) .n-plan:not(.free) li:nth-child(2),.n-plans:has(.n-plan:not(.free) li:nth-child(3):hover) .n-plan:not(.free) li:nth-child(3),.n-plans:has(.n-plan:not(.free) li:nth-child(4):hover) .n-plan:not(.free) li:nth-child(4),.n-plans:has(.n-plan:not(.free) li:nth-child(5):hover) .n-plan:not(.free) li:nth-child(5),.n-plans:has(.n-plan:not(.free) li:nth-child(6):hover) .n-plan:not(.free) li:nth-child(6),.n-plans:has(.n-plan:not(.free) li:nth-child(7):hover) .n-plan:not(.free) li:nth-child(7){background:#dfeaf7}
-  .n-plans:has(.n-plan:not(.free) li:nth-child(1):hover) .n-plan.pro:not(.free) li:nth-child(1),.n-plans:has(.n-plan:not(.free) li:nth-child(2):hover) .n-plan.pro:not(.free) li:nth-child(2),.n-plans:has(.n-plan:not(.free) li:nth-child(3):hover) .n-plan.pro:not(.free) li:nth-child(3),.n-plans:has(.n-plan:not(.free) li:nth-child(4):hover) .n-plan.pro:not(.free) li:nth-child(4),.n-plans:has(.n-plan:not(.free) li:nth-child(5):hover) .n-plan.pro:not(.free) li:nth-child(5),.n-plans:has(.n-plan:not(.free) li:nth-child(6):hover) .n-plan.pro:not(.free) li:nth-child(6),.n-plans:has(.n-plan:not(.free) li:nth-child(7):hover) .n-plan.pro:not(.free) li:nth-child(7){background:#2b4468}
+  .n-plans:has(.n-plan:not(.free) li:nth-child(1):hover) .n-plan.pro:not(.free) li:nth-child(1),.n-plans:has(.n-plan:not(.free) li:nth-child(2):hover) .n-plan.pro:not(.free) li:nth-child(2),.n-plans:has(.n-plan:not(.free) li:nth-child(3):hover) .n-plan.pro:not(.free) li:nth-child(3),.n-plans:has(.n-plan:not(.free) li:nth-child(4):hover) .n-plan.pro:not(.free) li:nth-child(4),.n-plans:has(.n-plan:not(.free) li:nth-child(5):hover) .n-plan.pro:not(.free) li:nth-child(5),.n-plans:has(.n-plan:not(.free) li:nth-child(6):hover) .n-plan.pro:not(.free) li:nth-child(6),.n-plans:has(.n-plan:not(.free) li:nth-child(7):hover) .n-plan.pro:not(.free) li:nth-child(7){background:#cfe0f4}
   .n-plans:has(.n-plan:not(.free) li:nth-child(1):hover) .n-plan:not(.free) li:nth-child(1)::before,.n-plans:has(.n-plan:not(.free) li:nth-child(2):hover) .n-plan:not(.free) li:nth-child(2)::before,.n-plans:has(.n-plan:not(.free) li:nth-child(3):hover) .n-plan:not(.free) li:nth-child(3)::before,.n-plans:has(.n-plan:not(.free) li:nth-child(4):hover) .n-plan:not(.free) li:nth-child(4)::before,.n-plans:has(.n-plan:not(.free) li:nth-child(5):hover) .n-plan:not(.free) li:nth-child(5)::before,.n-plans:has(.n-plan:not(.free) li:nth-child(6):hover) .n-plan:not(.free) li:nth-child(6)::before,.n-plans:has(.n-plan:not(.free) li:nth-child(7):hover) .n-plan:not(.free) li:nth-child(7)::before{opacity:0}
   .n-plans:has(.n-plan:not(.free) li:nth-child(1):hover) .n-plan:not(.free) li:nth-child(1)::after,.n-plans:has(.n-plan:not(.free) li:nth-child(2):hover) .n-plan:not(.free) li:nth-child(2)::after,.n-plans:has(.n-plan:not(.free) li:nth-child(3):hover) .n-plan:not(.free) li:nth-child(3)::after,.n-plans:has(.n-plan:not(.free) li:nth-child(4):hover) .n-plan:not(.free) li:nth-child(4)::after,.n-plans:has(.n-plan:not(.free) li:nth-child(5):hover) .n-plan:not(.free) li:nth-child(5)::after,.n-plans:has(.n-plan:not(.free) li:nth-child(6):hover) .n-plan:not(.free) li:nth-child(6)::after,.n-plans:has(.n-plan:not(.free) li:nth-child(7):hover) .n-plan:not(.free) li:nth-child(7)::after{opacity:1}
 }
@@ -1256,3 +1255,5 @@ main>.n-hero[hidden]{display:none}
 .st-ph .s-go{top:310px;width:720px;height:190px;margin-left:-360px;border-radius:28px;font-size:84px}
 .st-now #srh,.st-now .helpfab{visibility:hidden}
 }
+/* Pricing: a slightly lighter navy behind the plans, Chief is light blue in .n-plan.pro */
+#plans{background:var(--navy)}@media print{#plans{background:none}}
