@@ -187,3 +187,17 @@ test('thinking: only the owner can ask for less, and a setting changes it for co
   assert.deepEqual(await run({ db: paid('pro'), env: { COACH_EFFORT: 'medium' } }, {}), [undefined, { effort: 'medium' }]);
   assert.deepEqual(await run({ db: paid('pro'), env: { COACH_EFFORT: 'medium' } }, { kind: 'aux', feat: 'morehelp' }), [undefined, undefined]);
 });
+test('saving: the fixed coach instructions go first and are kept for an hour, no word changes, and the cost counts the reread price', async () => {
+  const fixed = 'You are a clinical reasoning coach for a medical student. Rules.', rest = '\n\nINPUT: 1 image(s) are attached.\nTyped question text from the student:\nA stem\n\nINPUT: again', seen = [];
+  const reply = u => (url, o) => { seen.push(JSON.parse(o.body)); return new Response('data: ' + JSON.stringify({ type: 'message_start', message: { usage: u } }) + '\n\ndata: ' + JSON.stringify({ type: 'message_delta', usage: { output_tokens: 1000 } }) + '\n\n'); };
+  const run = async (u, body = {}, o = {}) => { const f = await load('resident', { user: student, db: paid('pro'), out: reply(u), ...o }); await f.post(ask({ input: fixed + rest, ...body })); await new Promise(r => setTimeout(r, 20)); return f.DB.sr_events.at(-1); };
+  const read = await run({ input_tokens: 1000, cache_read_input_tokens: 4000, cache_creation_input_tokens: 0 });
+  const c = seen[0].messages[0].content;
+  assert.deepEqual(c[0], { type: 'text', text: fixed, cache_control: { type: 'ephemeral', ttl: '1h' } }); assert.equal(c.map(b => b.text).join(''), fixed + rest);
+  assert.equal(read.tin, 5000); assert.equal(read.cost, 0.0124);   // 1000 + 4000 * 0.05 in, 1000 out
+  assert.equal((await run({ input_tokens: 1000, cache_read_input_tokens: 0, cache_creation_input_tokens: 4000 })).cost, 0.028);
+  assert.equal((await run({ input_tokens: 5000 })).cost, 0.02);
+  await run({ input_tokens: 1 }, { images: [{ media_type: 'image/png', data: 'aaaa' }] }); assert.deepEqual(seen.at(-1).messages[0].content.map(b => b.type), ['text', 'image', 'text']);
+  await run({ input_tokens: 1 }, { kind: 'aux', feat: 'morehelp', input: 'Another prompt' }); assert.equal(seen.at(-1).messages[0].content, 'Another prompt');
+  await run({ input_tokens: 1 }, {}, { env: { COACH_CACHE: 'off' } }); assert.equal(seen.at(-1).messages[0].content, fixed + rest);
+});

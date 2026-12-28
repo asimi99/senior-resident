@@ -21,7 +21,8 @@ function when(ts){ return fDay.format(new Date(ts)) === fDay.format(new Date()) 
 /* what a call costs at today's list price (US dollars per million tokens, platform.claude.com/docs/en/about-claude/pricing, checked Dec 27, 2026).
    The log keeps the cost the server worked out when it ran, with older and higher prices, so it is worked out again here from the tokens. Anything not listed (Google's video reading) keeps the logged cost. */
 var LIST = { 'claude-sonnet-5-5':[2, 10], 'claude-haiku-5-5':[0.1, 0.5] }, HAIKU_LONG = [0.5, 2.5];   // Haiku costs more once a prompt passes 100,000 tokens
-function reprice(ev){ (ev || []).forEach(function(e){ var p = LIST[e.model]; if (!p || e.tin == null || e.tout == null) return; if (p === LIST['claude-haiku-5-5'] && e.tin > 1e5) p = HAIKU_LONG; e.cost = (e.tin * p[0] + e.tout * p[1]) / 1e6; }); return ev; }
+var SAVED = '2026-12-28T06';   // from here the server logs the real cost, with the coach's fixed instructions reread at a twentieth of the price
+function reprice(ev){ (ev || []).forEach(function(e){ var p = LIST[e.model]; if (!p || e.tin == null || e.tout == null) return; if (p === LIST['claude-haiku-5-5'] && e.tin > 1e5) p = HAIKU_LONG; var full = (e.tin * p[0] + e.tout * p[1]) / 1e6; if (!(e.cost > 0 && e.cost < full + e.tin * p[0] / 1e6 * 1.01 && e.ts > SAVED)) e.cost = full; }); return ev; }
 function summarise(ev){
   var u = {}, d = {}, f = {}, today = fDay.format(new Date()), tw = {}, tc = 0, wk = {}, sp = 0, fails = [];
   ev.forEach(function(e){ var dk = fDay.format(new Date(e.ts)), c = +e.cost || 0;

@@ -57,6 +57,9 @@ const COACH_MARK = "You are a clinical reasoning coach for a medical student";  
 const EFFORTS = new Set(["low", "medium", "high", "off"]);
 const COACH_EFFORT = Deno.env.get("COACH_EFFORT") ?? "";   // how much the coach thinks before it writes. Empty is the model's own default
 
+// The coach's fixed instructions open every question and are the same for everyone, so the AI keeps them for an hour and rereads them at a twentieth of the price. COACH_CACHE = off turns it off.
+const COACH_CACHE = Deno.env.get("COACH_CACHE") !== "off";
+const CACHE_WRITE = 2, CACHE_READ = 0.05;   // times the input price: keeping for an hour, rereading (Sonnet 5.5)
 // Money ceilings in US dollars, a safety net under the counts: [a day, a month] for one person. Kept in the usage table as ten-thousandths of a dollar
 const usd = (k: string, d: number) => Math.round(Number(Deno.env.get(k) ?? d) * 10000);
 const USD: Record<string, [number, number]> = {
@@ -444,6 +447,16 @@ Deno.serve(async (req) => {
   const settle = await setAside(((chars / 3 + images.length * 5000) * inP + maxOut * outP) / 1e6);
   if (settle instanceof Response) return settle;
 
+  // coach question: the fixed part goes first in its own block and is kept. Pictures and the student's text follow. Not one word of it changes.
+  if (COACH_CACHE && tier === "default" && turns.length === 1) {
+    const c = turns[0].content, text: string = typeof c === "string" ? c : c.at(-1).text, cut = text.indexOf("\n\nINPUT: ");
+    if (text.startsWith(COACH_MARK) && cut > 0) turns[0].content = [
+      { type: "text", text: text.slice(0, cut), cache_control: { type: "ephemeral", ttl: "1h" } },
+      ...(typeof c === "string" ? [] : c.slice(0, -1)),
+      { type: "text", text: text.slice(cut) },
+    ];
+  }
+
   const up = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -459,7 +472,7 @@ Deno.serve(async (req) => {
   // pass the raw stream through untouched, and read a copy for the token counts
   const [toClient, toLog] = up.body.tee();
   const counting = (async () => {
-    let tin = 0, tout = 0, buf = "", said = "";
+    let tin = 0, tout = 0, kept = 0, reread = 0, buf = "", said = "";
     const rd = toLog.getReader(), dec = new TextDecoder();
     try {
       for (;;) {
@@ -473,7 +486,7 @@ Deno.serve(async (req) => {
             const u = ev.type === "message_start" ? ev.message?.usage : ev.type === "message_delta" ? ev.usage : null;
             if (said.length < 200 && ev.delta?.text) said += ev.delta.text;
             if (u) {
-              if (u.input_tokens) tin = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+              if (u.input_tokens) { kept = u.cache_creation_input_tokens ?? 0; reread = u.cache_read_input_tokens ?? 0; tin = u.input_tokens + kept + reread; }
               if (u.output_tokens) tout = u.output_tokens;
             }
           } catch { /* not json */ }
@@ -486,8 +499,9 @@ Deno.serve(async (req) => {
       if ((nq as number) <= 5) await giveBack();
     }
     const [pi, po] = PRICE[tier];
-    await settle((tin * pi + tout * po) / 1e6);
-    await logRow({ ok: true, status: 200, plan: planName, tin, tout, cost: Math.round((tin * pi + tout * po) / 10) / 100000 });
+    const paidIn = tin + kept * (CACHE_WRITE - 1) - reread * (1 - CACHE_READ);
+    await settle((paidIn * pi + tout * po) / 1e6);
+    await logRow({ ok: true, status: 200, plan: planName, tin, tout, cost: Math.round((paidIn * pi + tout * po) / 10) / 100000 });
   })();
   try { (globalThis as any).EdgeRuntime?.waitUntil?.(counting); } catch { /* not on edge runtime */ }
   return new Response(toClient, { headers: { ...CORS, ...meter, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" } });
