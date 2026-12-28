@@ -50,13 +50,13 @@ function foData(){
     if (x.qs.some(function(q){ return q.sys; })) done[x.e.title] = 1;
     x.qs.forEach(function(q){
       var bad = x.a.answers[q.n] !== q.ans; add(q.sys, bad);
-      if (bad) misses.push({ ts:x.a.ts || 0, title:x.e.title + ', question ' + q.n, sys:q.sys || '', rule:q.rule || '', p:foOpt(q, x.a.answers[q.n]), g:foOpt(q, q.ans), stem:String(q.stem || '').replace(/\s+/g, ' ').slice(0, 260), slips:[], dup:!!coached[x.e.title + '|' + q.n] });
+      if (bad) misses.push({ ts:x.a.ts || 0, title:x.e.title + ', question ' + q.n, sys:q.sys || '', rule:q.rule || '', p:foOpt(q, x.a.answers[q.n]), g:foOpt(q, q.ans), stem:String(q.stem || '').replace(/\s+/g, ' ').slice(0, 260), slips:[], num:q.n, src:x.e.title, dup:!!coached[x.e.title + '|' + q.n] });
     });
   });
   hist.forEach(function(h){
     var sys = foSys(h.topic);
     if (!(h.src && done[h.src])) add(sys, !h.clean);   // a coached exam question already counts through its exam
-    if (!h.clean) misses.push({ ts:h.ts || 0, title:h.title + ((log[h.id] || {}).qid ? ', QID ' + log[h.id].qid : (log[h.id] || {}).num ? ', question ' + log[h.id].num : ''), sys:sys, rule:rule[h.id] || '', slips:(log[h.id] || {}).slips || [] });
+    if (!h.clean) misses.push({ ts:h.ts || 0, title:h.title + ((log[h.id] || {}).qid ? ', QID ' + log[h.id].qid : (log[h.id] || {}).num ? ', question ' + log[h.id].num : ''), sys:sys, rule:rule[h.id] || '', qid:(log[h.id] || {}).qid || '', num:(log[h.id] || {}).num || '', slips:(log[h.id] || {}).slips || [] });
   });
   misses.sort(function(a, b){ return b.ts - a.ts; });
   var topics = Object.keys(T).map(function(k){ return T[k]; });
