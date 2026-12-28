@@ -47,7 +47,7 @@ test('a plan lookup that fails is tried again, and never shows a paying student 
   down = false; await page.waitForFunction(() => planLoaded); assert.equal(await page.evaluate(() => plan.name), 'pro');
   await ctx.close();
 });
-test('signing out warns when it would erase statistics, and a failed account deletion says so', async () => {
+test('signing out says the work is saved to the account first, and a failed account deletion says so', async () => {
   const { ctx, page } = await member('pro'); await planIs(page, 'pro');
   await page.click('[data-act=delacct]'); await page.click('[data-act=delacctgo]');
   assert.match(await page.locator('#delerr').innerText(), /Type DELETE/);
@@ -55,7 +55,7 @@ test('signing out warns when it would erase statistics, and a failed account del
   await page.waitForFunction(() => /was not deleted/.test(document.getElementById('delerr').textContent));
   assert.ok(await page.evaluate(() => !!SR.user)); await page.click('[data-act=closemodal] >> nth=0');
   await page.evaluate(() => { stats.done = 4; }); await page.click('#stage [data-act=signout]');
-  assert.match(await page.locator('.sheet').innerText(), /erases them/); assert.ok(await page.evaluate(() => !!SR.user));
+  assert.match(await page.locator('.sheet').innerText(), /saved to your account first/); assert.ok(await page.evaluate(() => !!SR.user));
   await ctx.close();
 });
 test('an exam in progress survives a refresh, and so does one that was resumed', async () => {

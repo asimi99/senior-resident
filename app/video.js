@@ -1,11 +1,11 @@
 /* My Senior Resident, Video slides: paste a YouTube link, get slides that follow the video.
-   The video always plays in YouTube's own player. Google reads the video from its link to write the slides. Only the slides are saved, in this browser. */
+   The video always plays in YouTube's own player. Google reads the video from its link to write the slides. Only the slides are saved, here and on the account (work.js). */
 var VD = { id:'', i:0, url:'', msg:'', busy:'', err:'', del:'', yt:null, ready:false, noPlay:false, ctl:null, run:0, noPic:{} };
 var VD_IC = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M10.5 8v5l4-2.5zM8 21h8"/></svg>';
 var VD_RES = 3600;   // the longest video on the Resident plan, in seconds. Free has none, Chief has no limit. The function checks it too (VIDEO_PRO_SECONDS)
 var vids = lsGet('sr_vids_v1', []);
 var VD_FULL = 'Your browser ran out of room, so your oldest video was removed.';
-function vdSave(){ if (vids.length > 100){ vids = vids.slice(0, 100); VD.msg = VD_FULL; } while (!lsSet('sr_vids_v1', vids) && vids.length > 1){ vids.pop(); VD.msg = VD_FULL; } }
+function vdSave(){ if (vids.length > 100){ vids = vids.slice(0, 100); VD.msg = VD_FULL; } while (!lsSet('sr_vids_v1', vids) && vids.length > 1){ vids.pop(); VD.msg = VD_FULL; } if (typeof workSoon === 'function') workSoon(); }
 /* another tab made or removed a video: take its list, keeping the one being written or watched here */
 window.addEventListener('storage', function(e){ if (e.key !== 'sr_vids_v1' || SR.wiping) return;
   var mine = vids, got = lsGet('sr_vids_v1', []) || [];
@@ -376,7 +376,7 @@ document.addEventListener('click', function(e){
   else if (a === 'open'){ VD.id = id; VD.cur = null; VD.del = ''; if (!VD.busy) VD.err = ''; renderStage(); window.scrollTo(0, 0); }
   else if (a === 'home'){ VD.id = VD.msg = ''; VD.long = false; renderStage(); }
   else if (a === 'delask' || a === 'delno'){ VD.del = a === 'delask' ? id : ''; renderStage(); }
-  else if (a === 'del'){ if (VD.busy === id){ VD.run++; VD.busy = ''; VD.ctl.abort(); } vids = vids.filter(function(v){ return v.id !== id; }); VD.del = ''; vdSave(); renderStage(); }
+  else if (a === 'del'){ if (VD.busy === id){ VD.run++; VD.busy = ''; VD.ctl.abort(); } vids = vids.filter(function(v){ return v.id !== id; }); VD.del = ''; wkGone(id, true); vdSave(); renderStage(); }
   else if (a === 'prev') vdGo(VD.i - 1);
   else if (a === 'next') vdGo(VD.i + 1);
   else if (a === 'to') vdGo(+b.dataset.k);

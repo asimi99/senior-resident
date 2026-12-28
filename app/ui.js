@@ -568,13 +568,14 @@ function footStuck(){
 }
 addEventListener('scroll', footStuck, { passive:true }); addEventListener('resize', footStuck);
 new MutationObserver(footStuck).observe(stage, { childList:true, subtree:true });
-/* statistics, takeaways and video slides are kept only in this browser, and signing out clears it */
+/* signing out clears this browser, so everything goes to the account first. Cards waiting for Anki are only here */
 function signOutAsk(){
-  var nq = ANKI.queue.length;
-  if (!(stats.done || pearls.length || nq || (window.vids && vids.length))){ signOutGo(); return; }
-  openModal('<div class="sheet" role="dialog" aria-modal="true" aria-label="Sign out"><h2>Sign out?</h2><p>Your statistics, takeaways and video slides are saved only in this browser. Signing out erases them.' + (nq ? ' <b>' + nq + ' Anki card' + (nq === 1 ? ' is' : 's are') + ' still waiting to be exported.</b>' : '') + ' Your exams and QBank planner stay on your account.</p><div class="row"><button type="button" class="btn" data-act="closemodal">Stay signed in</button><button type="button" class="btn ghost" data-act="signoutgo">Sign out and erase</button></div></div>');
+  var nq = ANKI.queue.length, told = !SR.user || wkOk() || !(stats.done || pearls.length || (window.vids && vids.length));
+  if (told && !nq){ signOutGo(); return; }
+  openModal('<div class="sheet" role="dialog" aria-modal="true" aria-label="Sign out"><h2>Sign out?</h2>' + (nq ? '<p><b>' + nq + ' Anki card' + (nq === 1 ? ' is' : 's are') + ' still waiting to be exported.</b> Signing out erases ' + (nq === 1 ? 'it' : 'them') + '.</p>' : '') + (told ? '' : '<p>Your statistics, takeaways and video slides will be saved to your account first, so they are here when you sign back in. <a href="../privacy.html" target="_blank" rel="noopener">Privacy</a></p>') + '<div class="row"><button type="button" class="btn" data-act="closemodal">Stay signed in</button><button type="button" class="btn ghost" data-act="signoutgo">' + (nq ? 'Sign out and erase' : 'Save and sign out') + '</button></div></div>');
 }
 async function signOutGo(){
+  wkAgree();   // told on the sheet, or before
   openModal('<div class="sheet" role="dialog" aria-modal="true" aria-label="Signing out">' + waitHTML('Saving your work') + '</div>');
   if (await SR.saved()){ closeModal(); SR.signOut(); return; }
   openModal('<div class="sheet" role="dialog" aria-modal="true" aria-label="Not saved"><h2>Your latest work is not saved yet</h2><p>Your account could not be reached. Check your connection and try again. Signing out now erases what has not been saved.</p><div class="row"><button type="button" class="btn" data-act="signoutgo">Try again</button><button type="button" class="btn ghost" data-act="signoutany">Sign out anyway</button><button type="button" class="btn ghost" data-act="closemodal">Stay signed in</button></div></div>');
@@ -597,7 +598,7 @@ function keepFocus(draw){
   if (t && t.focus) t.focus({ preventScroll:true, focusVisible:true });
 }
 function delAcctHTML(){
-  return '<div class="sheet" role="dialog" aria-modal="true" aria-label="Delete account"><h2>Delete your account?</h2><p>This erases your account, exams and QBank planner for good, and cancels any subscription right away. It cannot be undone.</p><div class="fld"><label for="delok">Type DELETE to confirm</label><input class="inp" id="delok" autocomplete="off" autocapitalize="characters"></div><p class="er" id="delerr" role="alert"></p><div class="row"><button type="button" class="btn ghost" data-act="closemodal">Keep my account</button><button type="button" class="btn danger" data-act="delacctgo">Delete my account</button></div></div>';
+  return '<div class="sheet" role="dialog" aria-modal="true" aria-label="Delete account"><h2>Delete your account?</h2><p>This erases your account, exams, QBank planner, statistics, takeaways and video slides for good, and cancels any subscription right away. It cannot be undone.</p><div class="fld"><label for="delok">Type DELETE to confirm</label><input class="inp" id="delok" autocomplete="off" autocapitalize="characters"></div><p class="er" id="delerr" role="alert"></p><div class="row"><button type="button" class="btn ghost" data-act="closemodal">Keep my account</button><button type="button" class="btn danger" data-act="delacctgo">Delete my account</button></div></div>';
 }
 async function delAcct(btn){
   var er = document.getElementById('delerr'); if (String(document.getElementById('delok').value).trim().toUpperCase() !== 'DELETE'){ er.textContent = 'Type DELETE first.'; return; }

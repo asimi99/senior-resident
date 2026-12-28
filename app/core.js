@@ -89,7 +89,7 @@ var SR = { sb:null, user:null, ready:false, listeners:[] };
 /* a saved session is often read before the later scripts load, so a listener that arrives late is told who is signed in straight after its own script */
 SR.onAuth = function(f){ SR.listeners.push(f); if (SR.known) Promise.resolve().then(function(){ if (!SR.wiping) f(SR.user); }); };
 /* what this browser keeps is one person's: a different account signing in, or signing out, clears it so the next person never sees it */
-var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_taste','sr_used','sr_tried','sr_guest','sr_plan_v2_anon','sr_plan_seen','sr_want','sr_qdraft','sr_plan_gone','sr_exams_hold','sr_ex_gone','sr_plan_due','sr_cards'];
+var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_taste','sr_used','sr_tried','sr_guest','sr_plan_v2_anon','sr_plan_seen','sr_want','sr_qdraft','sr_plan_gone','sr_exams_hold','sr_ex_gone','sr_plan_due','sr_cards','sr_work_m','sr_work_ok','sr_vid_gone'];
 SR.wipeLocal = function(){ SR.wiping = true; SR_MINE.concat(Object.keys(localStorage).filter(function(k){ return /^sr_plan_v2_/.test(k); })).forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} }); up.text = ''; try { if (window.exams) exams.length = 0; if (window.cases) cases.length = 0; } catch(e){} try { indexedDB.deleteDatabase('sr_pdfs'); } catch(e){} };
 SR.onAuth(function(u){
   var id = u ? u.id : '', prev = ''; try { prev = localStorage.getItem('sr_owner') || ''; } catch(e){}
@@ -623,6 +623,7 @@ function saveDone(c){
   hist.unshift(entry); hist = hist.slice(0, 200); lsSet('sr_hist_v1', hist);
   if (r.pearl){ pearls.unshift({ id:c.id, title:entry.title, topic:entry.topic, pearl:r.pearl, trap:r.trap||'', answer:r.headline||'', ts:entry.ts }); pearls = pearls.slice(0, 400); lsSet('sr_pearls_v1', pearls); }
   try { foLog(c); } catch(e){}   // focus.js: which steps were missed
+  try { workSoon(); } catch(e){}   // work.js: to the account
   var nSteps = (c.steps || []).length, nAns = 0, nSlip = 0; (c.steps || []).forEach(function(s0, i){ var f = c.st.first[i]; if (f !== undefined){ nAns++; if (f !== 'good') nSlip++; } });
   try { srTrack('case_done', '', { steps:nSteps, answered:nAns, slips:nSlip, signed:!!SR.user }); } catch (z) {}
   if (SR.user && SR.sb){ SR.sb.from('stemcoach_history').insert({ title:entry.title, tries:entry.tries, steps:nSteps, answered:nAns, slips:nSlip }).then(function(r){ if (r && r.error) SR.sb.from('stemcoach_history').insert({ title:entry.title, tries:entry.tries }).then(function(){}, function(){}); }, function(){}); }

@@ -32,7 +32,7 @@ function foLog(c){
   (c.steps || []).forEach(function(s, i){ var f = c.st.first[i]; if (f === undefined || f === 'good') return; var pk = s.opts[(c.st.pick1 || {})[i]]; slips.push({ k:s.skill || 'discriminate', q:String(s.q || '').slice(0, 160), p:pk ? String(pk.t).slice(0, 110) : '' }); });
   if (!slips.length) return;
   var log = lsGet('sr_miss_v1', []).filter(function(m){ return m.id !== c.id; });
-  log.unshift({ id:c.id, src:c.src || '', num:c.num || '', slips:slips });
+  log.unshift({ id:c.id, src:c.src || '', num:c.num || '', ts:Date.now(), slips:slips });
   lsSet('sr_miss_v1', log.slice(0, 200));
 }
 
@@ -129,7 +129,7 @@ async function foFind(){
     var d = foData(), list = d.misses.filter(function(m){ return !m.dup; }).slice(0, 60);
     var r = await sample('A medical student made the mistakes below on practice questions. Find what links them: the same thinking error or the same confusion showing up in different questions. Two questions merely sharing a topic is not a link. Use only what is listed, and never guess about the student.\n'
       + 'Output only JSON: {"links":[{"t":"name of the pattern, 6 words or fewer","d":"what keeps happening, one sentence of 25 words or fewer","fix":"what to do on the next question, one sentence of 18 words or fewer","ids":[1,4]}]}. At most 4 links, strongest first. "ids" are the mistake numbers that show it, at least 2. If nothing truly repeats, output {"links":[]}. Write to the student as "you". Plain words. No em dashes or semicolons. ' + SPELL[REGION] + '\n\n'
-      + list.map(function(m, i){ return (i + 1) + '. ' + [m.sys, m.title].filter(Boolean).join(', ') + (m.g ? '. Chose: ' + m.p + '. Correct: ' + m.g : '') + m.slips.map(function(s){ return '. Missed step (' + SKILLS[s.k] + '): ' + s.q + (s.p ? ' Chose: ' + s.p : ''); }).join('') + (m.rule ? '. Rule: ' + m.rule : ''); }).join('\n'), { modelTier:'quick', feat:'other' });
+      + list.map(function(m, i){ return (i + 1) + '. ' + [m.sys, m.title].filter(Boolean).join(', ') + (m.g ? '. Chose: ' + m.p + '. Correct: ' + m.g : '') + m.slips.map(function(s){ return '. Missed step (' + SKILLS[s.k] + ')' + (s.q ? ': ' + s.q : '') + (s.p ? ' Chose: ' + s.p : ''); }).join('') + (m.rule ? '. Rule: ' + m.rule : ''); }).join('\n'), { modelTier:'quick', feat:'other' });
     var j = JSON.parse((r.text.match(/\{[\s\S]*\}/) || ['{}'])[0]);
     if (!Array.isArray(j.links)) throw { code:'empty' };
     var links = j.links.map(function(l){
