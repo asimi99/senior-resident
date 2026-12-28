@@ -1,5 +1,5 @@
 // Supabase Edge Function "resident". Deploy with JWT verification OFF so people can try it before signing in.
-// Secrets: ANTHROPIC_API_KEY (required). GEMINI_API_KEY (video slides only). Optional: BILLING_LIVE=true, FREE_DAILY, PRO_DAILY, PRO_MONTHLY, EARLY_DAILY, MODEL_QUICK, MODEL_DEFAULT, ATT_SONNET, VIDEO_PRO_HOURS, VIDEO_CHIEF_HOURS, PRO_EXAMS.
+// Secrets: ANTHROPIC_API_KEY (required). GEMINI_API_KEY (video slides only). Optional: BILLING_LIVE=true, FREE_DAILY, PRO_DAILY, PRO_MONTHLY, EARLY_DAILY, MODEL_QUICK, MODEL_DEFAULT, ATT_SONNET, VIDEO_PRO_HOURS, VIDEO_CHIEF_HOURS, PRO_EXAMS, COACH_EFFORT, and the USD_ ceilings below.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 const CORS = {
@@ -39,16 +39,35 @@ const BETA_PER_FEEDBACK = Number(Deno.env.get("BETA_PER_FEEDBACK") ?? 5);
 const BETA_MAX_BONUS = Number(Deno.env.get("BETA_MAX_BONUS") ?? 35);
 const BETA_MONTHLY = Number(Deno.env.get("BETA_MONTHLY") ?? 300);
 const BETA_MIN_CHARS = Number(Deno.env.get("BETA_MIN_CHARS") ?? 40);
-// Estimated price in US dollars per million tokens, used only for the usage log. Check against the Anthropic console and adjust with secrets.
+// Estimated price in US dollars per million tokens, used for the usage log and the money ceilings. Check against the Anthropic console and adjust with secrets.
 const PRICE: Record<string, [number, number]> = {
-  quick: [Number(Deno.env.get("PRICE_QUICK_IN") ?? 0.8), Number(Deno.env.get("PRICE_QUICK_OUT") ?? 4)],
-  default: [Number(Deno.env.get("PRICE_DEFAULT_IN") ?? 3), Number(Deno.env.get("PRICE_DEFAULT_OUT") ?? 15)],
+  quick: [Number(Deno.env.get("PRICE_QUICK_IN") ?? 0.1), Number(Deno.env.get("PRICE_QUICK_OUT") ?? 0.5)],
+  default: [Number(Deno.env.get("PRICE_DEFAULT_IN") ?? 2), Number(Deno.env.get("PRICE_DEFAULT_OUT") ?? 10)],
 };
 const FEATURES = new Set(["coach", "attending", "followup", "checkother", "morehelp", "split", "exam_read", "exam_answers", "exam_explain", "exam_parse", "anki", "occlusion", "help", "plan", "video", "other"]);
 const MODELS: Record<string, string> = {
   quick: Deno.env.get("MODEL_QUICK") ?? "claude-haiku-5-5",
   default: Deno.env.get("MODEL_DEFAULT") ?? "claude-sonnet-5-5",
 };
+
+// What one call may be. The bigger model only answers the features that need it, and none can write far past its longest real reply (thinking included)
+const BIG_OUT: Record<string, number> = { coach: 10000, attending: 3000, followup: 3000, morehelp: 6000, help: 4000, occlusion: 8000, exam_explain: 12000 };
+const MAX_CHARS = Number(Deno.env.get("MAX_CHARS") ?? 60000);   // text in one call, every turn together
+const COACH_MARK = "You are a clinical reasoning coach for a medical student";   // opens every coach prompt, so one sent under another label still counts as a question
+const EFFORTS = new Set(["low", "medium", "high", "off"]);
+const COACH_EFFORT = Deno.env.get("COACH_EFFORT") ?? "";   // how much the coach thinks before it writes. Empty is the model's own default
+
+// Money ceilings in US dollars, a safety net under the counts: [a day, a month] for one person. Kept in the usage table as ten-thousandths of a dollar
+const usd = (k: string, d: number) => Math.round(Number(Deno.env.get(k) ?? d) * 10000);
+const USD: Record<string, [number, number]> = {
+  guest: [usd("USD_GUEST_DAY", 3), Infinity],   // one network, which can be a whole campus
+  free: [usd("USD_FREE_DAY", 0.4), usd("USD_FREE_MONTH", 2)],
+  pro: [usd("USD_PRO_DAY", 3), usd("USD_PRO_MONTH", 24)],
+  chief: [usd("USD_CHIEF_DAY", 6), usd("USD_CHIEF_MONTH", 34)],
+  beta: [usd("USD_CHIEF_DAY", 6), usd("USD_CHIEF_MONTH", 34)],
+};
+const USD_GUESTS_DAY = usd("USD_GUESTS_DAY", 10);   // every signed-out visitor together
+const USD_ALL_DAY = usd("USD_ALL_DAY", 40), USD_ALL_MONTH = usd("USD_ALL_MONTH", 400);   // everyone together
 
 // Video slides: Google reads a public YouTube video from its link. It is one call for the whole video, because Google bills the full audio even when a clip is asked for.
 const VIDEO_MODEL = Deno.env.get("MODEL_VIDEO") ?? "gemini-3.5-flash-lite";
@@ -206,6 +225,8 @@ Deno.serve(async (req) => {
     }));
   } else return fail(400, "bad input");
   if (!turns.length || turns[turns.length - 1].role !== "user") return fail(400, "bad input");
+  const chars = turns.reduce((a, t) => a + t.content.length, 0);
+  if (chars > MAX_CHARS) return fail(413, "too_large");
   if (images.length) {
     const t = turns[turns.findIndex((x) => x.role === "user")];
     t.content = [
@@ -228,7 +249,8 @@ Deno.serve(async (req) => {
   };
 
   // allowance: a new question counts once. Follow-ups, checks and retries share a generous side bucket.
-  const isQuestion = body.kind === "coach";
+  // the app names each call, and that name is not trusted: anything that is a coach question counts as one
+  const isQuestion = body.kind === "coach" || (body.kind !== "retry" && !isVideo && (feature === "coach" || turns.some((t) => (typeof t.content === "string" ? t.content : t.content.at(-1).text).includes(COACH_MARK))));
   // image occlusion stays an account feature. Plain Anki cards get a few free per install (counted below).
   if (!userId && String(body.feat) === "occlusion") return fail(403, "signup_required");
   const beta = !LIVE && BETA && !!userId && !throwaway;
@@ -245,6 +267,9 @@ Deno.serve(async (req) => {
     const { data: ad } = await admin.from("sr_admins").select("email");
     owner = (ad ?? []).some((r: any) => String(r.email ?? "").toLowerCase() === email.toLowerCase());   // compared here, because an address can hold the wildcard signs a database match would follow
   }
+  if (!owner && !BIG_OUT[feature]) tier = "quick";
+  // image occlusion is on the Chief plan
+  if (LIVE && userId && !owner && feature === "occlusion" && plan !== "chief") return fail(402, "pro_only");
   const limit = owner ? 100000 : isQuestion ? ((!userId || throwaway) ? ANON_NET : qLimit) : isRead ? ((!userId || throwaway) ? ANON_NET * 10 : EXAM_DAILY) : (!userId || throwaway) ? ANON_NET * 3 : qLimit * 12;
   const { data: n, error } = await admin.rpc("bump_usage", { k: (isQuestion ? "srq:" : isRead ? "srx:" : "sra:") + who });
   if (error) return fail(500, "usage");
@@ -279,6 +304,40 @@ Deno.serve(async (req) => {
       const { data: row } = await admin.from("usage").select("n").eq("key", k).eq("day", today).maybeSingle();
       if (row?.n > 0) await admin.from("usage").update({ n: row.n - 1 }).eq("key", k).eq("day", today);
     }
+  };
+  // money: the most a call could cost is set aside before it starts, and corrected to what it did cost when it ends, so many calls at once cannot slip past
+  const now = new Date().toLocaleDateString("en-CA", { timeZone: "America/Winnipeg" });
+  const addUsd = async (k: string, by: number): Promise<number | null> => {
+    for (let i = 0; i < 15; i++) {
+      const { data: row, error: re } = await admin.from("usage").select("n").eq("key", k).eq("day", now).maybeSingle();
+      if (re) return null;
+      if (!row) { const { error: be } = await admin.rpc("bump_usage", { k }); if (be) return null; by--; continue; }   // the row starts at 1
+      const n = Math.max(0, row.n + by);
+      const { data: done } = await admin.from("usage").update({ n }).eq("key", k).eq("day", now).eq("n", row.n).select("n");   // only if nobody else wrote in between
+      if (done?.length) return n;
+      await new Promise((ok) => setTimeout(ok, 5 + Math.random() * 40));
+    }
+    return null;
+  };
+  const setAside = async (most: number): Promise<Response | ((cost: number) => Promise<void>)> => {
+    const est = Math.ceil(most * 10000), mk = "usd:" + who, guest = !userId || throwaway, cap = USD[guest ? "guest" : beta || !LIVE ? "beta" : plan];
+    const shared = ["usd:all", ...(guest ? ["usd:guests"] : [])];
+    const settle = async (cost: number) => { const c = Math.round(cost * 10000); await Promise.all([addUsd(mk, c - est), ...shared.map((k) => addUsd(k, c))]); };
+    const mine = await addUsd(mk, est);
+    if (mine === null) return fail(500, "usage");
+    if (owner) return settle;
+    const sum = async (k: string) => { const { data, error: se } = await admin.from("usage").select("day,n").eq("key", k).gte("day", now.slice(0, 7) + "-01"); return se ? null : { day: (data ?? []).filter((r: any) => r.day === now).reduce((a: number, r: any) => a + r.n, 0), month: (data ?? []).reduce((a: number, r: any) => a + r.n, 0) }; };
+    const [me, all, guests] = await Promise.all([sum(mk), sum("usd:all"), guest ? sum("usd:guests") : { day: 0, month: 0 }]);
+    const over = !me || !all || !guests ? "error" : mine > cap[0] ? "day" : me.month > cap[1] ? "month" : all.day >= USD_ALL_DAY || guests.day >= USD_GUESTS_DAY ? "day" : all.month >= USD_ALL_MONTH ? "month" : "";
+    if (!over) return settle;
+    await Promise.all([addUsd(mk, -est), giveBack()]);
+    if (over === "error") return fail(500, "usage");
+    logRow({ ok: false, status: 429, plan: planName });
+    if (all!.day >= USD_ALL_DAY || all!.month >= USD_ALL_MONTH) {   // everyone is stopped, so the owner hears about it, once a day
+      const { data: first } = await admin.rpc("bump_usage", { k: "ntf:usd" });
+      if (NTFY_TOPIC && first === 1) await fetch("https://ntfy.sh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: NTFY_TOPIC, title: "AI spending ceiling reached", priority: 5, tags: ["warning"], message: "Students are being turned away until the " + over + " ends or the ceiling is raised." }) }).catch(() => {});
+    }
+    return fail(429, "spend", { ...meter, "x-sr-period": over });
   };
   // one free allowance per browser or extension install, however many free accounts sign in on it
   const dev = typeof body.dev === "string" ? body.dev.slice(0, 64) : "";
@@ -340,8 +399,11 @@ Deno.serve(async (req) => {
     const { data: vn, error: ve } = await admin.rpc("bump_usage", { k: (more ? "srvm:" : "srv:") + who });
     if (ve) return fail(500, "usage");
     if (!owner && (vn as number) > cap) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); return fail(429, "limit", meter); }
+    const [vi, vo] = PRICE_VIDEO, hours = (secs > 0 ? Math.min(secs, 43200) : 3600) / 3600;
+    const settle = await setAside((hours * 140000 * vi + 20000 * vo) / 1e6);   // Google reads about 140,000 tokens an hour
+    if (settle instanceof Response) { await giveBack([(more ? "srvm:" : "srv:") + who]); return settle; }
     const { data: va, error: ae } = await admin.rpc("bump_usage", { k: "srv:all" });
-    if (ae || (va as number) > VIDEO_ALL_DAILY) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); return fail(429, "limit", meter); }
+    if (ae || (va as number) > VIDEO_ALL_DAILY) { logRow({ ok: false, status: 429, plan: planName, model: VIDEO_MODEL }); await settle(0); return fail(429, "limit", meter); }
     if (!owner && mins) { const { error: me } = await admin.rpc("bump_usage", { k: hk }); if (!me) await addMins(mins - 1); }
     // one stretch of a long video, for the owner only until its cost and timing are measured
     const a = Math.floor(Number(body.video.a)), b = Math.floor(Number(body.video.b));
@@ -349,6 +411,7 @@ Deno.serve(async (req) => {
     return new Response(videoStream(body.video.id, body.ask.slice(0, 6000), clip, async (r) => {
       // a video that gave no slides is not a video used. The shared ceiling only gets it back when Google read nothing, because that is what it pays for
       if (!r.ok && !r.tout && !r.left) { await giveBack([(more ? "srvm:" : "srv:") + who, ...(r.tin ? [] : ["srv:all"])]); if (!owner && mins) await addMins(-mins); }
+      await settle(Number(r.cost) || 0);
       const { left: _left, ...row } = r; await logRow({ plan: planName, model: VIDEO_MODEL, ...row });
     }),
       { headers: { ...CORS, ...meter, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" } });
@@ -375,6 +438,12 @@ Deno.serve(async (req) => {
     else if (!ae) counted.push(ak);   // given back if the AI never answers
   }
 
+  const maxOut = tier === "quick" || owner ? 16000 : BIG_OUT[feature];
+  const effort = owner && EFFORTS.has(body.effort) ? body.effort : feature === "coach" && tier === "default" && EFFORTS.has(COACH_EFFORT) ? COACH_EFFORT : "";
+  const [inP, outP] = PRICE[tier];
+  const settle = await setAside(((chars / 3 + images.length * 5000) * inP + maxOut * outP) / 1e6);
+  if (settle instanceof Response) return settle;
+
   const up = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -382,9 +451,10 @@ Deno.serve(async (req) => {
       "x-api-key": Deno.env.get("ANTHROPIC_API_KEY") ?? "",
       "anthropic-version": "2023-06-01",
     },
-    body: JSON.stringify({ model: MODELS[tier], max_tokens: 16000, stream: true, messages: turns }),
+    body: JSON.stringify({ model: MODELS[tier], max_tokens: maxOut, stream: true, messages: turns,
+      ...(effort === "off" ? { thinking: { type: "between_tools" } } : effort ? { output_config: { effort } } : {}) }),
   }).catch(() => new Response(null, { status: 503 }));
-  if (!up.ok || !up.body){ await giveBack(); logRow({ ok: false, status: up.status, plan: planName }); return fail(502, "upstream " + up.status, meter); }
+  if (!up.ok || !up.body){ await giveBack(); await settle(0); logRow({ ok: false, status: up.status, plan: planName }); return fail(502, "upstream " + up.status, meter); }
 
   // pass the raw stream through untouched, and read a copy for the token counts
   const [toClient, toLog] = up.body.tee();
@@ -416,6 +486,7 @@ Deno.serve(async (req) => {
       if ((nq as number) <= 5) await giveBack();
     }
     const [pi, po] = PRICE[tier];
+    await settle((tin * pi + tout * po) / 1e6);
     await logRow({ ok: true, status: 200, plan: planName, tin, tout, cost: Math.round((tin * pi + tout * po) / 10) / 100000 });
   })();
   try { (globalThis as any).EdgeRuntime?.waitUntil?.(counting); } catch { /* not on edge runtime */ }

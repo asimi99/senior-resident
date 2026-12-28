@@ -12,7 +12,7 @@ async function load(name, { db = {}, env = {}, user = null, out = () => new Resp
   const from = t => {
     const f = [], rows = DB[t] = DB[t] || []; let op = '', val;
     const hit = () => rows.filter(r => f.every(x => x(r)));
-    const run = () => { if (op === 'insert') rows.push(val); else if (op === 'update') hit().forEach(r => Object.assign(r, val)); else if (op === 'upsert') { const o = rows.find(r => r.user_id === val.user_id); o ? Object.assign(o, val) : rows.push(val); } return { data: hit(), error: null }; };
+    const run = () => { if (op === 'insert') rows.push(val); else if (op === 'update'){ const h = hit(); h.forEach(r => Object.assign(r, val)); return { data: h, error: null }; } else if (op === 'upsert') { const o = rows.find(r => r.user_id === val.user_id); o ? Object.assign(o, val) : rows.push(val); } return { data: hit(), error: null }; };
     const q = { select: () => q, limit: () => q, eq: (k, v) => (f.push(r => r[k] === v), q), ilike: (k, v) => (f.push(r => r[k] === v), q), gte: (k, v) => (f.push(r => r[k] >= v), q), like: (k, v) => (f.push(r => r[k].startsWith(v.slice(0, -1))), q),
       insert: v => (op = 'insert', val = v, q), update: v => (op = 'update', val = v, q), upsert: v => (op = 'upsert', val = v, q), maybeSingle: async () => ({ data: hit()[0] || null, error: null }), then: (a, b) => Promise.resolve(run()).then(a, b) };
     return q;
@@ -119,4 +119,71 @@ test('paying twice: the older subscription is stopped, whichever message arrives
     assert.equal((await f.post(body, { 'stripe-signature': 't=' + t + ',v1=' + createHmac('sha256', 'wh').update(t + '.' + body).digest('hex') })).status, 200);
     assert.deepEqual(gone, ['sub_old']); assert.equal(f.DB.sr_profiles[0].stripe_sub, 'sub_new');
   }
+});
+
+// money ceilings and call sizes
+const spent = (tin, tout, seen = []) => (u, o) => { if (/anthropic/.test(u)) seen.push(JSON.parse(o.body)); return new Response('data: ' + JSON.stringify({ type: 'message_start', message: { usage: { input_tokens: tin, output_tokens: 1 } } }) + '\n\ndata: ' + JSON.stringify({ type: 'message_delta', usage: { output_tokens: tout } }) + '\n\n'); };
+const purse = (f, k) => (f.DB.usage.find(r => r.key === k && r.day === day()) || { n: 0 }).n;
+const paid = plan => ({ sr_profiles: [{ user_id: 'u1', plan }] });
+const rest = () => new Promise(r => setTimeout(r, 30));
+
+test('ceilings: a call is counted at what it really cost, and one that failed costs nothing', async () => {
+  const f = await load('resident', { user: student, db: paid('pro'), out: spent(3411, 3133) });
+  assert.equal((await f.post(ask())).status, 200); await rest();
+  assert.deepEqual([purse(f, 'usd:u:u1'), purse(f, 'usd:all')], [382, 382]);   // 3.8 US cents
+  const down = await load('resident', { user: student, db: paid('pro'), out: () => new Response('', { status: 529 }) });
+  assert.equal((await down.post(ask())).status, 502); assert.equal(purse(down, 'usd:u:u1'), 0);
+});
+test('ceilings: a full day and a full month on every plan fit under them', async () => {
+  for (const [plan, days, m] of [['free', 3, 30], ['pro', 20, 400], ['chief', 40, 550]]) {
+    const f = await load('resident', { user: student, db: paid(plan), out: spent(3411, 3133) });
+    const k = plan === 'free' ? null : 'usd:u:u1';
+    if (k && day().slice(8) !== '01') f.DB.usage.push({ key: k, day: month('01'), n: (m - days) * 382 });
+    for (let i = 0; i < days; i++) { assert.equal((await f.post(ask({ dev: 'd' + i }))).status, 200, plan + ' question ' + (i + 1)); await rest(); }
+  }
+});
+test('ceilings: a person over the day or the month is stopped before the AI is called, and the question is given back', async () => {
+  for (const [when, n, period] of [[day(), 30000, 'day'], [month('01'), 240000, 'month']]) {
+    if (period === 'month' && when === day()) continue;
+    const seen = [], f = await load('resident', { user: student, db: paid('pro'), out: spent(1, 1, seen) });
+    f.DB.usage.push({ key: 'usd:u:u1', day: when, n });
+    const r = await f.post(ask()); assert.deepEqual([r.status, r.headers.get('x-sr-period'), seen.length], [429, period, 0]);
+    assert.equal(purse(f, 'srq:u:u1'), 0); assert.equal(purse(f, 'usd:u:u1'), period === 'day' ? n : 0);
+  }
+});
+test('ceilings: many calls at once cannot slip past', async () => {
+  const f = await load('resident', { user: student, db: paid('pro'), env: { USD_PRO_DAY: '0.25' }, out: spent(3411, 3133) });
+  const s = await Promise.all(Array.from({ length: 12 }, (_, i) => f.post(ask({ dev: 'x' + i })).then(r => r.status)));
+  assert.ok(s.filter(x => x === 200).length <= 2, String(s)); await rest();
+  assert.ok(purse(f, 'usd:u:u1') <= 2500);
+});
+test('ceilings: everyone together and all signed-out visitors have their own, and the owner is never stopped', async () => {
+  const all = await load('resident', { user: student, db: paid('chief'), out: ok }); all.DB.usage.push({ key: 'usd:all', day: day(), n: 400000 });
+  assert.equal((await all.post(ask())).status, 429);
+  const g = await load('resident', { out: ok }); g.DB.usage.push({ key: 'usd:guests', day: day(), n: 100000 }); assert.equal((await g.post(ask())).status, 429);
+  const s = await load('resident', { user: student, db: paid('pro'), out: ok }); s.DB.usage.push({ key: 'usd:guests', day: day(), n: 100000 }); assert.equal((await s.post(ask())).status, 200);
+  const o = await load('resident', { user: student, db: { ...paid('free'), sr_admins: [{ email: student.email }] }, out: ok }); o.DB.usage.push({ key: 'usd:all', day: day(), n: 9e6 }, { key: 'usd:e:x', day: day(), n: 9e6 }); assert.equal((await o.post(ask())).status, 200);
+});
+test('labels: a coach question under another name still counts, and unknown calls get the small model', async () => {
+  const seen = [], f = await load('resident', { user: student, db: paid('free'), out: spent(1, 1, seen) });
+  const coach = 'You are a clinical reasoning coach for a medical student. A stem';
+  const codes = []; for (let i = 0; i < 5; i++) codes.push((await f.post(ask({ kind: 'aux', feat: 'other', input: coach, dev: 'z' + i }))).status);
+  assert.deepEqual(codes, [200, 200, 200, 429, 429]);
+  seen.length = 0; for (const feat of ['other', 'anki', 'made-up', 'followup', 'morehelp', 'help']) await f.post(ask({ kind: 'aux', feat, tier: 'default' }));
+  assert.deepEqual(seen.map(b => [b.model.split('-')[1], b.max_tokens]), [['haiku', 16000], ['haiku', 16000], ['haiku', 16000], ['sonnet', 3000], ['sonnet', 6000], ['sonnet', 4000]]);
+});
+test('sizes: huge calls are refused before anything is counted, and image occlusion is on Chief', async () => {
+  const f = await load('resident', { user: student, db: paid('pro'), out: ok });
+  assert.equal((await f.post(ask({ input: Array.from({ length: 20 }, (_, i) => ({ role: i % 2 ? 'user' : 'assistant', content: 'x'.repeat(30000) })) }))).status, 413); assert.equal(f.DB.usage.length, 0);
+  assert.equal((await f.post(ask({ kind: 'aux', feat: 'occlusion' }))).status, 402);
+  const c = await load('resident', { user: student, db: paid('chief'), out: ok }); assert.equal((await c.post(ask({ kind: 'aux', feat: 'occlusion' }))).status, 200);
+});
+test('thinking: only the owner can ask for less, and a setting changes it for coach questions alone', async () => {
+  const run = async (o, body) => { const seen = [], f = await load('resident', { user: student, out: spent(1, 1, seen), ...o }); await f.post(ask(body)); return [seen[0].thinking, seen[0].output_config]; };
+  const admin = { db: { sr_admins: [{ email: student.email }] } };
+  assert.deepEqual(await run({ db: paid('pro') }, { effort: 'low' }), [undefined, undefined]);
+  assert.deepEqual(await run(admin, { effort: 'low' }), [undefined, { effort: 'low' }]);
+  assert.deepEqual(await run(admin, { effort: 'off' }), [{ type: 'between_tools' }, undefined]);
+  assert.deepEqual(await run({ db: paid('pro'), env: { COACH_EFFORT: 'medium' } }, {}), [undefined, { effort: 'medium' }]);
+  assert.deepEqual(await run({ db: paid('pro'), env: { COACH_EFFORT: 'medium' } }, { kind: 'aux', feat: 'morehelp' }), [undefined, undefined]);
 });

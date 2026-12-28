@@ -9,7 +9,7 @@ const month = d => { const t = new Date(new Date().toLocaleDateString('en-CA', {
 let turn = 0;
 async function load({ env = {}, user = { id: 'u1', email: 'a@b.co' }, plan = null, admins = [], rows = [] } = {}) {
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Winnipeg' }), log = [], sent = [], asked = []; let handler;
-  const all = { SUPABASE_URL: 'x', SUPABASE_SERVICE_ROLE_KEY: 'x', SUPABASE_ANON_KEY: 'anon', EARLY_DAILY: '1000', BETA: 'false', ...env };
+  const all = { SUPABASE_URL: 'x', SUPABASE_SERVICE_ROLE_KEY: 'x', SUPABASE_ANON_KEY: 'anon', EARLY_DAILY: '1000', BETA: 'false', ...Object.fromEntries(['GUEST_DAY', 'GUESTS_DAY', 'FREE_DAY', 'FREE_MONTH', 'PRO_DAY', 'PRO_MONTH', 'CHIEF_DAY', 'CHIEF_MONTH', 'ALL_DAY', 'ALL_MONTH'].map(k => ['USD_' + k, '100000'])), ...env };
   globalThis.Deno = { env: { get: k => all[k] }, serve: f => { handler = f; } };
   globalThis.fakeClient = () => ({
     auth: { getUser: async () => ({ data: { user } }) },
@@ -19,7 +19,7 @@ async function load({ env = {}, user = { id: 'u1', email: 'a@b.co' }, plan = nul
       const found = () => table === 'usage' ? rows.filter(hit) : table === 'sr_admins' ? admins.map(email => ({ email })) : [];
       const q = { select: () => q, eq: (c, v) => and(r => r[c] === v), gte: (c, v) => and(r => r[c] >= v), like: () => q, limit: () => q, update: v => { set = v; return q; }, insert: async r => { log.push(r); },
         maybeSingle: async () => ({ data: table === 'sr_profiles' ? (plan ? { plan } : null) : found()[0] ?? null }),
-        then: (a, b) => { if (set) found().forEach(r => Object.assign(r, set)); return Promise.resolve({ data: found(), error: null }).then(a, b); } };
+        then: (a, b) => { const h = found(); if (set) h.forEach(r => Object.assign(r, set)); return Promise.resolve({ data: h, error: null }).then(a, b); } };
       return q;
     },
   });

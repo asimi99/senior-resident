@@ -18,7 +18,7 @@ async function load(env = {}, user = null, plan = null) {
       let key = '', set = null;
       const q = { select: () => q, eq: (c, v) => { if (c === 'key') key = v; return q; }, ilike: () => q, like: () => q, gte: () => q, limit: () => q,
         maybeSingle: async () => ({ data: table === 'usage' ? { n: counts[key] || 0 } : table === 'sr_profiles' && plan ? { plan } : null }), update: v => { set = v; return q; },
-        insert: async r => { log.push(r); }, then: (a, b) => { if (set) counts[key] = set.n; return Promise.resolve({ data: key ? [{ n: counts[key] || 0 }] : [], error: null }).then(a, b); } };
+        insert: async r => { log.push(r); }, then: (a, b) => { if (set) counts[key] = set.n; return Promise.resolve({ data: key ? [{ day: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Winnipeg' }), n: counts[key] || 0 }] : [], error: null }).then(a, b); } };
       return q;
     },
   });
