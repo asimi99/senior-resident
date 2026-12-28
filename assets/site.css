@@ -1201,7 +1201,8 @@ h1,h2,h3{letter-spacing:-.02em}
 .v-side .v-sl h3{padding:9px 20px 10px;background:var(--ink);font-size:29px;font-weight:800;line-height:1.1;font-stretch:80%;letter-spacing:0}
 .v-side .v-sl ul{padding:8px 20px}.v-side .v-sl li{margin:0;padding:3px 0 3px 26px;font-size:20.5px;line-height:1.25}.v-side .v-sl li::before{left:0;top:calc(3px + .42em);background:#4a8bd0}.v-sl li b{font-weight:800;color:#1b5a9c}
 .v-side .v-sl p{display:flex;align-items:baseline;gap:12px;padding:8px 20px 9px;background:#ffe98a;font-size:18px;font-weight:700;line-height:1.25}.v-side .v-sl p small{margin-left:auto;padding:0;font-size:14px;font-weight:500;color:#4d5a70;white-space:nowrap}
-@media (max-width:760px){.v-side .v-sl h3{padding:8px 14px 9px;font-size:22px}.v-side .v-sl ul{padding:8px 14px}.v-side .v-sl li{font-size:16.5px;padding:4px 0 4px 21px}.v-side .v-sl li::before{left:0;top:calc(4px + .42em)}.v-side .v-sl p{padding:7px 14px 8px;font-size:15px}}
+.v-side .v-sl p.v-wr{display:block;padding:6px 20px 7px;background:#fbe6e3;border-top:1.5px solid #b3362b;font-size:16px;font-weight:600}.v-side .v-sl p.v-wr b{margin-right:9px;color:#b3362b;font-size:13.5px;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
+@media (max-width:760px){.v-side .v-sl p.v-wr{padding:5px 14px 6px;font-size:13.5px}.v-side .v-sl p.v-wr b{font-size:12px}.v-side .v-sl h3{padding:8px 14px 9px;font-size:22px}.v-side .v-sl ul{padding:8px 14px}.v-side .v-sl li{font-size:16.5px;padding:4px 0 4px 21px}.v-side .v-sl li::before{left:0;top:calc(4px + .42em)}.v-side .v-sl p{padding:7px 14px 8px;font-size:15px}}
 .k-decks,.k-over{pointer-events:none}.dk .k-decks,.ov .k-over{pointer-events:auto}
 
 /* preview: the banner on the laptop's own screen, a lock screen that lifts away */
