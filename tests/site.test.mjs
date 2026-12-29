@@ -680,7 +680,7 @@ test('video slides: a picture shows only where it was agreed, with its credit, a
       VD.id = 'abcdefghijk'; renderStage(); await wait(100);
       return { asked: asks.map(a => a.map(x => [x.n, Object.keys(x.pics)])), got: vids[0].s.map(x => x.p || '') };
     });
-    assert.deepEqual(out, { asked: [[[1, ['gouttoe', 'goutcr']], [2, ['gouttoe', 'goutcr']], [4, ['cppd', 'chondro']]]], got: ['', 'goutcr', 'gouttoe', '', 'cppd'] });   // no picture twice, and none that was not offered
+    assert.deepEqual(out, { asked: [[[1, ['gouttoe', 'goutcr']], [2, ['gouttoe', 'goutcr']], [4, ['cppd', 'chondro', 'septicjoint']]]], got: ['', 'goutcr', 'gouttoe', '', 'cppd'] });   // no picture twice, and none that was not offered
     await page.addScriptTag({ content: AXE });
     for (const [n, pics] of [[1, 1], [4, 1], [3, 0]]) {
       await page.evaluate(n => vdGo(n), n); await page.waitForTimeout(150);
