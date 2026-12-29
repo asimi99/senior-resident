@@ -453,6 +453,20 @@ test('This looks wrong files a report with the takeaway and not the question', a
   assert.equal(s.kind, 'error'); assert.equal(s.meta.err.code, 'looks_wrong'); assert.match(s.meta.err.message, /The rule "here" \| The trap/); assert.doesNotMatch(JSON.stringify(s), /secret stem/);
   await ctx.close();
 });
+test('a new account types the emailed code when the server asks for one', async () => {
+  const ctx = await browser.newContext(); ctx.setDefaultTimeout(5000); await ctx.route(u => !u.toString().startsWith(srv.url), r => r.abort());
+  const page = await ctx.newPage(); await page.goto(srv.url + '/app/#account'); await page.waitForFunction(() => window.SR && SR.ready);
+  await page.evaluate(() => { window.calls = []; const a = SR.sb.auth; a.signUp = async () => ({ data: { user: {}, session: null } }); a.signInWithPassword = async () => ({ error: { message: 'Email not confirmed' } });
+    a.resend = async o => { calls.push(o); return {}; }; a.verifyOtp = async o => { calls.push(o); return o.token === '123456' ? { data: {} } : { error: { message: 'Token has expired or is invalid' } }; }; authMode = 'up'; go('account'); });
+  await page.fill('#aunf', 'A'); await page.fill('#aunl', 'B'); await page.fill('#aue', 's@test.dev'); await page.fill('#aup', 'test-only-1'); await page.check('#auok'); await page.locator('#authform [type=submit]').click();
+  await page.waitForSelector('#codeform'); assert.match(await page.textContent('.auth'), /s@test\.dev/); assert.equal(await page.evaluate(() => calls.length), 0);
+  await page.fill('#cfc', '999999'); await page.locator('#codeform [type=submit]').click(); await page.waitForFunction(() => /wrong or has expired/.test(document.getElementById('cfcerr').textContent));
+  await page.click('[data-act=recode]'); await page.waitForFunction(() => /on its way/.test(document.getElementById('cfcerr').textContent));
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await page.fill('#cfc', '123 456'); await page.locator('#codeform [type=submit]').click(); await page.waitForFunction(() => !document.getElementById('codeform'));
+  assert.deepEqual(await page.evaluate(() => calls.map(c => c.type + (c.token || ''))), ['signup999999', 'signup', 'signup123456']);
+  await ctx.close();
+});
 test('signing in with no connection says so in plain words', async () => {
   const ctx = await browser.newContext(); ctx.setDefaultTimeout(5000); await ctx.route(u => !u.toString().startsWith(srv.url), r => r.abort());
   const page = await ctx.newPage(); await page.goto(srv.url + '/app/#account'); await page.waitForFunction(() => window.SR && SR.ready); await page.evaluate(() => { authMode = 'in'; go('account'); });

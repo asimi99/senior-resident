@@ -100,6 +100,9 @@ SR.onAuth(function(u){
 SR.token = async function(){ if (!SR.sb) return null; var r = await SR.sb.auth.getSession(); return r.data.session ? r.data.session.access_token : null; };
 SR.resetPw = function(email){ return SR.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/app/' }); };
 SR.newPw = function(pw){ return SR.sb.auth.updateUser({ password: pw }); };
+/* New accounts type the code we email them, once "Confirm email" is on in Supabase. Until then sign-up returns a session and none of this shows. */
+SR.confirmCode = function(email, code){ return SR.sb.auth.verifyOtp({ email:email, token:code, type:'signup' }); };
+SR.resendCode = function(email){ return SR.sb.auth.resend({ type:'signup', email:email }); };
 SR.signIn = function(email, pw){ return SR.sb.auth.signInWithPassword({ email:email, password:pw }); };
 SR.TERMS_VERSION = '2026-12-26';
 /* Known throwaway inbox services. They can still sign up, but the server gives them the signed-out allowance only. */
@@ -123,7 +126,7 @@ function alertOwner(event, email, detail){
 SR.signUp = async function(email, pw, name){
   var r;
   try { r = await SR.signUpRaw(email, pw, name); } catch(e){ r = { error:{ message:String(e && e.message || e) } }; }
-  if (r && r.error) alertOwner('signup_failed', email, r.error.message);
+  if (r && r.error && !/not confirmed/i.test(r.error.message)) alertOwner('signup_failed', email, r.error.message);
   return r;
 };
 SR.signUpRaw = async function(email, pw, name){

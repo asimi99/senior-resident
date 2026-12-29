@@ -460,7 +460,7 @@ function pearlsCSV(){
 }
 
 /* ---------- account and plan ---------- */
-var authMode = window.SR_AUTH0 || 'in', resetSent = false, waitlisted = lsGet('sr_waitlist', false);
+var authMode = window.SR_AUTH0 || 'in', resetSent = false, confirmFor = '', waitlisted = lsGet('sr_waitlist', false);
 function planCardHTML(){
   var h = '<section class="panel plan"><h2>Plan</h2>';
   if (!billingLive() && plan.name==='free'){
@@ -490,6 +490,9 @@ function accountHTML(){
     if (authMode==='reset') h += '<section class="panel auth"><h2>Reset your password</h2>'+(SR.linkBad?'<p class="er">That link has expired or was already used. Send yourself a new one.</p>':'')+'<p class="muted">Enter your email and we will send you a link to set a new password.</p>'
       + (resetSent ? '<p class="ok">Check your email for the reset link. It can take a minute, and check spam too.</p>' : '<form id="resetform"><div class="fld"><label for="rse">Email</label><input class="inp" id="rse" type="email" autocomplete="email" required></div><button type="submit" class="btn">Send reset link</button><p class="er" id="rserr"></p></form>')
       + '<button type="button" class="lnk" data-act="authin">Back to sign in</button></section>';
+    else if (confirmFor) h += '<section class="panel auth"><h2>Check your email</h2><p class="muted">We sent a code to <b>'+esc(confirmFor)+'</b>. Type it here to finish. Check spam too.</p>'
+      + '<form id="codeform"><div class="fld"><label for="cfc">Code</label><input class="inp" id="cfc" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required></div><p class="er" id="cfcerr" role="status"></p><button type="submit" class="btn wide">Confirm</button></form>'
+      + '<button type="button" class="lnk" data-act="recode">Send a new code</button><button type="button" class="lnk" data-act="uncode">Use a different email</button></section>';
     else h += '<section class="panel auth"><h2>'+(authMode==='in'?'Sign in':'Create your account')+'</h2><p class="muted">'+(authMode==='in'?'Your plan, exams and QBank planner follow you to any device.':'Takes a few seconds.')+'</p>'
       + '<div id="gis"></div><div class="or"><span>or</span></div>'
       + '<form id="authform">'+(authMode==='in'?'':'<div class="nm2"><div class="fld"><label for="aunf">First name</label><input class="inp" id="aunf" type="text" autocomplete="given-name" required maxlength="40"></div><div class="fld"><label for="aunl">Last name</label><input class="inp" id="aunl" type="text" autocomplete="family-name" required maxlength="40"></div></div>')+'<div class="fld"><label for="aue">Email</label><input class="inp" id="aue" type="email" autocomplete="email" required></div><div class="fld"><label for="aup">Password'+(authMode==='in'?'':' <small>6 or more characters</small>')+'</label><input class="inp" id="aup" type="password" minlength="6" autocomplete="'+(authMode==='in'?'current-password':'new-password')+'" required></div>'+(authMode==='in'?'':'<label class="agree"><input type="checkbox" id="auok" required><span>I am 18 or older and agree to the <a href="../terms.html" target="_blank" rel="noopener">Terms of Use</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. I will use My Senior Resident in line with my question bank\'s own terms.</span></label>')+'<p class="er" id="auerr"></p><button class="btn wide" type="submit">'+(authMode==='in'?'Sign in':'Create account')+'</button></form>'
@@ -795,6 +798,16 @@ stage.addEventListener('submit', async function(e){
     if (rr.error){ rer.textContent = 'Please wait a minute before asking for another link.'; return; }
     resetSent = true; renderStage(); return;
   }
+  if (e.target.id==='codeform'){
+    e.preventDefault();
+    var cc = document.getElementById('cfc').value.replace(/\D/g, ''), cer = document.getElementById('cfcerr'), cb = e.target.querySelector('button');
+    if (cc.length < 6){ cer.className = 'er'; cer.textContent = 'The code in the email is longer than that.'; return; }
+    cb.disabled = true; cb.textContent = 'Confirming'; cer.className = 'er'; cer.textContent = '';
+    var cr; try { cr = await SR.confirmCode(confirmFor, cc); } catch(x){ cr = { error:{ message:String(x && x.message || x) } }; }
+    if (!cr.error){ confirmFor = ''; renderAll(); return; }
+    cb.disabled = false; cb.textContent = 'Confirm';
+    cer.textContent = /fetch|network|load failed/i.test(cr.error.message) ? 'No connection to the server. Check your internet and try again.' : 'That code is wrong or has expired. Try again or send a new one.'; return;
+  }
   if (e.target.id==='newpwform'){
     e.preventDefault();
     var np = document.getElementById('npw').value, ner = document.getElementById('npwerr'), nb = e.target.querySelector('button');
@@ -816,6 +829,7 @@ stage.addEventListener('submit', async function(e){
   var lab0 = btn.textContent; btn.disabled = true; btn.textContent = authMode==='in' ? 'Signing in' : 'Creating your account'; er.textContent = '';
   var r = await (authMode==='in' ? SR.signIn(em, pw) : SR.signUp(em, pw, nm));
   btn.disabled = false; btn.textContent = lab0;
+  if (r.error && /not confirmed/i.test(r.error.message)){ confirmFor = em; if (authMode==='in') SR.resendCode(em).catch(function(){}); renderStage(); return; }   // signing in before confirming: a fresh code goes out
   if (r.error) er.textContent = /invalid login/i.test(r.error.message) ? 'That email and password do not match.' : (/registered/i.test(r.error.message) ? 'That email already has an account. Sign in instead.' : (/fetch|network|load failed/i.test(r.error.message) ? 'No connection to the server. Check your internet and try again.' : (/rate limit|too many/i.test(r.error.message) ? 'Too many tries right now. Wait a minute and try again.' : r.error.message)));
 });
 function crossToggle(c, i, k){
@@ -874,6 +888,10 @@ stage.addEventListener('click', async function(e){
   if (act==='delacct'){ openModal(delAcctHTML()); return; }
   if (act==='portal'){ openPortal(el); return; }
   if (act==='buy'){ buy(el.dataset.p); return; }
+  if (act==='uncode'){ confirmFor = ''; renderStage(); return; }
+  if (act==='recode'){ var rcb = e.target.closest('button'), rce = document.getElementById('cfcerr'); rcb.disabled = true; rce.textContent = '';
+    var rc; try { rc = await SR.resendCode(confirmFor); } catch(x){ rc = { error:{ message:String(x && x.message || x) } }; }
+    rcb.disabled = false; rce.className = rc.error ? 'er' : 'ok'; rce.textContent = !rc.error ? 'A new code is on its way.' : (/rate|seconds/i.test(rc.error.message) ? 'Please wait a minute before asking for another code.' : 'The code could not be sent. Try again in a minute.'); return; }
   if (act==='authsw'){ authMode = authMode==='in' ? 'up' : 'in'; renderStage(); return; }
   if (act==='forgot'){ authMode = 'reset'; resetSent = false; renderStage(); return; }
   if (act==='authin'){ authMode = 'in'; renderStage(); return; }
