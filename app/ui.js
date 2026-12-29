@@ -69,10 +69,7 @@ var HELP_IC = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" strok
 var acctOpen = false;
 /* which kind of member this is: Free, Resident, Resident trial or Chief */
 function tierKey(){ return plan.name==='chief' ? 'chief' : plan.name==='pro' ? (plan.trial ? 'trial' : 'resident') : 'free'; }
-function tierBadge(big){   // rank bars: three for Chief, two for Resident
-  var k = tierKey(), n = k==='chief' ? 3 : k==='free' ? 0 : 2;
-  return '<span class="tier t-'+k+(big?' lg':'')+'">'+(n?'<span class="bars" aria-hidden="true">'+'<i></i>'.repeat(n)+'</span>':'')+'<b>'+(k==='chief'?(plan.trial?'Chief trial':'Chief'):k==='resident'?'Resident':k==='trial'?'Resident trial':'Free')+'</b></span>';
-}
+function tierBadge(big){ var k = tierKey(); return '<span class="tier t-'+k+(big?' lg':'')+'"><span class="plate"><b>'+(k==='chief'?(plan.trial?'Chief trial':'Chief'):k==='resident'?'Resident':k==='trial'?'Resident trial':'Free')+'</b></span></span>'; }
 function acctMenuHTML(){
   var u = SR.user, pl = plan.name==='chief' ? (plan.trial ? 'Chief (free trial)' : 'Chief') : plan.name==='pro' ? (plan.trial ? 'Resident (free trial)' : 'Resident') : 'Free';
   if (!u) return '<div class="acmenu" role="menu"><button type="button" role="menuitem" data-acct="signin">Sign in</button><button type="button" role="menuitem" data-acct="signup">Create account</button><hr role="separator"><button type="button" role="menuitem" data-acct="review">Statistics</button></div>';
