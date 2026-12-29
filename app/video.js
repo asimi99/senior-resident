@@ -100,11 +100,11 @@ function vdPolish(v){
 function vdMissList(){
   if (typeof foData !== 'function' || !SR.user) return { at:'', list:[] };
   var d = foData(), list = d.misses.filter(function(m){ return !m.dup && (m.rule || m.g); }).slice(0, 40);
-  return { at:list.length ? '2:' + foMark(d) : '', list:list };
+  return { at:list.length ? '3:' + foMark(d) : '', list:list };
 }
 var VD_DULL = /^(patient|patients|presents?|physician|history|following|likely|which|shows?|examination|disease|syndrome|treatment|diagnosis|years?|year-old|woman|child|months?|weeks?|normal|blood|there|their|about|after|before|first|other|these|those|cause|causes|common|signs?|symptoms?|finding|findings|level|levels|chronic|acute|severe|right|question)$/;
 function vdWords(x){ return String(x || '').toLowerCase().split(/[^a-z0-9]+/).filter(function(w){ return w.length > 3 && !VD_DULL.test(w) && !/^(with|from|that|this|then|most|have|been|into|over|more|does|when|what|will|than|also|each|only|pain|high|test)$/.test(w); }); }
-function vdMissName(m){ return (m.qid ? 'QID' + m.qid : m.num ? 'Q' + m.num + (m.src ? ', ' + m.src : '') : String(m.title || 'a practice question')).slice(0, 90); }   // the QID when the question had one
+function vdMissName(m){ return (m.qid ? 'QBank QID' + m.qid : m.num ? 'Q' + m.num + (m.src ? ', ' + m.src : '') : String(m.title || 'a practice question')).slice(0, 90); }   // the QID when the question had one
 /* a slide and a missed question must at least share a word that means something */
 function vdShare(s, m){ var a = vdWords(s.h + ' ' + s.b.join(' ') + ' ' + (s.k || '')), b = vdWords([m.title, m.stem, m.g, m.rule].join(' ')); return a.some(function(w){ return b.indexOf(w) >= 0 || b.some(function(x){ return x.length > 5 && w.length > 5 && x.slice(0, 6) === w.slice(0, 6); }); }); }
 async function vdMiss(v){

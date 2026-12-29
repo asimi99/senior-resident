@@ -722,11 +722,11 @@ test('video slides: a slide says which practice question you got wrong, and some
       const again = asks.length; VD.id = ''; renderStage(); VD.id = 'abcdefghijk'; VD.cur = null; renderStage(); await wait(80);   // opened again with the same mistakes: not asked twice
       return { w: vids[0].s.map(x => x.w ? x.w.t : ''), q: vids[0].s.map(x => x.q ? 1 : 0).join(''), asked: [again, asks.length], listed: /1\. Musculoskeletal, Hot swollen toe, QID 104233\. Rule: Needle/.test(asks[0]) && !/Clean one/.test(asks[0]), saved: !!JSON.parse(localStorage.getItem('sr_vids_v1'))[0].s[1].q, checked: checks.map(c => (c.match(/^Pair \d/gm) || []).length + (/Study habits/.test(c) ? ' with a slide that shares no word' : '')) };
     });
-    assert.deepEqual(out, { w: ['', 'QID104233', 'QID104233', ''], q: '0100', asked: [1, 1], listed: true, saved: true, checked: ['2'] });   // at most two slides a question, never the opening, and a broken question is dropped
+    assert.deepEqual(out, { w: ['', 'QBank QID104233', 'QBank QID104233', ''], q: '0100', asked: [1, 1], listed: true, saved: true, checked: ['2'] });   // at most two slides a question, never the opening, and a broken question is dropped
     await page.addScriptTag({ content: AXE });
     const fits = () => page.locator('.vdslide').evaluate(e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth), axe = async () => assert.deepEqual(await page.evaluate(async () => (await axe.run('.vdslide, .vdnav', { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id)), []);
     await page.evaluate(() => vdGo(1)); await page.waitForTimeout(150);
-    assert.equal((await page.locator('.vdw').innerText()).replace(/\s+/g, ' '), 'You got this wrong QID104233'); assert.match(await page.locator('.vdw').getAttribute('title'), /^Needle-shaped negatively/);
+    assert.equal((await page.locator('.vdw').innerText()).replace(/\s+/g, ' '), 'You got this wrong QBank QID104233'); assert.match(await page.locator('.vdw').getAttribute('title'), /^Needle-shaped negatively/);
     assert.equal(await page.locator('.vdticks .w').count(), 2); assert.ok(await fits(), 'the slide with a note fits at ' + viewport.width); await axe();
     if (process.env.SHOT) await page.locator('.vdslide').screenshot({ path: process.env.SHOT + 'miss-' + viewport.width + '.png' });
     await page.click('[data-vd="quiz"]'); assert.equal(await page.locator('.vdqo button').count(), 4); assert.ok(await fits(), 'the question fits at ' + viewport.width); await axe();
