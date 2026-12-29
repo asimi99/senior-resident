@@ -706,6 +706,7 @@ test('video slides: a slide says which practice question you got wrong, and some
     await page.waitForFunction(() => view === 'video');
     const out = await page.evaluate(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms)), asks = [], checks = [];
+      const off = [VD_QUIZ, await vdQuiz({ s: [{ t: 60, h: 'x', b: ['y'] }] })]; if (off[0] !== false || off[1] !== undefined) throw new Error('Test yourself must be off unless switched on'); VD_QUIZ = true;
       SR.user = { id: 'u', email: 'a@b.c', user_metadata: { full_name: 'Sam Test' } };
       hist = [{ id: 'c1', title: 'Hot swollen toe', topic: 'Musculoskeletal', clean: false, ts: 5, src: '' }, { id: 'c2', title: 'Clean one', topic: 'Renal', clean: true, ts: 4, src: '' }];
       pearls = [{ id: 'c1', pearl: 'Needle-shaped negatively birefringent crystals mean gout.' }];

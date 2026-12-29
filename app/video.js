@@ -137,7 +137,9 @@ async function vdMiss(v){
   vdPaint();
 }
 /* a few slides get one practice question, written by the small model from that slide alone. It is saved with the video, so it is written once */
+var VD_QUIZ = false;   // "Test yourself" is off for now (Dec 29). Nothing is asked for and no button shows. Saved questions stay with their video
 function vdQuiz(v){
+  if (!VD_QUIZ) return Promise.resolve();
   return vdAsk(v, 'qz', 'Write practice questions for a medical student from these slides. Pick about one slide in three: the ones that state a fact an exam would test. Skip an opening, a summary or study advice.\n'
     + 'For each picked slide, output one JSON line: {"n":4,"q":"the question","o":["choice","choice","choice","choice"],"a":0,"e":"why"}\n'
     + '- "q" is one short patient case or a direct question, 45 words or fewer, in the style of a board exam. It never mentions the slide or the video.\n'
@@ -309,13 +311,13 @@ function vdHomeHTML(){
 function vdSlideHTML(v){
   var s = v.s[VD.i], busy = VD.busy === v.id;
   if (!s) return busy ? '<div class="vdwait">' + waitHTML('Writing your slides') + '</div>' : '<div class="vdwait"><p>No slides yet</p></div>';
-  if (VD.qz === VD.i && s.q) return vdQuizHTML(s);
+  if (VD.qz === VD.i && s.q && VD_QUIZ) return vdQuizHTML(s);
   var pic = s.p && VDP[s.p] && !(s.c && s.c[1].length > 2) && !VD.noPic[s.p];
   return '<h2>' + esc(s.h) + '</h2>' + (s.w ? '<p class="vdw"' + (s.w.r ? ' title="' + esc(s.w.r) + '"' : '') + '>You got this wrong<b>' + esc(s.w.t) + '</b></p>' : '') + '<div class="vdb' + (pic ? ' pic' : '') + '">' + (s.c ? '<table' + (s.c[1].length > 3 ? ' class="wide"' : '') + '>' + (s.c[0] ? '<thead><tr>' + s.c[0].map(function(x){ return '<th scope="col">' + vdPlain(esc(x)) + '</th>'; }).join('') + '</tr></thead>' : '') + '<tbody>'
     + s.c.slice(1).map(function(r){ return '<tr>' + r.map(function(x, k){ return k ? '<td>' + vdRich(x, s.m) + '</td>' : '<th scope="row">' + vdPlain(esc(x)) + '</th>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>'
     : '<ul>' + s.b.map(function(x){ return '<li><span>' + vdRich(x, s.m) + '</span></li>'; }).join('') + '</ul>') + (pic ? '<figure><button type="button" data-zoomurl="' + vdpUrl(s.p, 1280) + '" aria-label="Enlarge picture"><img src="' + vdpUrl(s.p, 500) + '" alt="' + esc(VDP[s.p][0]) + '" data-pic="' + s.p + '" referrerpolicy="no-referrer"></button><figcaption>' + esc(VDP[s.p][0]) + '<small>Example, not from this video. ' + vdpCredit(s.p) + '</small></figcaption></figure>' : '') + '</div>' + (s.k ? '<p class="vdk">' + esc(s.k) + '</p>' : '')
     + ''
-    + (s.q ? '<div class="vdx"><button type="button" class="btn sm" data-vd="quiz">Test yourself</button></div>' : '');
+    + (s.q && VD_QUIZ ? '<div class="vdx"><button type="button" class="btn sm" data-vd="quiz">Test yourself</button></div>' : '');
 }
 function vdQuizHTML(s){
   var q = s.q, p = VD.qp, done = p != null;
