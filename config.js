@@ -7,7 +7,7 @@ window.SR_CONFIG = {
 
   /* Billing. The BILLING_LIVE secret in Supabase must say the same.
      While false, everyone has full access and the live Payment Links below are not used. */
-  BILLING_LIVE: false,
+  BILLING_LIVE: true,
   APPLE_SIGNIN: true,   // Sign in with Apple (Services ID com.myseniorresident.web, key MF94L2RLXN, secret renews before June 1 2027)
   FREE_DAILY: 3,
   FREE_MONTHLY: 30,
