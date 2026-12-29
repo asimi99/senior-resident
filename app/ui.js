@@ -94,8 +94,8 @@ var CHEV_IC = '<svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill
 var VTS = 'Video <svg class="arr" viewBox="0 0 24 24" aria-label="to" role="img"><path d="M4 12h15M13 6l6 6-6 6"/></svg> Slides';   // the name of the feature, arrow drawn in the icon style
 function toolsHTML(tools){
   var now = tools.filter(function(t){ return t[3]; })[0];
-  return '<div class="acwrap toolwrap"><button type="button" class="toolbtn" data-tools="toggle" aria-label="Tools'+(now ? ', '+now[1].replace(/<svg.*<\/svg>/, 'to') : '')+'" aria-expanded="'+toolsOpen+'">'+(now ? now[2] : '')+'<span>'+(now ? now[1] : 'Tools')+'</span>'+CHEV_IC+'</button>'
-    + (toolsOpen ? '<nav class="acmenu toolmenu" aria-label="Tools">' + tools.map(function(t){ return '<button type="button" data-go="'+t[0]+'"'+(t[3] ? ' class="on" aria-current="page"' : '')+'>'+t[2]+'<span>'+t[1]+'</span></button>'; }).join('') + '</nav>' : '') + '</div>';
+  return '<div class="acwrap toolwrap"><button type="button" class="toolbtn" data-tools="toggle" aria-label="Study'+(now ? ', '+now[1].replace(/<svg.*<\/svg>/, 'to') : '')+'" aria-expanded="'+toolsOpen+'">'+(now ? now[2] : '')+'<span>'+(now ? now[1] : 'Study')+'</span>'+CHEV_IC+'</button>'
+    + (toolsOpen ? '<nav class="acmenu toolmenu" aria-label="Study">' + tools.map(function(t){ return '<button type="button" data-go="'+t[0]+'"'+(t[3] ? ' class="on" aria-current="page"' : '')+'>'+t[2]+'<span>'+t[1]+'</span></button>'; }).join('') + '</nav>' : '') + '</div>';
 }
 function setTools(open){ toolsOpen = open; renderTop(); var b = topEl.querySelector('.toolbtn'); if (b) b.focus({ preventScroll:true }); }
 document.addEventListener('click', function(e){

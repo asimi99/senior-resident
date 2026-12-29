@@ -13,8 +13,8 @@
     if (ln){
       [].slice.call(ln.querySelectorAll('a[href="app/#signup"], a[href="app/#signin"], a[href="app/#try"]')).forEach(function(a){ a.remove(); });
       var frag = document.createElement('span'); frag.className = 'sitools';
-      frag.innerHTML = '<div class="toolwrap"><button type="button" class="toolbtn" aria-expanded="false" aria-controls="toolmenu"><span>Tools</span><svg class="chev" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
-        + '<nav class="toolmenu" id="toolmenu" aria-label="Tools" hidden>' + tools.map(function(t){ return '<a href="' + t[0] + '">' + t[2] + '<span>' + t[1] + '</span></a>'; }).join('') + '</nav></div>'
+      frag.innerHTML = '<div class="toolwrap"><button type="button" class="toolbtn" aria-expanded="false" aria-controls="toolmenu"><span>Study</span><svg class="chev" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
+        + '<nav class="toolmenu" id="toolmenu" aria-label="Study" hidden>' + tools.map(function(t){ return '<a href="' + t[0] + '">' + t[2] + '<span>' + t[1] + '</span></a>'; }).join('') + '</nav></div>'
         + '<a class="ib av t-chief" href="app/#account" aria-label="Your account" title="' + nm.replace(/"/g, '') + '">' + ini + '</a>';
       ln.insertBefore(frag, ln.firstChild);
       var btn = frag.querySelector('.toolbtn'), menu = frag.querySelector('.toolmenu');
