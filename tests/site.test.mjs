@@ -893,6 +893,8 @@ test('the laptop story: fits whole, starts unanswered, holds where the scroll st
     assert.deepEqual(await page.locator('.st .p-st b').allTextContents(), ['Step 1 of 5', 'Step 2 of 5', 'Step 5 of 5']); assert.deepEqual(await page.locator('.st .p-fb b').allTextContents(), ['Not quite', 'Correct', 'Correct']);   // a wrong pick says why, then the right one
     const see = s => page.evaluate(q => +getComputedStyle(document.querySelector(q)).opacity, s); await to(170); assert.deepEqual([await see('.p-no'), await see('.p-an')], [1, 0]); await to(198); assert.deepEqual([await see('.p-no'), await see('.p-an')], [0, 1]);
     assert.deepEqual(await page.locator('.k-side').allTextContents(), ['Edit', 'More']);
+    const east = o => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', ...o }).format(new Date());   // one real Eastern clock, and the plan's Today is that day
+    assert.equal(await page.locator('.s-clk').count(), 1); assert.match(await page.locator('.s-clk').textContent(), new RegExp('^' + east({ weekday: 'short' }) + ' \\d{1,2}:\\d\\d [AP]M$')); assert.equal(await page.locator('.w-plan .r-t td>span').first().textContent(), east({ weekday: 'short', month: 'short', day: 'numeric' }));
     await to(643); assert.equal(await seen('.r-t .y'), 0); assert.equal(await page.locator('.r-y .y').count(), 2);
     await to(688); assert.equal(await seen('.r-t .y'), 1); assert.equal(await seen('.gl'), 1);                  // today is ticked, then the practice exam lights up
     const mid = {}; for (const t of [70, 215, 330, 380, 470, 560, 728, 795, 825, 875, 905, 983, 1105, 1150]) { await to(t); mid[t] = await look(); await page.waitForTimeout(400); assert.equal(await look(), mid[t], 'still moving at ' + t); }

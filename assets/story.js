@@ -65,17 +65,24 @@
   var CHOICE = ['Mesenteric adenitis', 'Acute appendicitis', 'Ureteric colic', 'Crohn disease', 'Gastroenteritis'];
   var TOOLS = [['Lab values', 'M6 1h4M7 1v5L2.5 14h11L9 6V1M5 10h6'], ['Notes', 'M3 1h10v14H3zM5.5 5h5M5.5 8h5M5.5 11h3'], ['Calculator', 'M3 1h10v14H3zM5 4h6M5.5 8h1M9.5 8h1M5.5 11.5h1M9.5 11.5h1']];   // our own small line drawings
   var IO = [[5.5,1.5,17.5,15],[69.5,1.5,22.5,15],[1.5,31,19.5,15.5],[76.5,31,22,15.5],[5,67,12.5,8],[77,62,15.5,15],[64,81,14.5,8],[57,90,10.5,8]];
+  /* the laptop's clock is the real day and time in the Eastern zone, in every scene, and the plan's fourth row is that same day */
+  function clock(){
+    var d = new Date(), east = function(o, at){ o.timeZone = 'America/New_York'; return new Intl.DateTimeFormat('en-US', o).format(at || d); };
+    var line = east({ weekday:'short' }) + ' ' + east({ hour:'numeric', minute:'2-digit' }).replace(/\s/g, ' '), el = root.querySelector('.s-clk'); if (el.textContent === line) return; el.textContent = line;
+    var ymd = east({ year:'numeric', month:'numeric', day:'numeric' }).split('/');
+    [].forEach.call(root.querySelectorAll('.w-plan tbody td:first-child>span'), function(s, i){ s.textContent = new Intl.DateTimeFormat('en-US', { timeZone:'UTC', weekday:'short', month:'short', day:'numeric' }).format(new Date(Date.UTC(ymd[2], ymd[0] - 1, +ymd[1] + i - 3))); });
+  }
   function build(){
     root = document.createElement('div'); root.className = 'st'; root.innerHTML =
       '<div class="st-stage"><div class="st-in">'
       + '<div class="st-caps">' + SC.map(function(s, i){ return '<div class="st-cap"' + (s[6] ? ' data-id="' + s[6] + '"' : '') + '><h2>' + s[2] + '</h2><p>' + (s[7] ? '<span class="cw">' + s[3] + '</span><span class="cn">' + s[7] + '</span>' : s[3]) + '</p>' + (s[4] ? '<a class="btn" href="' + s[5] + '"' + (s[5] === STORE ? ' target="_blank" rel="noopener"' : '') + ' data-track="story: ' + (s[6] || '') + '">' + s[4] + '</a>' : '') + '</div>'; }).join('') + '</div>'
       + '<div class="st-lapbox"><div class="st-lap"><div class="st-lid"><div class="st-scr"><div class="s-notch"></div>' + (IN ? '<div class="s-hero n-hero wide"></div>' : '')
-      + '<div class="s-menu"><span class="s-clk c0">Wed 7:42 PM</span><span class="s-clk c1">Fri 8:05 PM</span><span class="s-clk c2">Sat 1:00 PM</span><span class="s-clk c3">Sun 10:48 PM</span></div>'
+      + '<div class="s-menu"><span class="s-clk"></span></div>'
       /* the later windows wait at the back, so they are already there when the windows spread out */
       + '<div class="s-win w-vid"><div class="s-bar">' + dots() + '<span>Video ' + ARR + ' Slides</span></div><div class="s-vid"></div></div>'
       + '<div class="s-win w-exam"><div class="x-top"><div><b>Item: 1 of 50</b><span>Mark</span></div><div class="c"><b>Practice exam 1.pdf</b><span>Timed</span></div><div class="r"><span>Time Remaining:</span><b class="x-t"><em class="t0">74 min 52 sec</em><em class="t1">74 min 28 sec</em></b></div></div><div class="x-q"><p>A 19-year-old man comes to the emergency department with 18 hours of abdominal pain. It began near the umbilicus and has moved to the right lower quadrant. He feels nauseated and has not eaten since yesterday. Temperature is 38.6&deg;C and pulse is 104/min. There is guarding and rebound tenderness at McBurney point.</p><p>Which of the following is the most likely diagnosis?</p><ul>' + CHOICE.map(function(t, i){ return '<li><i>' + (i === 1 ? '<u></u>' : '') + '</i><b>' + 'ABCDE'[i] + ')</b> ' + t + '</li>'; }).join('') + '</ul></div><div class="x-ft"><span>&lsaquo; Previous</span><span>Next &rsaquo;</span><s></s><span>Lab Values</span><span>Calculator</span><span>Review</span><span>Pause</span></div></div>'
       + '<div class="s-win w-plan"><div class="s-bar">' + dots() + '<span>QBank planner</span></div><table><thead><tr><th>Day</th><th class="n">Questions</th><th>Topic</th><th>Check in</th></tr></thead><tbody>'
-      + row('Tue, Dec 29', 20, 'Gastrointestinal', 'y') + row('Wed, Dec 30', 30, 'Gastrointestinal', 'y') + row('Thu, Dec 31', '', 'Day off', 'f') + row('Fri, Jan 1', 30, 'Cardiovascular', 't') + row('Sat, Jan 2', '', 'Practice exam 1', 'x') + row('Sun, Jan 3', '', 'Review only') + '</tbody></table></div>'
+      + row('', 20, 'Gastrointestinal', 'y') + row('', 30, 'Gastrointestinal', 'y') + row('', '', 'Day off', 'f') + row('', 30, 'Cardiovascular', 't') + row('', '', 'Practice exam 1', 'x') + row('', '', 'Review only') + '</tbody></table></div>'
       + '<div class="s-win w-web">' + chrome('Question 14 of 20', 'qbank.example/block/14') + '<div class="s-body"><div class="q-top"><span class="q-n">Item 14 of 20<small>Question ID 4821</small></span><span class="q-mk"><svg viewBox="0 0 16 16"><path d="M3 1v14M3 2h10l-3 3.5L13 9H3"/></svg>Mark</span><span class="q-nav"><b>&#9664;<small>Previous</small></b><b>&#9654;<small>Next</small></b></span><span class="q-r">' + TOOLS.map(function(t){ return '<b><svg viewBox="0 0 16 16"><path d="' + t[1] + '"/></svg><small>' + t[0] + '</small></b>'; }).join('') + '</span></div><div class="q-no">' + new Array(20).join().split(',').map(function(x, n){ return '<i' + (n === 13 ? ' class="on"' : '') + '>' + (n + 1) + '</i>'; }).join('') + '</div><div class="s-page"><p>A 19-year-old man comes to the emergency department with 18 hours of abdominal pain. It began near the umbilicus and has moved to the right lower quadrant. He feels nauseated and has not eaten since yesterday. Temperature is 38.6&deg;C and pulse is 104/min. There is guarding and rebound tenderness at McBurney point.</p><p>Which of the following is the most likely diagnosis?</p><ul class="q-op">' + CHOICE.map(function(t, i){ return '<li><i>' + (i === 1 ? '<u></u>' : '') + '</i>' + (i === 1 ? '<em>&#10003;</em>' : '') + 'ABCDE'[i] + '. ' + t + '</li>'; }).join('') + '</ul><div class="q-end"><span class="q-sub">Submit</span><div class="s-right"><span><b>Correct</b>You worked it out</span><span><b>1 min 48 sec</b>Time spent</span></div></div></div><div class="q-bot"><span>Block time elapsed: <b>00:21:36</b></span><span>Suspend</span><span>End block</span></div>'
       /* the side panel, drawn like the real one: it asks, it checks, and it never says which choice is the answer */
       + '<div class="s-panel"><div class="p-top">' + LOGO + 'My Senior Resident' + APPIC + '</div><div class="p1"><h3>Stuck on this one?</h3><span class="s-btn b1">Page your senior resident</span></div>'
@@ -96,6 +103,7 @@
     [].forEach.call(root.querySelector('.st-scr').children, function(e){ if (!e.matches('.s-jump,.s-go,.s-hero')) e.setAttribute('aria-hidden', 'true'); });
     host.insertBefore(root, cards); run = root; stage = root.firstChild; lap = root.querySelector('.st-lap');
     [].forEach.call(root.querySelectorAll('img'), function(m){ if (m.decode) m.decode().catch(function(){}); });                // ready before they are needed
+    clock(); setInterval(clock, 5000);
     names = [].slice.call(root.querySelectorAll('.st-rail a')); caps = [].slice.call(root.querySelectorAll('.st-cap'));
     root.querySelector('.k-show').addEventListener('click', function(){ root.querySelector('.w-anki').classList.add('told'); });
     [].forEach.call(root.querySelectorAll('.s-hit'), function(b, k){
@@ -184,9 +192,6 @@
     T('.x-top .c b', [[600, { o:1 }], [601, { o:0 }], [895, {}], [900, { o:1 }]]);
     root.querySelectorAll('.x-q p, .x-q li').forEach(function(e, i){ T(e, [[600, { o:1, y:0 }], [601, { o:0, y:18 }], [899 + 2.4 * i, {}], [909 + 2.4 * i, { o:1, y:0 }]]); });
     T('.x-q u', [[938, { s:.2, o:0 }], [943, { s:1, o:1 }]]); fade('.t0', null, null, 938, 939); fade('.t1', 938, 939);
-
-    /* 7. The night before */
-    fade('.c0', null, null, 590, 602); fade('.c1', 602, 614, 748, 760); fade('.c2', 760, 772, 964, 976); fade('.c3', 976, 988);
 
     /* 8. The end: the laptop moves to the middle and shows the way in */
     T('.w-site', [[END - 1, { y:880, s:.94, o:0 }], [END, { o:1 }], [END + 46, { y:0, s:1 }]]); T('.s-go', [[END + 44, { y:26, o:0 }], [END + 60, { y:0, o:1 }]]);
