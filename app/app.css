@@ -1701,6 +1701,8 @@ html:not(.embed) .sheet.upg :focus-visible,html:not(.embed) .paywall :focus-visi
 /* touch screens have no hover tip, so the settings gears say what they are */
 .ibl{display:none}
 @media (hover:none){.ibs:has(.ibl){width:auto;display:inline-flex;align-items:center;gap:5px;padding:0 8px;font:600 var(--t-sub) var(--font);white-space:nowrap}.ibl{display:inline;font-style:normal}}
+/* one free trial, so one banner over both paid plans */
+.trial1{text-wrap:balance;margin:14px 0 12px;padding:10px 12px;border-radius:6px;background:#ffe98a;color:#14263d;text-align:center;font-weight:600}
 /* upgrade popup: the longer text reads from the left */
 .sheet.upg p.c{text-align:left}
 @media (max-width:560px){

@@ -752,10 +752,11 @@ h1,h2,h3{letter-spacing:-.02em}
 /* the quote form uses the same popup, sized to its three fields */
 .n-org{align-items:center}
 .org-pop,.org-pop.d-pop{width:min(560px,calc(100vw - 32px));height:fit-content;max-height:calc(100svh - 32px);border-radius:var(--r2);overflow:auto}
-/* pricing: the free trial is a small tag on the two trial buttons */
-.n-plan .btn:has(.zing){position:relative}
-.zing{position:absolute;top:-13px;right:-8px;transform:rotate(4deg);background:var(--mark);color:var(--ink);font-size:13px;line-height:1;font-weight:800;padding:6px 9px;border-radius:6px;box-shadow:0 2px 6px rgba(8,18,34,.22);transition:transform .16s var(--ease)}
-.n-plan .btn:hover .zing{transform:rotate(0) scale(1.06)}
+/* pricing: one free trial, so one banner across Resident and Chief. On phones it opens a yellow frame round both. */
+.n-plans{position:relative}
+.n-trial{margin:0;background:var(--mark);color:var(--ink);font-size:16px;line-height:20px;font-weight:600;text-align:center;padding:10px 12px}.n-trial b{font-weight:800}
+@media (min-width:901px){.n-trial{position:absolute;z-index:1;left:33.3333%;right:0;bottom:92px}.n-plan ul{margin-bottom:84px}}
+@media (max-width:900px){.n-trial~.n-plan{border-left:5px solid var(--mark);border-right:5px solid var(--mark)}.n-trial~.n-plan:last-child{border-bottom:5px solid var(--mark)}.n-trial+.n-plan{border-top:0}}
 .d-tray .d-added{color:#14633c}
 .n-plan.pro{position:relative}
 .n-plan .yours{position:absolute;top:24px;right:20px;margin:0;font-size:13px;line-height:1;font-weight:800;padding:6px 9px;border-radius:6px}
