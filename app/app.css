@@ -660,14 +660,21 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .landing .lnav{display:flex;gap:8px;align-items:center}.landing .lnav .btn{white-space:nowrap}
 @media (max-width:640px){.landing .sitetabs{display:none}.landing .lnav .ghost{display:none}}
 
-/* plan badge: solid navy for Chief, navy outline for Resident, quiet outline for Free. No icon, no colour */
-html .tier.tier{display:inline-flex;align-items:center;margin-top:5px;padding:4px 9px;border-radius:3px;border:1px solid var(--fg);background:var(--surface);color:var(--fg);font-family:var(--display,var(--font));font-size:calc(13*var(--tx));line-height:1.1;font-weight:700;font-stretch:88%;letter-spacing:.015em;width:max-content;vertical-align:middle}
-html .tier.t-chief{background:var(--fg);color:var(--surface)}
-html .tier.t-free{border-color:var(--line);color:var(--muted)}
+/* plan badge: engraved plate. Chief is gold foil on deep navy, Resident silver on navy, Free a quiet outline */
+html .tier.tier{--foil:var(--muted);position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;gap:.5em;margin-top:6px;padding:.42em .8em;border-radius:5px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-family:var(--display,var(--font));font-size:calc(13.5*var(--tx));line-height:1.1;font-weight:700;font-stretch:92%;letter-spacing:.03em;width:max-content;vertical-align:middle}
+html .tier.t-chief,html .tier.t-resident,html .tier.t-trial{--foil:linear-gradient(100deg,#aebccd,#f7fafd 42%,#b9c6d6 60%,#e9eff6);color:#e3eaf2;border:1.5px solid transparent;background:linear-gradient(160deg,#2b4a72,#14263d 70%) padding-box,var(--foil) border-box}
+html .tier.t-chief{--foil:linear-gradient(100deg,#c08a2e,#f8e3a6 38%,#cf9a3c 58%,#f3d68d 80%,#b57f27);color:#f0d28a;background:linear-gradient(160deg,#1d3452,#0a1626 65%) padding-box,var(--foil) border-box;box-shadow:0 2px 5px rgba(10,22,38,.28),0 6px 16px rgba(160,112,28,.28)}
+.tier b{font-weight:inherit}
+.tier .bars{display:inline-flex;gap:.17em}.tier .bars i{width:.2em;height:.86em;border-radius:1px;background:linear-gradient(180deg,#f7fafd,#aebccd)}.tier.t-chief .bars i{background:linear-gradient(180deg,#f8e3a6,#c08a2e)}
+@supports (-webkit-background-clip:text) or (background-clip:text){html .tier:not(.t-free) b{background:var(--foil);-webkit-background-clip:text;background-clip:text;color:transparent}}
+.tier.t-chief::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,244,212,.5) 50%,transparent 60%);transform:translateX(-110%);animation:tiersheen 7s ease-in-out 1s infinite;pointer-events:none}
+@keyframes tiersheen{0%{transform:translateX(-110%)}18%,100%{transform:translateX(110%)}}
+@media (prefers-reduced-motion:reduce){.tier.t-chief::after{animation:none}}
+@media (forced-colors:active){html .tier:not(.t-free) b{color:CanvasText;background:none}}
 .achd>div{display:flex;flex-direction:column;min-width:0}
 .ib.av.t-resident,.ib.av.t-trial,.acav.t-resident,.acav.t-trial{box-shadow:0 0 0 2px var(--brand)}
-.ib.av.t-chief,.acav.t-chief{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--fg)}
-html .tier.lg{font-size:calc(17*var(--tx));padding:6px 13px;margin:0}
+.ib.av.t-chief,.acav.t-chief{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px #c8963a}
+html .tier.tier.lg{font-size:calc(20*var(--tx));margin:0}
 .acstat{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin:4px 0 12px;border-radius:12px;background:var(--raised)}.acstat>span{color:var(--muted);font-size:var(--t-body);font-weight:600}
 
 .sitelinks{display:flex;gap:14px;margin-left:18px;font-size:var(--t-sub);font-weight:500}

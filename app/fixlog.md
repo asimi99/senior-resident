@@ -344,3 +344,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-29 | Paid plans switched back off until launch | Not ready to go live yet | BILLING_LIVE is false again, everyone has full access. |
 | 2026-12-29 | Paid plans switched on | Billing is ready | BILLING_LIVE is true on the site and the server. |
 | 2026-12-29 | The Chief badge was a pale yellow pill with a lightning bolt and did not look premium | It was styled apart from the rest of the site | Chief is solid navy, Resident a navy outline, Free a quiet outline, with no icon. Same on the account page and in the account menu. |
+| 2026-12-29 | The flat navy Chief badge did not stand out | It had no finish of its own | Chief is gold foil on deep navy with three rank bars and a slow sheen. Resident is silver with two bars. The sheen is off for reduced motion. |
