@@ -69,12 +69,16 @@ var HELP_IC = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" strok
 var acctOpen = false;
 /* which kind of member this is: Free, Resident, Resident trial or Chief */
 function tierKey(){ return plan.name==='chief' ? 'chief' : plan.name==='pro' ? (plan.trial ? 'trial' : 'resident') : 'free'; }
-function tierBadge(big){ var k = tierKey(); return '<span class="tier t-'+k+(big?' lg':'')+'"><span class="plate"><b>'+(k==='chief'?(plan.trial?'Chief trial':'Chief'):k==='resident'?'Resident':k==='trial'?'Resident trial':'Free')+'</b></span></span>'; }
+function tierName(){ var k = tierKey(); return k==='chief' ? (plan.trial?'Chief trial':'Chief') : k==='resident' ? 'Resident' : k==='trial' ? 'Resident trial' : 'Free'; }
+var CROWN = '<svg viewBox="0 0 24 18" aria-hidden="true"><path d="M2 3.2l5.2 4.6L12 1l4.8 6.8L22 3.2 20 14H4z"/><rect x="4" y="15.4" width="16" height="2.2" rx=".6"/></svg>';
+function tierBadge(small){ return '<span class="tier t-'+tierKey()+(small?' sm':'')+'">'+(tierKey()==='chief'?CROWN:'')+tierName()+'</span>'; }
+/* the account picture with the plan on it */
+function planPic(u){ var k = tierKey(); return '<span class="avt t-'+k+'">'+userInitials(u)+'<i>'+(k==='chief'?'Chief':k==='free'?'Free':'Resident')+'</i></span>'; }
 function acctMenuHTML(){
   var u = SR.user, pl = plan.name==='chief' ? (plan.trial ? 'Chief (free trial)' : 'Chief') : plan.name==='pro' ? (plan.trial ? 'Resident (free trial)' : 'Resident') : 'Free';
   if (!u) return '<div class="acmenu" role="menu"><button type="button" role="menuitem" data-acct="signin">Sign in</button><button type="button" role="menuitem" data-acct="signup">Create account</button><hr role="separator"><button type="button" role="menuitem" data-acct="review">Statistics</button></div>';
   var nm = (u.user_metadata||{}).full_name || '';
-  return '<div class="acmenu" role="menu"><div class="achd"><span class="acav t-'+tierKey()+'">'+userInitials(u)+'</span><div>'+(nm?'<b>'+esc(nm)+'</b>':'')+'<span>'+esc(u.email||'')+'</span>'+tierBadge()+'</div></div>'
+  return '<div class="acmenu" role="menu"><div class="achd">'+planPic(u)+'<div>'+(nm?'<b>'+esc(nm)+'</b>':'')+'<span>'+esc(u.email||'')+'</span></div></div>'
     + '<hr role="separator">' + (billingLive() ? (plan.name==='pro'||plan.name==='chief' ? '<button type="button" role="menuitem" data-acct="manage">Manage subscription</button>' : '<button type="button" role="menuitem" data-acct="pricing">Upgrade</button>') : '')
     + '<button type="button" role="menuitem" data-acct="review">Statistics</button><button type="button" role="menuitem" data-acct="account">Account and preferences</button>'
     + '<hr role="separator"><button type="button" role="menuitem" data-acct="signout">Sign out</button></div>';
@@ -465,8 +469,8 @@ function planCardHTML(){
       + '<div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>';
   } else if (plan.name==='pro' || plan.name==='chief'){
     var nm = plan.name==='chief' ? (plan.trial ? 'Chief, free trial' : 'Chief') : plan.trial ? 'Resident, free trial' : 'Resident';
-    if (plan.beta){ h += '<p>'+tierBadge(true)+' <b>Every feature is open for now.</b></p>'; return h + '</section>'; }
-    h += (BILLING_TEST?'<p class="muted sm">Stripe test mode</p>':'')+'<p>'+tierBadge(true)+' '+(plan.until?(plan.trial?'Trial ends ':'Paid until ')+esc(new Date(plan.until).toLocaleDateString())+'.':'')+'</p>'
+    if (plan.beta){ h += '<p>'+tierBadge()+' <b>Every feature is open for now.</b></p>'; return h + '</section>'; }
+    h += (BILLING_TEST?'<p class="muted sm">Stripe test mode</p>':'')+'<p>'+tierBadge()+' '+(plan.until?(plan.trial?'Trial ends ':'Paid until ')+esc(new Date(plan.until).toLocaleDateString())+'.':'')+'</p>'
       + '<p class="muted sm">Cancel, switch plans, change your card or download receipts.</p>'
       + '<div class="row"><button type="button" class="btn ghost" data-act="portal">Manage subscription</button></div><p class="er" id="portalerr"></p>';
   } else {
@@ -481,7 +485,7 @@ function accountHTML(){
     h += '<section class="panel auth"><h2>Set a new password</h2><p class="muted">Pick a new password for '+esc(u.email||'your account')+'.</p><form id="newpwform"><div class="fld"><label for="npw">New password <small>6 or more characters</small></label><input class="inp" id="npw" type="password" minlength="6" autocomplete="new-password" required></div><button type="submit" class="btn">Save password</button><p class="er" id="npwerr"></p></form></section>';
   }
   else if (u){
-    h += '<section class="panel"><h2>Account</h2><div class="acstat"><span>Status</span>'+tierBadge(true)+'</div>'+((u.user_metadata||{}).full_name?'<p><b>'+esc(u.user_metadata.full_name)+'</b></p>':'')+'<p>'+esc(u.email||'')+'</p><div class="row"><button type="button" class="btn ghost" data-act="signout">Sign out</button></div></section>';
+    h += '<section class="panel"><h2>Account</h2><div class="acstat"><span>Status</span>'+tierBadge()+'</div><div class="acid"><span class="pav">'+userInitials(u)+'</span><div>'+((u.user_metadata||{}).full_name?'<p class="nm"><b>'+esc(u.user_metadata.full_name)+'</b>'+tierBadge(true)+'</p>':'')+'<p>'+esc(u.email||'')+'</p></div></div><div class="row"><button type="button" class="btn ghost" data-act="signout">Sign out</button></div></section>';
   } else {
     if (authMode==='reset') h += '<section class="panel auth"><h2>Reset your password</h2>'+(SR.linkBad?'<p class="er">That link has expired or was already used. Send yourself a new one.</p>':'')+'<p class="muted">Enter your email and we will send you a link to set a new password.</p>'
       + (resetSent ? '<p class="ok">Check your email for the reset link. It can take a minute, and check spam too.</p>' : '<form id="resetform"><div class="fld"><label for="rse">Email</label><input class="inp" id="rse" type="email" autocomplete="email" required></div><button type="submit" class="btn">Send reset link</button><p class="er" id="rserr"></p></form>')
