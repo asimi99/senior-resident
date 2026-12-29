@@ -40,7 +40,9 @@ function planOf(sub: any) {
 }
 // three spare days, so a slow renewal never cuts anyone off
 function endOf(sub: any) {
-  const end = sub?.current_period_end ?? sub?.items?.data?.[0]?.current_period_end;
+  const it = sub?.items?.data?.[0];
+  // a card that failed gets the three days from the day it was due, not the month nobody paid for
+  const end = sub?.status === "past_due" ? (sub.current_period_start ?? it?.current_period_start) : (sub?.current_period_end ?? it?.current_period_end);
   return planOf(sub) !== "free" && end ? new Date((Number(end) + 3 * 86400) * 1000).toISOString() : null;
 }
 
@@ -55,8 +57,9 @@ Deno.serve(async (req) => {
   const now = new Date().toISOString();
 
   if (ev.type === "checkout.session.completed" && o.client_reference_id) {
-    let sub = o.subscription && SK ? await stripe("subscriptions/" + o.subscription) : null;
-    if (o.subscription && !sub) return new Response("stripe", { status: 500 });   // Stripe sends it again, rather than us guessing the plan
+    if (!o.subscription) return new Response("ok");   // plans are only ever subscriptions
+    let sub = SK ? await stripe("subscriptions/" + o.subscription) : null;
+    if (!sub) return new Response("stripe", { status: 500 });   // Stripe sends it again, rather than us guessing the plan
     // paid twice (an old tab, a phone and a laptop): one plan is kept, the newer one, and the other stops billing before it is lost from view
     if (o.subscription) {
       const { data: prior } = await admin.from("sr_profiles").select("stripe_sub").eq("user_id", o.client_reference_id).maybeSingle();
@@ -87,7 +90,7 @@ Deno.serve(async (req) => {
       }
     }
     const { error } = await admin.from("sr_profiles").upsert({
-      user_id: o.client_reference_id, plan: sub ? planOf(sub) : "pro",
+      user_id: o.client_reference_id, plan: planOf(sub),
       stripe_customer: o.customer ?? null, stripe_sub: o.subscription ?? null, current_period_end: endOf(sub), updated_at: now,
     });
     if (error) return new Response("db", { status: 500 });
@@ -96,11 +99,15 @@ Deno.serve(async (req) => {
     if (ev.type === "customer.subscription.created" && o.status === "trialing" && SK) {
       const pmId = typeof o.default_payment_method === "string" ? o.default_payment_method : o.default_payment_method?.id;
       const pm = pmId ? await stripe("payment_methods/" + pmId) : null;
-      const fp = pm?.card?.fingerprint;
+      if (pmId && !pm) return new Response("stripe", { status: 500 });   // sent again, rather than a trial nobody checked
+      // Link and the like hide the card, so the account they are paid from is remembered instead
+      const payer = String(pm?.[pm?.type]?.email ?? pm?.billing_details?.email ?? "").trim().toLowerCase();
+      const fp = pm?.card?.fingerprint ?? (payer ? pm.type + ":" + payer : null);
       if (fp) {
-        const { data: seen } = await admin.from("sr_trial_cards").select("stripe_customer").eq("fingerprint", fp).maybeSingle();
+        const { data: seen, error: se } = await admin.from("sr_trial_cards").select("stripe_customer").eq("fingerprint", fp).maybeSingle();
+        if (se) return new Response("db", { status: 500 });
         if (seen && seen.stripe_customer !== o.customer) {
-          await stripe("subscriptions/" + o.id, { trial_end: "now", proration_behavior: "none" });
+          if (!(await stripe("subscriptions/" + o.id, { trial_end: "now", proration_behavior: "none" }))) return new Response("stripe", { status: 500 });
           return new Response("ok");   // the update event that follows sets the paid plan
         }
         if (!seen) await admin.from("sr_trial_cards").insert({ fingerprint: fp, stripe_customer: o.customer });

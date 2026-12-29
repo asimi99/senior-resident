@@ -10,14 +10,14 @@ import { serve } from './serve.mjs';
 const src = readFileSync(new URL('../supabase/functions/sr-stripe/index.ts', import.meta.url), 'utf8').replace(/^import \{ createClient \}.*$/m, 'const createClient = globalThis.fakeClient;');
 const js = stripTypeScriptTypes(src);
 let turn = 0;
-async function hook(sub) {
+async function hook(sub, client, calls = []) {
   const env = { STRIPE_WEBHOOK_SECRET: 'whsec', STRIPE_SECRET_KEY: 'sk', CHIEF_PRICE_ID: 'price_chief', SUPABASE_URL: 'x', SUPABASE_SERVICE_ROLE_KEY: 'x' };
   const wrote = []; let handler;
   globalThis.Deno = { env: { get: k => env[k] }, serve: f => { handler = f; } };
-  globalThis.fakeClient = () => ({ from: () => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: null }), insert: async () => ({}), upsert: async r => { wrote.push(r); return {}; }, update: r => { wrote.push(r); return { eq: async () => ({}) }; } }; return q; } });
+  globalThis.fakeClient = client ?? (() => ({ from: () => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: null }), insert: async () => ({}), upsert: async r => { wrote.push(r); return {}; }, update: r => { wrote.push(r); return { eq: async () => ({}) }; } }; return q; } }));
   await import('data:text/javascript;base64,' + Buffer.from(js + '\n//' + (++turn)).toString('base64'));
   const send = async (type, object, secret = 'whsec') => {
-    const saved = globalThis.fetch; globalThis.fetch = async () => sub ? Response.json(sub) : new Response('', { status: 500 });
+    const saved = globalThis.fetch; globalThis.fetch = async (url, o) => (calls.push({ url: String(url), body: String(o?.body ?? '') }), sub) ? Response.json(sub) : new Response('', { status: 500 });
     const body = JSON.stringify({ type, data: { object } }), t = Math.floor(Date.now() / 1000);
     const sig = 't=' + t + ',v1=' + createHmac('sha256', secret).update(t + '.' + body).digest('hex');
     try { return (await handler(new Request('http://x', { method: 'POST', headers: { 'stripe-signature': sig }, body }))).status; } finally { globalThis.fetch = saved; }
@@ -42,6 +42,28 @@ test('webhook: renewals, failed cards and cancellations', async () => {
   await f.send('customer.subscription.updated', subOf('unpaid', 'price_res'));
   await f.send('customer.subscription.deleted', subOf('active', 'price_chief'));
   assert.deepEqual(f.wrote.map(w => w.plan), ['chief', 'pro', 'free', 'free']);
+});
+test('webhook: a payment that failed gets three days, not a free month, and a one-off payment gives no plan', async () => {
+  const f = await hook();
+  await f.send('customer.subscription.updated', { ...subOf('past_due', 'price_chief'), current_period_start: 1900000000, current_period_end: 1902592000 });
+  assert.equal(f.wrote[0].current_period_end, new Date((1900000000 + 3 * 86400) * 1000).toISOString());
+  assert.equal(await f.send('checkout.session.completed', { client_reference_id: 'u1', customer: 'cus_1' }), 200);
+  assert.equal(f.wrote.length, 1);
+});
+test('webhook: a card or a Link wallet that had a trial on another account is charged now', async () => {
+  for (const [pm, key] of [[{ type: 'card', card: { fingerprint: 'fp1' } }, 'fp1'], [{ type: 'link', link: { email: 'A@x.co ' } }, 'link:a@x.co']]) {
+    for (const [had, ends] of [[null, false], ['cus_1', false], ['cus_other', true]]) {
+      let asked, added; const calls = [];
+      const db = () => ({ from: () => { const q = { select: () => q, eq: (c, v) => { if (c === 'fingerprint') asked = v; return q; }, maybeSingle: async () => ({ data: had && { stripe_customer: had } }), insert: async r => { added = r; return {}; }, update: () => ({ eq: async () => ({}) }) }; return q; } });
+      const g = await hook(pm, db, calls);
+      assert.equal(await g.send('customer.subscription.created', { ...subOf('trialing', 'price_res'), default_payment_method: 'pm_1' }), 200);
+      assert.equal(asked, key);
+      assert.equal(calls.some(c => /subscriptions\/sub_1/.test(c.url) && /trial_end=now/.test(c.body)), ends, key + ' ' + had);
+      assert.equal(!!added, !had);
+    }
+  }
+  const h = await hook();   // Stripe cannot be read: ask again, never let the trial through unchecked
+  assert.equal(await h.send('customer.subscription.created', { ...subOf('trialing', 'price_res'), default_payment_method: 'pm_1' }), 500);
 });
 test('webhook: a forged event is refused, and if Stripe cannot be read it is asked to send again', async () => {
   const f = await hook();
