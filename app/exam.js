@@ -298,7 +298,7 @@ async function aiParse(lines){
 }
 
 /* ---------- scanned PDFs: each page is read as a picture and typed out as real text ---------- */
-var EX_CAP = (window.CFG && CFG.BETA_EXAMS) || 10;   // scanned exams one account can convert
+var EX_CAP = (window.CFG && CFG.SCAN_EXAMS) || 10;   // scanned exams one account can convert
 function exUsed(){ var u = SR.user, m = (u && u.user_metadata) || {}; return Math.max(+m.sr_exams || 0, +lsGet('sr_exn', 0) || 0); }
 /* Resident comes with one exam to try, once. Its key is kept with the account, so the same PDF can be added again and its answers PDF still goes in */
 function exOne(){ return billingLive() && !!SR.user && plan.name === 'pro' && !exOwner; }

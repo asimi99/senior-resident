@@ -138,7 +138,7 @@ function render(){
   var S = D.S || {}, today = fDay.format(new Date()), wk = Date.now() - 7 * 86400000;
   var plans = {}; D.prof.forEach(function(p){ plans[p.user_id] = p.plan; });
   var acc = {};
-  D.users.forEach(function(u){ acc[u.id] = { id:u.id, email:u.email, name:u.name, provider:u.provider, joined:u.created_at, signin:u.last_sign_in_at, plan:plans[u.id] || 'beta', cost:0, today:0, q:0, reads:0, calls:0, fails:0, limits:0, last:null, exams:0, fb:0 }; });
+  D.users.forEach(function(u){ acc[u.id] = { id:u.id, email:u.email, name:u.name, provider:u.provider, joined:u.created_at, signin:u.last_sign_in_at, plan:plans[u.id] || 'free', cost:0, today:0, q:0, reads:0, calls:0, fails:0, limits:0, last:null, exams:0, fb:0 }; });
   (S.users || []).forEach(function(x){ var a = acc[x.id]; if (!a) return; a.cost = +x.cost || 0; a.today = +x.today || 0; a.q = +x.q || 0; a.reads = +x.reads || 0; a.calls = +x.calls || 0; a.fails = +x.fails || 0; a.limits = +x.limits || 0; a.last = x.last; });
   if (D.allEv.length){   // the summary adds up the logged costs, so take them from the repriced calls instead
     var m30 = Date.now() - 30 * 864e5; Object.keys(acc).forEach(function(k){ acc[k].cost = 0; acc[k].today = 0; });

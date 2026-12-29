@@ -74,8 +74,7 @@ function homeHTML(){
   if (!SR_CHECKED) return '';
   var C = CFG, pg = sitePage(), h = '<div class="hm">';
   if (pg === 'home'){
-    h += '<section class="hm-hero"><div>' + (C.BETA ? '<p class="hm-eye"><span class="hm-beta">Free beta</span></p>' : '')
-      + '<h1>Stop guessing and start reasoning</h1>'
+    h += '<section class="hm-hero"><div>' + '<h1>Stop guessing and start reasoning</h1>'
       + '<p class="hm-lede">A senior resident beside your question bank. One decision at a time, until the answer is yours.</p>'
       + '<p class="hm-fine">Works with any question bank, PDF or screenshot.</p><div class="hm-cta"><div class="hm-desk"><a class="btn" href="https://chromewebstore.google.com/detail/ekfkdeefejkgipmbbgkgnlnmopiibbpp" target="_blank" rel="noopener" data-track="hero: Add to Chrome">Add to Chrome, it\'s free</a></div><a class="sp-try nochrome" href="./" data-track="hero: Not on Chrome">Not on Chrome? Open the web app &rarr;</a></div></div>'
       + '<div class="hm-mock anim" aria-hidden="true"><div class="q"><span class="bar2">Question 14 of 20</span>'
@@ -99,16 +98,6 @@ function homeHTML(){
   } else if (pg === 'support'){
   h += '<section class="hm-sec hm-first" id="setup"><h2>Get started</h2><p class="hm-sub">Two steps, about two minutes. Or start on the web right now.</p>' + setupCardsHTML() + '<a class="sp-web" href="../app/#try"><span class="sp-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span><b>Or just try it on the web</b><small>Paste a question or a screenshot. Exam Builder and the QBank planner live there too.</small></span></a>' + '</section>'
     ;
-  } else if (pg === 'pricing' && C.BETA){
-  var later = function(p){ return '<div class="pr"><s class="was">$' + p + '</s> Free</div><p class="later">$' + p + '/month after beta testing</p>'; };
-  h += '<section class="hm-sec hm-first" id="plans"><h2>Free during beta</h2><p class="hm-sub">Every tester gets Chief, our top plan, free while we test. No card needed. Prices in ' + esc(C.CURRENCY) + ' start after the beta.</p>'
-    + '<div class="hm-plans">'
-    + '<div class="hm-plan"><h3>Free</h3><p class="pk">Try Stem Coach</p><div class="pr">$0</div><p class="later">Always free</p>' + li([C.FREE_DAILY + ' questions a day', 'QBank planner with daily check-ins', 'Works with any question bank']) + '<button type="button" class="btn ghost wide" data-hm="try">Try a question</button></div>'
-    + '<div class="hm-plan"><h3>Resident</h3><p class="pk">Your coach for every block</p>' + later(C.PRICE_MONTH) + li(['Up to ' + C.PRO_DAILY + ' questions a day', 'Narrowing from your cross-outs', 'Page the attending', 'One tap Anki cards, cloze or basic, with question IDs']) + '<button type="button" class="btn ghost wide" data-hm="signup">Join the beta</button></div>'
-    + '<div class="hm-plan pro"><span class="tag">Your beta plan</span><h3>Chief</h3><p class="pk">Everything, plus Exam Builder</p>' + later(C.PRICE_FELLOW || 20) + '<div class="hm-feats"><div class="hm-feat"><b>Exam Builder</b><span>PDF to timed exam</span></div><div class="hm-feat"><b>Image occlusion Anki</b></div></div>' + li(['Up to ' + C.CHIEF_DAILY + ' questions a day', 'Everything in Resident']) + '<button type="button" class="btn wide" data-hm="signup">Join the beta</button></div></div>'
-    + '<h3 class="hm-cmph">Compare plans</h3>' + cmpTableHTML(C)
-    + '<div class="hm-note"><b>How beta questions work.</b> Start with ' + (C.BETA_DAILY||5) + ' coached questions a day. Each feedback note adds ' + (C.BETA_PER_FEEDBACK||5) + ' more a day, up to ' + ((C.BETA_DAILY||5)+(C.BETA_MAX_BONUS||35)) + '. Testers who give feedback get founding-member pricing when paid plans start.</div>'
-    + '<p class="hm-legal">Features, limits and prices may change before launch. Nobody is moved onto a paid plan automatically.</p></section>';
   } else if (pg === 'pricing'){
   h += '<section class="hm-sec hm-first" id="plans"><h2>Pricing</h2><p class="hm-sub">Start free. Move up when it is part of your routine. Prices in ' + esc(C.CURRENCY) + '.</p>'
     + '<div class="hm-plans">'
@@ -124,7 +113,6 @@ function homeHTML(){
     + '<p class="hm-legal"><b>Subscriptions</b> renew automatically each month at the price shown until you cancel. Cancelling stops the next charge, and you keep your plan until the end of the period you paid for. Prices may change with notice.</p>'
     + '<p class="hm-legal">Question allowances reset each day at midnight Winnipeg time and on the first of each month. Follow-up questions to the attending do not count.</p><p class="hm-msg" id="buymsg"></p></section>';
 
-    if (!C.BETA) h += vidHTML('../assets/pricing.mp4?v=2', '../assets/pricing-poster.jpg?v=2', 'What each plan gets you', '');
   }
   h += '<footer class="hm-foot"><div class="hf4">'
     + '<div class="hf4-brand"><a class="hf-brand" href="../">' + IC.logo + '<span>My Senior Resident</span></a><p>A reasoning coach for board-style questions. Developed in Canada <span class="flags"><svg class="flag" viewBox="0 0 40 20" width="24" height="12" role="img" aria-label="Canada flag"><rect width="40" height="20" fill="#fff"/><rect width="10" height="20" fill="#d52b1e"/><rect x="30" width="10" height="20" fill="#d52b1e"/><path d="M20 2l1.5 3 2-1-.7 4 3.2-2-.5 1.8 2.5.5-1.5 1.7 1 1-4.5.5.3 1.5-2.9-.5V16h-.8v-3.5l-2.9.5.3-1.5-4.5-.5 1-1L12 8.3l2.5-.5L14 6l3.2 2-.7-4 2 1z" fill="#d52b1e"/></svg></span></p></div>'

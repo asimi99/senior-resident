@@ -29,6 +29,9 @@ async function open(path, viewport = { width: 1280, height: 800 }) {
   return { page, ctx, errors, ms: Date.now() - t0 };
 }
 
+// billing is on, so tests of a paid feature run as a Chief member
+const asChief = page => page.evaluate(() => { window.isPro = window.isChief = () => true; renderAll(); });
+
 for (const p of PAGES) {
   test(`${p}: loads with no script errors, fits a phone and a laptop`, async () => {
     for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
@@ -442,6 +445,7 @@ test('pricing: no beta wording, and an organization can ask for a quote', async 
 test('statistics: weak topics, repeat mistakes and the night-before review', async () => {
   const { page, ctx, errors } = await open('app/index.html#stats', { width: 390, height: 844 });
   await page.waitForFunction(() => view === 'review');
+  await asChief(page);
   assert.match(await page.locator('#foGaps').innerText(), /after about 10 questions/);          // a new account gets a plain empty state
   assert.match(await page.locator('#foMiss').innerText(), /Nothing missed yet/);
   await page.evaluate(() => {
@@ -480,6 +484,7 @@ test('statistics: weak topics, repeat mistakes and the night-before review', asy
 test('long step on a phone: Continue stays on screen, clear of the help bubble and the last choice', async () => {
   const { page, ctx, errors } = await open('app/index.html', { width: 390, height: 700 });
   await page.waitForSelector('#stage');
+  await asChief(page);
   await page.evaluate(() => {
     const o = (t, v) => ({ t: t + ' with enough words to run over two or three lines on a small phone', v, fb: 'Because.', lab: 'Note' });
     const c = newCase({ text: 'A 19-year-old man has pain.' });
@@ -530,6 +535,7 @@ test('video slides: reads links, and the slide follows the video both ways', asy
   for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
     const { page, ctx, errors } = await open('app/index.html#video', viewport);
     await page.waitForFunction(() => view === 'video');
+    await asChief(page);
     assert.deepEqual(await page.evaluate(() => ['https://www.youtube.com/watch?v=abcdefghijk&t=5s', 'https://youtu.be/abcdefghijk?si=x', 'youtube.com/shorts/abcdefghijk', 'https://m.youtube.com/watch?app=m&v=abcdefghijk', 'https://evil.com/watch?v=abcdefghijk', 'hello'].map(vdId)),
       ['abcdefghijk', 'abcdefghijk', 'abcdefghijk', 'abcdefghijk', '', '']);
     assert.deepEqual(await page.evaluate(() => ['0:05', '75:10', '1:02:03', 'soon'].map(vdSecs).map(String)), ['5', '4510', '3723', 'NaN']);
@@ -637,6 +643,7 @@ test('video slides: a comparison table fits its slide', async () => {
 test('video slides: comparisons turn into tables, saved videos too, and a video with most topics missing is written once more', async () => {
   const { page, ctx, errors } = await open('app/index.html#video');
   await page.waitForFunction(() => view === 'video');
+  await asChief(page);
   const r = await page.evaluate(async () => {
     window.YT = { Player: function (id, o) { this.getCurrentTime = () => 0; this.seekTo = () => {}; this.getDuration = () => 600; this.getVideoData = () => ({}); this.destroy = () => {}; setTimeout(() => o.events.onReady(), 1); } };
     SR.user = { id: 'u', email: 'a@b.c', user_metadata: { full_name: 'Sam Test' } }; const wait = ms => new Promise(r => setTimeout(r, ms)), log = []; let down = false;
@@ -769,6 +776,7 @@ test('video slides: free makes none, Resident goes up to an hour a video, Chief 
 test('video slides: a cut-off video carries on from its last slide, and a failed one can be retried', async () => {
   const { page, ctx, errors } = await open('app/index.html#video');
   await page.waitForFunction(() => view === 'video');
+  await asChief(page);
   const r = await page.evaluate(async () => {
     window.YT = { Player: function () { this.destroy = () => {}; } };
     SR.user = { id: 'u', email: 'a@b.c', user_metadata: { full_name: 'Sam Test' } }; const wait = ms => new Promise(r => setTimeout(r, ms)), froms = [], L = (a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(JSON.stringify({ t: vdTime(i * 60), h: 'At ' + i, b: ['x'] })); return o.join('\n'); };

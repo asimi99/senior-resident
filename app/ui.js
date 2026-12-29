@@ -38,7 +38,7 @@ function money(n){ return '$' + n; }
 function pillHTML(){
   if (SR.user && (plan.name==='pro' || plan.name==='chief')) return '';   // paid members see their tier in the account menu and account page, not the top bar
   if (SR.ready && !SR.user && !EMBED) return guestOut() ? '<button type="button" class="pill out" data-acct="signup">Create free account</button>' : '';
-  if (!billingLive()) return EMBED ? '' : (CFG.BETA ? '<button type="button" class="pill beta" data-go="plan">Free beta</button>' : '');
+  if (!billingLive()) return '';
   if (plan.name==='pro' || plan.name==='chief') return '';
   if (!SR.user) return '<button type="button" class="pill'+(guestLeft()?'':' out')+'" data-go="plan">'+numHTML('left',guestLeft())+' free left</button>';   // signed out, the count is per browser and in total
   var left = Math.max(0, plan.limit - plan.used);
@@ -294,7 +294,6 @@ function vacMonth(){ return plan.period==='month'; }
 function vacCTA(sm){
   var b = 'btn' + (sm ? ' sm' : '');
   if (!SR.user) return '<button type="button" class="'+b+'" data-acct="signup">Get paired with a resident</button>';
-  if (CFG.BETA && !billingLive()) return ((plan.bonus||0) < (CFG.BETA_MAX_BONUS||35)) ? '<button type="button" class="'+b+'" data-h="open-fb">Send feedback for more questions</button>' : '';
   if (plan.name==='pro' || plan.name==='chief') return '';
   return '<button type="button" class="'+b+'" data-act="upgrade">Bring them back</button>';
 }
@@ -307,11 +306,10 @@ function paywallHTML(){
   if (!SR.user && guestLeft() > 0) return '<div class="paywall vac">'+MOON+'<h2>Too many visitors today</h2><p class="muted">A free account gets its own questions, starting now.</p><div class="row c">'+vacCTA()+'</div></div>';
   if (!SR.user) return '<div class="paywall vac">'+MOON+'<h2>That is your 10 free questions</h2><p class="muted">Make a free account to keep going. Your resident, your exams and your Anki cards stay saved. It takes a few seconds.</p>'
     + '<div class="row c'+(SR.user?'':' eq2')+'">'+(SR.user?vacCTA():'<button type="button" class="btn" data-acct="signin">I have an account, sign in</button>'+vacCTA().replace('class="btn"','class="btn ghost"'))+(SR.user?'<button type="button" class="btn ghost" data-acct="signin">Sign in</button>':'')+'</div></div>';
-  var beta = CFG.BETA && !billingLive(), paid = !beta && (plan.name==='pro' || plan.name==='chief');
+  var paid = (plan.name==='pro' || plan.name==='chief');
   var head = vacMonth() ? '<h2>Your senior resident is off until '+nextFirst()+'</h2>' : '<h2>Your senior resident went home for the night</h2>';
   var body;
-  if (vacMonth()) body = beta ? 'That was this month\'s beta questions.' + (((plan.bonus||0) < (CFG.BETA_MAX_BONUS||35)) ? ' Send feedback on what works and what does not, and you get more this month and each day.' : ' Thanks for testing.') : 'Back on the 1st with a fresh month.';
-  else if (beta) body = 'Back at '+MIDNIGHT+'.' + (((plan.bonus||0) < (CFG.BETA_MAX_BONUS||35)) ? ' Send feedback and they come back in early, with '+(CFG.BETA_PER_FEEDBACK||5)+' more a day.' : '');
+  if (vacMonth()) body = 'Back on the 1st with a fresh month.';
   else body = paid ? 'Back at '+MIDNIGHT+'.' : 'Back at '+MIDNIGHT+'. Resident keeps them on up to '+(CFG.PRO_DAILY||20)+' a day.';
   return '<div class="paywall vac">'+MOON+head+'<p class="muted">'+body+'</p><div class="row c">'+vacCTA()+'<button type="button" class="btn ghost" data-act="retry">Try again</button></div></div>';
 }
@@ -463,13 +461,12 @@ var authMode = window.SR_AUTH0 || 'in', resetSent = false, waitlisted = lsGet('s
 function planCardHTML(){
   var h = '<section class="panel plan"><h2>Plan</h2>';
   if (!billingLive() && plan.name==='free'){
-    h += CFG.BETA ? '<p><b>Free beta.</b> Every feature is open while we test. Send feedback to unlock more questions and get founding-member pricing when paid plans launch.</p>'
-      : '<p>Everything is unlocked on this account for now.</p>'
+    h += '<p>Everything is unlocked on this account for now.</p>'
       + '<p class="muted sm">Resident is '+money(CFG.PRICE_MONTH)+' '+CFG.CURRENCY+' a month with a 7 day free trial.</p>'
       + '<div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>';
   } else if (plan.name==='pro' || plan.name==='chief'){
     var nm = plan.name==='chief' ? (plan.trial ? 'Chief, free trial' : 'Chief') : plan.trial ? 'Resident, free trial' : 'Resident';
-    if (plan.beta){ h += '<p>'+tierBadge(true)+' <b>Every feature is open for now.</b></p><p class="muted sm">Send feedback to help shape it. You will get founding-member pricing when paid plans launch.</p>'; return h + '</section>'; }
+    if (plan.beta){ h += '<p>'+tierBadge(true)+' <b>Every feature is open for now.</b></p>'; return h + '</section>'; }
     h += (BILLING_TEST?'<p class="muted sm">Stripe test mode</p>':'')+'<p>'+tierBadge(true)+' '+(plan.until?(plan.trial?'Trial ends ':'Paid until ')+esc(new Date(plan.until).toLocaleDateString())+'.':'')+'</p>'
       + '<p class="muted sm">Cancel, switch plans, change your card or download receipts.</p>'
       + '<div class="row"><button type="button" class="btn ghost" data-act="portal">Manage subscription</button></div><p class="er" id="portalerr"></p>';
@@ -541,9 +538,6 @@ async function mountGoogle(){
 var wantP = '';
 function pricingHTML(want){
   wantP = want || '';
-  if (CFG.BETA && !billingLive()) return '<div class="sheet" role="dialog" aria-label="Free beta"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
-    + '<div class="ph2">'+IC.logo+'<h2>My Senior Resident is in free beta</h2></div><ul class="perks">'+['Every feature is open, Anki cards and exam mode included','Your daily questions grow each time you send feedback','Early testers get founding-member pricing when paid plans launch','No card, nothing to pay'].map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
-    + '<button type="button" class="btn wide" data-act="closemodal">Keep studying</button></div>';
   var perks = [(CFG.PRO_MONTHLY||400)+' questions a month, up to '+(CFG.PRO_DAILY||20)+' a day','Narrowing from your cross-outs','Page the attending','Reasoning profile: where you lose points','One tap cloze Anki cards, with question IDs','One Exam Builder exam to try'];
   var ch = want === 'chief', price = ch ? (CFG.PRICE_FELLOW||30) : CFG.PRICE_MONTH;
   if (ch) perks = ['Everything in Resident',(CFG.CHIEF_MONTHLY||550)+' questions a month, up to '+(CFG.CHIEF_DAILY||40)+' a day','Exam Builder for your PDFs','Image occlusion Anki cards','Video to slides, any length'];
