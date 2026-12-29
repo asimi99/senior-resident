@@ -5,9 +5,9 @@ window.SR_CONFIG = {
   GOOGLE_CLIENT_ID: '62251828530-6cshlc720afjq3k75ek0fsep1pv9krma.apps.googleusercontent.com',
   SITE: 'https://myseniorresident.com/',
 
-  /* Billing is on since Dec 29, 2026. The BILLING_LIVE secret in Supabase must say the same.
-     When false, everyone has full access and the live Payment Links below are not used. */
-  BILLING_LIVE: true,
+  /* Billing. The BILLING_LIVE secret in Supabase must say the same.
+     While false, everyone has full access and the live Payment Links below are not used. */
+  BILLING_LIVE: false,
   APPLE_SIGNIN: true,   // Sign in with Apple (Services ID com.myseniorresident.web, key MF94L2RLXN, secret renews before June 1 2027)
   FREE_DAILY: 3,
   FREE_MONTHLY: 30,

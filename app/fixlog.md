@@ -341,3 +341,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-29 | The "You got this wrong" badge on a video slide was too faint to read | It sat small on the dark title bar | It sits on the white of the slide, top right, larger, in soft red with the QID in red. Same on the homepage sample. |
 | 2026-12-29 | Paid plans open. Leftover beta wording and code removed, with the old pricing video that showed old prices | Billing was off since launch | BILLING_LIVE is true, students without a plan are on Free, the unused beta screens are gone. |
 | 2026-12-29 | The "You got this wrong" badge sat at the right and gave only the QID | Asked to see it first and to name the source plainly | It sits at the left under the slide title and reads "You got this wrong QBank QID104233". |
+| 2026-12-29 | Paid plans switched back off until launch | Not ready to go live yet | BILLING_LIVE is false again, everyone has full access. |
