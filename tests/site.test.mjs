@@ -541,7 +541,7 @@ test('video slides: reads links, and the slide follows the video both ways', asy
     assert.deepEqual(await page.evaluate(() => ['0:05', '75:10', '1:02:03', 'soon'].map(vdSecs).map(String)), ['5', '4510', '3723', 'NaN']);
     await page.evaluate(() => {
       SR.user = { id: 'u', email: 'a@b.c', user_metadata: { full_name: 'Sam Test' } }; window.asks = [];
-      window.sample = async (p, o) => { if (!o.video) return { text: 'none' }; asks.push(o); const L = [['0:00', 'Chest pain'], ['1:00', 'STEMI <b>x</b>'], ['2:00', 'After the cath'], ['9:00', 'Past the end']].map(([t, h]) => JSON.stringify({ t, h, b: ['First point', 'Second point'], k: 'Remember this' })); o.onText({ text: L[0] + '\n' + L[1].slice(0, 9) }); await new Promise(r => setTimeout(r, 200)); return { text: L.join('\n') }; };
+      window.sample = async (p, o) => { if (!o.video) return { text: 'none' }; asks.push(o); const L = [['0:00', 'Chest pain'], ['1:00', 'STEMI <b>x</b>'], ['2:00', 'After the cath'], ['9:00', 'Past the end']].map(([t, h]) => JSON.stringify({ t, h, b: ['First point', 'Second point'], k: 'Needle-shaped and negative means gout' })); o.onText({ text: L[0] + '\n' + L[1].slice(0, 9) }); await new Promise(r => setTimeout(r, 200)); return { text: L.join('\n') }; };
       // stands in for YouTube's player
       window.YT = { Player: function (id, o) { window.yt = this; this.t = 0; this.jumps = []; this.getCurrentTime = () => this.t; this.getDuration = () => 180; this.seekTo = s => { this.t = s; this.jumps.push(s); }; this.getVideoData = () => ({ title: 'Cardio <i>review</i>' }); this.destroy = () => { this.gone = true; }; setTimeout(() => o.events.onReady(), 50); this.host = o.host; } };
     });
@@ -675,7 +675,7 @@ test('video slides: a picture shows only where it was agreed, with its credit, a
     const out = await page.evaluate(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms)), asks = [];
       window.sample = async p => { if (!/"pics"/.test(p)) return { text: 'none' }; asks.push(p.split('\n').filter(l => /^\{"n":\d+,"h"/.test(l)).map(l => JSON.parse(l))); return { text: '{"n":1,"p":"goutcr"}\n{"n":2,"p":"goutcr"}\n{"n":3,"p":"sah"}\n{"n":2,"p":"gouttoe"}\n{"n":4,"p":"cppd"}\nnone' }; };
-      const s = (t, h, b) => ({ t, h, b, k: 'Remember this' });
+      const s = (t, h, b) => ({ t, h, b, k: 'Needle-shaped and negative means gout' });
       vids = [{ id: 'abcdefghijk', title: '', ts: 1, tb: 1, bd: 1, s: [s(0, 'Intro', ['Gout']), s(60, 'Gout', ['Needle-shaped crystals', 'Negative birefringence']), s(120, 'Gout Treatment', ['NSAIDs']), s(180, 'Study habits', ['Review a little every day']), { ...s(240, 'Pseudogout versus Septic Joint', ['Rhomboid crystals', 'Fever']), c: [['Condition', 'Fluid'], ['Pseudogout', 'Rhomboid crystals'], ['Septic joint', 'Many white cells']] }] }];
       VD.id = 'abcdefghijk'; renderStage(); await wait(100);
       return { asked: asks.map(a => a.map(x => [x.n, Object.keys(x.pics)])), got: vids[0].s.map(x => x.p || '') };
@@ -716,7 +716,7 @@ test('video slides: a slide says which practice question you got wrong, and some
         if (/Write practice questions/.test(p)) return { text: '{"n":1,"q":"A man has a hot first toe. Fluid shows needle-shaped crystals. What is the diagnosis?","o":["Gout","Pseudogout","Septic arthritis","Reactive arthritis"],"a":0,"e":"Needle-shaped negatively birefringent crystals are gout."}\n{"n":2,"q":"Bad","o":["a","a","b","c"],"a":0,"e":"x"}\n{"n":3,"q":"Bad","o":["a","b","c","d"],"a":4,"e":"x"}' };
         return { text: 'none' };
       };
-      const s = (t, h, b) => ({ t, h, b, k: 'Remember this' });
+      const s = (t, h, b) => ({ t, h, b, k: 'Needle-shaped and negative means gout' });
       vids = [{ id: 'abcdefghijk', title: '', ts: 1, tb: 1, bd: 1, pc: VDP_V, s: [s(0, 'Intro', ['Gout']), s(60, 'Gout', ['Needle-shaped crystals', 'Negative birefringence']), s(120, 'Gout Treatment', ['NSAIDs first', 'Allopurinol later']), s(180, 'Study habits', ['Review a little every day'])] }];
       VD.id = 'abcdefghijk'; renderStage(); await wait(120);
       const again = asks.length; VD.id = ''; renderStage(); VD.id = 'abcdefghijk'; VD.cur = null; renderStage(); await wait(80);   // opened again with the same mistakes: not asked twice
