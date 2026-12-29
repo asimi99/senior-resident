@@ -278,7 +278,6 @@ function revealHTML(c){
   h += '<button type="button" class="lnk sm" data-h="report" data-code="looks_wrong" data-where="explanation" data-msg="' + esc([r.headline, r.pearl, r.trap].filter(Boolean).join(' | ')) + '">This looks wrong</button>';
   return h + '</div>';
 }
-var CHIPS = ['Why is my first pick wrong?','Give me a way to remember this','Quiz me with a similar question'];
 function chatHTML(c){
   var full = '<p class="muted sm">For the full explanation, read the one in your question bank.</p>';
   if (!isPro() && !c.chat.length) return '<div class="chat">'+attLock('Still have a question?')+full+'</div>';
