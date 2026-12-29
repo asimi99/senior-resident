@@ -343,3 +343,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-29 | The "You got this wrong" badge sat at the right and gave only the QID | Asked to see it first and to name the source plainly | It sits at the left under the slide title and reads "You got this wrong QBank QID104233". |
 | 2026-12-29 | Paid plans switched back off until launch | Not ready to go live yet | BILLING_LIVE is false again, everyone has full access. |
 | 2026-12-29 | Paid plans switched on | Billing is ready | BILLING_LIVE is true on the site and the server. |
+| 2026-12-29 | The Chief badge was a pale yellow pill with a lightning bolt and did not look premium | It was styled apart from the rest of the site | Chief is solid navy, Resident a navy outline, Free a quiet outline, with no icon. Same on the account page and in the account menu. |

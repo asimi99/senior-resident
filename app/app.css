@@ -660,17 +660,14 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .landing .lnav{display:flex;gap:8px;align-items:center}.landing .lnav .btn{white-space:nowrap}
 @media (max-width:640px){.landing .sitetabs{display:none}.landing .lnav .ghost{display:none}}
 
-.tier{display:inline-flex;align-items:center;gap:3px;margin-top:4px;padding:2px 8px;border-radius:999px;font-size:calc(12*var(--tx));font-weight:600;letter-spacing:.02em;width:max-content;vertical-align:middle}
-.tier svg{width:11px;height:11px}
-.tier.t-free{background:var(--raised);color:var(--muted)}
-.tier.t-resident,.tier.t-trial{background:var(--brand-soft);color:var(--brand)}
-.tier.t-chief{background:var(--gold-soft);color:var(--gold)}
+/* plan badge: solid navy for Chief, navy outline for Resident, quiet outline for Free. No icon, no colour */
+html .tier.tier{display:inline-flex;align-items:center;margin-top:5px;padding:4px 9px;border-radius:3px;border:1px solid var(--fg);background:var(--surface);color:var(--fg);font-family:var(--display,var(--font));font-size:calc(13*var(--tx));line-height:1.1;font-weight:700;font-stretch:88%;letter-spacing:.015em;width:max-content;vertical-align:middle}
+html .tier.t-chief{background:var(--fg);color:var(--surface)}
+html .tier.t-free{border-color:var(--line);color:var(--muted)}
 .achd>div{display:flex;flex-direction:column;min-width:0}
 .ib.av.t-resident,.ib.av.t-trial,.acav.t-resident,.acav.t-trial{box-shadow:0 0 0 2px var(--brand)}
-.ib.av.t-chief,.acav.t-chief{box-shadow:0 0 0 2px var(--gold)}
-.pill.tierp.t-resident,.pill.tierp.t-trial{background:var(--brand-soft);color:var(--brand);border-color:transparent}
-.pill.tierp.t-chief{background:var(--gold-soft);color:var(--gold);border-color:transparent}
-.tier.lg{font-size:var(--t-body);padding:5px 12px;gap:5px;margin:0}.tier.lg svg{width:14px;height:14px}
+.ib.av.t-chief,.acav.t-chief{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--fg)}
+html .tier.lg{font-size:calc(17*var(--tx));padding:6px 13px;margin:0}
 .acstat{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin:4px 0 12px;border-radius:12px;background:var(--raised)}.acstat>span{color:var(--muted);font-size:var(--t-body);font-weight:600}
 
 .sitelinks{display:flex;gap:14px;margin-left:18px;font-size:var(--t-sub);font-weight:500}
@@ -1575,7 +1572,6 @@ html:not(.embed) .exqi.live{border-color:var(--fg)}
 html:not(.embed) #nameGate input{border:1.5px solid var(--ctl)!important;border-radius:var(--r1)!important;font-size:calc(16*var(--tx))!important}
 @media (max-width:1140px){html:not(.embed) .sitelinks a:not(:first-child){display:none}}
 @media (min-width:801px) and (max-width:900px){html:not(.embed) body.site .tt,html:not(.embed) body.site .tt[data-go]{padding:8px 8px;font-size:calc(13.5*var(--tx));gap:5px}html:not(.embed) .sitelinks{margin-left:0}html:not(.embed) body.site .tooltabs{margin-right:0}}
-html:not(.embed) .tier{border-radius:4px}
 html:not(.embed) .acstat{border-radius:var(--r1)}
 /* the coach drawer inside the exam screen stays quiet */
 html:not(.embed) .exdpane .card{box-shadow:none;border:1px solid var(--line);padding:16px}
