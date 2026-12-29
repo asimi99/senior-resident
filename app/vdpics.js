@@ -980,7 +980,7 @@ var VDP = {
   hematuriasrc:["Where blood in the urine can come from (diagram)", "Sources of Hematuria by Anatomic Location.png", "79", 1046, "CC BY-SA 4.0", "Copene", /hematuria/i],
   countercurrent:["Countercurrent multiplier in the loop of Henle (diagram)", "2621 Loop of Henle Countercurrent Multiplier System.jpg", "81", 1733, "CC BY 3.0", "OpenStax College", /countercurrent|loop of henle|vasa recta/i],
   juxtaglom:["Juxtaglomerular apparatus and glomerulus (diagram)", "Juxtaglomerular Apparatus and Glomerulus.jpg", "28", 1954, "CC BY 3.0", "OpenStax College", /juxtaglomerular|macula densa/i],
-  ckdstages:["Stages of chronic kidney disease by eGFR", "CKD-EPI 2021 eGFR KDIGO Staging Chart.svg", "e3", 1280, "CC BY 4.0", "Dr. Priya Sammani (MBBS, PG Dip. in Family Medicine)", /chronic kidney disease|\bckd\b|\begfr\b/i],
+  ckdstages:["Stages of chronic kidney disease by eGFR", "CKD-EPI 2021 eGFR KDIGO Staging Chart.svg", "e3", 960, "CC BY 4.0", "Dr. Priya Sammani (MBBS, PG Dip. in Family Medicine)", /chronic kidney disease|\bckd\b|\begfr\b/i],
   avfistula:["Surgery on a dialysis access in the arm", "LAMAT 25 Delivers Critical Vascular Surgery, Strengthens Readiness in Saint Lucia (8900335).jpg", "da", 6767, "Public domain", "U.S. Air Force photo by Andrea Jenkins", /(arteriovenous|\bav) fistula|dialysis access|vascular access/i],
   varicocele:["Varicocele next to normal (illustration)", "Varicocele.png", "06", 1157, "CC BY-SA 4.0", "BruceBlaus", /varicocele|bag of worms/i],
   hydrocele:["Types of hydrocele (diagram)", "Schematic diagram showing classification of hydrocele according to the relationship between the cord hydrocele and the processus vaginalis.png", "d0", 915, "CC BY 4.0", "Elhaddad A, Awad M, Shehata SM, Shehata MA", /hydrocele/i],
@@ -1377,7 +1377,7 @@ function vdpUrl(k, n){
   var p = VDP[k], f = encodeURIComponent(p[1].replace(/ /g, '_')).replace(/'/g, '%27'), path = p[2].charAt(0) + '/' + p[2] + '/' + f, tif = /\.tif$/i.test(f);
   var w = [1280, 960, 500, 330].filter(function(x){ return x <= n && x < p[3]; })[0];
   // a drawing saved as SVG has no size of its own: Wikimedia always serves it as a PNG of the width asked for
-  if (/\.svg$/i.test(f)) return 'https://thumb.wikimedia.org/wikipedia/commons/thumb/' + path + '/' + ([1280, 960, 500, 330].filter(function(x){ return x <= n; })[0] || 330) + 'px-' + f + '.png';
+  if (/\.svg$/i.test(f)) return 'https://thumb.wikimedia.org/wikipedia/commons/thumb/' + path + '/' + ([1280, 960, 500, 330].filter(function(x){ return x <= n && x <= p[3]; })[0] || 330) + 'px-' + f + '.png';
   if (!w || (n > 960 && p[3] <= 1280 && !tif)) return 'https://upload.wikimedia.org/wikipedia/commons/' + path;
   return 'https://thumb.wikimedia.org/wikipedia/commons/thumb/' + path + '/' + (tif ? 'lossy-page1-' : '') + w + 'px-' + f + (tif ? '.jpg' : '');
 }
