@@ -87,7 +87,7 @@ i.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:va
 /* charts */
 .bars{display:flex;align-items:flex-end;gap:3px;height:130px}.bars div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;min-width:0;border-bottom:1px solid #b4b9be}.bars b{font-size:12px;font-weight:500;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}.bars i{display:block;background:#a3a9af;flex:0 1 auto}.bars div:hover i{background:var(--bar)}.bars .on i{background:var(--fg)}.bars .on b{color:var(--fg)}
 .axis{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:5px}
-.hbar{display:grid;grid-template-columns:170px minmax(0,1fr) 50px;gap:12px;align-items:center;margin:7px 0;font-size:13px}.hbar i{display:block;height:10px;background:var(--bar)}.hbar em{font-style:normal;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.hbar{display:grid;grid-template-columns:170px minmax(0,1fr) 50px;gap:12px;align-items:center;margin:7px 0;font-size:13px}.hbar i{display:block;height:10px;background:var(--bar)}.hbar.dep{grid-template-columns:200px minmax(0,1fr) 76px}.hbar.dep>div{background:var(--up2)}.hbar em{font-style:normal;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
 .heat{display:grid;grid-template-columns:36px repeat(24,minmax(12px,1fr));gap:2px;font-size:12px;color:var(--muted);min-width:420px}.heat div{height:20px;display:grid;place-items:center start}.heat .c{background:var(--fg)}
 .share{display:inline-block;width:70px;height:6px;background:var(--up2);margin-right:8px;vertical-align:middle}.share i{display:block;height:100%;background:var(--bar)}
 
@@ -139,7 +139,7 @@ section:not(.stage){overflow-x:auto}.tools #q{width:100%;font-size:16px}.tools .
 /* on a phone each row stacks: who, then the facts side by side, then what to do. No sideways scrolling. */
 .st,.st tbody{display:block}.st thead{display:none}.st tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;padding:12px 0;border-bottom:1px solid var(--line);position:relative}.st td{display:block;border:0;padding:0;text-align:left;min-width:0}.st td.n{text-align:left}.st td:first-child{grid-column:1/-1;padding-right:44px}.st td:empty{display:none}.st td.acts{grid-column:1/-1}.st td.more{position:absolute;top:6px;right:0;width:auto}.st td.more:empty{display:none}.st .u{display:inline;font-weight:400}.act{padding:8px 12px}.dots{width:44px;height:44px}.fi.rp{grid-template-columns:minmax(0,1fr) auto}.fi.rp .ft{grid-column:1/-1}.fi.rp .act{justify-self:start}
 .plb{grid-template-columns:minmax(0,1fr) auto}.plb>div{grid-column:1/-1;grid-row:2}.plr{grid-template-columns:minmax(0,1fr) auto 58px}.plr>input{grid-column:1/-1;grid-row:2;height:40px}.seg{display:block}.seg .efl{margin:2px 0 8px}.seg .efl button{padding:9px 10px}.plk{min-height:44px}.seg .plk{padding-left:0}
-.feed .fi{grid-template-columns:minmax(0,1fr) auto}.feed .tag{grid-column:1/-1;margin-bottom:-10px}.hbar{grid-template-columns:120px minmax(0,1fr) 44px}}
+.feed .fi{grid-template-columns:minmax(0,1fr) auto}.feed .tag{grid-column:1/-1;margin-bottom:-10px}.hbar{grid-template-columns:120px minmax(0,1fr) 44px}.hbar.dep{grid-template-columns:150px minmax(0,1fr) 70px}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -150,7 +150,7 @@ section:not(.stage){overflow-x:auto}.tools #q{width:100%;font-size:16px}.tools .
 <nav id="dock" aria-label="Dashboard, phone"></nav>
 <main id="main"><div class="skg" role="status" aria-label="Loading"><div class="stage"><div class="lead"><div class="sk" style="height:64px;width:110px"></div><div class="sk" style="height:18px;margin:36px 0 12px"></div><div class="sk" style="height:40px"></div></div><div class="sk" style="min-height:190px"></div><div class="sk" style="min-height:190px"></div></div><div class="sk" style="height:98px"></div><div class="two"><div class="sk"></div><div class="sk"></div></div></div></main>
 <script src="../assets/vendor/supabase-2.45.4.min.js"></script>
-<script src="../config.js?v=33"></script>
-<script src="hq.js?v=65"></script>
+<script src="../config.js?v=35"></script>
+<script src="hq.js?v=69"></script>
 </body>
 </html>

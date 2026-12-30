@@ -104,3 +104,25 @@ test('video: Resident gets 20 hours a month and Chief 60, and carrying on or a f
   await c.ask(of(1800), () => new Response('no', { status: 403 })); await new Promise(r => setTimeout(r, 5)); assert.equal(c.counts[H], 60);
   const beta = await load({}, user); beta.counts[H] = 3600; assert.equal((await beta.ask(of(60), ok)).status, 429);   // before billing, everyone has what Chief has
 });
+
+test('video preview: free and signed out get one slide from the opening minutes, three a day, whatever the app asks for', async () => {
+  const two = '{"t":"0:05","h":"Gout","b":["Needle crystals"],"k":""}\n{"t":"1:00","h":"Pseudogout","b":["Rhomboid crystals"]}\n', small = (text, end) => ({ ...say(text, end), usageMetadata: { promptTokenCount: 7000, candidatesTokenCount: 300 } }), ok = sse(small(two.slice(0, 30)), small(two.slice(30), 'STOP'));
+  const peek = (id = 'abcdefghijk', more = {}) => ({ video: { id, peek: 1, len: 11559, ...more }, ask: 'Write every slide' }), live = { BILLING_LIVE: 'true' }, rest = () => new Promise(r => setTimeout(r, 5));
+  for (const user of [null, { id: 'u1', email: 'a@b.co' }]) {
+    const f = await load(live, user, user && 'free');
+    const r = await f.ask(peek(undefined, { a: 1800, b: 3600, from: 9 }), ok), g = f.sent[0].body;
+    assert.equal(r.status, 200); assert.match(r.text, /Gout/); assert.doesNotMatch(r.text, /Pseudogout/); assert.match(r.text, /message_stop/);
+    assert.deepEqual(g.contents[0].parts[0].videoMetadata, { fps: 0.2, startOffset: '0s', endOffset: '180s' });
+    assert.doesNotMatch(g.contents[0].parts[1].text, /every slide/); assert.equal(g.generationConfig.maxOutputTokens, 800);
+    await rest(); assert.match((await f.ask(peek(), sse(small('nothing here', 'STOP')))).text, /message_stop/); await rest();   // no slide, so no preview used
+    await f.ask(peek(), () => new Response('no', { status: 403 })); await rest();
+    assert.equal((await f.ask(peek('bbbbbbbbbbb', { len: 60 }), ok)).status, 200); assert.equal(f.sent.at(-1).body.contents[0].parts[0].videoMetadata.endOffset, '60s');
+    assert.equal((await f.ask(peek('ccccccccccc'), ok)).status, 200); await rest();
+    const n = f.sent.length, no = await f.ask(peek('ddddddddddd'), ok); assert.deepEqual([no.status, no.text, f.sent.length], [429, 'peek_limit', n]);
+    if (user) assert.equal((await f.ask({ ...peek('eeeeeeeeeee'), dev: 'another' }, ok)).status, 429);   // a new browser does not reset the account
+    assert.equal((await f.ask({ video: { id: 'abcdefghijk', from: 0, len: 60 } }, ok)).status, user ? 402 : 403);   // the full set stays paid
+  }
+  const none = await load({ ...live, VIDEO_PEEK_ALL: '0' }); assert.deepEqual([(await none.ask(peek(), ok)).status, none.sent.length], [429, 0]);
+  const net = await load(live); let last; for (let k = 0; k < 31; k++) { last = await net.ask({ ...peek(), dev: 'x' + k }, ok); await rest(); } assert.deepEqual([last.status, net.sent.length], [429, 30]);   // one network
+  assert.equal((await net.ask({ ...peek(), dev: '' }, ok)).status, 403);
+});
