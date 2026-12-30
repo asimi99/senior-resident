@@ -64,6 +64,16 @@ function loadHits(){
     .then(function(r){ HITTING = null; if (r.part) r = { error:1 }; if (!r.error) HITS = (r.data || []).concat(HITS || []); if (D){ D.hitsBad = !!r.error; if (TAB === 'traffic' && !busy()) render(); else stamp(); } });
   return HITTING;
 }
+/* the homepage, from the day its parts were first counted: who got how far, and what they pressed. Only Traffic uses it, so it loads on its own too. */
+var HOME_FROM = new Date('2026-12-30T08:45:00Z'), HOMEV = null, HOMING = null, HDAYS = '7', HDEV = 'all';
+function loadHome(){
+  if (HOMING) return HOMING;
+  var from = new Date(Math.max(+HOME_FROM, Date.now() - 30 * 864e5)).toISOString();
+  HOMING = pg(function(){ return sb.from('sr_hits').select('ts,sid,vid,ev,target,dev,meta').eq('surface', 'site').eq('page', '/').in('ev', ['view', 'step', 'click']).gte('ts', from).order('ts', { ascending:false }); }, 30000)
+    .catch(function(){ return { error:1 }; })
+    .then(function(r){ HOMING = null; if (!r.error) HOMEV = r.data || []; else if (!HOMEV) HOMEV = false; if (D && TAB === 'traffic' && !busy()) render(); });
+  return HOMING;
+}
 var READS = ['usage totals', 'accounts', 'reports', 'exams', 'plans', 'to-do', 'traffic', 'bill', 'AI replies', 'answer reminders', 'extension use', 'extension opens', 'emails', 'coached questions', 'Anki cards', 'free questions', 'visits', 'who is on now', 'exam saves', 'page signals', 'survey', 'visitors on now'];
 async function load(){ try { await read(); } catch (e){ if (!D) main.innerHTML = '<p class="msg">Could not load. Check your connection, then press Refresh.</p>'; else { var st = document.getElementById('stamp'); st.textContent = 'Could not refresh. Showing ' + fTime.format(D.at); st.className = 'stamp off'; } } }
 async function read(){
@@ -118,7 +128,7 @@ async function read(){
   D.guestEv = res[res.length - 1] && !res[res.length - 1].error ? (res[res.length - 1].data || []) : [];
   SURVEY = res[20].error ? [] : (res[20].data || []); SV_NAMES = {}; (res[1].data || []).forEach(function(u){ SV_NAMES[u.id] = u.name || u.email; });
   if (!VER) loadVersions();
-  loadHits();
+  loadHits(); if (TAB === 'traffic' || HOMEV === null) loadHome();
   render(); FIRST = false;
 }
 
@@ -233,7 +243,7 @@ function render(){
     + (V.commits.length ? '<h3>Latest changes</h3>' + V.commits.map(function(c){ return '<div class="fi"><span class="muted sm mono">' + c.sha + '</span><span class="ft">' + esc(c.msg) + '</span><span class="muted sm">' + ago(c.ts) + '</span></div>'; }).join('') : '') + '</section>'
     + '<section><h2>Fix log <small>' + V.fixes.length + ' bugs fixed so far</small></h2>' + V.fixes.slice().reverse().slice(0, 14).map(function(f){ return '<div class="fi"><span class="tag">' + esc(f.area.replace('Exam Builder', 'Exam')) + '</span><span class="ft"><b>' + esc(f.what) + '.</b> ' + esc(f.fix) + '</span><span class="muted sm">' + esc(f.date.slice(5)) + '</span></div>'; }).join('') + '</section></div>';
 
-  P.traffic = surfHTML() + daysH + P.traffic;
+  P.traffic = surfHTML() + homeHTML() + daysH + P.traffic;
   P.ext = extHTML(); P.emails = emailsHTML(); P.stems = stemsHTML(rows) + '<div class="two">' + featH + heatHTML() + '</div>';
   P.users = h; P.todo = TODO_HTML; P.site = SITE_HTML;
   P.home = stageHTML(rows, activeWeek)
@@ -329,7 +339,7 @@ async function todoSave(id, patch){ var r = await sb.from('sr_admin_todo').updat
 async function todoAdd(list, text){ var pos = Math.max.apply(null, [0].concat(D.todo.filter(function(t){ return t.list === list; }).map(function(t){ return t.pos; }))) + 1; var r = await sb.from('sr_admin_todo').insert({ list:list, text:text, pos:pos }).select('*'); if (r.error){ alert('Could not add: ' + r.error.message); return; } D.todo.push(r.data[0]); render(); var i = document.querySelector('[data-add="' + list + '"]'); if (i) i.focus(); }
 
 function brief(r){ var t = r.triage || {}; return 'Look into this report from My Senior Resident (repo asimi99/senior-resident, site myseniorresident.com).\n\nReport #' + r.id + ' from ' + ((D.users.filter(function(u){ return u.id === r.user_id; })[0] || {}).name || r.email || 'a signed-out visitor') + ', sent ' + r.ts + ', kind ' + r.kind + (r.meta && r.meta.code ? ', code ' + r.meta.code : '') + '\nWhat came in:\n' + (r.body || '(no text)') + '\n\nDetails sent with it:\n' + JSON.stringify(r.meta || {}, null, 1) + '\n' + (t.impression ? '\nFirst read: ' + t.impression + '\n' : '') + (t.checked ? 'Back-end check: ' + t.checked + '\n' : '') + (t.facts ? 'Raw facts:\n' + t.facts + '\n' : '') + (t.deep ? '\nEarlier deeper look:\n' + t.deep.text + '\n' : '') + '\nFind the cause in the code. If it is a real bug: fix it, add a regression test, add a row to app/fixlog.md, push, and tell me in plain words what was wrong and what changed. If it is not a bug, tell me why. Do not change the report status yourself.'; }
-main.addEventListener('click', function(e){ var ef = e.target.closest('[data-ef]'); if (ef){ EFILT = ef.dataset.ef; MOVE = true; render(); return; } var xf = e.target.closest('[data-xf]'); if (xf){ XFILT = xf.dataset.xf; render(); return; } var cp = e.target.closest('[data-copy]'); if (cp){ var r = D.fb.filter(function(x){ return x.id === +cp.dataset.copy; })[0]; if (r) navigator.clipboard.writeText(brief(r)).then(function(){ cp.textContent = 'Copied'; setTimeout(function(){ cp.textContent = 'Copy for Claude'; }, 1800); }); return; } var t = e.target.closest('th[data-k]'); if (!t) return; var k = t.dataset.k; SORT = { k:k, d:SORT.k === k ? -SORT.d : (/^(name|provider|plan)$/.test(k) ? 1 : -1) }; MOVE = true; render(); });
+main.addEventListener('click', function(e){ var ef = e.target.closest('[data-ef]'); if (ef){ EFILT = ef.dataset.ef; MOVE = true; render(); return; } var hd = e.target.closest('[data-hdays],[data-hdev]'); if (hd){ if (hd.dataset.hdays) HDAYS = hd.dataset.hdays; else HDEV = hd.dataset.hdev; render(); return; } var xf = e.target.closest('[data-xf]'); if (xf){ XFILT = xf.dataset.xf; render(); return; } var cp = e.target.closest('[data-copy]'); if (cp){ var r = D.fb.filter(function(x){ return x.id === +cp.dataset.copy; })[0]; if (r) navigator.clipboard.writeText(brief(r)).then(function(){ cp.textContent = 'Copied'; setTimeout(function(){ cp.textContent = 'Copy for Claude'; }, 1800); }); return; } var t = e.target.closest('th[data-k]'); if (!t) return; var k = t.dataset.k; SORT = { k:k, d:SORT.k === k ? -SORT.d : (/^(name|provider|plan)$/.test(k) ? 1 : -1) }; MOVE = true; render(); });
 main.addEventListener('input', function(e){ if (e.target.id === 'q'){ Q = e.target.value; render(); } });
 main.addEventListener('change', function(e){ var c = e.target.dataset.tdc, ts = e.target.dataset.tds;
   if (c){ var d = e.target.checked, t = D.todo.filter(function(x){ return x.id === +c; })[0], p = { done:d, done_at:d ? new Date().toISOString() : null }; if (t && 'status' in t) p.status = d ? 'done' : 'todo'; todoSave(+c, p).then(render); }
@@ -585,7 +595,7 @@ async function showPerson(o){
   if (hq2){ var hh = ((await hq2.order('ts', { ascending:false }).limit(150)).data || []).filter(function(x){ return x.ev !== 'beat' || (x.meta && x.meta.d); });
     var lastD = '', TL = [];
     hh.forEach(function(x){ var d = x.meta && x.meta.d; if (x.ev === 'beat'){ if (d && d !== lastD){ TL.push({ ts:x.ts, s:x.surface, w:d, t:'Working on it' }); lastD = d; } return; }
-      var what = x.ev === 'view' ? 'Opened the page' : x.ev === 'leave' ? 'Left the page' : x.ev === 'click' || x.ev === 'first_click' ? 'Clicked ' + String(x.target || '').replace(/^[\w-]+: /, '') : x.ev === 'popup' ? 'Saw: ' + (x.target || '') : x.ev === 'jserr' ? 'Hit an error: ' + (x.target || '') : (x.target || x.ev);
+      var what = x.ev === 'view' ? 'Opened the page' : x.ev === 'leave' ? 'Left the page' : x.ev === 'click' || x.ev === 'first_click' ? 'Clicked ' + String(x.target || '').replace(/^[\w-]+: /, '') : x.ev === 'step' ? 'Scrolled to ' + partName(x.target) : x.ev === 'popup' ? 'Saw: ' + (x.target || '') : x.ev === 'jserr' ? 'Hit an error: ' + (x.target || '') : (x.target || x.ev);
       if (x.ev === 'first_click') return; TL.push({ ts:x.ts, s:x.surface, w:d || String(x.page || '').replace(/^\/app\/?/, 'app ').replace(/^\//, '') || 'home page', t:what }); });
     h += '<h3>What they did on screen <small class="muted sm">newest first</small></h3>' + (TL.length ? '<table><thead><tr><th>When</th><th>Where</th><th>What</th></tr></thead><tbody>' + TL.slice(0, 80).map(function(x){ return '<tr><td>' + new Date(x.ts).toLocaleTimeString('en-CA', { hour:'numeric', minute:'2-digit' }) + '<br><span class="muted sm">' + ago(x.ts) + '</span></td><td>' + esc((SURF[x.s] || x.s) + (x.w ? ' · ' + x.w : '')) + '</td><td>' + esc(x.t) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No page activity recorded.' + (o.who && !o.uid ? ' Their browser sends no page signals, so only the AI calls above show.' : '') + '</p>'); }
   openPanel(h);
@@ -819,6 +829,38 @@ function surfHTML(){
   return '<section><h2>Website, web app and extension <small>right now means the page was open in the last 2 minutes</small></h2><div class="surf">' + Object.keys(S).map(function(k){ var o = out[k];
     return '<div class="sf"><h3>' + S[k][0] + '</h3><p class="muted sm">' + S[k][1] + '</p><div class="sflive"><b>' + (n(o.l) ? '<i class="live"></i>' : '') + n(o.l) + '</b> right now</div><div class="sfn"><div><b>' + n(o.t) + '</b><span>Today</span></div><div><b>' + n(o.w) + '</b><span>Last 7 days</span></div><div><b>' + n(o.a) + '</b><span>Since launch</span></div></div>'
       + (k !== 'site' ? '<p class="sm">' + n(ai[k] || {}) + ' used the AI since launch</p>' : '') + '</div>'; }).join('') + '</div></section>';
+}
+
+/* how far down the homepage people get. The parts in page order. One marked 1 shows only once somebody has reached it (it is not on every version of the page). */
+var HOME_PARTS = [['get', 'What we do for you', 1], ['stuck', 'Laptop: stuck on a question'], ['chrome-extension', 'Laptop: Chrome extension'], ['stem-coach', 'Laptop: Stem Coach'], ['anki-cards', 'Laptop: Anki cards'], ['study-plan', 'Laptop: QBank planner'], ['exam-builder', 'Laptop: Exam Builder'], ['video-slides', 'Laptop: Video to slides'], ['end', 'Laptop: end, See plans'], ['close', 'Closing section', 1]];
+function partName(k){ var p = HOME_PARTS.filter(function(x){ return x[0] === k; })[0]; return p ? p[1] : k; }
+/* which of the main buttons a click was, or '' for anything else */
+function homeBtn(r){
+  var t = (r.meta && r.meta.t) || '', g = String(r.target || '');
+  return t === 'demo: open' || /^Try (one|a) question/.test(g) ? 'demo' : /^pricing\.html|see plans/i.test(g + ' ' + t) ? 'plans' : /chromewebstore|Add to Chrome/i.test(g) ? 'store' : /^app\/(#(try|exam|plan|video|signup|signin))?(:|$)/.test(g) ? 'app' : '';
+}
+function homeHTML(){
+  var top = '<section id="homepage"><h2>How far people get on the homepage <small>visits, not counting you, since ' + fShort.format(HOME_FROM) + '</small></h2>';
+  if (HOMEV === null) return top + '<div class="sk" style="height:220px" role="status" aria-label="Counting homepage visits"></div></section>';
+  if (HOMEV === false) return top + '<p class="muted">Could not load the homepage visits. Press Refresh to try again.</p></section>';
+  var vu = vidUser(), since = Date.now() - HDAYS * 864e5, V = {};
+  /* one visit is one sitting in one browser: the furthest part it stopped on, and the main buttons it pressed */
+  HOMEV.forEach(function(r){
+    if (ADMIN_IDS[vu[r.vid]] || HIDDEN[vu[r.vid]] || new Date(r.ts) < since || (HDEV !== 'all' && (r.dev === 'phone' ? 'phone' : 'big') !== HDEV)) return;
+    var v = V[r.sid] = V[r.sid] || { far:-1, b:{} };
+    if (r.ev === 'view') v.seen = 1;
+    if (r.ev === 'step') HOME_PARTS.forEach(function(p, i){ if (p[0] === r.target && i > v.far) v.far = i; });
+    if (r.ev === 'click'){ var b = homeBtn(r); if (b){ v.b[b] = 1; v.at = (r.meta && r.meta.s) || ''; } }   // newest first, so this ends on the first press
+  });
+  var L = Object.keys(V).map(function(k){ return V[k]; }).filter(function(v){ return v.seen; }), n = L.length, end = HOME_PARTS.map(function(p){ return p[0]; }).indexOf('end');
+  var how = function(f){ return L.filter(f).length; }, bar = function(label, c){ return '<div class="hbar dep"><span>' + label + '</span><div><i style="width:' + (n ? c / n * 100 : 0) + '%"></i></div><em>' + c + (n ? ' · ' + Math.round(c / n * 100) + '%' : '') + '</em></div>'; };
+  var picks = '<div class="tools">' + pills('hdays', HDAYS, [['7', 'Last 7 days', ''], ['30', 'Last 30 days', '']]) + pills('hdev', HDEV, [['all', 'All', ''], ['big', 'Computer', ''], ['phone', 'Phone', '']]) + '</div>';
+  if (!n) return top + picks + '<p class="muted">No visits counted yet.</p></section>';
+  var any = function(v){ return Object.keys(v.b).length; }, zone = function(v){ var i = HOME_PARTS.map(function(p){ return p[0]; }).indexOf(v.at); return i < 1 ? 'top' : i < end ? 'story' : 'end'; };
+  return top + picks + '<div class="two"><div><h3>Got at least this far</h3>' + bar('Opened the homepage', n)
+    + HOME_PARTS.map(function(p, i){ return p[2] && !how(function(v){ return v.far === i; }) ? '' : bar(p[1], how(function(v){ return v.far >= i; })); }).join('') + '</div>'
+    + '<div><h3>Pressed a main button</h3>' + [['demo', 'Try a question (sample)'], ['app', 'Opened the app or sign up'], ['plans', 'Pricing or See plans'], ['store', 'Add to Chrome']].map(function(b){ return bar(b[1], how(function(v){ return v.b[b[0]]; })); }).join('') + bar('None of these', how(function(v){ return !any(v); }))
+    + '<h3>Where the first press happened</h3>' + [['top', 'Before the laptop'], ['story', 'During the laptop story'], ['end', 'At the end']].map(function(z){ return bar(z[1], how(function(v){ return any(v) && zone(v) === z[0]; })); }).join('') + '</div></div></section>';
 }
 
 /* what the old Usage page showed, now split up: when people study (Stem Coach tab) and anything unusual (Overview and Cost) */

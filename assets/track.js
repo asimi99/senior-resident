@@ -19,6 +19,7 @@
   var ref = ''; try { var r = document.referrer ? new URL(document.referrer) : null; if (r && r.host !== location.host) ref = r.host.replace(/^www\./, ''); } catch(e){}
   var q = new URLSearchParams(location.search), utm = [q.get('utm_source'), q.get('utm_campaign')].filter(Boolean).join('/') || q.get('ref') || '';
   function page(){ var p = location.pathname.replace(/\/index\.html$/, '/').replace(/\.html$/, ''); var h = (location.hash || '').replace(/[?&].*$/, ''); if (/token|code=|error/i.test(h) || h.length > 30) h = '#signin'; return (p + (app ? h : '')).slice(0, 80); }
+  var home = surface === 'site' && page() === '/';
   function signed(){ try { return !!(window.SR && SR.user); } catch(e){ return false; } }
   var buf = [], firstDone = {}, t0 = Date.now(), active = 0, lastAct = Date.now(), maxScroll = 0, n = 0;
   /* on the app, tie the row to the signed-in account so HQ can show who is on right now */
@@ -49,10 +50,22 @@
     if (el.tagName === 'INPUT' && /password|email|text/.test(el.type)) return;
     var L = label(el), pg = page();
     if (!firstDone[pg]){ firstDone[pg] = 1; push('first_click', L, { secs:Math.round((Date.now() - t0) / 1000) }); }
-    push('click', L);
+    var tag = home ? el.closest('[data-track]') : null;   // on the homepage, also which button it was and which part was on screen
+    push('click', L, home ? { meta:Object.assign({ s:part() }, tag ? { t:String(tag.dataset.track).slice(0, 40) } : null, uidMeta()) } : null);
     if (el.tagName === 'A' || el.tagName === 'BUTTON') flush(true);
   }, true);
   var lastPage = page(); push('view', '', { secs:0 });
+  /* how far down the homepage a visit gets: each part someone stops on, about half a second or more, is noted once a page load. assets/story.js names the
+     scenes of the laptop story (srScene). A section outside the story takes part with data-step="name", and its label goes in HOME_PARTS in app/hq.js. */
+  function part(){
+    var s = window.srScene ? srScene() : ''; if (s) return s;
+    [].forEach.call(document.querySelectorAll('[data-step]'), function(e){ var b = e.getBoundingClientRect(); if (b.top < innerHeight * .6 && b.bottom > 0) s = e.dataset.step; });
+    return s;
+  }
+  if (home){ var partT = 0, partWas = '', partDone = {};
+    var look = function(){ partT = 0; var s = part(); if (s && !partDone[s]){ if (s === partWas){ partDone[s] = 1; push('step', s); } else partT = setTimeout(look, 500); } partWas = s; };
+    addEventListener('scroll', function(){ if (!partT) partT = setTimeout(look, 100); }, { passive:true });
+  }
   window.addEventListener('hashchange', function(){ var p = page(); if (p !== lastPage){ push('leave', lastPage, { secs:Math.round(active / 1000), scroll:maxScroll }); lastPage = p; active = 0; maxScroll = 0; t0 = Date.now(); push('view', ''); } });
   ['mousemove', 'keydown', 'scroll', 'touchstart'].forEach(function(t){ addEventListener(t, function(){ var now = Date.now(); if (now - lastAct < 30000) active += now - lastAct; lastAct = now; }, { passive:true }); });
   addEventListener('scroll', function(){ var h = document.documentElement, s = Math.round(100 * (h.scrollTop + innerHeight) / Math.max(1, h.scrollHeight)); if (s > maxScroll) maxScroll = Math.min(100, s); }, { passive:true });

@@ -245,6 +245,8 @@
     list.forEach(function(e, i){ if (e.getBoundingClientRect().top < mid) k = i; }); if (k < 0 || list[list.length - 1].getBoundingClientRect().bottom < 0) return null;
     var id = list[k].id, i = SC.length; SC.forEach(function(c, n){ if (c[6] === id) i = n; }); return { k:i };
   }
+  /* for the visit counter in track.js: the scene on screen, '' above or below the story */
+  window.srScene = function(){ var w = where(); return !w ? '' : w.k >= SC.length ? 'end' : SC[w.k][6] || 'stuck'; };
   function back(w, was){
     if (!w) return;
     if (on) window.scrollTo({ top:was ? top0 + w.p * len : top0 + (late(w.k < SC.length ? SC[w.k][0] + (w.k === 3 ? 152 : w.k === 6 ? 62 : 34) : END + 56) + IN) / (ALL + STAY + IN) * len, behavior:'instant' });

@@ -1023,3 +1023,23 @@ test('video sample on a phone: the bar and the time move with the slides, and no
   assert.ok(b[0] > a[0] && b[1] !== a[1], JSON.stringify([a, b])); assert.equal(await page.locator('.v-sl.on').count(), 1);
   assert.deepEqual(errors, []); await ctx.close();
 });
+
+test('homepage visits: the part a visitor stops on and the button they press are counted, and turning analytics off stops both', async () => {
+  for (const [vp, still] of [[{ width: 1280, height: 800 }], [{ width: 390, height: 844 }], [{ width: 1280, height: 800 }, true]]) {
+    for (const off of [false, true]) {
+      const ctx = await browser.newContext({ viewport: vp, reducedMotion: still ? 'reduce' : 'no-preference', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140.0 Safari/537.36' }), rows = [];
+      await ctx.route(url => !url.toString().startsWith(srv.url), r => { if (/sr_hits/.test(r.request().url()) && r.request().method() === 'POST') rows.push(...JSON.parse(r.request().postData())); return r.abort(); });
+      await ctx.addInitScript(o => { localStorage.setItem('sr_notice', '1'); if (o) localStorage.setItem('sr_noan', '1'); }, off);
+      const page = await ctx.newPage(); await page.goto(srv.url + '/', { waitUntil: 'load' }); await page.waitForTimeout(500);
+      const go = async sel => { await page.evaluate(s => { const b = document.querySelector(s).getBoundingClientRect(); scrollTo({ top: scrollY + b.top - innerHeight * .3, behavior: 'instant' }); }, sel); await page.waitForTimeout(1300); };
+      if (still) await go('#exam-builder');
+      else { await page.evaluate(() => { const r = document.querySelector('.st'); scrollTo({ top: r.offsetTop + (r.offsetHeight - innerHeight) * .7, behavior: 'instant' }); }); await page.waitForTimeout(1300); }
+      await page.evaluate(() => { document.addEventListener('click', e => e.preventDefault()); document.querySelector(document.documentElement.classList.contains('st-on') ? '.st-cap.at .btn' : '#exam-builder .btn').click(); }); await page.waitForTimeout(300);
+      await page.evaluate(() => dispatchEvent(new Event('pagehide'))); await page.waitForTimeout(300); await ctx.close();
+      if (off) { assert.deepEqual(rows, []); continue; }
+      assert.deepEqual(rows.filter(r => r.ev === 'step').map(r => r.target), ['exam-builder']);
+      const c = rows.find(r => r.ev === 'click'); assert.equal(c.meta.s, 'exam-builder'); assert.match(c.meta.t, /: (exam-builder|Exam Builder)$/);
+      assert.equal(new Set(rows.map(r => Object.keys(r).sort().join())).size, 1);   // one batch, the same columns in every row
+    }
+  }
+});
