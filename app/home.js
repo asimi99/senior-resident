@@ -1,5 +1,5 @@
 /* ---------- the website pages: Home, Features (with common questions), Pricing. Stem Coach, Exam Builder and study plan are their own tabs. ---------- */
-var TRIAL_NOTE = 'No charge today. Your card is charged ' + '$' + (window.SR_CONFIG || {}).PRICE_MONTH + ' ' + ((window.SR_CONFIG || {}).CURRENCY || 'USD') + ' for Resident or $' + (window.SR_CONFIG || {}).PRICE_FELLOW + ' for Chief'
+var TRIAL_NOTE = 'No charge today. Your card is charged ' + '$' + (window.SR_CONFIG || {}).PRICE_MONTH + ' ' + ((window.SR_CONFIG || {}).CURRENCY || 'CAD') + ' for Resident or $' + (window.SR_CONFIG || {}).PRICE_FELLOW + ' for Chief'
   + ' on day 8 unless you cancel before then, and each month after that until you cancel. Cancel anytime from Manage subscription in your account. One trial per person and per card. An account or a card that already had one is charged right away.';
 var HAD_NOTE = 'This account already had its free trial, so your card is charged today, then each month until you cancel. Stripe\'s page may still mention a trial, and it does not apply to you. Cancel anytime from Manage subscription in your account.';
 var SR_CHECKED = false;

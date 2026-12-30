@@ -451,7 +451,7 @@ function moneyHTML(rows){
   D.real.forEach(function(e){ var t = +new Date(e.ts), c = +e.cost || 0; if (e.feature === 'coach'){ q++; if (t > wk) q7++; else if (t > wk - 7 * 864e5) q14++; } if (/^(coach|followup|checkother|morehelp|attending|split)$/.test(e.feature)) cq += c; if (t > wk) c7 += c; });
   var top = rows.slice().sort(function(a, b){ return b.cost - a.cost; })[0], plan = function(re){ return rows.filter(function(a){ return re.test(a.plan); }).length; }, trial = plan(/trial/);
   return '<div class="kpis">' + kpi(q7, 'Questions, last 7 days', q14 + ' the 7 days before', '', '#stems') + kpi(cad(c7), 'Cost, last 7 days', cad(c7 / day) + ' a day', '', '#cost') + kpi(q ? cad(cq / q) : 'None', 'Cost per question', 'follow-ups included', '', '#cost')
-    + kpi(top && top.cost ? cad(top.cost) : 'None', 'Most expensive student', top && top.cost ? firstName(top.name || top.email) + ', 30 days. Resident is US$20' : '', '', '#plan')
+    + kpi(top && top.cost ? cad(top.cost) : 'None', 'Most expensive student', top && top.cost ? firstName(top.name || top.email) + ', 30 days. Resident is $20' : '', '', '#plan')
     + (CFG.BILLING_LIVE ? kpi(plan(/^(pro|resident|chief)$/), 'Paying', num(trial, 'trial') + ' running', '', '#users') : kpi('Off', 'Billing', 'nobody is charged yet')) + '</div>';
 }
 /* used it, then nothing for a week: the ones worth a personal email, heaviest users first */
@@ -681,8 +681,8 @@ function planQty(t, p, R, U){
   return q;
 }
 function qtyCost(q, U){ return PF.reduce(function(t, f){ return t + costOf(f.k, q[f.k] || 0, U); }, 0); }
-/* what is left of the price after Stripe, in Canadian dollars. Prices are in US dollars: 2.9% and 30 cents, 0.7% for subscriptions, 2% to change the money into Canadian dollars */
-function keeps(p, off){ var x = PP[p].d * FX * (1 - off / 100); return x ? x - x * 0.056 - 0.3 : 0; }
+/* what is left of the price after Stripe: 2.9% and 30 cents, plus 0.7% for subscriptions. Canadian dollars. */
+function keeps(p, off){ var x = PP[p].d * (1 - off / 100); return x ? x - x * 0.036 - 0.3 : 0; }
 function ca(n){ return (n < -0.004 ? '-' : '') + '$' + Math.abs(n).toFixed(2); }
 function seg(label, k, list, on){ return '<div class="seg" role="group" aria-label="' + label + '"><span>' + label + '</span><div class="efl">' + list.map(function(x){ return '<button type="button" id="pl-' + k + '-' + x[0] + '" data-pl="' + k + '" data-v="' + x[0] + '" aria-pressed="' + (String(x[0]) === String(on)) + '"' + (String(x[0]) === String(on) ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div>'; }
 function planHTML(){
@@ -703,11 +703,11 @@ function drawPlan(){
   var $ = function(i){ return document.getElementById('pl-' + i); }; if (!$('pick')) return;
   var p = PL.p, P = PP[p], M = P.m, U = unitCosts(), R = planReal(), one = function(f, q){ return costOf(f.k, q[f.k] || 0, U) * FX; };
   var mx = planQty('max', p, R, U), X = qtyCost(mx, U) * FX, N = keeps(p, PL.off), G = N - X;
-  $('pick').innerHTML = seg('Plan', 'p', [['f', 'Free'], ['r', 'Resident US$20'], ['c', 'Chief US$30']], p) + (p === 'f' ? '' : seg('Discount', 'off', OFFS.map(function(x){ return [x, x ? x + '% off' : 'None']; }), PL.off))
+  $('pick').innerHTML = seg('Plan', 'p', [['f', 'Free'], ['r', 'Resident $20'], ['c', 'Chief $30']], p) + (p === 'f' ? '' : seg('Discount', 'off', OFFS.map(function(x){ return [x, x ? x + '% off' : 'None']; }), PL.off))
     + '<div class="seg" role="group" aria-label="Limits"><span>Limits</span><div>' + LIMS.filter(function(l){ return l.on.indexOf(p) >= 0; }).map(function(l){ return '<label class="plk"><input type="checkbox" id="pl-l-' + l.k + '" data-pll="' + l.k + '"' + (PL.lim[l.k] ? ' checked' : '') + '><span>' + l.n + ' <small>' + (l.live ? 'Live' : l.k === 'th' ? 'Idea, not tested, best case' : 'Idea, not built') + '</small></span></label>'; }).join('') + '</div></div>';
   $('head').innerHTML = p === 'f' ? 'A maxed-out Free student costs you <b>' + ca(X) + '</b>.' : G < 0 ? 'A maxed-out ' + P.n + ' student loses you <b class="bad">' + ca(-G) + '</b>.' : 'A maxed-out ' + P.n + ' student still makes you <b>' + ca(G) + '</b>.';
   $('sub').innerHTML = P.day + ' questions a day, ' + M + ' a month' + (p === 'f' ? ', 5 cards in total, no video, no Exam Builder' : ', ' + (PL.lim.vid ? P.vid + ' hours of video a month' : P.vday + ' videos a day') + ', ' + (p === 'c' ? '10 exams per account' : PL.lim.ex ? 'one exam to try' : 'no Exam Builder')) + '.<br>Hitting every daily limit all month, at normal length: <b id="pl-worst">' + ca(qtyCost(planQty('lim', p, R, U), U) * FX) + '</b>. No student has come close.';
-  var rows = []; if (N) rows.push({ n:'What you keep', s:'They pay US' + ca(P.d * (1 - PL.off / 100)) + ', then card fees', v:N, pay:1 });
+  var rows = []; if (N) rows.push({ n:'What you keep', s:'They pay ' + ca(P.d * (1 - PL.off / 100)) + ', then card fees', v:N, pay:1 });
   rows.push({ n:'Maxed out', s:'Every feature, used hard', v:X, parts:1 });
   R.slice(0, 4).sort(function(a, b){ return onPlan(b, p, U) - onPlan(a, p, U); }).forEach(function(x){ var u = D.users.filter(function(y){ return y.id === x.id; })[0] || {}, v = onPlan(x, p, U) * FX, real = x.month * FX, used = [x.n.q ? num(x.n.q, 'question') : '', x.n.a ? num(x.n.a, 'card') : '', x.ex ? num(x.ex, 'exam') : '', x.n.v ? num(x.n.v, 'video call') : ''].filter(Boolean).join(', ');
     rows.push({ uid:x.id, n:u.name || u.email || 'A student', s:(used ? used + ' in ' : 'Used it over ') + num(x.span, 'day') + (v < real * 0.98 ? '. ' + ca(real) + ' before this plan\'s limits' : ''), v:v }); });
@@ -724,7 +724,7 @@ function drawPlan(){
   $('tot').textContent = ca(C); $('n').value = PL.n; $('nv').textContent = PL.n; $('cr').checked = PL.cr;
   $('all').innerHTML = 'You ' + (all < 0 ? 'lose' : 'keep') + ' <b' + (all < 0 ? ' class="bad"' : '') + '>' + ca(Math.abs(all)) + '</b> a month on ' + P.n + '. AI bill ' + ca(PL.n * C) + (cred ? ', the credit pays ' + ca(cred) + ' of it' : '') + '.';
   $('tb').innerHTML = [['f', 0]].concat(OFFS.map(function(o){ return ['r', o]; }), OFFS.map(function(o){ return ['c', o]; })).map(function(z){ var a = z[0], o = z[1], top = R[0];
-    return '<tr><td>' + two(PP[a].n + (PP[a].d ? ' US' + ca(PP[a].d * (1 - o / 100)).replace('.00', '') : ''), PP[a].d ? (o ? o + '% off' : 'Full price') : 'Pays nothing') + '</td>' + [[qtyCost(planQty('avg', a, R, U), U), 'average'], [top ? onPlan(top, a, U) : null, 'heaviest real'], [qtyCost(planQty('max', a, R, U), U), 'maxed out']].map(function(c){ var g = keeps(a, o) - c[0] * FX; return '<td>' + (c[0] == null ? '' : two((g < -0.004 ? '<span class="bad">' + ca(g) + '</span>' : ca(g)), '', c[1])) + '</td>'; }).join('') + '</tr>'; }).join('');
+    return '<tr><td>' + two(PP[a].n + (PP[a].d ? ' ' + ca(PP[a].d * (1 - o / 100)).replace('.00', '') : ''), PP[a].d ? (o ? o + '% off' : 'Full price') : 'Pays nothing') + '</td>' + [[qtyCost(planQty('avg', a, R, U), U), 'average'], [top ? onPlan(top, a, U) : null, 'heaviest real'], [qtyCost(planQty('max', a, R, U), U), 'maxed out']].map(function(c){ var g = keeps(a, o) - c[0] * FX; return '<td>' + (c[0] == null ? '' : two((g < -0.004 ? '<span class="bad">' + ca(g) + '</span>' : ca(g)), '', c[1])) + '</td>'; }).join('') + '</tr>'; }).join('');
 }
 main.addEventListener('click', function(e){ var b = e.target.closest('[data-pl]'); if (!b) return; var k = b.dataset.pl, v = b.dataset.v;
   if (k === 'off') PL.off = +v; else PL[k] = v; if (k === 't') PL.no = {};

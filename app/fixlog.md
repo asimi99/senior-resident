@@ -142,7 +142,6 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 
 | Date | What went wrong | Cause | Fix |
 |---|---|---|---|
-| 2026-12-30 | Prices were in Canadian dollars while the AI bill is in US dollars | The first prices were set for one class in Canada | Resident is US$20 and Chief US$30 a month, on the Pricing page, in the app, in the help answers and at checkout, with new payment links. The cost page in the dashboard counts the price in US dollars too. |
 | 2026-12-02 | After hitting the daily limit, the coach retried the same question tens of thousands of times in two hours (39,075 refused requests from one account) | Every finished attempt re-ran the "plan loaded" check, and during the free beta every account counts as paid, so a refused question was sent again straight away, forever | A refused question is retried only when the plan actually changes, and only once |
 | 2026-12-02 | "[object Object]" shown above the steps | Exam Builder added a function named `stemHTML`, which replaced the coach's function of the same name | Renamed to `exStemHTML`. Rule: every function in `exam.js` starts with `ex`, `vq` or `nb` |
 | 2026-12-02 | Exam reader | A student could start an exam with missing questions without confirming. Red and yellow wording was vague. | Start now opens the confirm-or-report note until answered. Red says likely wrong, check your PDF. Yellow says may be off, we recommend checking. Start screen lists red and yellow questions. | exam.js v74 |
