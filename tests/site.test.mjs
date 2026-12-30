@@ -980,14 +980,25 @@ test('the laptop story: every spread-out window opens its own feature, by mouse 
 });
 
 
-test('the homepage banner: step 1 of a real question, and picking an answer opens the sample with that answer chosen', async () => {
+test('the homepage banner: one button above the fold, and the marked fact flies from the question into the Anki card', async () => {
   for (const viewport of [{ width: 1440, height: 750 }, { width: 1280, height: 650 }, { width: 390, height: 844 }]) {
     const { page, ctx, errors } = await open('index.html', viewport);
     const b = await page.locator('.o-hero .d-open').boundingBox(); assert.ok(b.y + b.height <= viewport.height, 'button below the fold ' + JSON.stringify(b));
-    await page.locator('.o-hero [data-pick]').first().click(); await page.waitForSelector('.d-pop[open]');
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    assert.match(await page.locator('.d-pop').innerText(), /Not quite/);
-    await page.keyboard.press('Escape'); assert.deepEqual(errors, []); await ctx.close();
+    await page.locator('.o-fly').scrollIntoViewIfNeeded(); await page.waitForSelector('.f-chip', { state: 'attached' });
+    assert.equal(await page.locator('.f-chip').innerText(), await page.locator('.f-a u').innerText());
+    await page.waitForSelector('.f-chip', { state: 'detached' });
+    assert.ok(await page.locator('.f-a u').isVisible()); assert.ok(await page.locator('.f-ok').isVisible());
+    const one = await page.locator('.f-sr').evaluate(e => e.offsetHeight); assert.ok(one < 56, 'the bar wraps, ' + one);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
+test('homepage sample: a white edge runs round the popup on a computer, and none on a phone', async () => {
+  for (const [viewport, edge] of [[{ width: 1280, height: 800 }, '7px'], [{ width: 390, height: 844 }, '0px']]) {
+    const { page, ctx, errors } = await open('index.html', viewport); await page.click('[data-track="demo: open"]');
+    assert.equal(await page.locator('.d-pop[open]').evaluate(e => getComputedStyle(e).borderTopWidth), edge);
+    const b = await page.locator('.d-pop[open]').boundingBox(); assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= viewport.width && b.y + b.height <= viewport.height + 1, JSON.stringify(b));
+    assert.deepEqual(errors, []); await ctx.close();
   }
 });
 
