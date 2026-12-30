@@ -344,9 +344,10 @@ test('planner calendar: left and right arrows turn the month, a day fills the bo
   await page.click('[aria-label="Previous month"]'); await page.click('[aria-label="Previous month"]'); assert.equal(await head(), 'November 2027');
   await page.click('[data-cald="2027-11-09"]');
   assert.equal(await page.locator('.spcal').count(), 0); assert.equal(await page.evaluate(() => spRead1().exam), '2027-11-09');
+  assert.equal(await page.inputValue('#spStart'), await page.evaluate(() => spFirstDay()));
   await page.click('#spStart'); await page.keyboard.press('Escape'); assert.equal(await page.locator('.spcal').count(), 0);
   await page.keyboard.press('Space'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter');
-  assert.equal(await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); return spRead1().start === spIso(d); }), true);
+  assert.equal(await page.evaluate(() => { const d = spDate(spFirstDay()); d.setDate(d.getDate() + 1); return spRead1().start === spIso(d); }), true);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

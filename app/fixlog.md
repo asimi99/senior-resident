@@ -363,3 +363,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-30 | Grey example text in the practice exam box of the QBank planner | Asked to go | The box is empty. |
 | 2026-12-30 | The Add a question page was confusing | It offered a drop area, a text box, a greyed out button and a sample all at once | One button, Choose a screenshot. The text box is gone and Start coaching appears once a question is added. Pasting still works. |
 | 2026-12-30 | The planner's calendar turned months with up and down arrows | It was the browser's own calendar | Our own calendar, with left and right arrows. Typing a date still works, and phones keep their own picker. |
+| 2026-12-30 | A new QBank plan started today, in the middle of the holidays | The start date was always today | It starts on Jan 5, 2027, and on today once that day has passed. |

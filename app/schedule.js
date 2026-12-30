@@ -101,6 +101,8 @@ function spTopics(o){ return ((SP_EXAMS[o.ex] || {})[o.subject] || []); }
 function spChips(name, list, on){
   return '<div class="spchips">' + list.map(function(t){ return '<label class="spday"><input type="checkbox" data-' + name + '="' + esc(t) + '"' + (on.indexOf(t) >= 0 ? ' checked' : '') + '><span>' + esc(t) + '</span></label>'; }).join('') + '</div>';
 }
+/* a new plan starts Jan 5, 2027 until that day has passed, then today */
+function spFirstDay(){ var t = spIso(new Date()); return t < '2027-01-05' ? '2027-01-05' : t; }
 function spStep1HTML(){
   var o = SPW.o;
   var subj = SP_EXAMS[o.ex] ? Object.keys(SP_EXAMS[o.ex]) : [], isOtherSub = o.subject && subj.indexOf(o.subject) < 0;
@@ -110,7 +112,7 @@ function spStep1HTML(){
   h += subj.length > 1 ? '<label>Which subject?<select id="spSub"><option value="">Choose one</option>' + subj.map(function(s){ return '<option' + (o.subject === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '<option value="other"' + (isOtherSub ? ' selected' : '') + '>Other</option></select></label>' : '';
   h += '<label id="spSubOtherL"' + (isOtherSub ? '' : ' hidden') + '>Subject in your own words<input id="spSubOther" class="inp" value="' + esc(isOtherSub ? o.subject : '') + '"></label>';
   h += '<label' + (subj.length > 1 ? ' class="wide"' : '') + '>Question bank<input id="spBank" class="inp" value="' + esc(o.bank || '') + '"></label>';
-  h += '<label>Study start date<input id="spStart" class="inp" type="date" value="' + esc(o.start || spIso(new Date())) + '"></label><label>Exam date<input id="spExam" class="inp" type="date" value="' + esc(o.exam || '') + '"></label>';
+  h += '<label>Study start date<input id="spStart" class="inp" type="date" value="' + esc(o.start || spFirstDay()) + '"></label><label>Exam date<input id="spExam" class="inp" type="date" value="' + esc(o.exam || '') + '"></label>';
   h += '<label>Number of practice exams you have<input id="spF" class="inp" type="number" min="0" max="30" value="' + (o.forms == null ? '' : o.forms) + '"></label><label>Review-only days before the exam<input id="spR" class="inp" type="number" min="0" max="14" value="' + (o.review == null ? '' : o.review) + '"></label></div>';
   h += '<div class="splab">Days you can study</div><div class="spweek spdays">' + dn.map(function(d, i){ return '<label class="spday"><input type="checkbox" data-wd="' + i + '"' + (o.week[i] ? ' checked' : '') + '><span>' + d + '</span></label>'; }).join('') + '</div>';
   h += '<div class="spopt"><div class="spopth"><b>Optional</b><span>Skip any of these. They only shape the recommendation.</span></div>';
