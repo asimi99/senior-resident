@@ -65,7 +65,7 @@ function loadHits(){
   return HITTING;
 }
 /* the homepage, from the day its parts were first counted: who got how far, and what they pressed. Only Traffic uses it, so it loads on its own too. */
-var HOME_FROM = new Date('2026-12-30T20:16:00Z'), HOMEV = null, HOMING = null, HDAYS = '7', HDEV = 'all';
+var HOME_FROM = new Date('2026-12-30T20:12:00Z'), HOMEV = null, HOMING = null, HDAYS = '7', HDEV = 'all';
 function loadHome(){
   if (HOMING) return HOMING;
   var from = new Date(Math.max(+HOME_FROM, Date.now() - 30 * 864e5)).toISOString();
