@@ -144,7 +144,7 @@ document.addEventListener('click', function(e){
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && acctOpen){ acctOpen = false; renderTop(); } });
 var lastPlanKey = '';
 window.onPlan = function(){
-  renderTop(); if (view==='account' && !stage.querySelector('form')) renderStage();
+  renderTop(); if ((view==='account' && !stage.querySelector('form')) || (view==='video' && !EMBED)) renderStage();
   var w = SR.user && planLoaded ? lsGet('sr_want', null) : null;
   if (w){ try { localStorage.removeItem('sr_want'); } catch(e){} if (!EMBED && Date.now() - w.at < 36e5 && !(billingLive() && isPro())) openModal(pricingHTML(w.p)); }
   /* questions that hit a limit before the plan was known get another go once a paid plan loads */

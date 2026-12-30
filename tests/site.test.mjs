@@ -571,7 +571,7 @@ test('video slides: reads links, and the slide follows the video both ways', asy
     assert.deepEqual(await page.evaluate(async () => (await axe.run('.vd', { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id + ': ' + v.nodes.map(n => n.target).join(', '))), []);
     await page.goBack(); await page.waitForSelector('#stage .exlist');                              // Back goes to the list, and the player is gone
     assert.equal(await page.evaluate(() => yt.gone), true);
-    await page.evaluate(() => { SR.user = null; renderStage(); }); assert.equal(await page.locator('#vdUrl').count(), 0);   // none without an account, but saved ones still open
+    await page.evaluate(() => { SR.user = null; renderStage(); }); assert.match(await page.locator('[data-vd=make]').innerText(), /first slide/);   // a preview without an account, and saved ones still open
     await page.click('[data-vd=open]'); await page.waitForSelector('.vdslide h2');
     await page.click('[data-vd=home]'); await page.click('[data-vd=delask]'); await page.click('[data-vd=del]');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('sr_vids_v1')).length), 0);
@@ -747,24 +747,24 @@ test('video slides: a slide says which practice question you got wrong, and some
   }
 });
 
-test('video slides: free makes none, Resident goes up to an hour a video, Chief has no limit, and a refused video asks for nothing', async () => {
+test('video slides: free and signed out make only a preview, Resident goes up to an hour a video, Chief has no limit, and a refused video asks for nothing', async () => {
   for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
     const { page, ctx, errors } = await open('app/index.html#video', viewport);
     await page.waitForFunction(() => view === 'video');
     const r = await page.evaluate(async () => {
-      const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}; let asks = 0, len = 0, broken = false;
+      const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}; let asks = 0, peeks = 0, len = 0, broken = false;
       window.YT = { Player: function (id, o) { this.getCurrentTime = () => 0; this.seekTo = () => {}; this.getDuration = () => len; this.getVideoData = () => ({}); this.destroy = () => {}; setTimeout(() => broken ? o.events.onError() : o.events.onReady(), 30); } };
-      window.sample = async (p, o) => { if (o.video) asks++; return { text: '{"t":"0:00","h":"One","b":["x"]}' }; };
+      window.sample = async (p, o) => { if (o.video) o.video.peek ? peeks++ : asks++; return { text: '{"t":"0:00","h":"One","b":["x"]}' }; };
       window.billingLive = () => true;
-      const go = async (name, who, n) => { SR.user = who && { id: 'u', email: 'a@b.c', user_metadata: { full_name: 'Sam Test' } }; plan.name = who || 'free'; len = n; asks = 0; vids = []; VD.id = VD.msg = ''; renderStage(); VD.url = 'https://youtu.be/abcdefghijk'; vdStart(); while (VD.busy) await wait(10); await wait(20); out[name] = [asks > 0, vids.length, VD.msg]; if (!modalEl.hidden){ out[name].push('plans'); modalEl.hidden = true; modalEl.innerHTML = ''; } };
-      await go('out', '', 60); out.panel = document.getElementById('stage').innerText;
+      const go = async (name, who, n) => { SR.user = who && { id: 'u', email: 'a@b.c', user_metadata: { full_name: 'Sam Test' } }; plan.name = who || 'free'; len = n; asks = peeks = 0; VD.peeks = {}; vids = []; VD.id = VD.msg = ''; renderStage(); VD.url = 'https://youtu.be/abcdefghijk'; vdStart(); while (VD.busy) await wait(10); await wait(20); out[name] = [asks > 0, vids.length, VD.msg]; if (peeks) out[name].push('preview'); if (!modalEl.hidden){ out[name].push('plans'); modalEl.hidden = true; modalEl.innerHTML = ''; } };
+      await go('out', '', 60); VD.id = ''; renderStage(); out.panel = document.getElementById('stage').innerText;
       await go('free', 'free', 60); await go('hour', 'pro', 3630); await go('chief', 'chief', 11559);
       broken = true; await go('blind', 'pro', 0); broken = false;
       await go('long', 'pro', 11559);
       return out;
     });
     assert.match(r.panel, /Resident and Chief/); delete r.panel;
-    assert.deepEqual(r, { out: [false, 0, 'Sign in to make slides.'], free: [false, 0, '', 'plans'], hour: [true, 1, ''], chief: [true, 1, ''],
+    assert.deepEqual(r, { out: [false, 0, '', 'preview'], free: [false, 0, '', 'preview'], hour: [true, 1, ''], chief: [true, 1, ''],
       blind: [false, 0, 'The length of this video could not be read, so no slides were made. Try again.'], long: [false, 0, 'This video is 3 h 12 min. Resident goes up to 1 hour. Chief has no length limit.'] });
     assert.match(await page.locator('#vdErr').innerText(), /See Chief/); assert.match(await page.locator('#vdUrl').inputValue(), /abcdefghijk/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= viewport.width);
@@ -777,6 +777,41 @@ test('video slides: free makes none, Resident goes up to an hour a video, Chief 
   }
 });
 
+test('video slides: free and signed out see the first slide, then it goes grey under the offer', async () => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) for (const who of ['', 'free']) {
+    const { page, ctx, errors } = await open('app/index.html#video', viewport);
+    await page.waitForFunction(() => view === 'video');
+    await page.evaluate(who => {
+      window.asks = []; VD_READ = 1200; SR.ready = true; SR.user = who && { id: 'u', email: 'a@b.c', user_metadata: { full_name: 'Sam Test' } }; window.billingLive = () => true; plan.name = 'free'; planLoaded = true;
+      window.YT = { Player: function (id, o) { this.getCurrentTime = () => 0; this.seekTo = () => {}; this.getDuration = () => 1080; this.getVideoData = () => ({ title: 'Rheumatology review' }); this.destroy = () => {}; setTimeout(() => o.events.onReady(), 1); } };
+      window.sample = async (p, o) => { asks.push(o.video); if (window.refuse) throw refuse; return { text: JSON.stringify({ t: '0:12', h: 'Gout vs Pseudogout', b: ['Gout: needle-shaped crystals', 'Pseudogout: rhomboid crystals', 'Both cause a hot, swollen joint'], k: 'Aspirate the joint before treating' }) }; };
+      renderAll();
+    }, who);
+    await page.fill('#vdUrl', 'https://youtu.be/abcdefghijk'); await page.click('[data-vd=make]');
+    await page.waitForSelector('.vdslide h2'); assert.equal(await page.locator('.vdlock').count(), 0);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + 'peek-first-' + (who || 'out') + viewport.width + '.png' });
+    await page.waitForSelector('.vdlock');   // comes up by itself
+    await page.waitForTimeout(350);
+    assert.match(await page.locator('.vdlock').innerText(), who ? /See plans/ : /Sign up to see the rest[\s\S]*Sign up\s*Sign in/);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + 'peek-lock-' + (who || 'out') + viewport.width + '.png' });
+    const card = await page.locator('.vdlock').boundingBox(), box = await page.locator('.vdslide').boundingBox();
+    assert.ok(card.y >= box.y && card.y + card.height <= box.y + box.height && card.x >= box.x, 'the offer fits the slide');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= viewport.width);
+    await page.addScriptTag({ content: AXE });
+    assert.deepEqual(await page.evaluate(async () => (await axe.run('#stage', { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map(v => v.id)), []);
+    await page.click('[data-vd=prev]'); assert.equal(await page.locator('.vdlock').count(), 0); await page.waitForTimeout(1500); assert.equal(await page.locator('.vdlock').count(), 0);   // it can be read again, and the offer does not come back by itself
+    await page.click('[data-vd=next]'); assert.equal(await page.locator('.vdlock').count(), 1);
+    assert.deepEqual(await page.evaluate(() => [asks.length, asks[0].peek, vids.length, localStorage.getItem('sr_vids_v1')]), [1, 1, 0, null]);
+    await page.click('[data-vd=home]'); await page.fill('#vdUrl', 'https://youtu.be/abcdefghijk'); await page.click('[data-vd=make]'); await page.waitForSelector('.vdslide h2'); assert.equal(await page.evaluate(() => asks.length), 1);   // the same video is not asked for twice
+    await page.click('[data-vd=home]'); await page.evaluate(() => { window.refuse = { code: 'rate_limited', status: 429, message: 'peek_limit' }; }); await page.fill('#vdUrl', 'https://youtu.be/bbbbbbbbbbb'); await page.click('[data-vd=make]');
+    assert.match(await page.locator('#vdErr').innerText(), /today's free previews[\s\S]*See plans/);
+    await page.evaluate(() => { window.refuse = null; }); await page.click('[data-vd=make]'); await page.waitForSelector('.vdslide h2');
+    if (who) { await page.evaluate(() => { plan.name = 'chief'; window.onPlan(); }); await page.waitForFunction(() => vids.length === 1 && !VD.busy); assert.deepEqual(await page.evaluate(() => [asks.some(a => a && a.from === 0 && !a.peek), !!vids[0].peek]), [true, false]); }   // a plan turns the preview into the whole set
+    else { await page.click('[data-vd=next]'); await page.click('.vdlock [data-acct=signup]'); assert.equal(await page.evaluate(() => view + authMode), 'accountup'); }
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
 test('video slides: a cut-off video carries on from its last slide, and a failed one can be retried', async () => {
   const { page, ctx, errors } = await open('app/index.html#video');
   await page.waitForFunction(() => view === 'video');
