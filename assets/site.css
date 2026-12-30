@@ -684,7 +684,7 @@ h1,h2,h3{letter-spacing:-.02em}
 .n-setups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:stretch}
 .n-setups .n-setup{grid-template-columns:minmax(0,1fr);align-content:start;gap:22px;margin:0}
 .n-setups .n-setup .sub{max-width:none}
-.n-setups+.n-rule{margin-top:32px}
+.n-first:has(+.foot){padding-bottom:32px}
 @media (max-width:860px){.n-setups{grid-template-columns:minmax(0,1fr)}}
 
 /* homepage sample: the same demo, opened as a popup over the page */

@@ -864,13 +864,13 @@ test('homepage: a sample Anki card shows its answer about five seconds after it 
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-test('get started: both boxes fit a 13 inch laptop screen with the same small space above them and before the dark band', async () => {
+test('get started: both boxes fit a 13 inch laptop screen with the same small space above them and before the footer', async () => {
   for (const [width, height] of [[1440, 750], [1280, 650]]) {
     const { page, ctx, errors } = await open('support.html', { width, height });
-    const r = await page.evaluate(() => { const y = q => document.querySelector(q).getBoundingClientRect(); return { above: y('.n-first .n-h1').top - y('header').bottom, below: y('.n-rule').top - y('.n-setups').bottom, fits: y('.n-setups').bottom <= innerHeight }; });
+    const r = await page.evaluate(() => { const y = q => document.querySelector(q).getBoundingClientRect(); return { above: y('.n-first .n-h1').top - y('header').bottom, below: y('footer').top - y('.n-setups').bottom, fits: y('.n-setups').bottom <= innerHeight }; });
     assert.ok(r.fits && r.below >= 24 && r.below <= 40 && Math.abs(r.above - r.below) <= 6, JSON.stringify([width, height, r]));
     await page.click('.sendmini summary');
-    assert.equal(await page.evaluate(() => Math.round(document.querySelector('.n-rule').getBoundingClientRect().top - document.querySelector('.n-setups').getBoundingClientRect().bottom)), Math.round(r.below));   // opening the form moves nothing
+    assert.equal(await page.evaluate(() => Math.round(document.querySelector('footer').getBoundingClientRect().top - document.querySelector('.n-setups').getBoundingClientRect().bottom)), Math.round(r.below));   // opening the form moves nothing
     assert.deepEqual(errors, []); await ctx.close();
   }
 });
