@@ -309,23 +309,4 @@
   }
 
   build();
-
-  /* the picture in the hero: the marked words lift out of the question and land in the Anki card. Once, then again when the pointer comes to it. */
-  var fly = document.querySelector('.o-fly'), busy = false;
-  function play(){
-    if (busy || calm || !fly.animate) return; busy = true;
-    var q = function(x){ return fly.querySelector(x); }, from = q('mark'), to = q('u'), ok = q('.f-ok'), mk = q('.f-mk'), line = q('.f-arw'), base = fly.getBoundingClientRect(), a = from.getBoundingClientRect(), z = to.getBoundingClientRect();
-    var c = document.createElement('span'); c.className = 'f-chip'; c.textContent = from.textContent; fly.appendChild(c);
-    var w = c.getBoundingClientRect(), at = function(r, up, k){ return 'translate(' + (r.left + r.width / 2 - base.left - w.width / 2) + 'px,' + (r.top + r.height / 2 - base.top - w.height / 2 + up) + 'px) scale(' + k + ')'; };
-    var mid = 'translate(' + (base.width * .62 - w.width / 2) + 'px,' + ((a.top + z.top) / 2 - base.top) + 'px) scale(1.18)', hold = { duration:2300, fill:'backwards' };
-    to.animate([{ color:'transparent', background:'#dfe8f5' }, { color:'transparent', background:'#dfe8f5', offset:.97 }, { color:'#0000e6', background:'transparent' }], hold);
-    ok.animate([{ opacity:0, transform:'translateY(6px)' }, { opacity:0, transform:'translateY(6px)', offset:.86 }, { opacity:1, transform:'none' }], { duration:2700, fill:'backwards' });
-    line.animate([{ opacity:0 }, { opacity:0, offset:.45 }, { opacity:1 }], { duration:1500, fill:'backwards' });
-    mk.animate([{ transform:'none' }, { transform:'scale(.93)', background:'#cfe0f3' }, { transform:'none' }], { duration:320, delay:500 });
-    c.animate([{ transform:at(a, 0, .96), opacity:0 }, { transform:at(a, 0, .96), opacity:1, offset:.3 }, { transform:at(a, -6, 1.12), opacity:1, offset:.42, easing:'cubic-bezier(.5,0,.3,1)' }, { transform:mid, opacity:1, offset:.7, easing:'cubic-bezier(.3,0,.2,1)' }, { transform:at(z, 0, 1.08), opacity:1, offset:.95 }, { transform:at(z, 0, 1), opacity:0 }], { duration:2400, fill:'both' }).onfinish = function(){ c.remove(); setTimeout(function(){ busy = false; }, 1200); };
-  }
-  if (fly){
-    fly.addEventListener('pointerenter', function(e){ if (e.pointerType === 'mouse') play(); });
-    var seen = 'IntersectionObserver' in window && new IntersectionObserver(function(es){ if (es[0].isIntersecting){ seen.disconnect(); (document.fonts ? document.fonts.ready : Promise.resolve()).then(function(){ setTimeout(play, 500); }); } }, { threshold:.6 }); if (seen) seen.observe(fly);
-  }
 })();

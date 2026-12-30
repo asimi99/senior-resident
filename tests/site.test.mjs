@@ -980,15 +980,11 @@ test('the laptop story: every spread-out window opens its own feature, by mouse 
 });
 
 
-test('the homepage banner: one button above the fold, and the marked fact flies from the question into the Anki card', async () => {
+test('the homepage banner: one headline, one button above the fold, nothing else to look at', async () => {
   for (const viewport of [{ width: 1440, height: 750 }, { width: 1280, height: 650 }, { width: 390, height: 844 }]) {
     const { page, ctx, errors } = await open('index.html', viewport);
     const b = await page.locator('.o-hero .d-open').boundingBox(); assert.ok(b.y + b.height <= viewport.height, 'button below the fold ' + JSON.stringify(b));
-    await page.locator('.o-fly').scrollIntoViewIfNeeded(); await page.waitForSelector('.f-chip', { state: 'attached' });
-    assert.equal(await page.locator('.f-chip').innerText(), await page.locator('.f-a u').innerText());
-    await page.waitForSelector('.f-chip', { state: 'detached' });
-    assert.ok(await page.locator('.f-a u').isVisible()); assert.ok(await page.locator('.f-ok').isVisible());
-    const one = await page.locator('.f-sr').evaluate(e => e.offsetHeight); assert.ok(one < 56, 'the bar wraps, ' + one);
+    assert.equal(await page.locator('.o-hero button, .o-hero a').count(), 1); assert.ok(await page.locator('.o-anki img').isVisible());
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(errors, []); await ctx.close();
   }
 });
