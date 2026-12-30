@@ -1316,10 +1316,6 @@ main>.n-hero[hidden]{display:none}
 /* pricing */
 .n-pagehead#plans .n-h1{max-width:none}
 .n-plan .btn{font-size:17px}
-.o-days{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 32px;margin:36px 0 0;padding:0}
-.o-days li{position:relative;padding-top:20px;border-top:3px solid var(--blue)}.o-days li::before{content:"";position:absolute;left:0;top:-9px;width:15px;height:15px;border-radius:50%;background:var(--navy);box-shadow:0 0 0 4px var(--page)}
-.o-days li:last-child{border-top-color:var(--edge)}
-.o-days b{display:block;font-size:18px}.o-days span{font-size:16px;line-height:1.45;color:var(--muted)}
 /* get started and guides */
 .n-first .n-pagehead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 28px}
 .doc .o-end{margin:44px 0 0;padding:26px 28px 28px;border-radius:14px;background:var(--sky)}
@@ -1338,8 +1334,7 @@ main>.n-hero[hidden]{display:none}
   .o-hero .n-lede{font-size:17px;margin-top:12px}.o-hero .n-cta{margin-top:18px;gap:9px}.n-hero.o-hero .n-cta .btn{padding:15px 28px;font-size:18px}
   .o-q p{padding:11px 14px 12px;font-size:14.5px}.o-q>b,.o-top{padding-left:14px;padding-right:14px}.o-in{padding:11px 14px 14px}.o-in h2{font-size:18px}.o-in button{font-size:15px}
   .o-get a{grid-template-columns:minmax(0,1fr);padding:13px 10px;margin:0 -10px}.o-get em{grid-area:auto;margin-top:3px}.o-get b{font-size:18px}.o-get span{font-size:16px}
-  .o-close .btn{width:100%}.o-days{grid-template-columns:minmax(0,1fr);gap:0}
-  .o-days li,.o-days li:last-child{border-top:0;border-left:3px solid var(--blue);padding:0 0 20px 22px}.o-days li:last-child{border-left-color:transparent;padding-bottom:0}.o-days li::before{left:-9px;top:4px}
+  .o-close .btn{width:100%}
   .n-first .n-pagehead .btn{width:100%}.doc .o-end{padding:22px 18px}
 }
 @media print{.o-hero,.o-close,.doc .o-end{background:none;color:var(--ink)}}
