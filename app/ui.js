@@ -557,7 +557,7 @@ function pricingHTML(want){
     + '<div class="prices one"><div class="price"><b>'+money(price)+'</b><span>a month</span><em>Cancel anytime</em></div></div>'
     + (ch && !plan.had ? '<p class="muted sm c">A Chief trial turns the first '+(CFG.TRIAL_EXAM_QS||10)+' questions of a PDF into an exam.</p>' : '')
     + '<button type="button" class="btn wide" data-act="buy" data-p="'+(ch?'chief':'month')+'">'+(plan.had ? 'Start '+(ch?'Chief':'Resident') : 'Start 7 day free trial')+'</button>'   // one plan, one button, and the other plan is a quiet link
-    + (ch || CFG.STRIPE_LINK_CHIEF ? '<button type="button" class="lnk upg-alt" data-act="upgrade" data-p="'+(ch?'':'chief')+'">'+(ch ? 'See Resident, '+money(CFG.PRICE_MONTH) : 'See Chief, '+money(CFG.PRICE_FELLOW||30))+' a month</button>' : '')
+    + (ch || CFG.STRIPE_LINK_CHIEF ? '<button type="button" class="lnk upg-alt" data-p="'+(ch?'':'chief')+'">'+(ch ? 'See Resident, '+money(CFG.PRICE_MONTH) : 'See Chief, '+money(CFG.PRICE_FELLOW||30))+' a month</button>' : '')
     + '<p class="muted sm c" id="buymsg">'+esc(plan.had ? HAD_NOTE : TRIAL_NOTE)+' Prices in '+esc(CFG.CURRENCY)+'.'+'</p></div>';
 }
 /* phones: Continue stays at the bottom of the screen while a step runs past it, and the help bubble steps aside meanwhile */
@@ -750,6 +750,7 @@ zoomEl.addEventListener('click', function(){ zoomEl.hidden = true; });
 modalEl.addEventListener('click', function(e){
   if (e.target===modalEl || e.target.closest('[data-act="closemodal"]')){ closeModal(); return; }
   var b = e.target.closest('[data-act="buy"]'); if (b) buy(b.dataset.p);
+  var o = e.target.closest('.upg-alt'); if (o){ modalEl.firstElementChild.focus({ preventScroll:true }); openModal(pricingHTML(o.dataset.p)); return; }   // the other plan, in the same popup
   if (e.target.closest('[data-act="signoutgo"]')) signOutGo();
   if (e.target.closest('[data-act="signoutany"]')){ closeModal(); SR.signOut(); }
   var dg = e.target.closest('[data-act="delacctgo"]'); if (dg) delAcct(dg);
@@ -881,7 +882,7 @@ stage.addEventListener('click', async function(e){
   if (act==='region'){ REGION = el.dataset.r; try{ localStorage.setItem('sr_region', REGION); }catch(x){} renderStage(); return; }
   if (act==='rm'){ var f=up.files.splice(+el.dataset.k,1)[0]; if(f) URL.revokeObjectURL(f.url); renderStage(); return; }
   if (act==='grab'){ statusMsg = 'Reading the question'; renderStage(); if (window.parent!==window) window.parent.postMessage({ type:'sr-grab' }, '*'); return; }
-  if (act==='upgrade'){ openModal(pricingHTML(el.dataset.p)); return; }
+  if (act==='upgrade'){ openModal(pricingHTML()); return; }
   if (act==='waitlist'){ await joinWaitlist(''); renderStage(); return; }
   if (act==='signout'){ signOutAsk(); return; }
   if (act==='delacct'){ openModal(delAcctHTML()); return; }

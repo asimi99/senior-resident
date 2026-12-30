@@ -115,7 +115,7 @@
     pop.addEventListener('close', function(){ document.documentElement.classList.remove('d-lock'); });
     var win = el('div', 'd-win');
     var qb = el('div', 'd-qb');
-    var top = el('div', 'd-qt', '<span><b>Item 14 of 20</b><small>Question ID 4821</small></span><span class="r" aria-hidden="true"><span>Previous</span><span>Next</span><span>Lab values</span><span>Calculator</span></span>'); qb.appendChild(top);
+    var top = el('div', 'd-qt', '<span><b>QBank Item 14 of 20</b><small>Question ID 4821</small></span><span class="r" aria-hidden="true"><span>Previous</span><span>Next</span><span>Lab values</span><span>Calculator</span></span>'); qb.appendChild(top);
     var mid = el('div', 'd-qm'), nos = el('div', 'd-qno'), page = el('div', 'd-qp'); nos.setAttribute('aria-hidden', 'true');
     for (var n = 1; n <= 20; n++) nos.appendChild(el('i', n === 14 ? 'on' : '', n));
     stem = el('p', 'd-stem'); page.appendChild(stem);

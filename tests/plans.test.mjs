@@ -506,7 +506,7 @@ test('plans: an account that had its trial is told it is charged today, a new on
     const t = await page.evaluate(() => { openModal(pricingHTML()); return document.querySelector('.sheet.upg').textContent; });
     for (const [w, h] of [[1440, 780], [1280, 640], [390, 844]]) {          // the whole popup is reachable: its top is never above the window
       await page.setViewportSize({ width: w, height: h });
-      const b = await page.evaluate(() => { const r = document.querySelector('.sheet.upg').getBoundingClientRect(); return [r.top >= 0, r.bottom <= innerHeight + 1]; });
+      const b = await page.evaluate(() => { const s = document.querySelector('.sheet.upg'); s.getAnimations().forEach(a => a.finish()); const r = s.getBoundingClientRect(); return [r.top >= 0, r.bottom <= innerHeight + 1]; });
       assert.deepEqual(b, [true, true], w + 'x' + h);
     }
     const btns = () => page.evaluate(() => [...document.querySelectorAll('.sheet.upg .btn')].map(e => e.dataset.p));          // one main button per plan, the other plan is a link
