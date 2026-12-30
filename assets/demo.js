@@ -105,24 +105,49 @@
 
   function build(){
     fig.remove();
-    function up(){ pop.showModal(); st.t0 = st.t0 || Date.now(); document.documentElement.classList.add('d-lock'); }
+    /* the card in the hero grows into the popup, and the popup shrinks back into it. Only transform and opacity move */
+    var card = document.querySelector('.o-hero .o-card'), run = null;
+    function move(from, shut){
+      var z = pop.getBoundingClientRect(), c = card.cloneNode(true), end = function(){ run.a.forEach(function(x){ x.cancel(); }); c.remove(); run = null; };
+      c.className = 'o-card fly'; c.inert = true; c.setAttribute('aria-hidden', 'true'); c.style.width = from.width + 'px'; c.style.height = from.height + 'px'; c.style.boxSizing = 'border-box';
+      c.style.transform = 'scale(' + pop.clientWidth / from.width + ',' + pop.clientHeight / from.height + ')'; pop.appendChild(c); card.classList.add('gone');
+      var t = { duration:shut ? 340 : 480, easing:'cubic-bezier(.3,0,.15,1)', fill:'both', direction:shut ? 'reverse' : 'normal' }, f = { duration:t.duration, fill:'both', direction:t.direction };
+      run = { shut:shut, a:[
+        pop.animate([{ transformOrigin:'0 0', transform:'translate(' + (from.left - z.left) + 'px,' + (from.top - z.top) + 'px) scale(' + from.width / z.width + ',' + from.height / z.height + ')' }, { transformOrigin:'0 0', transform:'none' }], t),
+        c.animate([{ opacity:1 }, { opacity:1, offset:.26 }, { opacity:0, offset:.5 }, { opacity:0 }], f),
+        pop.animate([{ opacity:0 }, { opacity:1 }], { duration:t.duration, fill:'both', direction:t.direction, pseudoElement:'::backdrop' })] };
+      run.a[0].onfinish = function(){ var s = run.shut; if (s) pop.close(); end(); };
+    }
+    function turn(){ run.shut = !run.shut; run.a.forEach(function(x){ x.reverse(); }); }
+    function up(){
+      if (pop.open){ if (run && run.shut) turn(); return; }
+      var from = card && !calm && pop.animate && card.getBoundingClientRect();
+      pop.showModal(); st.t0 = st.t0 || Date.now(); document.documentElement.classList.add('d-lock');
+      if (card && st.i < 0) begin();          // the card shows step 1, so the popup opens on step 1
+      if (from) move(from, false);
+    }
+    function down(){
+      if (run){ if (!run.shut) turn(); return; }
+      if (!card || calm || !pop.animate) pop.close(); else move(card.getBoundingClientRect(), true);
+    }
     open.addEventListener('click', up);
+    if (card) card.addEventListener('click', function(e){ if (!e.target.closest('button')) up(); });
     /* the hero shows step 1 for real: picking a choice there opens the sample with that choice made */
     [].forEach.call(document.querySelectorAll('.n-hero [data-pick]'), function(b){ b.addEventListener('click', function(){
       var k = +b.getAttribute('data-pick'); up(); if (st.solved) return;
-      if (st.i < 0){ body.classList.remove('idle'); bar.hidden = false; tab.hidden = false; }
       if (st.i !== 0) go(0); if (st.sel[0] !== k){ st.cross[0][k] = false; pick(k, STEPS[0].a[k], false); }
     }); });
 
     pop = el('dialog', 'd-pop n-demo'); pop.setAttribute('aria-label', 'Sample question with the senior resident beside it');
     var x = btn('d-close', '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>', 'demo: close'); x.setAttribute('aria-label', 'Close the sample question');
-    x.addEventListener('click', function(){ pop.close(); }); pop.appendChild(x);
+    x.addEventListener('click', down); pop.appendChild(x);
     var downOn = null; pop.addEventListener('mousedown', function(e){ downOn = e.target; });          // a drag that starts on the stem and ends outside is a highlight, not a close
-    pop.addEventListener('click', function(e){ if (e.target === pop && downOn === pop) pop.close(); });          // a click on the dimmed page behind it. Closing keeps the place
-    pop.addEventListener('close', function(){ document.documentElement.classList.remove('d-lock'); });
+    pop.addEventListener('click', function(e){ if (e.target === pop && downOn === pop) down(); });          // a click on the dimmed page behind it. Closing keeps the place
+    pop.addEventListener('cancel', function(e){ if (e.target === pop && e.cancelable){ e.preventDefault(); down(); } });
+    pop.addEventListener('close', function(){ document.documentElement.classList.remove('d-lock'); if (card) card.classList.remove('gone'); });
     var win = el('div', 'd-win');
     var qb = el('div', 'd-qb');
-    var top = el('div', 'd-qt', '<span><b>Item 14 of 20</b><small>Question ID 4821</small></span><span class="r" aria-hidden="true"><span>Previous</span><span>Next</span><span>Lab values</span><span>Calculator</span></span>'); qb.appendChild(top);
+    var top = el('div', 'd-qt', '<span><b>QBank Item 14 of 20</b><small>Question ID 4821</small></span><span class="r" aria-hidden="true"><span>Previous</span><span>Next</span><span>Lab values</span><span>Calculator</span></span>'); qb.appendChild(top);
     var mid = el('div', 'd-qm'), nos = el('div', 'd-qno'), page = el('div', 'd-qp'); nos.setAttribute('aria-hidden', 'true');
     for (var n = 1; n <= 20; n++) nos.appendChild(el('i', n === 14 ? 'on' : '', n));
     stem = el('p', 'd-stem'); page.appendChild(stem);
@@ -207,10 +232,11 @@
     body.appendChild(el('p', 'd-sub', 'Do not guess. Page your senior resident.'));
     body.appendChild(el('p', 'd-try', '<span>Try it now</span><svg viewBox="0 0 64 56" width="58" height="50" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6c22 2 38 12 42 38"/><path d="M36 34l12 12 9-15"/></svg>'));
     var b = btn('btn wide d-page', PAGER + 'Page your senior resident', 'demo: page senior');
-    b.addEventListener('click', function(){ body.classList.remove('idle'); bar.hidden = false; tab.hidden = false; go(0); });
+    b.addEventListener('click', begin);
     body.appendChild(b);
   }
 
+  function begin(){ body.classList.remove('idle'); bar.hidden = false; tab.hidden = false; go(0); }
   function go(i){
     st.i = i; tab.classList.toggle('ok', st.solved); progress(i, st.solved && i === N - 1); render(); body.scrollTop = 0;
     var h = body.querySelector('.d-h'); if (h) h.focus({ preventScroll:true });

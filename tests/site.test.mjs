@@ -161,7 +161,7 @@ test('end to end: the homepage sample question behaves like the coach, through t
   for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
     const { page, ctx, errors } = await open('index.html', vp);
     const next = '.d-foot .btn:not(.ghost):not([href])';
-    await page.click('[data-track="demo: open"]'); await page.click('.d-page');
+    await page.click('[data-track="demo: open"]'); await page.waitForTimeout(600);
     assert.match(await page.evaluate(() => { document.querySelector('.d-opt').click(); document.querySelector('.d-foot .btn:not(.ghost)').click(); const t = document.querySelector('.d-top').textContent; document.querySelector('.d-foot .ghost').click(); document.querySelector('.d-opt').click(); return t; }), /Step 2/);   // the next step is there at once, no waiting screen
     const box = () => page.evaluate(() => ['.d-pop', '.d-foot'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.height].map(Math.round).join(); }).join(' '));
     const size = await box(), same = async () => assert.equal(await box(), size);   // the popup and its Back and Continue row never move
@@ -273,13 +273,14 @@ test('homepage sample: opens as a popup, closes three ways and keeps its place',
   for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
     const { page, ctx, errors } = await open('index.html', vp);
     const shown = () => page.locator('.d-pop').evaluate(d => d.open);
+    const gone = () => page.waitForSelector('.d-pop', { state: 'hidden' });
     assert.equal(await shown(), false);                                        // never opens by itself
-    await page.click('[data-track="demo: open"]'); await page.click('.d-page'); await page.waitForSelector('.d-opt');
+    await page.click('[data-track="demo: open"]'); await page.waitForTimeout(600); await page.waitForSelector('.d-opt');
     await page.click('.d-opt >> nth=1');
-    await page.click('.d-close'); assert.equal(await shown(), false);
+    await page.click('.d-close'); await gone(); assert.equal(await shown(), false);
     await page.click('[data-track="demo: open"]'); assert.match(await page.locator('.d-fb').innerText(), /Correct/);
-    await page.keyboard.press('Escape'); assert.equal(await shown(), false);
-    if (vp.width > 860) { await page.click('[data-track="demo: open"]'); await page.mouse.click(8, 400); assert.equal(await shown(), false); }
+    await page.waitForTimeout(600); await page.keyboard.press('Escape'); await gone(); assert.equal(await shown(), false);
+    if (vp.width > 860) { await page.click('[data-track="demo: open"]'); await page.waitForTimeout(600); await page.mouse.click(8, 400); await gone(); assert.equal(await shown(), false); }
     await page.waitForFunction(() => !document.documentElement.classList.contains('d-lock'), null, { timeout: 3000 });   // the page scrolls again once it has closed
     assert.deepEqual(errors, []);
     await ctx.close();
@@ -288,7 +289,7 @@ test('homepage sample: opens as a popup, closes three ways and keeps its place',
 
 test('homepage sample: dragging marks the stem yellow, a click removes the mark, and a drag never closes the popup', async () => {
   const { page, ctx, errors } = await open('index.html');
-  await page.click('[data-track="demo: open"]'); await page.waitForTimeout(300);
+  await page.click('[data-track="demo: open"]'); await page.waitForTimeout(600);
   const before = await page.locator('.d-stem').innerText();
   const drag = async (from, to) => { await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(50); };
   const b = await page.locator('.d-stem').boundingBox();
@@ -338,7 +339,7 @@ test('study plan form: paired boxes sit level on a computer, and every answer is
 test('homepage: Anki windows show the answer on click, and the answer panel is gone', async () => {
   const { page, ctx, errors } = await open('index.html', { width: 844, height: 390 });
   assert.equal(await page.locator('text=It will not tell you').count(), 0);
-  await page.click('[data-track="demo: open"]'); assert.match(await page.locator('.d-try').innerText(), /Try it now/); await page.click('.d-close');
+  await page.click('[data-track="demo: open"]'); assert.match(await page.locator('.d-sr').innerText(), /Step 1 of 3/); await page.click('.d-close'); await page.waitForSelector('.d-pop', { state: 'hidden' });
   const w = page.locator('.ak').first();
   await w.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(400);   // the card grows into place as it arrives
   assert.ok(await w.locator('.cz .h').first().isVisible());
@@ -378,7 +379,7 @@ test('homepage sample question: the visitor picks and submits an answer, and the
     await page.click('[data-track="demo: open"]'); assert.ok(await page.locator('.d-go').isDisabled());
     await page.click('.d-ch label >> nth=2'); await page.click('.d-go');
     assert.match(await page.locator('.d-res').innerText(), /Incorrect/); assert.equal(await page.locator('.d-ch .yes').count(), 0);          // a wrong pick is marked, the right one is not given away
-    await page.click('.d-page'); for (const k of [1, 1]){ await page.click(`.d-opt >> nth=${k}`); await page.click('.d-foot .btn:not(.ghost)'); }
+    for (const k of [1, 1]){ await page.click(`.d-opt >> nth=${k}`); await page.click('.d-foot .btn:not(.ghost)'); }
     for (const k of [0, 2, 3, 4]) await page.click(`.d-opt >> nth=${k}`);
     assert.doesNotMatch(await page.locator('.d-sr').innerText(), /appendicitis/i); assert.match(await page.locator('.d-res').innerText(), /Incorrect/);          // the coach leaves the question bank alone
     await page.locator('.d-ch input').nth(1).focus(); await page.keyboard.press('Space'); await page.click('.d-go');
@@ -390,7 +391,7 @@ test('homepage sample question: the visitor picks and submits an answer, and the
 
 test('homepage attending: a message about self-harm gets the helpline, not coaching', async () => {
   const { page, ctx, errors } = await open('index.html', { width: 390, height: 844 });
-  await page.click('[data-track="demo: open"]'); await page.click('.d-page'); await page.waitForSelector('.d-att'); await page.click('.d-att');
+  await page.click('[data-track="demo: open"]'); await page.waitForTimeout(600); await page.waitForSelector('.d-att'); await page.click('.d-att');
   await page.fill('.d-ask input', 'honestly i want to die'); await page.click('.d-ask button');
   assert.match(await page.locator('.d-bub.ai').last().innerText(), /9-8-8/);
   assert.deepEqual(errors, []);
@@ -993,9 +994,23 @@ test('the homepage banner: step 1 of a real question, and picking an answer open
   }
 });
 
+test('homepage sample: the card grows into the popup from the button and from the question, and shrinks back, also when turned round halfway', async () => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    const { page, ctx, errors } = await open('index.html', viewport);
+    const now = () => page.evaluate(() => [document.querySelector('.d-pop').open, document.querySelectorAll('.fly').length, document.querySelector('.o-hero .o-card').classList.contains('gone')]);
+    for (const s of ['.o-hero .d-open', '.o-hero .o-q']) {
+      await page.locator(s).click(); assert.deepEqual(await now(), [true, 1, true]);          // the copy of the card rides on the popup
+      await page.waitForFunction(() => !document.querySelector('.fly')); assert.match(await page.locator('.d-sr').innerText(), /Step 1 of 3/);
+      await page.keyboard.press('Escape'); await page.waitForSelector('.d-pop', { state: 'hidden' }); assert.deepEqual(await now(), [false, 0, false]);
+    }
+    await page.locator('.o-hero .o-q').click(); await page.waitForTimeout(100); await page.keyboard.press('Escape'); await page.waitForSelector('.d-pop', { state: 'hidden' }); assert.deepEqual(await now(), [false, 0, false]);
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
 test('homepage sample: a white edge runs round the popup on a computer, and none on a phone', async () => {
   for (const [viewport, edge] of [[{ width: 1280, height: 800 }, '7px'], [{ width: 390, height: 844 }, '0px']]) {
-    const { page, ctx, errors } = await open('index.html', viewport); await page.click('[data-track="demo: open"]');
+    const { page, ctx, errors } = await open('index.html', viewport); await page.click('[data-track="demo: open"]'); await page.waitForFunction(() => !document.querySelector('.fly'));
     assert.equal(await page.locator('.d-pop[open]').evaluate(e => getComputedStyle(e).borderTopWidth), edge);
     const b = await page.locator('.d-pop[open]').boundingBox(); assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= viewport.width && b.y + b.height <= viewport.height + 1, JSON.stringify(b));
     assert.deepEqual(errors, []); await ctx.close();

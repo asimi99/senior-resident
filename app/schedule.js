@@ -111,7 +111,7 @@ function spStep1HTML(){
   h += '<label id="spSubOtherL"' + (isOtherSub ? '' : ' hidden') + '>Subject in your own words<input id="spSubOther" class="inp" value="' + esc(isOtherSub ? o.subject : '') + '"></label>';
   h += '<label' + (subj.length > 1 ? ' class="wide"' : '') + '>Question bank<input id="spBank" class="inp" value="' + esc(o.bank || '') + '"></label>';
   h += '<label>Study start date<input id="spStart" class="inp" type="date" value="' + esc(o.start || spIso(new Date())) + '"></label><label>Exam date<input id="spExam" class="inp" type="date" value="' + esc(o.exam || '') + '"></label>';
-  h += '<label>Number of practice exams you have<input id="spF" class="inp" type="number" placeholder="Official practice forms or similar" min="0" max="30" value="' + (o.forms == null ? '' : o.forms) + '"></label><label>Review-only days before the exam<input id="spR" class="inp" type="number" min="0" max="14" value="' + (o.review == null ? '' : o.review) + '"></label></div>';
+  h += '<label>Number of practice exams you have<input id="spF" class="inp" type="number" min="0" max="30" value="' + (o.forms == null ? '' : o.forms) + '"></label><label>Review-only days before the exam<input id="spR" class="inp" type="number" min="0" max="14" value="' + (o.review == null ? '' : o.review) + '"></label></div>';
   h += '<div class="splab">Days you can study</div><div class="spweek spdays">' + dn.map(function(d, i){ return '<label class="spday"><input type="checkbox" data-wd="' + i + '"' + (o.week[i] ? ' checked' : '') + '><span>' + d + '</span></label>'; }).join('') + '</div>';
   h += '<div class="spopt"><div class="spopth"><b>Optional</b><span>Skip any of these. They only shape the recommendation.</span></div>';
   if (tl.length){

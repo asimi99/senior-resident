@@ -358,5 +358,6 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-30 | The sample question popup had no clear edge | Its dark bars ran into the dark page behind | A white edge runs round both windows on computers. |
 | 2026-12-30 | Get started had two yellow buttons, and Pricing said the free trial three times | The same ask was repeated beside itself | One yellow button on Get started. Pricing names each plan on its button and says the trial once, under the plans. |
 | 2026-12-30 | Several Pricing questions could be open at once | Each one opened on its own | Opening one closes the last. |
-| 2026-12-30 | "What we do for you" was hard to read | The feature names sat far from the lines they belong to | Problem on the left, feature and fix together on the right, more room. |
 | 2026-12-30 | The new banner button sat flat | The pulse of the old banner button was left out | The yellow ring pulses out of it again, still when motion is reduced. |
+| 2026-12-30 | The sample question popup appeared out of nowhere | It had no link to the card on the page | The card itself grows into the popup, on step 1, and shrinks back when closed. Pressing anywhere on the card opens it. |
+| 2026-12-30 | Grey example text in the practice exam box of the QBank planner | Asked to go | The box is empty. |
