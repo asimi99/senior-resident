@@ -144,7 +144,7 @@ document.addEventListener('click', function(e){
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && acctOpen){ acctOpen = false; renderTop(); } });
 var lastPlanKey = '';
 window.onPlan = function(){
-  renderTop(); if ((view==='account' && !stage.querySelector('form')) || (view==='video' && !EMBED)) renderStage();
+  renderTop(); if ((view==='account' && !stage.querySelector('form:not(#giftform)') && !(plan.name==='free' && (document.getElementById('gfc') || {}).value)) || (view==='video' && !EMBED)) renderStage();
   var w = SR.user && planLoaded ? lsGet('sr_want', null) : null;
   if (w){ try { localStorage.removeItem('sr_want'); } catch(e){} if (!EMBED && Date.now() - w.at < 36e5 && !(billingLive() && isPro())) openModal(pricingHTML(w.p)); }
   /* questions that hit a limit before the plan was known get another go once a paid plan loads */
@@ -475,11 +475,13 @@ function planCardHTML(){
   } else if (plan.name==='pro' || plan.name==='chief'){
     var nm = plan.name==='chief' ? (plan.trial ? 'Chief, free trial' : 'Chief') : plan.trial ? 'Resident, free trial' : 'Resident';
     if (plan.beta){ h += '<p>'+tierBadge()+' <b>Every feature is open for now.</b></p>'; return h + '</section>'; }
-    h += (BILLING_TEST?'<p class="muted sm">Stripe test mode</p>':'')+'<p>'+tierBadge()+' '+(plan.until?(plan.trial?'Trial ends ':'Paid until ')+esc(new Date(plan.until).toLocaleDateString())+'.':'')+'</p>'
-      + '<p class="muted sm">Cancel, switch plans, change your card or download receipts.</p>'
+    h += (BILLING_TEST?'<p class="muted sm">Stripe test mode</p>':'')+'<p>'+tierBadge()+' '+(plan.until?(plan.gift?'Free until ':plan.trial?'Trial ends ':'Paid until ')+esc(new Date(plan.until).toLocaleDateString())+'.':'')+'</p>';
+    if (plan.gift) return h + '<p class="muted sm">It ends by itself. There is no card on file and nothing to cancel.</p></section>';   // opened with a code
+    h += '<p class="muted sm">Cancel, switch plans, change your card or download receipts.</p>'
       + '<div class="row"><button type="button" class="btn ghost" data-act="portal">Manage subscription</button></div><p class="er" id="portalerr"></p>';
   } else {
     h += !SR.user ? '<p>'+(guestLeft() ? guestLeft()+' free question'+(guestLeft()===1?'':'s')+' left without an account.' : 'Your free questions are used up. Make a free account to keep going.')+'</p><div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>' : '<p><b>Free.</b> '+plan.limit+' questions a '+(vacMonth()?'month':'day')+'. '+Math.max(0,plan.limit-plan.used)+' left '+(vacMonth()?'this month':'today')+'.</p><div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>';
+    if (SR.user) h += '<form id="giftform" class="gift"><label for="gfc">Have a code?</label><div class="row"><input class="inp" id="gfc" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" required><button type="submit" class="btn ghost">Apply</button></div><p class="er" id="gfcerr" role="status"></p></form>';
   }
   return h + '</section>';
 }
@@ -818,6 +820,16 @@ stage.addEventListener('submit', async function(e){
     if (!cr.error){ confirmFor = ''; renderAll(); return; }
     cb.disabled = false; cb.textContent = 'Confirm';
     cer.textContent = /fetch|network|load failed/i.test(cr.error.message) ? 'No connection to the server. Check your internet and try again.' : 'That code is wrong or has expired. Try again or send a new one.'; return;
+  }
+  if (e.target.id==='giftform'){
+    e.preventDefault();
+    var gc = document.getElementById('gfc').value.trim(), ger = document.getElementById('gfcerr'), gb = e.target.querySelector('button'), gr = null;
+    gb.disabled = true; gb.textContent = 'Applying'; ger.textContent = '';
+    try { gr = await SR.sb.rpc('sr_redeem', { c:gc }); } catch(x){}
+    var gd = gr && !gr.error && gr.data;
+    if (gd && gd.ok){ await loadPlan(); renderAll(); return; }
+    gb.disabled = false; gb.textContent = 'Apply';
+    ger.textContent = { unknown:'We do not know that code. A discount code goes on the payment page, after you pick a plan.', used:'That code has already been used.', had:'This account has already used a code.', plan:'This account already has a plan.', tries:'Too many tries today. Try again tomorrow.', signin:'Sign in first, then try the code again.' }[gd && gd.error] || 'Could not check the code. Try again in a minute.'; return;
   }
   if (e.target.id==='newpwform'){
     e.preventDefault();

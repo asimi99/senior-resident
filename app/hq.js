@@ -88,7 +88,7 @@ async function read(){
     sb.rpc('sr_admin_users'),
     sb.from('sr_feedback').select('id,ts,user_id,kind,body,email,meta,status,triage').order('ts', { ascending:false }).limit(500),
     sb.rpc('sr_admin_exams'),
-    sb.from('sr_profiles').select('user_id,plan,current_period_end'),
+    sb.from('sr_profiles').select('user_id,plan,current_period_end,stripe_sub'),
     sb.from('sr_admin_todo').select('*').order('pos'),
     sb.rpc('sr_admin_traffic', { days:7 }),
     sb.from('sr_bill').select('day,usd,as_of'),
@@ -146,9 +146,9 @@ async function loadVersions(){
 function render(){
   if (!D) return;
   var S = D.S || {}, today = fDay.format(new Date()), wk = Date.now() - 7 * 86400000;
-  var plans = {}; D.prof.forEach(function(p){ plans[p.user_id] = p.plan; });
+  var plans = {}, subs = {}; D.prof.forEach(function(p){ plans[p.user_id] = p.plan; if (p.stripe_sub) subs[p.user_id] = 1; });
   var acc = {};
-  D.users.forEach(function(u){ acc[u.id] = { id:u.id, email:u.email, name:u.name, provider:u.provider, joined:u.created_at, signin:u.last_sign_in_at, plan:plans[u.id] || 'free', cost:0, today:0, q:0, reads:0, calls:0, fails:0, limits:0, last:null, exams:0, fb:0 }; });
+  D.users.forEach(function(u){ acc[u.id] = { id:u.id, email:u.email, name:u.name, provider:u.provider, joined:u.created_at, signin:u.last_sign_in_at, plan:plans[u.id] || 'free', sub:!!subs[u.id], cost:0, today:0, q:0, reads:0, calls:0, fails:0, limits:0, last:null, exams:0, fb:0 }; });
   (S.users || []).forEach(function(x){ var a = acc[x.id]; if (!a) return; a.cost = +x.cost || 0; a.today = +x.today || 0; a.q = +x.q || 0; a.reads = +x.reads || 0; a.calls = +x.calls || 0; a.fails = +x.fails || 0; a.limits = +x.limits || 0; a.last = x.last; });
   if (D.allEv.length){   // the summary adds up the logged costs, so take them from the repriced calls instead
     var m30 = Date.now() - 30 * 864e5; Object.keys(acc).forEach(function(k){ acc[k].cost = 0; acc[k].today = 0; });
@@ -459,7 +459,7 @@ function stageHTML(rows, n){
 function moneyHTML(rows){
   var wk = Date.now() - 7 * 864e5, q7 = 0, q14 = 0, c7 = 0, cq = 0, q = 0, day = Math.max(1, Math.min(7, (Date.now() - LAUNCH) / 864e5));
   D.real.forEach(function(e){ var t = +new Date(e.ts), c = +e.cost || 0; if (e.feature === 'coach'){ q++; if (t > wk) q7++; else if (t > wk - 7 * 864e5) q14++; } if (/^(coach|followup|checkother|morehelp|attending|split)$/.test(e.feature)) cq += c; if (t > wk) c7 += c; });
-  var top = rows.slice().sort(function(a, b){ return b.cost - a.cost; })[0], plan = function(re){ return rows.filter(function(a){ return re.test(a.plan); }).length; }, trial = plan(/trial/);
+  var top = rows.slice().sort(function(a, b){ return b.cost - a.cost; })[0], plan = function(re){ return rows.filter(function(a){ return a.sub && re.test(a.plan); }).length; }, trial = plan(/trial/);
   return '<div class="kpis">' + kpi(q7, 'Questions, last 7 days', q14 + ' the 7 days before', '', '#stems') + kpi(cad(c7), 'Cost, last 7 days', cad(c7 / day) + ' a day', '', '#cost') + kpi(q ? cad(cq / q) : 'None', 'Cost per question', 'follow-ups included', '', '#cost')
     + kpi(top && top.cost ? cad(top.cost) : 'None', 'Most expensive student', top && top.cost ? firstName(top.name || top.email) + ', 30 days. Resident is $20' : '', '', '#plan')
     + (CFG.BILLING_LIVE ? kpi(plan(/^(pro|resident|chief)$/), 'Paying', num(trial, 'trial') + ' running', '', '#users') : kpi('Off', 'Billing', 'nobody is charged yet')) + '</div>';

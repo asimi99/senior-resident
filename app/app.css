@@ -1928,3 +1928,5 @@ html:not(.embed) .toolmenu .on{background:var(--brand);color:#fff}
 @media (max-width:720px){.nb-opts li .T,.tx .nb-opts li .T{flex:1 1 120px}.nb-opts li:not(.correct):not(.wrong){flex-wrap:nowrap}}
 /* phone: with the coach open in an exam, its own attending button is right there, so the floating one leaves */
 @media (max-width:720px){.nb:has(#exdpane) .nb-pager,.nbx:has(#exdpane) .nb-pager,.nb-rp:has(#exdpane) ~ .nb-pager{display:none}}
+/* a code on the account page */
+.gift{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}.gift label{display:block;font-weight:600;margin-bottom:8px}.gift .row{flex-wrap:nowrap;margin:0}.gift .inp{flex:1;min-width:0;max-width:280px;text-transform:uppercase}.gift .er{margin:8px 0 0}.gift .er:empty{display:none}

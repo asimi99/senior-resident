@@ -176,6 +176,7 @@ function planSet(d){
   var on = !!d && ['pro','chief','trial','chief_trial'].indexOf(d.plan) >= 0 && (!d.current_period_end || new Date(d.current_period_end) > new Date());
   plan.had = !!d && !!d.stripe_sub;   // paid or tried before, so there is no second free trial
   plan.name = on ? (/^chief/.test(d.plan) ? 'chief' : 'pro') : 'free'; plan.trial = on && /trial$/.test(d.plan);
+  plan.gift = on && !plan.trial && !d.stripe_sub && !!d.current_period_end;   // opened with a code: no card, ends by itself
   /* Stripe's dates are stored with three spare days so a slow renewal never cuts anyone off. The date shown is the real one */
   plan.until = on && d.current_period_end ? new Date(new Date(d.current_period_end) - (d.stripe_sub ? 3 * 864e5 : 0)).toISOString() : null;
 }
