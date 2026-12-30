@@ -980,12 +980,14 @@ test('the laptop story: every spread-out window opens its own feature, by mouse 
 });
 
 
-test('the homepage banner: one headline, one button above the fold, nothing else to look at', async () => {
+test('the homepage banner: step 1 of a real question, and picking an answer opens the sample with that answer chosen', async () => {
   for (const viewport of [{ width: 1440, height: 750 }, { width: 1280, height: 650 }, { width: 390, height: 844 }]) {
     const { page, ctx, errors } = await open('index.html', viewport);
     const b = await page.locator('.o-hero .d-open').boundingBox(); assert.ok(b.y + b.height <= viewport.height, 'button below the fold ' + JSON.stringify(b));
-    assert.equal(await page.locator('.o-hero button, .o-hero a').count(), 1); assert.ok(await page.locator('.o-anki img').isVisible());
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(errors, []); await ctx.close();
+    await page.locator('.o-hero [data-pick]').first().click(); await page.waitForSelector('.d-pop[open]');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.match(await page.locator('.d-pop').innerText(), /Not quite/);
+    await page.keyboard.press('Escape'); assert.deepEqual(errors, []); await ctx.close();
   }
 });
 
