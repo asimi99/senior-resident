@@ -1280,7 +1280,7 @@ main>.n-hero[hidden]{display:none}
 .o-hero .n-cta{display:flex;align-items:center;gap:12px 20px;margin-top:24px}
 .n-hero.o-hero .n-cta .btn{padding:17px 30px;font-size:18.5px}
 .o-note{font-size:15px;color:#dbe7f5;line-height:1.35}
-.o-card{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 1px 0 rgba(20,38,61,.08),0 22px 48px -18px rgba(20,38,61,.35)}
+.o-card{color:var(--ink);background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 1px 0 rgba(20,38,61,.08),0 22px 48px -18px rgba(20,38,61,.35)}
 .o-q>b{display:block;padding:9px 18px;background:#2c5f97;color:#fff;font:700 14px/1.3 Arial,sans-serif}
 .o-q p{padding:14px 18px 16px;font:15.5px/1.5 Arial,sans-serif;color:#1c232c}
 .o-top{display:flex;align-items:center;gap:9px;padding:8px 18px;background:#14263f;color:#fff;font-size:15px;font-weight:700}.o-top svg{width:28px;height:28px}
