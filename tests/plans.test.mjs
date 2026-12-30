@@ -504,6 +504,14 @@ test('plans: an account that had its trial is told it is charged today, a new on
   for (const [sub, trial] of [['sub_1', false], [null, true]]) {
     const { ctx, page } = await member('free', { sub }); await planIs(page, 'free');
     const t = await page.evaluate(() => { openModal(pricingHTML()); return document.querySelector('.sheet.upg').textContent; });
+    for (const [w, h] of [[1440, 780], [1280, 640], [390, 844]]) {          // the whole popup is reachable: its top is never above the window
+      await page.setViewportSize({ width: w, height: h });
+      const b = await page.evaluate(() => { const r = document.querySelector('.sheet.upg').getBoundingClientRect(); return [r.top >= 0, r.bottom <= innerHeight + 1]; });
+      assert.deepEqual(b, [true, true], w + 'x' + h);
+    }
+    const btns = () => page.evaluate(() => [...document.querySelectorAll('.sheet.upg .btn')].map(e => e.dataset.p));          // one main button per plan, the other plan is a link
+    assert.deepEqual(await btns(), ['month']); await page.click('.sheet.upg .upg-alt'); assert.deepEqual(await btns(), ['chief']);
+    assert.match(await page.locator('.sheet.upg h2').innerText(), /Chief plan/); await page.click('.sheet.upg .upg-alt'); assert.deepEqual(await btns(), ['month']);
     assert.equal(/7 day free trial/.test(t), trial); assert.equal(/already had its free trial, so your card is charged today/.test(t), !trial);
     await ctx.close();
   }

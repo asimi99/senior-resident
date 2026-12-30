@@ -555,10 +555,9 @@ function pricingHTML(want){
   return '<div class="sheet upg" role="dialog" aria-label="Plans"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'
     + '<div class="ph2">'+IC.logo+'<h2>My Senior Resident: '+(ch?'Chief':'Resident')+' plan</h2></div><ul class="perks">'+perks.map(function(p){ return '<li>'+IC.check+esc(p)+'</li>'; }).join('')+'</ul>'
     + '<div class="prices one"><div class="price"><b>'+money(price)+'</b><span>a month</span><em>Cancel anytime</em></div></div>'
-    + '<p class="muted sm c">'+(ch?'':'The Chief plan, '+money(CFG.PRICE_FELLOW||30)+' a month, has '+(CFG.CHIEF_MONTHLY||550)+' questions a month, image occlusion cards and Exam Builder. ')+(plan.had ? '' : 'A Chief trial turns the first '+(CFG.TRIAL_EXAM_QS||10)+' questions of a PDF into an exam.')+'</p>'
-    + (plan.had ? '' : '<p class="trial1"><b>One 7 day free trial.</b> Pick Resident or Chief.</p>')   // one trial per account, so one banner over both buttons
-    + '<button type="button" class="btn'+(want==='chief'?' ghost':'')+' wide" data-act="buy" data-p="month">Start Resident</button>'
-    + (CFG.STRIPE_LINK_CHIEF ? '<button type="button" class="btn'+(want==='chief'?'':' ghost')+' wide" data-act="buy" data-p="chief" style="margin-top:8px">Start Chief</button>' : '')
+    + (ch && !plan.had ? '<p class="muted sm c">A Chief trial turns the first '+(CFG.TRIAL_EXAM_QS||10)+' questions of a PDF into an exam.</p>' : '')
+    + '<button type="button" class="btn wide" data-act="buy" data-p="'+(ch?'chief':'month')+'">'+(plan.had ? 'Start '+(ch?'Chief':'Resident') : 'Start 7 day free trial')+'</button>'   // one plan, one button, and the other plan is a quiet link
+    + (ch || CFG.STRIPE_LINK_CHIEF ? '<button type="button" class="lnk upg-alt" data-act="upgrade" data-p="'+(ch?'':'chief')+'">'+(ch ? 'See Resident, '+money(CFG.PRICE_MONTH) : 'See Chief, '+money(CFG.PRICE_FELLOW||30))+' a month</button>' : '')
     + '<p class="muted sm c" id="buymsg">'+esc(plan.had ? HAD_NOTE : TRIAL_NOTE)+' Prices in '+esc(CFG.CURRENCY)+'.'+'</p></div>';
 }
 /* phones: Continue stays at the bottom of the screen while a step runs past it, and the help bubble steps aside meanwhile */
@@ -882,7 +881,7 @@ stage.addEventListener('click', async function(e){
   if (act==='region'){ REGION = el.dataset.r; try{ localStorage.setItem('sr_region', REGION); }catch(x){} renderStage(); return; }
   if (act==='rm'){ var f=up.files.splice(+el.dataset.k,1)[0]; if(f) URL.revokeObjectURL(f.url); renderStage(); return; }
   if (act==='grab'){ statusMsg = 'Reading the question'; renderStage(); if (window.parent!==window) window.parent.postMessage({ type:'sr-grab' }, '*'); return; }
-  if (act==='upgrade'){ openModal(pricingHTML()); return; }
+  if (act==='upgrade'){ openModal(pricingHTML(el.dataset.p)); return; }
   if (act==='waitlist'){ await joinWaitlist(''); renderStage(); return; }
   if (act==='signout'){ signOutAsk(); return; }
   if (act==='delacct'){ openModal(delAcctHTML()); return; }
