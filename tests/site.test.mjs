@@ -397,6 +397,12 @@ test('homepage attending: a message about self-harm gets the helpline, not coach
   await ctx.close();
 });
 
+test('pricing: opening one question closes the one that was open', async () => {
+  const { page, ctx, errors } = await open('pricing.html', { width: 1280, height: 800 });
+  for (const i of [1, 4, 0]) { await page.locator('.n-faq summary').nth(i).click(); assert.deepEqual(await page.locator('.n-faq details').evaluateAll(a => a.map((d, k) => d.open ? k : -1).filter(k => k >= 0)), [i]); }
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
 test('pricing: no beta wording, and an organization can ask for a quote', async () => {
   const { page, ctx, errors } = await open('pricing.html', { width: 390, height: 844 });
   assert.equal(/\bbeta\b/i.test(await page.locator('main').innerText()), false);
