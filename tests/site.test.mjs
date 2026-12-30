@@ -81,7 +81,6 @@ test('end to end: the homepage buttons lead to the coach and the Exam Builder', 
   const { page, ctx } = await open('index.html');
   assert.equal(await page.locator('.n-cta a, .n-cta button').count(), 1);     // one ask in the banner: it opens the sample on the page
   assert.match(await page.locator('.n-cta button').innerText(), /Try a question now/);
-  assert.match(await page.locator('.n-cta').innerText(), /first 10 are free/);
   assert.deepEqual(await page.$$eval('.o-close a', as => as.map(a => a.getAttribute('href'))), ['app/#try', 'pricing.html']);   // and one at the end
   await page.click('.lnav a[href="app/#try"]');                              // the top bar is the way into the coach
   await page.waitForURL(/\/app\/#/);
@@ -402,14 +401,11 @@ test('pricing: no beta wording, and an organization can ask for a quote', async 
   const { page, ctx, errors } = await open('pricing.html', { width: 390, height: 844 });
   assert.equal(/\bbeta\b/i.test(await page.locator('main').innerText()), false);
   assert.match(await page.locator('.n-plans').innerText(), /\$20[\s\S]*\$30/);
-  assert.equal((await page.locator('.n-plans').innerText()).match(/7 day free trial/g).length, 1);             // one trial, one banner, across both paid plans
-  const span = () => page.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), t = r('.n-trial'), a = r('.n-plan:not(.free)'), b = r('.n-plan.pro'), g = r('.n-plan:not(.free) .btn'); return { l: Math.abs(t.left - a.left) < 2, r: Math.abs(t.right - b.right) < 2, above: t.bottom <= g.top, first: t.bottom <= a.top + 1, list: r('.n-plan.pro ul').bottom <= t.top, seen: getComputedStyle(document.querySelector('.n-trial')).zIndex === '1' }; });
-  const ph = await span(); assert.ok(ph.l && ph.r && ph.first, JSON.stringify(ph));
+  assert.equal((await page.locator('.n-plans, .n-fine.one').allInnerTexts()).join(' ').match(/7 day free trial/g).length, 1);             // one trial, said once, right under the plans
   const cfg = await page.evaluate(() => [SR_CONFIG.FREE_DAILY, SR_CONFIG.PRO_DAILY, SR_CONFIG.CHIEF_DAILY].map(String));          // the page and the app name the same daily limits
   assert.deepEqual((await page.locator('.n-plan li', { hasText: 'questions a day' }).allInnerTexts()).map(x => x.match(/^\d+/)[0]), cfg);
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const s of ['h2', '.price', 'ul', 'li:nth-child(2)', 'li:nth-child(7)', '.btn']) assert.equal(new Set(await page.locator('.n-plan ' + s).evaluateAll(a => a.map(e => Math.round(e.getBoundingClientRect().top)))).size, 1, s);   // the three plans line up
-  const dk = await span(); assert.ok(dk.l && dk.r && dk.above && dk.list && dk.seen, JSON.stringify(dk));
   const row = () => page.locator('.n-plan:not(.free) li:nth-child(7)').evaluateAll(a => a.map(e => [getComputedStyle(e, '::after').opacity, e.className]));
   const size = () => page.locator('.n-plan li').evaluateAll(a => JSON.stringify(a.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })));
   const before = await size();

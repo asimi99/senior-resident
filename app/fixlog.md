@@ -356,3 +356,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-30 | The storage notice covered buttons on first visit | It floated over the bottom left corner | It is a slim strip under the top bar that scrolls away. |
 | 2026-12-30 | Get started, the guides, the not found page and the app's first screen had weak or no next step | Plain links and no line saying what happens | One yellow button that always means start, and one line in the app saying what to do. |
 | 2026-12-30 | The sample question popup had no clear edge | Its dark bars ran into the dark page behind | A white edge runs round both windows on computers. |
+| 2026-12-30 | Get started had two yellow buttons, and Pricing said the free trial three times | The same ask was repeated beside itself | One yellow button on Get started. Pricing names each plan on its button and says the trial once, under the plans. |

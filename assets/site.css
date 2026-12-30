@@ -752,11 +752,7 @@ h1,h2,h3{letter-spacing:-.02em}
 /* the quote form uses the same popup, sized to its three fields */
 .n-org{align-items:center}
 .org-pop,.org-pop.d-pop{width:min(560px,calc(100vw - 32px));height:fit-content;max-height:calc(100svh - 32px);border-radius:var(--r2);overflow:auto}
-/* pricing: one free trial, so one banner across Resident and Chief. On phones it opens a yellow frame round both. */
 .n-plans{position:relative}
-.n-trial{margin:0;background:var(--mark);color:var(--ink);font-size:16px;line-height:20px;font-weight:600;text-align:center;padding:10px 12px}.n-trial b{font-weight:800}
-@media (min-width:901px){.n-trial{position:absolute;z-index:1;left:33.3333%;right:0;bottom:92px}.n-plan ul{margin-bottom:84px}}
-@media (max-width:900px){.n-trial~.n-plan{border-left:5px solid var(--mark);border-right:5px solid var(--mark)}.n-trial~.n-plan:last-child{border-bottom:5px solid var(--mark)}.n-trial+.n-plan{border-top:0}}
 .d-tray .d-added{color:#14633c}
 .n-plan.pro{position:relative}
 .n-plan .yours{position:absolute;top:24px;right:20px;margin:0;font-size:13px;line-height:1;font-weight:800;padding:6px 9px;border-radius:6px}
@@ -1324,7 +1320,6 @@ main>.n-hero[hidden]{display:none}
 .n-pagehead#plans .n-h1{max-width:none}
 .n-plan .btn{font-size:17px}
 /* get started and guides */
-.n-first .n-pagehead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 28px}
 .doc .o-end{margin:44px 0 0;padding:26px 28px 28px;border-radius:14px;background:var(--sky)}
 .doc .o-end h2{margin-top:0;font-size:26px}.doc .o-end .o-act{margin:18px 0 0}.doc .o-end .btn{color:var(--ink);text-decoration:none}.o-act span{font-size:15px;color:#33445e}
 .helpfab,.foot .helpfab{border:1px solid var(--edge);box-shadow:0 6px 18px rgba(8,18,34,.16)}
@@ -1344,6 +1339,6 @@ main>.n-hero[hidden]{display:none}
   .o-card{grid-template-columns:minmax(0,1fr)}.o-q ol{display:none}.o-q .o-ask{padding-bottom:13px}.o-in button{font-size:15px}
   .o-get a{grid-template-columns:minmax(0,1fr);padding:13px 10px;margin:0 -10px}.o-get em{grid-area:auto;margin-top:3px}.o-get b{font-size:18px}.o-get span{font-size:16px}
   .o-close .btn{width:100%}
-  .n-first .n-pagehead .btn{width:100%}.doc .o-end{padding:22px 18px}
+  .doc .o-end{padding:22px 18px}
 }
 @media print{.o-hero,.o-close,.doc .o-end{background:none;color:var(--ink)}}
