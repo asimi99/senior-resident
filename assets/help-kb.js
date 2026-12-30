@@ -21,7 +21,7 @@ window.SR_HELP_KB = [
  'QBank planner: tell it how many questions your question bank has in each topic, how many practice exams you have, your exam date and which days of the week you want off. It gives a full day by day breakdown of questions, practice exams and review days. Check in each day as done, half or missed. If you fall behind, press Shift the plan. Edit my plan keeps the work already done.',
  'Video → Slides: paste the link of a public YouTube lecture and it becomes slides that follow the talk. Private and age-restricted videos cannot be read. A video that fails does not count.',
  'Sign-in: Google or email and password, from the Account button at the top right.',
- 'Pricing: there is a Free plan with 3 questions a day. Resident is $20 CAD a month and Chief is $30 CAD a month, each after a 7-day free trial, one trial per person, account and card. The card is charged on day 8 unless the student cancels first, and they can cancel any time from their account. Schools and organizations can ask for a quote on the Pricing page.',
+ 'Pricing: there is a Free plan with 3 questions a day. Resident is $20 USD a month and Chief is $30 USD a month, each after a 7-day free trial, one trial per person, account and card. The card is charged on day 8 unless the student cancels first, and they can cancel any time from their account. Schools and organizations can ask for a quote on the Pricing page.',
  'Error "could not be reached": check the connection, wait a minute and press Try again. If it says the sign-in expired, sign in again from Account.',
  'A blank or stuck panel: close the side panel, reload the question bank tab and open it again.',
  'Dark mode follows the system setting.',
