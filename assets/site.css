@@ -157,6 +157,9 @@ mark{background:var(--mark);color:inherit}
 .n-plan .for{margin-top:6px;font-size:15.5px;color:var(--muted)}
 .n-plan .price{margin-top:22px;font-size:56px;line-height:.9;font-weight:800;font-stretch:100%;letter-spacing:-.01em}
 .n-plan .after{margin-top:8px;font-size:15px;font-weight:600}
+/* the currency waits a moment for the visitor's country, so nobody sees one change into the other */
+.curwait [data-cur]{visibility:hidden;animation:curshow 0s 3s forwards}
+@keyframes curshow{to{visibility:visible}}
 .n-plan ul{list-style:none;margin:22px 0 26px;padding:18px 0 0;border-top:1px solid var(--line);display:grid;gap:10px;font-size:16px;line-height:1.4}
 .n-plan li{padding-left:22px;position:relative}
 .n-plan li::before{content:"";position:absolute;left:1px;top:.42em;width:10px;height:5px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg)}

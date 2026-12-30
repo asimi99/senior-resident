@@ -28,7 +28,7 @@ const subOf = (status, price) => ({ id: 'sub_1', customer: 'cus_1', status, item
 const paid = { client_reference_id: 'u1', customer: 'cus_1', subscription: 'sub_1' };
 
 test('webhook: each checkout gives the plan that was bought, with its end date', async () => {
-  for (const [status, price, plan] of [['trialing', 'price_chief', 'chief_trial'], ['trialing', 'price_res', 'trial'], ['active', 'price_chief', 'chief'], ['active', 'price_res', 'pro'], ['canceled', 'price_chief', 'free']]) {
+  for (const [status, price, plan] of [['trialing', 'price_chief', 'chief_trial'], ['trialing', 'price_res', 'trial'], ['active', 'price_chief', 'chief'], ['active', 'price_1UsHd1RxTGvq4IdM0kgEA7Xq', 'chief'], ['trialing', 'price_1UsHd1RxTGvq4IdM0kgEA7Xq', 'chief_trial'], ['active', 'price_res_usd', 'pro'], ['active', 'price_res', 'pro'], ['canceled', 'price_chief', 'free']]) {
     const f = await hook(subOf(status, price));
     assert.equal(await f.send('checkout.session.completed', paid), 200);
     assert.equal(f.wrote[0].plan, plan, status + ' ' + price);

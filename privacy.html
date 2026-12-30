@@ -21,7 +21,7 @@
 <link rel="icon" href="assets/logo.svg?v=4" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icon512.png">
 <link rel="preload" href="assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=100">
+<link rel="stylesheet" href="assets/site.css?v=101">
 <script>if(location.hash==='#how')location.replace('./#features');else if(/^#(pricing|plans)$/.test(location.hash))location.replace('pricing.html');else if(/^#(coach|plan|exam|stats|try|signin|signup)$/.test(location.hash))location.replace('app/'+location.hash);</script>
 </head>
 <body class="site">
@@ -51,7 +51,7 @@
 <h2 id="cookies">3. Cookies and browser storage</h2>
 <p>We do not use cookies. We use your browser's own storage for three things:</p>
 <ul><li><b>Keeping you signed in.</b> Your sign-in session, so you do not have to log in on every visit.</li>
-<li><b>Remembering your settings.</b> Things like your coaching level, display choices and notices you have closed.</li>
+<li><b>Remembering your settings.</b> Things like your coaching level, display choices, notices you have closed, and the country you are visiting from, so prices show in the right currency.</li>
 <li><b>Anonymous analytics.</b> A random visitor code, so we can count visits and see which pages and buttons are used.</li></ul>
 <p>The first two are needed for the site to work. Analytics is optional: choose <b>Turn off analytics</b> on the notice at the bottom of the site, or <a href="#" data-noan>turn it off here</a>. We also skip analytics when your browser sends a Do Not Track or Global Privacy Control signal. Fonts and code load from our own site, not from outside services.</p>
 
@@ -121,7 +121,7 @@
 <p class="cm-err" id="cmerr" role="alert"></p>
 <div class="cm-row"><button type="button" class="btn ghost" data-cm-close>Cancel</button><button type="submit" class="btn" id="cms">Send</button></div>
 </form><div class="cm cm-done" id="cmdone" hidden><h2>Message sent</h2><p class="cm-sub">Thanks for writing, we will reply to your email within 24 hours.</p><div class="cm-row"><button type="button" class="btn" data-cm-close>Done</button></div></div></div>
-<script src="config.js?v=10"></script>
+<script src="config.js?v=11"></script>
 <script>(function(){
 var back=document.getElementById('cm'),f=document.getElementById('cmf'),done=document.getElementById('cmdone'),err=document.getElementById('cmerr'),btn=document.getElementById('cms');
 function open(e){if(e)e.preventDefault();f.hidden=false;done.hidden=true;err.textContent='';back.hidden=false;setTimeout(function(){document.getElementById('cmt').focus();},30);}

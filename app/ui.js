@@ -563,7 +563,7 @@ function pricingHTML(want){
     + (ch && !plan.had ? '<p class="muted sm c">A Chief trial turns the first '+(CFG.TRIAL_EXAM_QS||10)+' questions of a PDF into an exam.</p>' : '')
     + '<button type="button" class="btn wide" data-act="buy" data-p="'+(ch?'chief':'month')+'">'+(plan.had ? 'Start '+(ch?'Chief':'Resident') : 'Start 7 day free trial')+'</button>'   // one plan, one button, and the other plan is a quiet link
     + (ch || CFG.STRIPE_LINK_CHIEF ? '<button type="button" class="lnk upg-alt" data-p="'+(ch?'':'chief')+'">'+(ch ? 'See Resident, '+money(CFG.PRICE_MONTH) : 'See Chief, '+money(CFG.PRICE_FELLOW||30))+' a month</button>' : '')
-    + '<p class="muted sm c" id="buymsg">'+esc(plan.had ? HAD_NOTE : TRIAL_NOTE)+' Prices in '+esc(CFG.CURRENCY)+'.'+'</p></div>';
+    + '<p class="muted sm c" id="buymsg">'+esc(plan.had ? HAD_NOTE : trialNote())+' Prices in '+esc(CFG.CURRENCY)+'.'+'</p></div>';
 }
 /* phones: Continue stays at the bottom of the screen while a step runs past it, and the help bubble steps aside meanwhile */
 function footStuck(){
@@ -643,8 +643,10 @@ async function openPortal(btn){
   }
   if (btn){ btn.disabled = false; btn.textContent = 'Manage subscription'; }
 }
+document.addEventListener('sr-currency', function(){ if (modalEl.querySelector('.upg')) openModal(pricingHTML(wantP)); });   // the popup was already open when the country came back
 async function buy(period){
-  var link = period === 'chief' ? (CFG.STRIPE_LINK_CHIEF || CFG.STRIPE_LINK) : CFG.STRIPE_LINK, msg = document.getElementById('buymsg');
+  var us = CFG.CURRENCY === 'USD' && CFG.STRIPE_LINK_USD, ch = period === 'chief', msg = document.getElementById('buymsg');
+  var link = us ? (ch ? CFG.STRIPE_LINK_CHIEF_USD : CFG.STRIPE_LINK_USD) : ch ? (CFG.STRIPE_LINK_CHIEF || CFG.STRIPE_LINK) : CFG.STRIPE_LINK;   // the checkout always matches the currency on screen
   if (!link){ if (msg) msg.textContent = 'Checkout is not available right now. Try again soon.'; return; }
   if (!SR.user){ lsSet('sr_want', { p:period, at:Date.now() }); closeModal(); authMode = 'up'; view = 'account'; renderAll(); return; }   // the plan they picked is waiting once the account is made
   if (billingLive() && isPro()){ closeModal(); view = 'account'; renderAll(); openPortal(document.querySelector('[data-act="portal"]')); return; }   // already paying: switch plans in Stripe, never a second subscription

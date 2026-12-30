@@ -1,7 +1,7 @@
 // Supabase Edge Function "sr-stripe": the Stripe webhook that turns a payment into a plan.
 // Deploy with JWT verification OFF.
 // Secrets: STRIPE_WEBHOOK_SECRET (from the webhook you add in Stripe), STRIPE_SECRET_KEY (restricted key: read
-// subscriptions and payment methods, write subscriptions), CHIEF_PRICE_ID (the Chief plan's monthly price).
+// subscriptions and payment methods, write subscriptions), CHIEF_PRICE_ID (the Chief plan's monthly price, CAD).
 // In Stripe, send these events to .../functions/v1/sr-stripe:
 //   checkout.session.completed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
@@ -27,10 +27,11 @@ async function stripe(path: string, form?: Record<string, string>, method = form
   });
   return r.ok ? r.json() : null;
 }
+const CHIEF_USD = "price_1UsHd1RxTGvq4IdM0kgEA7Xq";   // Chief at US$30, sold outside Canada. Not a secret
 function tierOf(sub: any) {
-  const chief = Deno.env.get("CHIEF_PRICE_ID") ?? "";
+  const chief = [Deno.env.get("CHIEF_PRICE_ID"), CHIEF_USD].filter(Boolean);
   const items = sub?.items?.data ?? [];
-  return chief && items.some((i: any) => i?.price?.id === chief) ? "chief" : "pro";
+  return items.some((i: any) => chief.includes(i?.price?.id)) ? "chief" : "pro";
 }
 // what a subscription is worth right now: free, trial (Resident), chief_trial, pro or chief
 function planOf(sub: any) {

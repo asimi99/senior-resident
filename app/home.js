@@ -1,6 +1,6 @@
 /* ---------- the website pages: Home, Features (with common questions), Pricing. Stem Coach, Exam Builder and study plan are their own tabs. ---------- */
-var TRIAL_NOTE = 'No charge today. Your card is charged ' + '$' + (window.SR_CONFIG || {}).PRICE_MONTH + ' ' + ((window.SR_CONFIG || {}).CURRENCY || 'CAD') + ' for Resident or $' + (window.SR_CONFIG || {}).PRICE_FELLOW + ' for Chief'
-  + ' on day 8 unless you cancel before then, and each month after that until you cancel. Cancel anytime from Manage subscription in your account. One trial per person and per card. An account or a card that already had one is charged right away.';
+function trialNote(){ return 'No charge today. Your card is charged ' + '$' + (window.SR_CONFIG || {}).PRICE_MONTH + ' ' + ((window.SR_CONFIG || {}).CURRENCY || 'CAD') + ' for Resident or $' + (window.SR_CONFIG || {}).PRICE_FELLOW + ' for Chief'
+  + ' on day 8 unless you cancel before then, and each month after that until you cancel. Cancel anytime from Manage subscription in your account. One trial per person and per card. An account or a card that already had one is charged right away.'; }
 var HAD_NOTE = 'This account already had its free trial, so your card is charged today, then each month until you cancel. Stripe\'s page may still mention a trial, and it does not apply to you. Cancel anytime from Manage subscription in your account.';
 var SR_CHECKED = false;
 SR.onAuth(function(){ SR_CHECKED = true; });
@@ -109,7 +109,7 @@ function homeHTML(){
     + li([C.CHIEF_MONTHLY + ' questions a month, up to ' + C.CHIEF_DAILY + ' a day', 'Image occlusion, boxed by you or automatically', 'Exam Builder: any PDF becomes a timed practice exam'])
     + '<button type="button" class="btn ghost wide" data-act="buy" data-p="chief">Start Chief, 7 day free trial</button></div></div>'
     + cmpTableHTML(C)
-    + '<p class="hm-legal"><b>Free trial:</b> ' + esc(TRIAL_NOTE) + '</p>'
+    + '<p class="hm-legal"><b>Free trial:</b> ' + esc(trialNote()) + '</p>'
     + '<p class="hm-legal"><b>Subscriptions</b> renew automatically each month at the price shown until you cancel. Cancelling stops the next charge, and you keep your plan until the end of the period you paid for. Prices may change with notice.</p>'
     + '<p class="hm-legal">Question allowances reset each day at midnight Winnipeg time and on the first of each month. Follow-up questions to the attending do not count.</p><p class="hm-msg" id="buymsg"></p></section>';
 

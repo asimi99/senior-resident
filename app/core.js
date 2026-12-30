@@ -150,7 +150,7 @@ var plan = { name:'free', used:0, limit:CFG.FREE_DAILY||3, until:null, period:'d
 (function(){ var m = location.search.match(/[?&]billing=(test|off)/); if (m) lsSet('sr_billing_test', m[1] === 'test'); })();
 var BILLING_TEST = !CFG.BILLING_LIVE && !!lsGet('sr_billing_test', false);
 /* until the live Stripe links are pasted into config.js, checkout uses the test links */
-if (BILLING_TEST || !CFG.BILLING_LIVE || !CFG.STRIPE_LINK){ CFG.STRIPE_LINK = CFG.STRIPE_TEST_LINK; CFG.STRIPE_LINK_CHIEF = CFG.STRIPE_TEST_LINK_CHIEF; }
+if (BILLING_TEST || !CFG.BILLING_LIVE || !CFG.STRIPE_LINK){ CFG.STRIPE_LINK = CFG.STRIPE_TEST_LINK; CFG.STRIPE_LINK_CHIEF = CFG.STRIPE_TEST_LINK_CHIEF; CFG.STRIPE_LINK_USD = ''; }
 function billingLive(){ return !!CFG.BILLING_LIVE || BILLING_TEST; }
 /* until billing is switched on, every signed-in account keeps the Chief plan and all its features. Turn off with BETA_CHIEF:false in config.js */
 function betaChief(){ if (CFG.BETA_CHIEF !== false && !billingLive() && SR.user && plan.name !== 'chief'){ plan.name = 'chief'; plan.trial = false; plan.beta = true; } }
