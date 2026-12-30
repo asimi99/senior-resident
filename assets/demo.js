@@ -105,7 +105,14 @@
 
   function build(){
     fig.remove();
-    open.addEventListener('click', function(){ pop.showModal(); st.t0 = st.t0 || Date.now(); document.documentElement.classList.add('d-lock'); });
+    function up(){ pop.showModal(); st.t0 = st.t0 || Date.now(); document.documentElement.classList.add('d-lock'); }
+    open.addEventListener('click', up);
+    /* the hero shows step 1 for real: picking a choice there opens the sample with that choice made */
+    [].forEach.call(document.querySelectorAll('.n-hero [data-pick]'), function(b){ b.addEventListener('click', function(){
+      var k = +b.getAttribute('data-pick'); up(); if (st.solved) return;
+      if (st.i < 0){ body.classList.remove('idle'); bar.hidden = false; tab.hidden = false; }
+      if (st.i !== 0) go(0); if (st.sel[0] !== k){ st.cross[0][k] = false; pick(k, STEPS[0].a[k], false); }
+    }); });
 
     pop = el('dialog', 'd-pop n-demo'); pop.setAttribute('aria-label', 'Sample question with the senior resident beside it');
     var x = btn('d-close', '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>', 'demo: close'); x.setAttribute('aria-label', 'Close the sample question');

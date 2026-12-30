@@ -79,9 +79,10 @@ test('the website does not load the web app stylesheet', () => {
 
 test('end to end: the homepage buttons lead to the coach and the Exam Builder', async () => {
   const { page, ctx } = await open('index.html');
-  const hrefs = await page.$$eval('.n-cta a', as => as.map(a => a.getAttribute('href')));
-  assert.deepEqual(hrefs, ['app/#exam']);                                    // the other hero button opens the sample on the page
-  assert.match(await page.locator('.n-cta button').innerText(), /Try one question now/);
+  assert.equal(await page.locator('.n-cta a, .n-cta button').count(), 1);     // one ask in the banner: it opens the sample on the page
+  assert.match(await page.locator('.n-cta button').innerText(), /Try a question now/);
+  assert.match(await page.locator('.n-cta').innerText(), /first 10 are free/);
+  assert.deepEqual(await page.$$eval('.o-close a', as => as.map(a => a.getAttribute('href'))), ['app/#try', 'pricing.html']);   // and one at the end
   await page.click('.lnav a[href="app/#try"]');                              // the top bar is the way into the coach
   await page.waitForURL(/\/app\/#/);
   await ctx.close();
@@ -360,7 +361,7 @@ test('homepage with reduced motion: one card per feature on a phone, in the orde
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.reload();
   assert.deepEqual(await page.locator('.fx-box').evaluateAll(a => a.map(e => e.parentNode.id)), ['chrome-extension', 'stem-coach', 'anki-cards', 'study-plan', 'exam-builder', 'video-slides']);
   const links = await page.locator('.fx-box .n-vh a').evaluateAll(a => a.map(e => e.getAttribute('href')));
-  assert.deepEqual(links.map(h => h.replace(/^https.*/, 'store')), ['store', 'app/#try', 'app/#try', 'app/#plan', 'app/#exam', 'app/#try']);
+  assert.deepEqual(links.map(h => h.replace(/^https.*/, 'store')), ['store', 'app/#try', 'app/#try', 'app/#plan', 'app/#exam', 'pricing.html']);
   assert.equal(await page.locator('.fx-end a').getAttribute('href'), 'pricing.html');                         // it ends on the plans, as shapes only
   assert.equal(await page.locator('.st').count(), 0);                                                          // no laptop for people who ask for less motion
   assert.deepEqual(errors, []); await ctx.close();
@@ -946,26 +947,26 @@ test('the laptop story on a phone: turning it sideways and back keeps the featur
   for (const [t, name] of [[215, 'Stem Coach'], [690, 'QBank planner'], [1040, 'Video  Slides']]) {
     await page.evaluate(t => scrollTo({ top: document.querySelector('.st').getBoundingClientRect().top + scrollY - 56 + (t + 40) / 100 * innerHeight, behavior: 'instant' }), t); await page.waitForTimeout(150);
     await page.setViewportSize({ width: 844, height: 340 }); await page.waitForTimeout(500);
-    const card = await page.evaluate(() => [...document.querySelectorAll('.fx-box h2')].map(h => [h.textContent.trim(), h.getBoundingClientRect().top]).find(x => x[1] > 56 && x[1] < innerHeight)); assert.equal(card && card[0], name);
+    const card = await page.evaluate(() => [...document.querySelectorAll('.fx-box h2')].map(h => [h.querySelector('.k').textContent.trim(), h.getBoundingClientRect().top]).find(x => x[1] > 56 && x[1] < innerHeight)); assert.equal(card && card[0], name);
     await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(500);
-    assert.equal(await page.evaluate(() => document.querySelector('.st-cap.at h2').textContent.trim()), name);
+    assert.equal(await page.evaluate(() => document.querySelector('.st-cap.at h2 .k').textContent.trim()), name);
     assert.ok(await page.evaluate(() => { const m = new DOMMatrix(getComputedStyle(document.querySelector('.st-lap')).transform); return Math.abs(m.a - m.d) < .001 && document.documentElement.scrollWidth <= innerWidth; }));
   }
   assert.deepEqual(errors, []); await ctx.close();
 });
 
 test('the laptop story: each feature shows one description, the short one on a phone, and Stem Coach is for being stuck', async () => {
-  for (const [viewport, plan] of [[{ width: 1440, height: 750 }, /^Tell it your qbank questions, practice exams and days off each week\. Get a full day by day breakdown\.$/], [{ width: 390, height: 664 }, /^Plans your questions, exams and days off\.$/]]) {
+  for (const [viewport, plan] of [[{ width: 1440, height: 750 }, /^It plans around your practice exams and days off\.$/], [{ width: 390, height: 664 }, /^Planned around your exams and days off\.$/]]) {
     const { page, ctx, errors } = await open('index.html', viewport); await page.waitForSelector('.st-cap', { state: 'attached' });
     const line = id => page.locator('.st-cap[data-id="' + id + '"] p').evaluate(p => { const s = [...p.querySelectorAll('span')].filter(e => getComputedStyle(e).display !== 'none'); return s.map(e => e.textContent).join('|'); });
-    assert.match(await line('study-plan'), plan); assert.match(await line('stem-coach'), /stuck[^|]*guides you[^|]*$/i); assert.deepEqual(errors, []); await ctx.close();
+    assert.match(await line('study-plan'), plan); assert.match(await line('stem-coach'), /^Pick wrong and it tells you why\.$/); assert.deepEqual(errors, []); await ctx.close();
   }
 });
 
 test('the laptop story: every spread-out window opens its own feature, by mouse and by keyboard', async () => {
   const { page, ctx, errors } = await open('index.html', { width: 1440, height: 750 });
   const to = async t => { await page.evaluate(t => scrollTo({ top: document.querySelector('.st').getBoundingClientRect().top + scrollY - 56 + t / 100 * innerHeight, behavior: 'instant' }), t); await page.waitForTimeout(150); };
-  const cap = () => page.evaluate(() => (document.querySelector('.st-cap.at h2') || {}).textContent.trim());
+  const cap = () => page.evaluate(() => (document.querySelector('.st-cap.at h2 .k') || document.querySelector('.st-cap.at h2') || {}).textContent.trim());
   const rest = async () => { let y = -1; for (;;) { const n = await page.evaluate(() => scrollY); if (n === y) return; y = n; await page.waitForTimeout(200); } };
   const look = () => page.evaluate(() => [...document.querySelectorAll('.s-win')].map(e => getComputedStyle(e).transform).join());
   await to(380); const spread = await look(), want = ['Stuck on a question?', 'Anki cards', 'QBank planner', 'Exam Builder', 'Video  Slides'];
@@ -979,16 +980,23 @@ test('the laptop story: every spread-out window opens its own feature, by mouse 
 });
 
 
-test('the laptop banner preview: the real heading and button sit on the screen, then the same laptop starts the story', async () => {
-  for (const viewport of [{ width: 1440, height: 750 }, { width: 1280, height: 650 }]) {
-    const { page, ctx, errors } = await open('index.html?laptop', viewport);
-    assert.equal(await page.locator('h1').count(), 1);
-    for (const sel of ['.st-lap', 'h1', '.d-open', '.n-alt']) { const b = await page.locator(sel).boundingBox(); assert.ok(b.y >= 56 && b.y + b.height <= viewport.height, sel + JSON.stringify(b)); }
-    const mid = async () => { const b = await page.locator('.st-lap').boundingBox(); return b.x + b.width / 2 - viewport.width / 2; };
-    assert.ok(Math.abs(await mid()) < 12); await page.click('.d-open'); await page.waitForSelector('.d-page'); await page.keyboard.press('Escape');
-    await page.evaluate(() => scrollTo({ top: .72 * innerHeight, behavior: 'instant' })); await page.waitForTimeout(200);
-    assert.ok(await mid() > 60); assert.equal(await page.locator('.s-hero').evaluate(e => e.inert && e.getBoundingClientRect().bottom <= document.querySelector('.st-scr').getBoundingClientRect().top), true);
-    await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300); assert.equal(await page.locator('main > .n-hero h1').isVisible(), true);
+test('the homepage banner: step 1 of a real question, and picking an answer opens the sample with that answer chosen', async () => {
+  for (const viewport of [{ width: 1440, height: 750 }, { width: 1280, height: 650 }, { width: 390, height: 844 }]) {
+    const { page, ctx, errors } = await open('index.html', viewport);
+    const b = await page.locator('.o-hero .d-open').boundingBox(); assert.ok(b.y + b.height <= viewport.height, 'button below the fold ' + JSON.stringify(b));
+    await page.locator('.o-hero [data-pick]').first().click(); await page.waitForSelector('.d-pop[open]');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.match(await page.locator('.d-pop').innerText(), /Not quite/);
+    await page.keyboard.press('Escape'); assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
+test('first visit: the storage notice sits under the top bar and covers nothing, and OK puts it away', async () => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    const { page, ctx, errors } = await open('pricing.html', viewport);
+    await page.evaluate(() => localStorage.removeItem('sr_notice')); await page.addInitScript(() => { if (!sessionStorage.once) { sessionStorage.once = 1; localStorage.removeItem('sr_notice'); } }); await page.reload();
+    const n = await page.locator('#srNote').boundingBox(), h = await page.locator('.n-pagehead').boundingBox(); assert.ok(n.y >= 55 && n.y + n.height <= h.y + 1, JSON.stringify([n, h]));
+    await page.click('#srNote .srn-ok'); assert.equal(await page.locator('#srNote').count(), 0); await page.reload(); assert.equal(await page.locator('#srNote').count(), 0);
     assert.deepEqual(errors, []); await ctx.close();
   }
 });

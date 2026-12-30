@@ -25,19 +25,20 @@
 
   /* Preview, at /?laptop: the page opens on the laptop itself. The real banner (heading, button) moves onto its screen and lifts away like a lock
      screen, while the laptop slides to its place. IN is how long that takes, counted before 0. */
-  var hero = document.querySelector('main > .n-hero'), IN = hero && wide.matches && /[?&]laptop\b/.test(location.search) ? 70 : 0, lock;
+  var hero = document.querySelector('main > .n-hero'), IN = hero && !hero.matches('.o-hero') && wide.matches && /[?&]laptop\b/.test(location.search) ? 70 : 0, lock;
 
   /* where each feature starts, for the strip and the captions: [from, strip name, heading, line, button, link, id, shorter line for a phone, where one line fits] */
   var ARR = (cards.querySelector('#video-slides h2 .arr') || {}).outerHTML || '&rarr;', LOGO = document.querySelector('.brand svg').outerHTML, ANKI = '<img src="assets/anki-logo.png" alt="" width="30" height="30">';
   var STORE = cards.querySelector('#chrome-extension .btn').href;
+  function cap(name, says){ return '<span class="k">' + name + '</span>' + says; }
   var SC = [
     [0,   -1, 'Stuck on a question?', 'Don\'t guess. Page your senior resident.'],
-    [46,   0, 'Chrome extension', 'Opens right beside it.', 'Add to Chrome', STORE, 'chrome-extension'],
-    [118,  1, 'Stem Coach', 'When you are stuck, it guides you through the question step by step.', 'Try a question', 'app/#try', 'stem-coach', 'Stuck? It guides you step by step.'],
-    [304,  2, ANKI + 'Anki cards', 'That question is already a card.', 'Make a card', 'app/#try', 'anki-cards'],
-    [602,  3, 'QBank planner', 'Tell it your qbank questions, practice exams and days off each week. Get a full day by day breakdown.', 'Build a plan', 'app/#plan', 'study-plan', 'Plans your questions, exams and days off.'],
-    [714,  4, 'Exam Builder', 'Your PDF as a timed exam.', 'Build an exam', 'app/#exam', 'exam-builder'],
-    [970,  5, 'Video ' + ARR + ' Slides', 'The slides follow the lecture.', 'Try a question', 'app/#try', 'video-slides']
+    [46,   0, cap('Chrome extension', 'Help, right beside it.'), 'Opens next to your question bank.', 'Add to Chrome', STORE, 'chrome-extension'],
+    [118,  1, cap('Stem Coach', 'One step at a time.'), 'Pick wrong and it tells you why.', 'Try a question', 'app/#try', 'stem-coach', 'Pick wrong and it tells you why.'],
+    [304,  2, cap(ANKI + 'Anki cards', 'Now it is an Anki card.'), 'One click, into your own deck.', 'Make a card', 'app/#try', 'anki-cards'],
+    [602,  3, cap('QBank planner', 'Know how many to do today.'), 'It plans around your practice exams and days off.', 'Build a plan', 'app/#plan', 'study-plan', 'Planned around your exams and days off.'],
+    [714,  4, cap('Exam Builder', 'Your PDF, as a timed exam.'), 'Drop it in and start the clock.', 'Build an exam', 'app/#exam', 'exam-builder'],
+    [970,  5, cap('Video ' + ARR + ' Slides', 'Slides from a long lecture.'), 'Paste a YouTube link. The slides follow the video.', 'See plans', 'pricing.html', 'video-slides', 'The slides follow the video.']
   ];
   var STRIP = ['Chrome extension', 'Stem Coach', 'Anki cards', 'QBank planner', 'Exam Builder', 'Video ' + ARR + ' Slides'];
 
