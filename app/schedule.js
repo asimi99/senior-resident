@@ -472,7 +472,51 @@ document.addEventListener('pointerup', spDrop); document.addEventListener('point
 document.addEventListener('input', function(e){ var t = e.target; if (!t || !t.closest || !t.closest('#spform')) return; t.classList.remove('spbad'); var w = t.closest('.spweek'); if (w) w.classList.remove('spbad'); });
 document.addEventListener('change', function(e){ var t = e.target; if (!t || !t.closest || !t.closest('#spform')) return; t.classList.remove('spbad'); var w = t.closest('.spweek'); if (w) w.classList.remove('spbad'); });
 /* a click anywhere in a date box opens the calendar, not just on the icon */
-document.addEventListener('click', function(e){ var t = e.target; if (t && t.tagName === 'INPUT' && t.type === 'date' && typeof t.showPicker === 'function'){ try { t.showPicker(); } catch(z){} } });
+/* Our own calendar for the date boxes, months turn left and right. Typing a date still works.
+   On a touch screen the phone's own picker opens instead. */
+var spCal = null, spFine = function(){ return matchMedia('(hover:hover) and (pointer:fine)').matches; }, spIsDate = function(t){ return t && t.tagName === 'INPUT' && t.type === 'date'; };
+function spCalClose(){ if (spCal){ spCal.box.remove(); spCal = null; } }
+function spCalDraw(){
+  var c = spCal, y = c.m.getFullYear(), m = c.m.getMonth(), today = spIso(new Date()), val = c.inp.value, h = '';
+  var arw = function(n, d, name){ return '<button type="button" data-calm="' + n + '" aria-label="' + name + '"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg></button>'; };
+  h += '<div class="spcal-h">' + arw(-1, 'M15 5l-7 7 7 7', 'Previous month') + '<b aria-live="polite">' + c.m.toLocaleDateString('en-US', { month:'long', year:'numeric' }) + '</b>' + arw(1, 'M9 5l7 7-7 7', 'Next month') + '</div><div class="spcal-g">';
+  ['S','M','T','W','T','F','S'].forEach(function(d){ h += '<i aria-hidden="true">' + d + '</i>'; });
+  for (var b = 0; b < c.m.getDay(); b++) h += '<span></span>';
+  for (var d = 1, n = new Date(y, m + 1, 0).getDate(); d <= n; d++){
+    var x = new Date(y, m, d), iso = spIso(x);
+    h += '<button type="button" data-cald="' + iso + '" aria-label="' + x.toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric', year:'numeric' }) + '" aria-pressed="' + (iso === val) + '"' + (iso === today ? ' class="now"' : '') + '>' + d + '</button>';
+  }
+  c.box.innerHTML = h + '</div>';
+}
+function spCalMonth(v){ var d = /^\d{4}-\d\d-\d\d$/.test(v) && +v.slice(0, 4) > 1999 ? spDate(v) : new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); }
+function spCalOpen(inp){
+  if (spCal && spCal.inp === inp) return;
+  spCalClose();
+  var box = document.createElement('div'); box.className = 'spcal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Choose a date');
+  spCal = { inp:inp, box:box, m:spCalMonth(inp.value) }; spCalDraw(); document.body.appendChild(box);
+  var r = inp.getBoundingClientRect(), up = r.bottom + 330 > innerHeight && r.top > 330;
+  box.style.left = Math.max(8, Math.min(r.left, document.documentElement.clientWidth - box.offsetWidth - 8)) + scrollX + 'px';
+  box.style.top = (up ? r.top - box.offsetHeight - 6 : r.bottom + 6) + scrollY + 'px';
+}
+function spCalPick(v){ var i = spCal.inp; spCalClose(); i.value = v; ['input', 'change'].forEach(function(n){ i.dispatchEvent(new Event(n, { bubbles:true })); }); i.focus(); }
+document.addEventListener('click', function(e){
+  var t = e.target;
+  if (spIsDate(t)){ if (spFine()){ e.preventDefault(); spCalOpen(t); } else if (typeof t.showPicker === 'function'){ try { t.showPicker(); } catch(z){} } return; }
+  if (!spCal || !t.closest) return;
+  var mv = t.closest('[data-calm]'), dy = t.closest('[data-cald]');
+  if (mv){ var n = mv.dataset.calm; spCal.m = new Date(spCal.m.getFullYear(), spCal.m.getMonth() + +n, 1); spCalDraw(); spCal.box.querySelector('[data-calm="' + n + '"]').focus(); }
+  else if (dy) spCalPick(dy.dataset.cald);
+});
+document.addEventListener('pointerdown', function(e){ if (spCal && e.target !== spCal.inp && !spCal.box.contains(e.target)) spCalClose(); });
+document.addEventListener('focusin', function(e){ if (spCal && e.target !== spCal.inp && !spCal.box.contains(e.target)) spCalClose(); });
+document.addEventListener('input', function(e){ if (spCal && e.target === spCal.inp){ if (spCal.inp.value) spCal.m = spCalMonth(spCal.inp.value); spCalDraw(); } });
+document.addEventListener('keydown', function(e){
+  if (spIsDate(e.target) && spFine() && (e.key === ' ' || e.key === 'F4' || (e.altKey && e.key === 'ArrowDown'))){ e.preventDefault(); spCalOpen(e.target); (spCal.box.querySelector('[aria-pressed="true"]') || spCal.box.querySelector('.now') || spCal.box.querySelector('[data-cald]')).focus(); return; }
+  if (!spCal) return;
+  if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); var i = spCal.inp; spCalClose(); i.focus(); return; }
+  var by = { ArrowLeft:-1, ArrowRight:1, ArrowUp:-7, ArrowDown:7 }[e.key], on = e.target.dataset && e.target.dataset.cald;
+  if (by && on){ e.preventDefault(); var d = spDate(on); d.setDate(d.getDate() + by); spCal.m = new Date(d.getFullYear(), d.getMonth(), 1); spCalDraw(); spCal.box.querySelector('[data-cald="' + spIso(d) + '"]').focus(); }
+}, true);
 
 /* the exam is typed in the student's own words; known exams are recognized so the topic weights still apply */
 function spMatchExam(t){

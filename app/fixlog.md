@@ -361,3 +361,5 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-30 | The new banner button sat flat | The pulse of the old banner button was left out | The yellow ring pulses out of it again, still when motion is reduced. |
 | 2026-12-30 | The sample question popup appeared out of nowhere | It had no link to the card on the page | The card itself grows into the popup, on step 1, and shrinks back when closed. Pressing anywhere on the card opens it. |
 | 2026-12-30 | Grey example text in the practice exam box of the QBank planner | Asked to go | The box is empty. |
+| 2026-12-30 | The Add a question page was confusing | It offered a drop area, a text box, a greyed out button and a sample all at once | One button, Choose a screenshot. The text box is gone and Start coaching appears once a question is added. Pasting still works. |
+| 2026-12-30 | The planner's calendar turned months with up and down arrows | It was the browser's own calendar | Our own calendar, with left and right arrows. Typing a date still works, and phones keep their own picker. |

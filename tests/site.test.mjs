@@ -320,6 +320,37 @@ test('statistics: lives in the account menu, not in the tabs, and its link still
   await ctx.close();
 });
 
+test('add a question: one button and no text box, pasted text still works, Start coaching comes after', async () => {
+  const { page, ctx, errors } = await open('app/index.html#try');
+  await page.waitForSelector('#drop');
+  assert.equal(await page.locator('#qtext').count(), 0); assert.equal(await page.locator('[data-act="start"]').count(), 0);
+  assert.equal(await page.locator('#stage .panel .btn:visible').count(), 1);
+  await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'A stem. A. one B. two'); document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true })); });
+  assert.equal(await page.locator('[data-act="start"]').isEnabled(), true); assert.equal(await page.evaluate(() => up.text), 'A stem. A. one B. two');
+  await page.click('[data-act="rmtext"]');
+  assert.equal(await page.evaluate(() => up.text), ''); assert.equal(await page.locator('[data-act="start"]').count(), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('planner calendar: left and right arrows turn the month, a day fills the box, typing still works', async () => {
+  const { page, ctx, errors } = await open('app/index.html');
+  await page.waitForSelector('.toolbtn');
+  await page.evaluate(() => { SR.user = { id: 'x', email: 'student@example.edu', user_metadata: { full_name: 'Sam Test' } }; go('schedule'); });
+  await page.waitForSelector('#spform'); await page.fill('#spExam', '2027-12-31'); await page.click('#spExam');
+  const head = () => page.locator('.spcal-h b').textContent();
+  assert.equal(await head(), 'December 2027');
+  await page.click('[aria-label="Next month"]'); assert.equal(await head(), 'January 2028');
+  await page.click('[aria-label="Previous month"]'); await page.click('[aria-label="Previous month"]'); assert.equal(await head(), 'November 2027');
+  await page.click('[data-cald="2027-11-09"]');
+  assert.equal(await page.locator('.spcal').count(), 0); assert.equal(await page.evaluate(() => spRead1().exam), '2027-11-09');
+  await page.click('#spStart'); await page.keyboard.press('Escape'); assert.equal(await page.locator('.spcal').count(), 0);
+  await page.keyboard.press('Space'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); return spRead1().start === spIso(d); }), true);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('study plan form: paired boxes sit level on a computer, and every answer is still read', async () => {
   const { page, ctx, errors } = await open('app/index.html');
   await page.waitForSelector('.toolbtn');

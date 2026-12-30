@@ -185,10 +185,12 @@ function uploadHTML(){
       + '<div class="row"><button type="button" class="btn" data-act="grab">'+IC.read+'Read the question on screen</button></div>'
       + (statusMsg?'<p class="muted sm" id="status">'+esc(statusMsg)+'</p>':'') + '</section>';
   }
-  h += '<section class="panel"><h2>'+(EMBED?'Or add one yourself':'Add a question')+'</h2>' + (!EMBED && !cases.length ? '<p class="muted">Add one you are stuck on. We walk you through it, one step at a time, then make the Anki card.</p>' : '');
+  h += '<section class="panel"><h2>'+(EMBED?'Or add one yourself':'Add a question')+'</h2>';
   if (!EMBED) h += '<details class="sendmini apponly"><summary>On your phone? Send it to your computer</summary><form class="sendpc" novalidate><div class="sendrow"><input type="email" inputmode="email" autocomplete="email" placeholder="Your email" aria-label="Your email" required><button type="submit" class="btn ghost sm" data-track="Send to my computer">Send</button></div><p class="sendmsg" role="status"></p></form></details>';
-  h += '<label class="drop" id="drop"><strong>Drop screenshots here, or choose files</strong><span class="muted sm">Paste works too. Any question bank, PDF page or textbook.</span>'
-    + '<input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple></label>';
+  /* on the web app the page asks for one thing, a screenshot. Start coaching shows up once there is something to start */
+  var has = !!(up.files.length || up.text.trim()), pick = '<input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple></label>';
+  if (EMBED) h += '<label class="drop" id="drop"><strong>Drop screenshots here, or choose files</strong><span class="muted sm">Paste works too. Any question bank, PDF page or textbook.</span>' + pick;
+  else h += '<label class="drop one'+(has?' more':'')+'" id="drop"><span class="btn'+(has?' ghost sm':'')+'">'+(has?'Add another screenshot':'Choose a screenshot')+'</span>'+(has?'':'<span class="muted sm byhand">or drop it here, or paste it</span>') + pick;
   if (up.files.length){
     h += '<div class="thumbs">'+up.files.map(function(f,k){
       return '<div class="thumb"><img src="'+f.url+'" alt="Screenshot '+(k+1)+'" data-zoomurl="'+f.url+'"><button type="button" data-act="rm" data-k="'+k+'" aria-label="Remove screenshot '+(k+1)+'">×</button><span>'+(k+1)+'</span></div>';
@@ -201,10 +203,13 @@ function uploadHTML(){
   }
   if (upMsg) h += '<p class="er" role="alert">' + (upMsg==='pdf' ? 'PDFs go in <button type="button" class="lnk" data-go="exam">Exam Builder</button>. For one question, add a screenshot of it.' : 'That file is not a screenshot. Use a PNG, JPG or WebP image.') + '</p>';
   if (up.text && up.more) h += '<p class="muted sm">These did not fit in the last batch.</p>';
-  h += '<textarea id="qtext" placeholder="Or paste one or more questions with their answer choices">'+esc(up.text)+'</textarea>'
-    + '<div class="row"><button type="button" class="btn" data-act="start"'+((up.files.length||up.text.trim())?'':' disabled')+'>Start coaching</button>'
-    + '<span class="muted sm">Leave out patient names and other identifying details.</span></div>'
-    + (!EMBED && !cases.length ? '<p class="tryone">No question handy? <button type="button" class="btn ghost sm" data-snap="sample" data-track="Coach: try a sample question">Try a sample question</button></p>' : '') + '</section>';
+  if (EMBED) h += '<textarea id="qtext" placeholder="Or paste one or more questions with their answer choices">'+esc(up.text)+'</textarea>';
+  else if (up.text.trim()) h += '<p class="pasted"><span>'+esc(up.text.trim().slice(0, 160))+'</span><button type="button" class="lnk" data-act="rmtext">Remove</button></p>';
+  if (EMBED || has) h += '<div class="row"><button type="button" class="btn" data-act="start"'+(has?'':' disabled')+'>Start coaching</button>'
+    + (EMBED ? '<span class="muted sm">Leave out patient names and other identifying details.</span>' : '') + '</div>';
+  if (!EMBED) h += '<p class="muted sm addfoot"><span>Leave out patient names.</span>'
+    + (!cases.length && !has ? '<span class="tryone">No question handy? <button type="button" class="lnk" data-snap="sample" data-track="Coach: try a sample question">Try a sample</button></span>' : '') + '</p>';
+  h += '</section>';
   return h;
 }
 
@@ -729,7 +734,11 @@ function addFiles(list){
   arr.forEach(function(f){ if (up.files.length<MAXIMG) up.files.push({ blob:f, url:URL.createObjectURL(f) }); });
   view = 'coach'; cur = -1; renderAll();
 }
-document.addEventListener('paste', function(e){ var items = e.clipboardData && e.clipboardData.files; if (items && items.length) addFiles(items); });
+document.addEventListener('paste', function(e){ var items = e.clipboardData && e.clipboardData.files; if (items && items.length){ addFiles(items); return; }
+  /* copied question text works from the keyboard too, with no box for it on the page */
+  if (EMBED || view !== 'coach' || !document.getElementById('drop') || (e.target.closest && e.target.closest('input,textarea,[contenteditable]'))) return;
+  var t = ((e.clipboardData && e.clipboardData.getData('text/plain')) || '').trim(); if (!t) return;
+  e.preventDefault(); up.text = up.text.trim() ? up.text.trim() + '\n\n' + t : t; lsSet('sr_qdraft', { t:up.text, at:Date.now() }); renderStage(); });
 stage.addEventListener('change', function(e){
   if (e.target.id==='file') addFiles(e.target.files);
   if (e.target.dataset && e.target.dataset.mode){ up.mode = e.target.dataset.mode; renderStage(); }
@@ -880,6 +889,7 @@ stage.addEventListener('click', async function(e){
   var act = el.dataset.act;
   if (act==='lvl'){ LEVEL=el.dataset.l; try{ localStorage.setItem('sr_level', LEVEL); }catch(x){} renderStage(); return; }
   if (act==='region'){ REGION = el.dataset.r; try{ localStorage.setItem('sr_region', REGION); }catch(x){} renderStage(); return; }
+  if (act==='rmtext'){ up.text = ''; up.more = false; try { localStorage.removeItem('sr_qdraft'); } catch(x){} renderStage(); return; }
   if (act==='rm'){ var f=up.files.splice(+el.dataset.k,1)[0]; if(f) URL.revokeObjectURL(f.url); renderStage(); return; }
   if (act==='grab'){ statusMsg = 'Reading the question'; renderStage(); if (window.parent!==window) window.parent.postMessage({ type:'sr-grab' }, '*'); return; }
   if (act==='upgrade'){ openModal(pricingHTML()); return; }
