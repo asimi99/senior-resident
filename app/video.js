@@ -1,6 +1,6 @@
 /* My Senior Resident, Video slides: paste a YouTube link, get slides that follow the video.
    The video always plays in YouTube's own player. Google reads the video from its link to write the slides. Only the slides are saved, here and on the account (work.js). */
-var VD = { id:'', i:0, url:'', msg:'', busy:'', err:'', del:'', yt:null, ready:false, noPlay:false, ctl:null, run:0, noPic:{}, qz:-1, qp:null };
+var VD = { id:'', i:0, url:'', msg:'', busy:'', err:'', del:'', peeks:{}, yt:null, ready:false, noPlay:false, ctl:null, run:0, noPic:{}, qz:-1, qp:null };
 var VD_IC = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M10.5 8v5l4-2.5zM8 21h8"/></svg>';
 var VD_RES = 3600;   // the longest video on the Resident plan, in seconds. Free has none, Chief has no limit. The function checks it too (VIDEO_PRO_SECONDS)
 var vids = lsGet('sr_vids_v1', []);
@@ -273,12 +273,54 @@ async function vdMake(v){
   vdPaint();
   if (!v.more) vdPolish(v);
 }
+/* Free and signed out: the first slide only, written from the opening minutes. The server keeps it to that, and to a few videos a day.
+   v.peek is 1 while it is written and 2 when it is there. After it the same slide goes grey under the offer. No other slide is ever here */
+var VD_READ = 9000;   // time to read the slide before the offer comes up by itself
+function vdPeeks(){ return vdOut() || (billingLive() && !isPro()); }
+async function vdPeek(id){
+  var v = VD.cur = VD.peeks[id] || { id:id, title:'', ts:Date.now(), s:[], peek:1 };
+  if (VD.ctl) VD.ctl.abort();
+  var my = ++VD.run, live = function(){ return VD.run === my; }, err = null, ctl = VD.ctl = new AbortController();
+  VD.url = VD.err = VD.busy = ''; VD.i = 0; VD.id = id;
+  if (v.peek === 1) VD.busy = id;
+  renderStage(); window.scrollTo(0, 0);
+  if (v.peek === 1){
+    for (var n = 0; n < 40 && live() && !vdLen(v) && !VD.noPlay; n++) await new Promise(function(r){ setTimeout(r, 200); });
+    if (!live()) return;
+    try {
+      var r = await sample('First slide', { feat:'video', video:{ id:id, peek:1, len:Math.round(vdLen(v)), region:REGION }, signal:ctl.signal }), s = r.text.split('\n').map(vdSlide).filter(Boolean)[0];
+      if (s) v.s = [s]; else err = { code:'empty' };
+    } catch(e){ err = e || {}; }
+    if (!live()) return;
+    VD.busy = '';
+    if (err){
+      VD.url = 'https://www.youtube.com/watch?v=' + id; VD.cur = null; VD.id = ''; VD.more = /peek_limit/.test(err.message);
+      VD.msg = VD.more ? 'You have used today\'s free previews. Resident and Chief make the full set.' : err.full ? fullCopy(err) : err.code === 'rate_limited' ? 'You have reached today\'s limit. Try again tomorrow.' : /^empty/.test(err.code) ? 'No teaching points found at the start of that video.' : err.message === 'video_unavailable' ? 'That video could not be read. Private and age-restricted videos do not work.' : 'The slide could not be made. Try again.';
+      if (view === 'video') renderStage();
+      return;
+    }
+    v.peek = 2; VD.peeks[id] = v;
+  }
+  vdPaint();
+  setTimeout(function(){ if (live() && VD.id === id && vdNow() === v && VD.i === 0 && vdPeeks()) vdGo(1); }, VD_READ);
+}
+function vdLockHTML(v){
+  var out = vdOut();
+  return '<div class="vdgrey" aria-hidden="true" inert>' + vdSlideBody(v, v.s[0]) + '</div><div class="vdlock"><h3>' + (out ? 'Sign up to see the rest' : 'See the rest of the slides') + '</h3><p>The full set follows the video to the end.' + (billingLive() ? ' It is part of the Resident and Chief plans.' : '') + '</p><div class="row">'
+    + (out ? '<button type="button" class="btn" data-acct="signup">Sign up</button><button type="button" class="btn ghost" data-acct="signin">Sign in</button>' : '<button type="button" class="btn" data-act="upgrade">See plans</button>') + '</div></div>';
+}
+function vdPeekNav(v){
+  var on = VD.i > 0, t = '';
+  for (var k = 0; k < 12; k++) t += '<button type="button" tabindex="-1" data-vd="to" data-k="' + (k ? 1 : 0) + '" class="' + (k ? 'lock' : on ? 'was' : 'on') + '" aria-label="' + (k ? 'Locked slide' : 'Slide 1') + '"' + (v.s.length ? '' : ' disabled') + '></button>';
+  return '<button type="button" class="btn ghost sm" data-vd="prev" aria-label="Previous slide"' + (on ? '' : ' disabled') + '>' + VD_ARW(1) + '</button><div class="vdticks">' + t + '</div><span class="vdn">' + (v.s.length ? on ? 'Locked' : 'Preview' : '') + '</span><button type="button" class="btn ghost sm" data-vd="next" aria-label="Next slide"' + (v.s.length && !on ? '' : ' disabled') + '>' + VD_ARW(0) + '</button>';
+}
 function vdStart(){
   var id = vdId(VD.url);
-  VD.long = false; VD.msg = id ? '' : VD.url.trim() ? 'That is not a YouTube video link.' : 'Paste the video link.';
+  VD.long = VD.more = false; VD.msg = id ? '' : VD.url.trim() ? 'That is not a YouTube video link.' : 'Paste the video link.';
   if (!id){ renderStage(); var el = document.getElementById('vdUrl'); if (el) el.focus(); return; }
   var had = vids.filter(function(v){ return v.id === id && !v.more; })[0];
   if (had){ VD.url = ''; VD.i = 0; VD.id = id; VD.cur = null; if (!VD.busy) VD.err = ''; renderStage(); window.scrollTo(0, 0); return; }   // already made, so it is opened and not paid for twice
+  if (vdPeeks()){ vdPeek(id); return; }
   if (!vdMay()) return;
   VD.url = ''; VD.i = 0; VD.id = id;
   var part = vids.filter(function(v){ return v.id === id && v.at; })[0];
@@ -297,9 +339,10 @@ function vdLong(n){ var m = Math.floor(n / 60), h = Math.floor(m / 60); return h
 /* ---------- screens ---------- */
 function vdHomeHTML(){
   var h = '<section class="panel hero"><h2>' + VTS + '</h2><p class="muted">Paste a YouTube link. The slides follow along as it plays.</p>';
-  if (vdOut()) h += '<p class="muted">' + (billingLive() ? 'Part of the Resident and Chief plans.' : 'You need an account to make slides.') + '</p><div class="row"><button type="button" class="btn" data-acct="signup">' + (billingLive() ? 'Sign up' : 'Sign up free') + '</button><button type="button" class="btn ghost" data-acct="signin">Sign in</button></div>';
-  else h += '<div class="fld"><label for="vdUrl">YouTube link' + (isPro() && vdCap() ? ', up to 1 hour' : '') + '</label><input type="url" class="inp" id="vdUrl" autocomplete="off" placeholder="https://www.youtube.com/watch?v=" value="' + esc(VD.url) + '"' + (VD.msg ? ' aria-invalid="true" aria-describedby="vdErr"' : '') + '>' + (VD.msg ? '<p class="fmsg" id="vdErr" role="alert">' + esc(VD.msg) + (VD.long ? ' <button type="button" class="lnk" data-act="upgrade">See Chief</button>' : '') + '</p>' : '') + '</div>'
-    + '<div class="row"><button type="button" class="btn" data-vd="make">Make slides</button></div>';
+  var peek = vdPeeks();
+  if (peek) h += '<p class="muted">See the first slide free.' + (billingLive() ? ' The full set is part of the Resident and Chief plans.' : ' Sign up for the full set.') + '</p>';
+  h += '<div class="fld"><label for="vdUrl">YouTube link' + (!peek && isPro() && vdCap() ? ', up to 1 hour' : '') + '</label><input type="url" class="inp" id="vdUrl" autocomplete="off" placeholder="https://www.youtube.com/watch?v=" value="' + esc(VD.url) + '"' + (VD.msg ? ' aria-invalid="true" aria-describedby="vdErr"' : '') + '>' + (VD.msg ? '<p class="fmsg" id="vdErr" role="alert">' + esc(VD.msg) + (VD.long || VD.more ? ' <button type="button" class="lnk" data-act="upgrade">' + (VD.long ? 'See Chief' : 'See plans') + '</button>' : '') + '</p>' : '') + '</div>'
+    + '<div class="row"><button type="button" class="btn" data-vd="make">' + (peek ? 'Show the first slide' : 'Make slides') + '</button>' + (vdOut() ? '<button type="button" class="btn ghost" data-acct="signin">Sign in</button>' : '') + '</div>';
   h += '</section>';
   if (vids.length) h += '<section class="panel"><h2>Your videos</h2><div class="exlist">' + vids.map(function(v){
     var ask = VD.del === v.id, off = ask ? ' inert' : '', t = esc(v.title || 'YouTube video');
@@ -309,9 +352,13 @@ function vdHomeHTML(){
   return h;
 }
 function vdSlideHTML(v){
+  if (v.peek && VD.i > 0) return vdLockHTML(v);
   var s = v.s[VD.i], busy = VD.busy === v.id;
   if (!s) return busy ? '<div class="vdwait">' + waitHTML('Writing your slides') + '</div>' : '<div class="vdwait"><p>No slides yet</p></div>';
   if (VD.qz === VD.i && s.q && VD_QUIZ) return vdQuizHTML(s);
+  return vdSlideBody(v, s);
+}
+function vdSlideBody(v, s){
   var pic = s.p && VDP[s.p] && !(s.c && s.c[1].length > 2) && !VD.noPic[s.p];
   return '<h2>' + esc(s.h) + '</h2>' + (s.w ? '<p class="vdw"' + (s.w.r ? ' title="' + esc(s.w.r) + '"' : '') + '>You got this wrong<b>' + esc(s.w.t) + '</b></p>' : '') + '<div class="vdb' + (pic ? ' pic' : '') + '">' + (s.c ? '<table' + (s.c[1].length > 3 ? ' class="wide"' : '') + '>' + (s.c[0] ? '<thead><tr>' + s.c[0].map(function(x){ return '<th scope="col">' + vdPlain(esc(x)) + '</th>'; }).join('') + '</tr></thead>' : '') + '<tbody>'
     + s.c.slice(1).map(function(r){ return '<tr>' + r.map(function(x, k){ return k ? '<td>' + vdRich(x, s.m) + '</td>' : '<th scope="row">' + vdPlain(esc(x)) + '</th>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>'
@@ -326,6 +373,7 @@ function vdQuizHTML(s){
     + '<button type="button" class="lnk" data-vd="qback">Back to the slide</button></div>';
 }
 function vdNavHTML(v){
+  if (v.peek) return vdPeekNav(v);
   var n = v.s.length, busy = VD.busy === v.id;
   return '<button type="button" class="btn ghost sm" data-vd="prev" aria-label="Previous slide"' + (VD.i > 0 ? '' : ' disabled') + '>' + VD_ARW(1) + '</button>'
     + '<div class="vdticks">' + v.s.map(function(s, k){ return '<button type="button" tabindex="-1" data-vd="to" data-k="' + k + '"' + ' class="' + (k === VD.i ? 'on' : k < VD.i ? 'was' : '') + (s.w ? ' w' : '') + '"' + (k === VD.i ? ' aria-current="true"' : '') + ' title="' + vdTime(s.t) + '  ' + esc(s.h) + (s.w ? '. You got this wrong' : '') + '" aria-label="Slide ' + (k + 1) + ', ' + esc(s.h) + (s.w ? ', you got this wrong' : '') + '"></button>'; }).join('') + '</div>'
@@ -333,19 +381,20 @@ function vdNavHTML(v){
     + '<button type="button" class="btn ghost sm" data-vd="next" aria-label="Next slide"' + (VD.i < n - 1 ? '' : ' disabled') + '>' + VD_ARW(0) + '</button>';
 }
 function VD_ARW(back){ return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="' + (back ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7') + '"/></svg>'; }
-function vdNow(){ return VD.cur && VD.cur.id === VD.id ? VD.cur : vdGet(); }
+function vdNow(){ return VD.cur && VD.cur.id === VD.id ? VD.cur : vdGet() || VD.peeks[VD.id]; }
 /* the stage is drawn once per video, then only the slide side changes: redrawing the player would restart the video */
 function vdStage(){
   var v = VD.id ? vdNow() : null;
   if (!v){ VD.id = ''; vdStop(); stage.innerHTML = vdHomeHTML(); return; }
+  if (v.peek && !vdPeeks()){ VD.peeks = {}; VD.cur = null; vdStop(); VD.url = v.id; stage.innerHTML = ''; vdStart(); return; }   // they have a plan now, so the whole set is written
   var box = document.getElementById('vdBox');
   if (!box || box.dataset.id !== v.id){
     vdStop(); VD.i = 0;
     stage.innerHTML = '<div class="vd" id="vdBox" data-id="' + v.id + '"><div class="qhead"><button type="button" class="lnk" data-vd="home">All videos</button><b id="vdTitle"></b></div>'
       + '<div class="vdgrid"><div class="vdleft" id="vdLeft"><div class="vdplay"><div id="vdPlay"></div></div>' + (VD_HOVER ? vdBarHTML() : '') + '</div><div class="vdside"><section class="vdslide" id="vdSlide" aria-label="Slide"></section><div class="vdnav" id="vdNav"></div></div></div><div id="vdMsg"></div></div>';
-    if (!v.more && VD.busy !== v.id) vdIntro(v);
+    if (!v.more && !v.peek && VD.busy !== v.id) vdIntro(v);
     vdPlayer(v);
-    if (!v.more && VD.busy !== v.id) vdPolish(v);   // saved before this step existed
+    if (!v.more && !v.peek && VD.busy !== v.id) vdPolish(v);   // saved before this step existed
   }
   vdPaint();
 }
@@ -358,9 +407,11 @@ function vdFit(el){
 window.addEventListener('resize', function(){ var el = document.getElementById('vdSlide'); if (el) vdFit(el); });
 function vdPaint(){
   var v = vdNow(), el = document.getElementById('vdSlide'); if (!v || !el || view !== 'video') return;
-  if (VD.i > 0 && VD.i >= v.s.length) VD.i = Math.max(0, v.s.length - 1);
+  if (VD.i > 0 && VD.i >= v.s.length && !v.peek) VD.i = Math.max(0, v.s.length - 1);
   if (VD.qz !== VD.i){ VD.qz = -1; VD.qp = null; }   // a question closes when the slide moves on
   var key = v.id + '|' + VD.i + '|' + (v.s[VD.i] ? v.s[VD.i].h + !!v.s[VD.i].c + (v.s[VD.i].m || '') + (v.s[VD.i].p || '') + !!VD.noPic[v.s[VD.i].p] + !!v.s[VD.i].w + !!v.s[VD.i].q + VD.qz + VD.qp : VD.busy + VD.err);
+  if (v.peek && VD.i) key = v.id + '|lock' + vdOut();
+  el.classList.toggle('locked', !!v.peek && VD.i > 0);
   if (el.dataset.key !== key){ el.dataset.key = key; el.innerHTML = vdSlideHTML(v); vdFit(el); el.scrollTop = 0; }
   morph(document.getElementById('vdNav'), vdNavHTML(v));
   document.getElementById('vdTitle').textContent = v.title || '';
@@ -425,13 +476,14 @@ function vdAt(v, t){ var i = 0; v.s.forEach(function(s, k){ if (s.t <= t + 0.3) 
 function vdFollow(){
   if (view !== 'video' || !document.getElementById('vdBox')){ vdStop(); return; }
   vdBar();
-  var v = vdNow(); if (!v || !VD.ready || VD.noPlay || !v.s.length) return;
+  var v = vdNow(); if (!v || v.peek || !VD.ready || VD.noPlay || !v.s.length) return;
   if (VD.hold){ if (Date.now() < VD.hold) return; VD.hold = 0; }   // the jump is still loading
   var t = VD.yt.getCurrentTime(); if (typeof t !== 'number' || !t) return;
   var i = vdAt(v, t); if (i !== VD.i){ VD.i = i; vdPaint(); }
 }
 function vdGo(k){
-  var v = vdNow(); if (!v || !v.s[k]) return;
+  var v = vdNow(); if (v && v.peek && v.s.length && (k === 0 || k === 1)){ VD.i = k; vdPaint(); return; }
+  if (!v || !v.s[k]) return;
   VD.i = k; if (VD.ready && !VD.noPlay){ VD.hold = Date.now() + 1200; VD.yt.seekTo(v.s[k].t, true); } vdPaint();
 }
 document.addEventListener('click', function(e){
@@ -441,7 +493,7 @@ document.addEventListener('click', function(e){
   var a = b.dataset.vd, id = b.dataset.id;
   if (a === 'make') vdStart();
   else if (a === 'open'){ VD.id = id; VD.cur = null; VD.del = ''; if (!VD.busy) VD.err = ''; renderStage(); window.scrollTo(0, 0); }
-  else if (a === 'home'){ VD.id = VD.msg = ''; VD.long = false; renderStage(); }
+  else if (a === 'home'){ var pk = vdNow(); if (pk && pk.peek){ VD.run++; VD.busy = ''; VD.cur = null; VD.ctl.abort(); } VD.id = VD.msg = ''; VD.long = VD.more = false; renderStage(); }
   else if (a === 'delask' || a === 'delno'){ VD.del = a === 'delask' ? id : ''; renderStage(); }
   else if (a === 'del'){ if (VD.busy === id){ VD.run++; VD.busy = ''; VD.ctl.abort(); } vids = vids.filter(function(v){ return v.id !== id; }); VD.del = ''; wkGone(id, true); vdSave(); renderStage(); }
   else if (a === 'prev') vdGo(VD.i - 1);
