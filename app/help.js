@@ -20,6 +20,13 @@ async function sendTicket(kind, body, email, extra){
 }
 async function flushTickets(){ var q = hq(); if (!q.length) return; var left = []; for (var i = 0; i < q.length; i++){ try { await pushTicket(q[i]); } catch(e){ left.push(q[i]); } } lsSet('sr_fbq', left); }
 setTimeout(flushTickets, 4000);
+/* something broke on our side: a ticket the owner's phone rings for. Once an hour per thing from one browser, so a retry loop is one ticket. Nothing a student typed is in it */
+window.srFail = function(feature, detail, email){
+  var seen = lsGet('sr_failed', {}) || {}, hour = new Date().toISOString().slice(0, 13);
+  if (seen[feature] === hour) return; seen[feature] = hour; lsSet('sr_failed', seen);
+  sendTicket('error', 'Automatic ticket: ' + String(detail || '').slice(0, 300), email, { auto:true, source:'error', feature:feature, tag:'app:' + feature + ':' + hour });
+};
+if (SR.backErr) srFail('signin', 'Google or Apple sign-in failed: ' + SR.backErr);
 
 async function helpAsk(q){
   HELP.chat.push({ role:'user', content:q }); HELP.busy = true; helpRender();

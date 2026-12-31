@@ -83,6 +83,8 @@ var SR = { sb:null, user:null, ready:false, listeners:[] };
   SR.ready = true;
   SR.recovery = /type=recovery/.test(location.hash);
   SR.linkBad = /error_code=otp_expired|error=access_denied/.test(location.hash + location.search);   // an email link that ran out
+  /* back from Google or Apple with an error. Read here because the sign-in library clears the address. Pressing Cancel there, or an old email link, is not one */
+  (function(){ var q = new URLSearchParams(location.hash.slice(1) + '&' + location.search.slice(1)), e = q.get('error'); if (e && e !== 'access_denied') SR.backErr = e + ' ' + (q.get('error_description') || ''); })();
   SR.sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth:{ persistSession:true, detectSessionInUrl:true } });
   function fire(){ SR.known = true; SR.listeners.every(function(f){ try { f(SR.user); } catch(e){} return !SR.wiping; }); }
   SR.sb.auth.getSession().then(function(r){ SR.user = r.data.session ? r.data.session.user : null; fire(); });
@@ -120,15 +122,16 @@ var DEVICE = (function(){
   d = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
   lsSet('sr_dev', d); return d;
 })();
-/* Tells the owner's phone when a sign-up fails, so nobody gets stuck without us knowing. Never blocks the sign-up itself. */
-function alertOwner(event, email, detail){
-  try { fetch(CFG.SUPABASE_URL + '/functions/v1/resident', { method:'POST', keepalive:true, headers:{ 'Content-Type':'application/json', 'apikey':CFG.SUPABASE_ANON_KEY, 'Authorization':'Bearer '+CFG.SUPABASE_ANON_KEY },
-    body:JSON.stringify({ kind:'notify', event:event, email:String(email||'').slice(0,120), detail:String(detail||'').slice(0,300), where:(EMBED?'extension':'web') }) }).catch(function(){}); } catch(e){}
+/* An account step that failed on our side opens a ticket, which rings the owner's phone (srFail in help.js). A wrong password, a tapped-twice button or a dropped connection does not. */
+function authFail(feature, what, r, email){
+  var m = r && r.error ? String(r.error.message || r.error.code || 'error') : '';
+  if (m && !/invalid login|not confirmed|already registered|password|only request this after|expired|unable to validate email|email address .* is invalid|fetch|networkerror|load failed/i.test(m) && window.srFail) srFail(feature, what + ' failed: ' + m, email);
+  return r;
 }
 SR.signUp = async function(email, pw, name){
   var r;
   try { r = await SR.signUpRaw(email, pw, name); } catch(e){ r = { error:{ message:String(e && e.message || e) } }; }
-  if (r && r.error && !/not confirmed/i.test(r.error.message)) alertOwner('signup_failed', email, r.error.message);
+  authFail('signup', 'Sign-up', r, email);
   return r;
 };
 SR.signUpRaw = async function(email, pw, name){
@@ -240,9 +243,19 @@ async function readStream(res, onDelta){
   if (mode!=='text' && buf){ if (mode===null && !/^(event:|data:)/.test(buf.trim())){ text = buf; onDelta && onDelta(text, buf); } else ev(buf); }
   return { text:text, stop:stop, error:err, ended:(mode!=='sse' || ended) };
 }
+/* what a student cannot fix and the server may not have written down: the AI service or our own server refused, or the answer stopped half way */
+function callFail(body, e){
+  if (!window.srFail || !e || (e.code === 'upstream_error' && !e.status && !e.said)) return;   // a dropped connection
+  if (e.status ? e.status >= 500 || e.status === 404 : e.said ? !/^(video_unavailable|blocked)$/.test(e.said) : e.code === 'empty_completion') srFail(body.feat, (e.status ? 'status ' + e.status + ' ' : '') + (e.said || e.message || e.code));
+}
 async function sample(input, o){
+  var sent = {};
+  try { return await sampleRaw(input, o, sent); } catch(e){ callFail(sent.body || { feat:'other' }, e); throw e; }
+}
+async function sampleRaw(input, o, sent){
   o = o || {};
   var body = { input:input, tier:o.modelTier || 'default', kind:o.kind || 'aux', feat:o.feat || (o.kind==='coach' || o.kind==='retry' ? 'coach' : 'other'), where:EMBED ? 'ext' : 'web', app:'sr', dev:DEVICE };
+  sent.body = body;
   if (/^exam_/.test(body.feat) && window.SR_EXAM_KEY) body.exam = window.SR_EXAM_KEY;
   if (o.video){ delete body.input; body.video = o.video; body.ask = input; }   // the server hands the link to Google
   if (o.images && o.images.length){
@@ -280,7 +293,7 @@ async function sample(input, o){
     if (e && e.name==='AbortError') throw { code:'cancelled', message:'cancelled' };
     throw { code:'upstream_error', message:String(e) };
   }
-  if (out.error) throw { code:'upstream_error', message:out.error, text:out.text };
+  if (out.error) throw { code:'upstream_error', message:out.error, said:out.error, text:out.text };
   if (!out.ended) throw { code:'cut_off', message:'stream ended early' };
   if (!out.text.trim()) throw { code:'empty_completion', message:'empty' };
   return { text:out.text, truncated:out.stop==='max_tokens' };

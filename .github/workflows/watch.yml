@@ -1,0 +1,30 @@
+# Looks at the live site from outside, so an outage that also silences the database's own alerts (supabase/launch-watch.sql) is still noticed.
+# When it fails, GitHub emails the owner. GitHub may start it late, so it is the backup, not the first alarm.
+name: is it up
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Each part answers as it should
+        run: |
+          S=https://ldvuigiqzloupwpfucfh.supabase.co
+          curl -sf --retry 3 -m 20 https://myseniorresident.com/config.js -o config.js || { echo "::error::The website is not answering"; exit 1; }
+          KEY=$(grep -oE "eyJ[A-Za-z0-9._-]+" config.js | head -1); bad=0
+          look() {   # name, address, the status a healthy one gives
+            for i in 1 2 3; do got=$(curl -s -o /dev/null -m 20 -w '%{http_code}' -H "apikey: $KEY" "$2"); [ "$got" = "$3" ] && return; sleep 20; done
+            echo "::error::$1 answered $got instead of $3"; bad=1
+          }
+          look "The website" https://myseniorresident.com/ 200
+          look "The web app" https://myseniorresident.com/app/ 200
+          look "Sign-up and sign-in" $S/auth/v1/health 200
+          look "The database" "$S/rest/v1/sr_profiles?select=plan&limit=1" 200
+          look "Coach, Anki cards and video slides" $S/functions/v1/resident 405
+          look "Payments" $S/functions/v1/sr-stripe 405
+          look "Manage subscription" $S/functions/v1/sr-portal 401
+          exit $bad

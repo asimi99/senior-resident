@@ -542,7 +542,7 @@ async function mountGoogle(){
     var hashed = await sha256hex(raw);
     google.accounts.id.initialize({ client_id:CFG.GOOGLE_CLIENT_ID, nonce:hashed, use_fedcm_for_button:true, callback: async function(resp){
       var r = await SR.sb.auth.signInWithIdToken({ provider:'google', token:resp.credential, nonce:raw });
-      var er = document.getElementById('auerr'); if (r.error && er) er.textContent = 'Google sign in did not go through. Try again or use email.';
+      authFail('signin', 'Google sign-in', r); var er = document.getElementById('auerr'); if (r.error && er) er.textContent = 'Google sign in did not go through. Try again or use email.';
     }});
     /* Google's own button sits invisibly over ours, so the click goes to Google and the look stays ours */
     var over = document.getElementById('gisOver'); if (!over) return;
@@ -638,7 +638,7 @@ async function openPortal(btn){
   try {
     var r = await fetch(CFG.SUPABASE_URL + '/functions/v1/sr-portal', { method:'POST', headers:{ 'apikey':CFG.SUPABASE_ANON_KEY, 'Authorization':'Bearer '+tok } });
     var j = await r.json();
-    if (!j.url) throw j.error || 'x';
+    if (!j.url){ if (r.status >= 500) srFail('payment', 'The Manage subscription page did not open: ' + (j.error || r.status)); throw j.error || 'x'; }
     if (w) w.location = j.url; else location.href = j.url;
   } catch(e){
     if (w) w.close();
@@ -806,7 +806,7 @@ stage.addEventListener('submit', async function(e){
     document.getElementById('rse').value = re;
     if (!emailOK(re)){ rer.textContent = emailWhy(re); return; }
     var rl0 = rb.textContent; rb.disabled = true; rb.textContent = 'Sending the link'; rer.textContent = '';
-    var rr = await SR.resetPw(re);
+    var rr = await SR.resetPw(re); authFail('code', 'Sending a password reset email', rr, re);
     rb.disabled = false; rb.textContent = rl0;
     if (rr.error && !/rate|seconds/i.test(rr.error.message)){ rer.textContent = rr.error.message; return; }
     if (rr.error){ rer.textContent = 'Please wait a minute before asking for another link.'; return; }
@@ -818,6 +818,7 @@ stage.addEventListener('submit', async function(e){
     if (cc.length < 6){ cer.className = 'er'; cer.textContent = 'The code in the email is longer than that.'; return; }
     cb.disabled = true; cb.textContent = 'Confirming'; cer.className = 'er'; cer.textContent = '';
     var cr; try { cr = await SR.confirmCode(confirmFor, cc); } catch(x){ cr = { error:{ message:String(x && x.message || x) } }; }
+    authFail('code', 'Checking a sign-up code', cr, confirmFor);
     if (!cr.error){ confirmFor = ''; renderAll(); return; }
     cb.disabled = false; cb.textContent = 'Confirm';
     cer.textContent = /fetch|network|load failed/i.test(cr.error.message) ? 'No connection to the server. Check your internet and try again.' : 'That code is wrong or has expired. Try again or send a new one.'; return;
@@ -851,7 +852,7 @@ stage.addEventListener('submit', async function(e){
   if (!emailOK(em)){ fieldMsg('aue', emailWhy(em)); document.getElementById('aue').focus(); return; }
   if (authMode!=='in' && pw.length < 6){ fieldMsg('aup', (6 - pw.length) + ' more character' + (6 - pw.length === 1 ? '' : 's') + ' needed.'); document.getElementById('aup').focus(); return; }
   var lab0 = btn.textContent; btn.disabled = true; btn.textContent = authMode==='in' ? 'Signing in' : 'Creating your account'; er.textContent = '';
-  var r = await (authMode==='in' ? SR.signIn(em, pw) : SR.signUp(em, pw, nm));
+  var r = await (authMode==='in' ? SR.signIn(em, pw) : SR.signUp(em, pw, nm)); if (authMode==='in') authFail('signin', 'Sign-in', r, em);
   btn.disabled = false; btn.textContent = lab0;
   if (r.error && /not confirmed/i.test(r.error.message)){ confirmFor = em; if (authMode==='in') SR.resendCode(em).catch(function(){}); renderStage(); return; }   // signing in before confirming: a fresh code goes out
   if (r.error) er.textContent = /invalid login/i.test(r.error.message) ? 'That email and password do not match.' : (/registered/i.test(r.error.message) ? 'That email already has an account. Sign in instead.' : (/fetch|network|load failed/i.test(r.error.message) ? 'No connection to the server. Check your internet and try again.' : (/rate limit|too many/i.test(r.error.message) ? 'Too many tries right now. Wait a minute and try again.' : r.error.message)));
@@ -916,6 +917,7 @@ stage.addEventListener('click', async function(e){
   if (act==='uncode'){ confirmFor = ''; renderStage(); return; }
   if (act==='recode'){ var rcb = e.target.closest('button'), rce = document.getElementById('cfcerr'); rcb.disabled = true; rce.textContent = '';
     var rc; try { rc = await SR.resendCode(confirmFor); } catch(x){ rc = { error:{ message:String(x && x.message || x) } }; }
+    authFail('code', 'Sending a sign-up code', rc, confirmFor);
     rcb.disabled = false; rce.className = rc.error ? 'er' : 'ok'; rce.textContent = !rc.error ? 'A new code is on its way.' : (/rate|seconds/i.test(rc.error.message) ? 'Please wait a minute before asking for another code.' : 'The code could not be sent. Try again in a minute.'); return; }
   if (act==='authsw'){ authMode = authMode==='in' ? 'up' : 'in'; renderStage(); return; }
   if (act==='forgot'){ authMode = 'reset'; resetSent = false; renderStage(); return; }
@@ -1005,14 +1007,14 @@ window.addEventListener('message', async function(e){
     var ab = stage.querySelector('[data-act="appleext"]'), aer = document.getElementById('auerr'); if (ab){ ab.disabled = false; ssoDone(ab); }
     if (!d.at || !d.rt){ if (aer) aer.textContent = d.cancelled ? '' : 'Apple sign in did not go through. Sign in with email for now.'; return; }
     var ar2 = await SR.sb.auth.setSession({ access_token:String(d.at), refresh_token:String(d.rt) });
-    if (ar2.error && aer) aer.textContent = 'Apple sign in did not go through. Sign in with email for now.';
+    authFail('signin', 'Apple sign-in', ar2); if (ar2.error && aer) aer.textContent = 'Apple sign in did not go through. Sign in with email for now.';
     return;
   }
   if (d.type==='sr-google-token'){
     var gb = stage.querySelector('[data-act="goext"]'), ger = document.getElementById('auerr'); if (gb){ gb.disabled = false; ssoDone(gb); }
     if (!d.token){ if (ger) ger.textContent = d.cancelled ? '' : 'Google sign in did not go through. Sign in with email for now.' + (d.redirect ? ' Setup: authorize ' + d.redirect + ' as a redirect URI for the Google sign-in client.' : ''); return; }
     var gr2 = await SR.sb.auth.signInWithIdToken({ provider:'google', token:String(d.token), nonce:window.__gRaw || '' });
-    if (gr2.error && ger) ger.textContent = 'Google sign in did not go through. Sign in with email for now.';
+    authFail('signin', 'Google sign-in', gr2); if (gr2.error && ger) ger.textContent = 'Google sign in did not go through. Sign in with email for now.';
     return;
   }
   if (d.type==='sr-struck'){
@@ -1085,7 +1087,7 @@ if (EMBED && window.parent !== window) window.parent.postMessage({ type:'sr-read
 if (/[?&]paid=1/.test(location.search)){
   history.replaceState(null, '', location.pathname + location.search.replace(/[?&]paid=1/, '').replace(/^&/, '?'));
   view = 'account';
-  (function poll(n){ setTimeout(async function(){ await loadPlan(); renderAll(); if (plan.name==='free' && n < 15) poll(n + 1); }, 2000); })(0);
+  (function poll(n){ setTimeout(async function(){ await loadPlan(); renderAll(); if (plan.name!=='free') return; if (n < 30) poll(n + 1); else if (SR.user) srFail('payment', 'Someone came back from the Stripe checkout and still has no plan a minute later. Check the customer in Stripe and the webhook sr-stripe.'); }, 2000); })(0);   // help.js is loaded long before this can end
 }
 if (/^#(pro|chief)$/.test(location.hash)){ var want0 = location.hash.slice(1); history.replaceState(null, '', location.pathname + location.search); openModal(pricingHTML(want0)); }
 
