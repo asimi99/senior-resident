@@ -63,6 +63,8 @@ var CFG = window.SR_CONFIG || {};
 var EMBED = /[?&]embed=1/.test(location.search), BG = /[?&]bg=1/.test(location.search);
 /* a phone or tablet: no desktop Anki, no drag and drop, no keyboard. An iPad says it is a Mac */
 var PHONE = !EMBED && (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+/* the browser inside Instagram, Facebook, TikTok and the like: Google refuses to sign anyone in there, and new tabs may not open */
+var INAPP = !EMBED && /Instagram|FBAN|FBAV|FB_IAB|BytedanceWebview|musical_ly|TikTok|Snapchat|LinkedInApp/i.test(navigator.userAgent);
 /* embedded in the student's own NBME practice portal (a local file page): it may only send questions, never sign-in messages */
 var PORTAL = EMBED && /[?&]host=portal/.test(location.search);
 var cases = [], cur = -1, view = 'coach';
@@ -93,7 +95,7 @@ var SR = { sb:null, user:null, ready:false, listeners:[] };
 /* a saved session is often read before the later scripts load, so a listener that arrives late is told who is signed in straight after its own script */
 SR.onAuth = function(f){ SR.listeners.push(f); if (SR.known) Promise.resolve().then(function(){ if (!SR.wiping) f(SR.user); }); };
 /* what this browser keeps is one person's: a different account signing in, or signing out, clears it so the next person never sees it */
-var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_taste','sr_used','sr_tried','sr_guest','sr_plan_v2_anon','sr_plan_seen','sr_want','sr_qdraft','sr_plan_gone','sr_exams_hold','sr_ex_gone','sr_plan_due','sr_cards','sr_work_m','sr_work_ok','sr_vid_gone'];
+var SR_MINE = ['sr_cases_v1','sr_exams_v1','sr_hist_v1','sr_pearls_v1','sr_stats_v1','sr_miss_v1','sr_links_v1','sr_vids_v1','sr_anki_q','sr_anki_qid','sr_anki_sent','sr_fbq','sr_fn','sr_exn','sr_taste','sr_used','sr_tried','sr_guest','sr_plan_v2_anon','sr_plan_seen','sr_want','sr_qdraft','sr_plan_gone','sr_exams_hold','sr_ex_gone','sr_plan_due','sr_cards','sr_work_m','sr_work_ok','sr_vid_gone','sr_confirm'];
 SR.wipeLocal = function(){ SR.wiping = true; SR_MINE.concat(Object.keys(localStorage).filter(function(k){ return /^sr_plan_v2_/.test(k); })).forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} }); up.text = ''; try { if (window.exams) exams.length = 0; if (window.cases) cases.length = 0; } catch(e){} try { indexedDB.deleteDatabase('sr_pdfs'); } catch(e){} };
 SR.onAuth(function(u){
   var id = u ? u.id : '', prev = ''; try { prev = localStorage.getItem('sr_owner') || ''; } catch(e){}
@@ -430,6 +432,12 @@ function errCopy(e){
   };
   return m[e && e.code] || 'Something went wrong while building the steps.';
 }
+/* one question reads up to four screenshots */
+function groupOver(u){
+  if (u.files.length < 5) return false;
+  if (u.mode==='custom') return u.groups.split(/[,;\n]+/).some(function(p){ return (p.match(/\d+/g)||[]).filter(function(n, i, a){ return +n >= 1 && +n <= u.files.length && a.indexOf(n) === i; }).length > 4; });
+  return u.mode==='one';
+}
 function groupFiles(u){
   var f = u.files; if (!f.length) return [];
   if (u.mode==='one' || f.length===1) return [f.slice(0,4)];
@@ -711,6 +719,9 @@ function restore(){
     fetch('index.html?b=' + Date.now(), { cache:'no-store' }).then(function(r){ return r.text(); }).then(function(t){
       var m = t.match(/core\.js\?v=(\d+)/); if (!m || +m[1] <= +mine[1]) return;
       var busy = (window.EX && (EX.run || EX.busy || (EX.queue && EX.queue.some && EX.queue.some(function(q){ return /^(Waiting|Reading)/.test(String(q.st || '')); })))) || (typeof cases !== 'undefined' && cases.some(function(c){ return c.generating; }));
+      /* nor over screenshots waiting to start, a video being written, an emailed code still to type, or a half-filled form */
+      busy = busy || up.files.length || (window.VD && VD.busy) || (typeof confirmFor !== 'undefined' && confirmFor) || !document.getElementById('modal').hidden
+        || [].some.call(document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea'), function(i){ return i.value !== i.defaultValue; });
       if (!busy) location.reload();
     }).catch(function(){});
   }
@@ -718,5 +729,5 @@ function restore(){
 })();
 
 /* ---------- safety: someone typing about wanting to die or hurt themselves gets support right away ---------- */
-var CRISIS_RE = /\b(kill(ing)?\s+myself|end(ing)?\s+my\s+(own\s+)?life|(want|wanna|wanted|wanting)\s+to\s+die|don'?t\s+want\s+to\s+(live|be\s+alive|be\s+here\s+anymore|wake\s+up)|no\s+reason\s+to\s+(live|go\s+on)|better\s+off\s+dead|(hurt|cut|harm)(ing)?\s+myself|i'?\s*a?m\s+(feeling\s+|so\s+)?suicidal|(thinking|thoughts)\s+(about|of)\s+(suicide|killing\s+myself|ending\s+(it|my\s+life)))\b/i;
-function srCrisisCheck(t){ return CRISIS_RE.test(String(t || '')); }
+var CRISIS_RE = /\b(kill(ing)?\s+myself|end(ing)?\s+my\s+(own\s+)?life|(want|wanna|wanted|wanting)\s+to\s+die|don'?t\s+want\s+to\s+(live|be\s+alive|be\s+here\s+anymore|wake\s+up)|no\s+reason\s+to\s+(live|go\s+on)|better\s+off\s+dead|(hurt|cut|harm)(ing)?\s+myself|i'?\s*a?m\s+(feeling\s+|so\s+)?suicidal|i\s+feel\s+(so\s+)?suicidal|(thinking|thoughts)\s+(about|of)\s+(suicide|killing\s+myself|ending\s+(it|my\s+life)))\b/i;
+function srCrisisCheck(t){ return CRISIS_RE.test(String(t || '').replace(/[\u2018\u2019]/g, "'")); }   // phones type a curly apostrophe

@@ -203,7 +203,7 @@ function uploadHTML(){
     h += '<div class="modes" role="radiogroup" aria-label="How the screenshots group">'+M.map(function(m){ return '<label class="check"><input type="radio" name="mode" data-mode="'+m[0]+'"'+(up.mode===m[0]?' checked':'')+'><span>'+m[1]+'</span></label>'; }).join('')+'</div>';
     if (up.mode==='custom') h += '<input type="text" id="groups" class="inp" placeholder="Screenshot numbers, for example 1+2, 3, 4+5" value="'+esc(up.groups)+'">';
   }
-  if (upMsg) h += '<p class="er" role="alert">' + (upMsg==='pdf' ? 'PDFs go in <button type="button" class="lnk" data-go="exam">Exam Builder</button>. For one question, add a screenshot of it.' : 'That file is not a screenshot. Use a PNG, JPG or WebP image.') + '</p>';
+  if (upMsg) h += '<p class="er" role="alert">' + (upMsg==='four' ? 'One question reads up to 4 screenshots. Remove the extras or group them differently.' : upMsg==='many' ? 'Up to 20 screenshots at a time. The rest were not added.' : upMsg==='pdf' ? 'PDFs go in <button type="button" class="lnk" data-go="exam">Exam Builder</button>. For one question, add a screenshot of it.' : 'That file is not a screenshot. Use a PNG, JPG or WebP image.') + '</p>';
   if (up.text && up.more) h += '<p class="muted sm">These did not fit in the last batch.</p>';
   if (EMBED) h += '<textarea id="qtext" placeholder="Or paste one or more questions with their answer choices">'+esc(up.text)+'</textarea>';
   else if (up.text.trim()) h += '<p class="pasted"><span>'+esc(up.text.trim().slice(0, 160))+'</span><button type="button" class="lnk" data-act="rmtext">Remove</button></p>';
@@ -466,7 +466,10 @@ function pearlsCSV(){
 }
 
 /* ---------- account and plan ---------- */
-var authMode = window.SR_AUTH0 || 'in', resetSent = false, confirmFor = '', waitlisted = lsGet('sr_waitlist', false);
+/* the address waiting for its emailed code survives a phone that drops the page while the student is in the mail app */
+function confirmKept(){ var k = lsGet('sr_confirm', null); return k && k.e && Date.now() - k.at < 36e5 ? k.e : ''; }
+function confirmSet(e){ confirmFor = e; if (e) lsSet('sr_confirm', { e:e, at:Date.now() }); else try { localStorage.removeItem('sr_confirm'); } catch(x){} }
+var authMode = window.SR_AUTH0 || 'in', resetSent = false, confirmFor = confirmKept(), waitlisted = lsGet('sr_waitlist', false);
 function planCardHTML(){
   var h = '<section class="panel plan"><h2>Plan</h2>';
   if (!billingLive() && plan.name==='free'){
@@ -530,12 +533,12 @@ var SSO_G = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
 async function mountGoogle(){
   var box = document.getElementById('gis'); if (!box) return;
   var inExt = EMBED && window.parent !== window && !PORTAL;
-  var h = CFG.GOOGLE_CLIENT_ID ? '<div class="sso-g"><button type="button" class="sso" data-act="' + (inExt ? 'goext' : 'goauth') + '">' + SSO_G + '<span>Continue with Google</span></button>' + (inExt ? '' : '<div class="sso-over" id="gisOver"></div>') + '</div>' : '';
+  var h = INAPP ? '<p class="muted sm">To use Google, open this page in your own browser first. Tap the menu at the top, then Open in browser. Or use your email below.</p>' : CFG.GOOGLE_CLIENT_ID ? '<div class="sso-g"><button type="button" class="sso" data-act="' + (inExt ? 'goext' : 'goauth') + '">' + SSO_G + '<span>Continue with Google</span></button>' + (inExt ? '' : '<div class="sso-over" id="gisOver"></div>') + '</div>' : '';
   var showApple = (!inExt || window.EXT_APPLE) && CFG.APPLE_SIGNIN === true && lsGet('sr_apple', true) !== false;   // APPLE_SIGNIN in config.js: turn on only once Apple sign-in is fully set up in Supabase   // shown at once with Google, then hidden only if the server says Apple is off
   h += '<button type="button" class="sso apple" data-act="' + (inExt ? 'appleext' : 'appleauth') + '" id="ssoApple"' + (showApple ? '' : ' hidden') + '>' + SSO_A + '<span>Continue with Apple</span></button>';
   box.innerHTML = h;
   if (!inExt && CFG.APPLE_SIGNIN === true) appleOn().then(function(on){ var b = document.getElementById('ssoApple'); if (b) b.hidden = !on; });
-  if (inExt || !CFG.GOOGLE_CLIENT_ID) return;   // inside the extension, Google's own button cannot run, so the extension opens the Google window itself
+  if (inExt || INAPP || !CFG.GOOGLE_CLIENT_ID) return;   // inside the extension, Google's own button cannot run, so the extension opens the Google window itself
   try {
     await gsi();
     var raw = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function(x){ return ('0'+x.toString(16)).slice(-2); }).join('');
@@ -654,7 +657,9 @@ async function buy(period){
   if (!SR.user){ lsSet('sr_want', { p:period, at:Date.now() }); closeModal(); authMode = 'up'; view = 'account'; renderAll(); return; }   // the plan they picked is waiting once the account is made
   if (billingLive() && isPro()){ closeModal(); view = 'account'; renderAll(); openPortal(document.querySelector('[data-act="portal"]')); return; }   // already paying: switch plans in Stripe, never a second subscription
   if (!billingLive()){ joinWaitlist(period); if (msg) msg.textContent = 'Paid plans open in the next few days. Your spot is saved and we will email you when your free trial is ready.'; return; }
-  window.open(link + (link.indexOf('?')<0?'?':'&') + 'client_reference_id=' + encodeURIComponent(SR.user.id) + '&prefilled_email=' + encodeURIComponent(SR.user.email||''), '_blank', 'noopener');
+  var to = link + (link.indexOf('?')<0?'?':'&') + 'client_reference_id=' + encodeURIComponent(SR.user.id) + '&prefilled_email=' + encodeURIComponent(SR.user.email||'');
+  if (INAPP){ location.href = to; return; }
+  window.open(to, '_blank', 'noopener');
   if (msg) msg.textContent = 'Checkout opened in a new tab. Come back here when you are done.';
 }
 
@@ -735,6 +740,7 @@ function addFiles(list){
   if (got.length && !got.some(function(f){ return /^image\//.test(f.type); })){ upMsg = got.some(function(f){ return /\.pdf$/i.test(f.name); }) ? 'pdf' : 'type'; view = 'coach'; cur = -1; renderAll(); return; }
   var arr = Array.prototype.slice.call(list||[]).filter(function(f){ return /^image\//.test(f.type); });
   if (!arr.length) return;
+  if (up.files.length + arr.length > MAXIMG) upMsg = 'many';
   arr.forEach(function(f){ if (up.files.length<MAXIMG) up.files.push({ blob:f, url:URL.createObjectURL(f) }); });
   view = 'coach'; cur = -1; renderAll();
 }
@@ -745,7 +751,7 @@ document.addEventListener('paste', function(e){ var items = e.clipboardData && e
   e.preventDefault(); up.text = up.text.trim() ? up.text.trim() + '\n\n' + t : t; lsSet('sr_qdraft', { t:up.text, at:Date.now() }); renderStage(); });
 stage.addEventListener('change', function(e){
   if (e.target.id==='file') addFiles(e.target.files);
-  if (e.target.dataset && e.target.dataset.mode){ up.mode = e.target.dataset.mode; renderStage(); }
+  if (e.target.dataset && e.target.dataset.mode){ up.mode = e.target.dataset.mode; upMsg = ''; renderStage(); }
 });
 stage.addEventListener('input', function(e){
   var c = cases[cur];
@@ -819,7 +825,7 @@ stage.addEventListener('submit', async function(e){
     cb.disabled = true; cb.textContent = 'Confirming'; cer.className = 'er'; cer.textContent = '';
     var cr; try { cr = await SR.confirmCode(confirmFor, cc); } catch(x){ cr = { error:{ message:String(x && x.message || x) } }; }
     authFail('code', 'Checking a sign-up code', cr, confirmFor);
-    if (!cr.error){ confirmFor = ''; renderAll(); return; }
+    if (!cr.error){ confirmSet(''); renderAll(); return; }
     cb.disabled = false; cb.textContent = 'Confirm';
     cer.textContent = /fetch|network|load failed/i.test(cr.error.message) ? 'No connection to the server. Check your internet and try again.' : 'That code is wrong or has expired. Try again or send a new one.'; return;
   }
@@ -854,8 +860,8 @@ stage.addEventListener('submit', async function(e){
   var lab0 = btn.textContent; btn.disabled = true; btn.textContent = authMode==='in' ? 'Signing in' : 'Creating your account'; er.textContent = '';
   var r = await (authMode==='in' ? SR.signIn(em, pw) : SR.signUp(em, pw, nm)); if (authMode==='in') authFail('signin', 'Sign-in', r, em);
   btn.disabled = false; btn.textContent = lab0;
-  if (r.error && /not confirmed/i.test(r.error.message)){ confirmFor = em; if (authMode==='in') SR.resendCode(em).catch(function(){}); renderStage(); return; }   // signing in before confirming: a fresh code goes out
-  if (r.error) er.textContent = /invalid login/i.test(r.error.message) ? 'That email and password do not match.' : (/registered/i.test(r.error.message) ? 'That email already has an account. Sign in instead.' : (/fetch|network|load failed/i.test(r.error.message) ? 'No connection to the server. Check your internet and try again.' : (/rate limit|too many/i.test(r.error.message) ? 'Too many tries right now. Wait a minute and try again.' : r.error.message)));
+  if (r.error && /not confirmed/i.test(r.error.message)){ confirmSet(em); if (authMode==='in') SR.resendCode(em).catch(function(){}); renderStage(); return; }   // signing in before confirming: a fresh code goes out
+  if (r.error) er.textContent = /invalid login/i.test(r.error.message) ? (authMode==='in' ? 'That email and password do not match.' : 'That email already has an account. Sign in instead.') : (/registered/i.test(r.error.message) ? 'That email already has an account. Sign in instead.' : (/fetch|network|load failed/i.test(r.error.message) ? 'No connection to the server. Check your internet and try again.' : (/rate limit|too many/i.test(r.error.message) ? 'Too many tries right now. Wait a minute and try again.' : r.error.message)));
 });
 function crossToggle(c, i, k){
   var st = c.st;
@@ -906,7 +912,7 @@ stage.addEventListener('click', async function(e){
   if (act==='lvl'){ LEVEL=el.dataset.l; try{ localStorage.setItem('sr_level', LEVEL); }catch(x){} renderStage(); return; }
   if (act==='region'){ REGION = el.dataset.r; try{ localStorage.setItem('sr_region', REGION); }catch(x){} renderStage(); return; }
   if (act==='rmtext'){ up.text = ''; up.more = false; try { localStorage.removeItem('sr_qdraft'); } catch(x){} renderStage(); return; }
-  if (act==='rm'){ var f=up.files.splice(+el.dataset.k,1)[0]; if(f) URL.revokeObjectURL(f.url); renderStage(); return; }
+  if (act==='rm'){ var f=up.files.splice(+el.dataset.k,1)[0]; if(f) URL.revokeObjectURL(f.url); upMsg = ''; renderStage(); return; }
   if (act==='grab'){ statusMsg = 'Reading the question'; renderStage(); if (window.parent!==window) window.parent.postMessage({ type:'sr-grab' }, '*'); return; }
   if (act==='upgrade'){ openModal(pricingHTML()); return; }
   if (act==='waitlist'){ await joinWaitlist(''); renderStage(); return; }
@@ -914,7 +920,7 @@ stage.addEventListener('click', async function(e){
   if (act==='delacct'){ openModal(delAcctHTML()); return; }
   if (act==='portal'){ openPortal(el); return; }
   if (act==='buy'){ buy(el.dataset.p); return; }
-  if (act==='uncode'){ confirmFor = ''; renderStage(); return; }
+  if (act==='uncode'){ confirmSet(''); renderStage(); return; }
   if (act==='recode'){ var rcb = e.target.closest('button'), rce = document.getElementById('cfcerr'); rcb.disabled = true; rce.textContent = '';
     var rc; try { rc = await SR.resendCode(confirmFor); } catch(x){ rc = { error:{ message:String(x && x.message || x) } }; }
     authFail('code', 'Sending a sign-up code', rc, confirmFor);
@@ -937,6 +943,7 @@ stage.addEventListener('click', async function(e){
   }
   if (act==='coachheld'){ var hc = cases[cur]; if (hc){ hc.held = false; gen(hc); } return; }
   if (act==='start'){
+    upMsg = groupOver(up) ? 'four' : ''; if (upMsg){ renderStage(); return; }
     var groups = groupFiles(up), text = up.text.trim(), lvl = LEVEL;
     up = { files:[], text:'', mode:up.mode, groups:'' };
     el.disabled = true; el.textContent = 'Reading your questions';
@@ -1058,7 +1065,7 @@ window.addEventListener('message', async function(e){
 /* ---------- start ---------- */
 if (EMBED) document.documentElement.classList.add('embed');
 restore();
-var wasUser = SR.user;
+var wasUser = SR.user, authSeen = false;
 /* every account needs a first and last name. Google usually gives one, Apple sometimes does not, and older accounts may have none */
 function needName(){ var u = SR.user; if (!u) return false; var m = u.user_metadata || {}; return String(m.full_name || m.name || '').trim().split(/\s+/).length < 2; }
 function nameGate(){
@@ -1081,7 +1088,7 @@ function nameGate(){
   setTimeout(function(){ var i = document.getElementById('ngName'); if (i) i.focus(); }, 50);
 }
 if (SR.linkBad && !SR.recovery){ authMode = 'reset'; resetSent = false; view = 'account'; history.replaceState(null, '', location.pathname + '#account'); }
-SR.onAuth(function(){ setTimeout(nameGate, 400); setTimeout(signedOutBar, 600); if (SR.recovery && SR.user) view = 'account'; else if (SR.user && !wasUser && view==='account') view = 'coach'; wasUser = SR.user; loadPlan(); renderAll(); });
+SR.onAuth(function(){ setTimeout(nameGate, 400); setTimeout(signedOutBar, 600); if (SR.recovery && SR.user) view = 'account'; else if (SR.user && !wasUser && authSeen && view==='account') view = 'coach'; wasUser = SR.user; authSeen = true; loadPlan(); renderAll(); });
 renderAll();
 if (EMBED && window.parent !== window) window.parent.postMessage({ type:'sr-ready' }, '*');
 if (/[?&]paid=1/.test(location.search)){

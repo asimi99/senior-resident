@@ -516,3 +516,42 @@ test('plans: an account that had its trial is told it is charged today, a new on
     await ctx.close();
   }
 });
+
+test('support card: a phone\'s curly apostrophe counts the same as a straight one', async () => {
+  const { ctx, page } = await member('free'); await page.waitForFunction(() => planLoaded);
+  assert.deepEqual(await page.evaluate(() => ['I\u2019m suicidal', 'I don\u2019t want to live', "I'm suicidal", 'i feel suicidal', 'The patient is suicidal'].map(srCrisisCheck)), [true, true, true, true, false]);
+  await ctx.close();
+});
+test('the account link opens the account page for someone already signed in', async () => {
+  const { ctx, page } = await member('pro'); await planIs(page, 'pro');
+  assert.equal(await page.evaluate(() => view), 'account');
+  await ctx.close();
+});
+test('five screenshots as one question are refused out loud, four go through', async () => {
+  const { ctx, page } = await member('pro'); await planIs(page, 'pro');
+  const r = await page.evaluate(() => { const f = n => Array.from({ length: n }, () => ({})), g = (n, mode, groups = '') => groupOver({ files: f(n), mode, groups }); return [g(5, 'one'), g(4, 'one'), g(6, 'each'), g(6, 'custom', '1+2+3+4+5, 6'), g(6, 'custom', '1+2+3, 4+5+6')]; });
+  assert.deepEqual(r, [true, false, false, true, false]);
+  await page.evaluate(() => { view = 'coach'; cur = -1; up.files = Array.from({ length: 5 }, () => ({ blob: new Blob(['x']), url: 'data:,' })); up.mode = 'one'; renderAll(); });
+  await page.click('[data-act=start]'); assert.match(await page.locator('#stage .er').innerText(), /up to 4 screenshots/);
+  assert.equal(await page.evaluate(() => up.files.length + ',' + cases.length), '5,0');
+  await ctx.close();
+});
+test('sign-up: a taken email says so, the code screen survives a reload, and Instagram gets no Google button', async () => {
+  const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 390.0.0.0';
+  for (const reply of ['invalid_credentials', 'email_not_confirmed']) {
+    const ctx = await browser.newContext(reply === 'email_not_confirmed' ? { userAgent: ua } : {}); ctx.setDefaultTimeout(5000);
+    await ctx.route(u => !u.toString().startsWith(srv.url), r => {
+      const u = r.request().url(), headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers });
+      if (/auth\/v1\/signup/.test(u)) return r.fulfill({ headers, json: { id: 'x', email: 'a@test.dev', identities: [] } });
+      if (/auth\/v1\/token/.test(u)) return r.fulfill({ status: 400, headers, json: { error_code: reply, msg: reply === 'invalid_credentials' ? 'Invalid login credentials' : 'Email not confirmed' } });
+      return r.abort();
+    });
+    const page = await ctx.newPage(); await page.goto(srv.url + '/app/#signup');
+    assert.equal(await page.locator('[data-act=goauth]').count(), reply === 'invalid_credentials' ? 1 : 0);
+    await page.fill('#aunf', 'A'); await page.fill('#aunl', 'B'); await page.fill('#aue', 'a@test.dev'); await page.fill('#aup', 'abc1234'); await page.check('#auok'); await page.click('#authform button[type=submit]');
+    if (reply === 'invalid_credentials') { await page.waitForFunction(() => /already has an account/.test(document.getElementById('auerr').textContent)); await ctx.close(); continue; }
+    await page.waitForSelector('#codeform'); await page.reload(); await page.waitForSelector('#codeform');
+    await page.click('[data-act=uncode]'); await page.reload(); await page.waitForSelector('#authform'); await ctx.close();
+  }
+});

@@ -41,7 +41,7 @@
 
   /* Paging the attending for real: the typed question goes to the same coach the app uses. If it cannot be reached, the written hint is shown. */
   var CFGX = window.SR_CONFIG || {}, PAGES_MAX = 5, pagesUsed = 0;
-  var CRISIS = /\b(kill(ing)?\s+myself|end(ing)?\s+my\s+(own\s+)?life|(want|wanna|wanted|wanting)\s+to\s+die|don'?t\s+want\s+to\s+(live|be\s+alive|be\s+here\s+anymore|wake\s+up)|no\s+reason\s+to\s+(live|go\s+on)|better\s+off\s+dead|(hurt|cut|harm)(ing)?\s+myself|i'?\s*a?m\s+(feeling\s+|so\s+)?suicidal|(thinking|thoughts)\s+(about|of)\s+(suicide|killing\s+myself|ending\s+(it|my\s+life)))\b/i;
+  var CRISIS = /\b(kill(ing)?\s+myself|end(ing)?\s+my\s+(own\s+)?life|(want|wanna|wanted|wanting)\s+to\s+die|don'?t\s+want\s+to\s+(live|be\s+alive|be\s+here\s+anymore|wake\s+up)|no\s+reason\s+to\s+(live|go\s+on)|better\s+off\s+dead|(hurt|cut|harm)(ing)?\s+myself|i'?\s*a?m\s+(feeling\s+|so\s+)?suicidal|i\s+feel\s+(so\s+)?suicidal|(thinking|thoughts)\s+(about|of)\s+(suicide|killing\s+myself|ending\s+(it|my\s+life)))\b/i;
   var HELPLINE = 'You do not have to carry this alone. You can call or text 9-8-8 any time, day or night, anywhere in Canada. If you are in danger right now, call 9-1-1.';
   function devId(){ try { var k = 'sr_demo_dev', v = localStorage.getItem(k); if (!v){ v = 'demo-' + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem(k, v); } return v; } catch (e) { return 'demo-none'; } }
   function plain(t){ return String(t).replace(/<[^>]+>/g, '').replace(/&deg;/g, '\u00b0'); }
@@ -86,7 +86,7 @@
     if (st.busy === i) box.appendChild(el('p', 'd-bub ai live', '<span class="d-dots"><i></i><i></i><i></i></span>'));
     function send(msg){
       msg = String(msg || '').replace(/\s+/g, ' ').trim().slice(0, 280); if (!msg || st.busy != null) return;
-      if (CRISIS.test(msg)){ th.push({ role:'user', content:msg }, { role:'assistant', content:HELPLINE }); render(); show('.d-chat'); say(HELPLINE); return; }
+      if (CRISIS.test(msg.replace(/[\u2018\u2019]/g, "'"))){ th.push({ role:'user', content:msg }, { role:'assistant', content:HELPLINE }); render(); show('.d-chat'); say(HELPLINE); return; }
       th.push({ role:'user', content:msg }); st.busy = i; render(); show('.d-chat');
       var done = function(t){ th.push({ role:'assistant', content:t }); st.busy = null; render(); show('.d-chat'); say('Attending: ' + t); var inp = body.querySelector('.d-ask input'); if (inp) inp.focus({ preventScroll:true }); };
       if (pagesUsed >= PAGES_MAX){ done('That is all the pages I can take on this sample. Open the coach and page me on your own question.'); return; }
