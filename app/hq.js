@@ -133,6 +133,32 @@ async function read(){
 }
 
 /* versions: what the live site is serving right now, plus recent changes */
+/* creators: who used whose code, and who is owed what. Read when the tab is drawn, so nothing here can hold up the dashboard */
+var CRE = null, CRE_AT = 0, CRE_MSG = '';
+async function loadCreators(){
+  CRE_AT = Date.now();
+  try { var r = await sb.rpc('sr_admin_creators'); CRE = r.error ? 'off' : (r.data || []); } catch(e){ CRE = 'off'; }
+  if (D) render();
+}
+function creCash(c, cur){ cur = String(cur || '').toLowerCase(); return (c < 0 ? '-' : '') + ({ cad:'CA$', usd:'US$' }[cur] || cur.toUpperCase() + ' ') + (Math.abs(c) / 100).toFixed(2); }
+function creatorsHTML(){
+  if (Date.now() - CRE_AT > 60000) loadCreators();
+  if (!CRE) return '<section><h2>Creators</h2><p class="muted">Loading</p></section>';
+  if (CRE === 'off') return '<section><h2>Creators</h2><p class="muted">Creator sales could not be read.</p></section>';
+  var how = { paypal:'PayPal', wise:'Wise', interac:'Interac e-Transfer' };
+  return '<section><h2>Creators <small>pay on the 1st, totals under $30 wait for the next month</small></h2>' + (CRE_MSG ? '<p class="bar" role="status">' + esc(CRE_MSG) + '</p>' : '')
+    + (CRE.length ? '<table class="st"><thead><tr><th>Code</th><th>Owed now</th><th>Earned</th><th>Send it to</th><th></th></tr></thead><tbody>' + CRE.map(function(c, i){
+      return '<tr><td>' + two(esc(c.code), num(c.uses, 'use')) + '</td><td>' + (c.cur ? two(creCash(c.owed, c.cur), c.later ? creCash(c.later, c.cur) + ' more next time' : '') : '') + '</td><td>' + (c.cur ? creCash(c.earned, c.cur) : '') + '</td><td>' + (c.pay_to ? two(esc(c.pay_to), esc(how[c.pay_how] || c.pay_how)) : two('Not set yet', esc(c.email || 'No account yet'))) + '</td><td>' + (c.cur && c.owed >= 3000 ? '<button type="button" class="btn ghost" data-crepaid="' + i + '">Mark paid</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Nobody has used a creator code yet.</p>') + '</section>';
+}
+document.addEventListener('click', async function(e){
+  var b = e.target.closest && e.target.closest('[data-crepaid]'); if (!b) return;
+  var c = CRE[+b.dataset.crepaid]; if (!c) return;
+  if (!b.dataset.sure){ b.dataset.sure = '1'; b.textContent = 'Sent ' + creCash(c.owed, c.cur) + '?'; return; }
+  b.disabled = true; var r = null;
+  try { r = await sb.rpc('sr_admin_creator_paid', { p_code:c.code, p_cur:c.cur, p_owed:c.owed }); } catch(x){}
+  CRE_MSG = r && r.data === 'ok' ? c.code + ' marked paid and told by email.' : r && r.data === 'changed' ? 'The amount for ' + c.code + ' changed. Check it again before you send.' : 'Could not save. Try again.';
+  loadCreators();
+});
 async function loadVersions(){
   VER = { files:{}, ext:'', fixes:[], commits:[] };
   try { var h = await (await fetch('./index.html?nc=' + Date.now(), { cache:'no-store' })).text(); (h.match(/(\w+)\.(js|css)\?v=(\d+)/g) || []).forEach(function(m){ var p = m.match(/(\w+)\.(js|css)\?v=(\d+)/); VER.files[p[1] + '.' + p[2]] = p[3]; }); } catch(e){}
@@ -244,7 +270,7 @@ function render(){
     + '<section><h2>Fix log <small>' + V.fixes.length + ' bugs fixed so far</small></h2>' + V.fixes.slice().reverse().slice(0, 14).map(function(f){ return '<div class="fi"><span class="tag">' + esc(f.area.replace('Exam Builder', 'Exam')) + '</span><span class="ft"><b>' + esc(f.what) + '.</b> ' + esc(f.fix) + '</span><span class="muted sm">' + esc(f.date.slice(5)) + '</span></div>'; }).join('') + '</section></div>';
 
   P.traffic = surfHTML() + homeHTML() + daysH + P.traffic;
-  P.ext = extHTML(); P.emails = emailsHTML(); P.stems = stemsHTML(rows) + '<div class="two">' + featH + heatHTML() + '</div>';
+  P.ext = extHTML(); P.emails = emailsHTML(); P.creators = creatorsHTML(); P.stems = stemsHTML(rows) + '<div class="two">' + featH + heatHTML() + '</div>';
   P.users = h; P.todo = TODO_HTML; P.site = SITE_HTML;
   P.home = stageHTML(rows, activeWeek)
     + planLinkHTML() + moneyHTML(rows) + '<div class="two"><div>' + needsHTML(openFb, realFb, acc) + quietHTML(rows) + '</div>' + feedH + '</div>';
@@ -403,10 +429,10 @@ function paceKPI(){
 }
 
 /* the menu on the left (along the top on a phone) */
-var TABS = { home:'Overview', users:'People', ext:'Extension', emails:'Emails', stems:'Stem Coach', exams:'Exams', traffic:'Traffic', plan:'Cost per student', cost:'AI bill', reports:'Reports', todo:'To-do', site:'Versions and fixes' };
+var TABS = { home:'Overview', users:'People', ext:'Extension', emails:'Emails', creators:'Creators', stems:'Stem Coach', exams:'Exams', traffic:'Traffic', plan:'Cost per student', cost:'AI bill', reports:'Reports', todo:'To-do', site:'Versions and fixes' };
 var ANCHOR = { freetries:'users', people:'users' };   // sections inside a tab that a link can jump to
 var SHORT = { plan:'Per student' };   // where the full name does not fit, under the phone icons
-var GROUPS = [['home', 'plan'], ['users', 'ext', 'emails'], ['stems', 'exams', 'traffic'], ['cost'], ['reports', 'todo', 'site']];
+var GROUPS = [['home', 'plan'], ['users', 'ext', 'emails', 'creators'], ['stems', 'exams', 'traffic'], ['cost'], ['reports', 'todo', 'site']];
 /* on a phone: the four you open most, within reach of a thumb, and More for the rest */
 var DOCK = { home:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>', users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 2.5-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.3.7 3.5 2.6 3.5 5.5"/>', plan:'<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.3c-.5-.9-1.5-1.3-2.8-1.3-1.6 0-2.7.7-2.7 1.9 0 2.8 5.6 1.3 5.6 4.2 0 1.2-1.2 2-2.9 2-1.4 0-2.5-.5-3-1.5M12 6.3v11.4"/>', reports:'<path d="M4 5h16v11h-8l-4.5 4v-4H4z"/>', more:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>' };
 /* the menu is built once and then only updated, so the highlight can slide from one tab to the next */

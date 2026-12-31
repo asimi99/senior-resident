@@ -499,7 +499,7 @@ function loadMyCode(again){
   SR.sb.rpc('sr_my_code').then(function(r){ if (MYCODE_FOR !== id) return; if (r.error){ MYCODE_FOR = ''; return; } MYCODE = r.data; var el = document.getElementById('mycode'); if (el && !(document.getElementById('payto') || {}).value) el.innerHTML = myCodeHTML(); }, function(){ MYCODE_FOR = ''; });
 }
 function myCodeHTML(){
-  var m = MYCODE; if (!m || !SR.user || MYCODE_FOR !== SR.user.id) return '';
+  var m = MYCODE; if (!m || !m.code || !SR.user || MYCODE_FOR !== SR.user.id) return '';
   var tot = function(k){ return m.totals.length ? m.totals.map(function(t){ return cash(k === 'due' ? t.earned - t.paid : t[k], t.cur); }).join(' + ') : '$0.00'; };
   return '<section class="panel mycode"><h2>Your code: '+esc(m.code)+'</h2><p class="muted">You earn '+m.pct+'% of what each student pays for their first '+m.months+' months. Every use shows up here by itself, from our payment system.</p>'
     + '<dl class="mcs"><div><dt>Times used</dt><dd>'+m.uses+'</dd></div><div><dt>Earned</dt><dd>'+tot('earned')+'</dd></div><div><dt>Still to be paid</dt><dd>'+tot('due')+'</dd></div></dl>'
@@ -508,7 +508,7 @@ function myCodeHTML(){
         return l.kind === 'use' ? '<li><span><b>Someone used your code</b><small>'+d+', started '+pl+'</small></span></li>'
           : '<li><span><b>A student paid '+cash(l.amount, l.cur)+'</b><small>'+d+', '+pl+(l.refunded ? ', '+(l.refunded >= l.amount ? 'refunded' : cash(l.refunded, l.cur)+' refunded') : '')+(l.paid ? ', paid to you' : '')+'</small></span><b class="amt">'+(l.cut > 0 ? '+' : '')+cash(l.cut, l.cur)+'</b></li>';
       }).join('')+'</ul>' : '<p class="muted sm">Nobody has used it yet. We email you the moment someone does.</p>')
-    + '<form id="payform" class="gift"><label for="payto">Where should we send your money?</label><div class="row"><select class="inp" id="payhow" aria-label="How to pay you">'+Object.keys(PAY_HOW).map(function(k){ return '<option value="'+k+'"'+(m.how===k?' selected':'')+'>'+PAY_HOW[k]+'</option>'; }).join('')+'</select><input class="inp" id="payto" type="email" autocomplete="email" maxlength="200" placeholder="Email for that account" aria-describedby="paynote" required><button type="submit" class="btn ghost">Save</button></div><p class="er" id="payerr" role="status"></p><p class="muted sm" id="paynote">'+(m.to ? 'Now set to '+esc(PAY_HOW[m.how])+', '+esc(m.to)+'. ' : '')+'We pay on the 15th for the month before. Totals under $30 roll over to the next month.</p></form></section>';
+    + '<form id="payform" class="gift"><label for="payto">Where should we send your money?</label><div class="row"><select class="inp" id="payhow" aria-label="How to pay you">'+Object.keys(PAY_HOW).map(function(k){ return '<option value="'+k+'"'+(m.how===k?' selected':'')+'>'+PAY_HOW[k]+'</option>'; }).join('')+'</select><input class="inp" id="payto" type="email" autocomplete="email" maxlength="200" placeholder="Email for that account" aria-describedby="paynote" required><button type="submit" class="btn ghost">Save</button></div><p class="er" id="payerr" role="status"></p><p class="muted sm" id="paynote">'+(m.to ? 'Now set to '+esc(PAY_HOW[m.how])+', '+esc(m.to)+'. ' : '')+'We pay on the 1st of every month. Sales from the last 2 days of a month go in the next payment, because students have 48 hours to ask for a refund. Totals under $30 roll over too.</p></form></section>';
 }
 function accountHTML(){
   var u = SR.user, h = '';

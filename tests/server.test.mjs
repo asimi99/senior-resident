@@ -17,7 +17,7 @@ async function load(name, { db = {}, env = {}, user = null, users = 1, out = () 
       insert: v => (op = 'insert', val = v, q), update: v => (op = 'update', val = v, q), upsert: v => (op = 'upsert', val = v, q), maybeSingle: async () => ({ data: hit()[0] || null, error: null }), then: (a, b) => Promise.resolve(run()).then(a, b) };
     return q;
   };
-  const rpc = async (fn, { k, by = 1, d = day() }) => { if (!['bump_usage', 'add_usage'].includes(fn)) return { data: null, error: { message: 'no such function' } }; let r = DB.usage.find(x => x.key === k && x.day === d); if (!r) DB.usage.push(r = { key: k, day: d, n: 0 }); r.n = Math.max(0, r.n + by); return { data: r.n, error: null }; };
+  const rpc = async (fn, a) => { const { k, by = 1, d = day() } = a; if (fn.startsWith('sr_creator_')) { (DB.creator = DB.creator || []).push([fn, a]); return { data: 'ok', error: DB.down ? { message: 'down' } : null }; } if (!['bump_usage', 'add_usage'].includes(fn)) return { data: null, error: { message: 'no such function' } }; let r = DB.usage.find(x => x.key === k && x.day === d); if (!r) DB.usage.push(r = { key: k, day: d, n: 0 }); r.n = Math.max(0, r.n + by); return { data: r.n, error: null }; };
   const vars = { SUPABASE_URL: 'x', SUPABASE_SERVICE_ROLE_KEY: 'x', SUPABASE_ANON_KEY: 'anon', BILLING_LIVE: 'true', BETA: 'false', STRIPE_SECRET_KEY: 'sk', STRIPE_WEBHOOK_SECRET: 'wh', ...env };
   let handler;
   globalThis.Deno = { env: { get: k => vars[k] }, serve: f => { handler = f; } };
@@ -278,4 +278,21 @@ test('webhook: a payment message that fails opens one ticket an hour, and Stripe
   row['meta->>tag'] = row.meta.tag; assert.equal((await send('wh')).status, 500); assert.equal(f.DB.sr_feedback.length, 1);
   assert.equal((await send('wrong')).status, 400); assert.equal(f.DB.sr_feedback.length, 2);
   assert.equal((await f.post('{}')).status, 400); assert.equal(f.DB.sr_feedback.length, 2);   // a stranger with no signature is not worth a ticket
+});
+
+test("webhook: a creator's code, each payment and a refund reach the database, and a failed write is sent again", async () => {
+  const sub = { id: 's', status: 'trialing', created: 1, items: { data: [{ price: { id: 'price_chief' } }] }, discounts: [{ promotion_code: 'promo_old' }] };
+  const f = await load('sr-stripe', { env: { CHIEF_PRICE_ID: 'price_chief' }, out: () => new Response(JSON.stringify(sub)) });
+  const send = async (type, object) => { const body = JSON.stringify({ type, data: { object } }), t = Math.floor(Date.now() / 1000); return (await f.post(body, { 'stripe-signature': 't=' + t + ',v1=' + createHmac('sha256', 'wh').update(t + '.' + body).digest('hex') })).status; };
+  const buy = { client_reference_id: 'u1', customer: 'c', subscription: 's' }, last = () => (f.DB.creator || []).at(-1);
+  assert.equal(await send('checkout.session.completed', { ...buy, discounts: [] }), 200); assert.equal(last(), undefined);
+  assert.equal(await send('checkout.session.completed', { ...buy, discounts: [{ coupon: null, promotion_code: 'promo_1' }] }), 200);
+  assert.deepEqual(last(), ['sr_creator_use', { p_promo: 'promo_1', p_sub: 's', p_cus: 'c', p_plan: 'chief', p_uid: 'u1' }]);
+  assert.equal(await send('checkout.session.completed', buy), 200); assert.equal(last()[1].p_promo, 'promo_old');
+  const inv = { id: 'in_1', customer: 'c', currency: 'usd', created: 1800000000, amount_paid: 2400, status_transitions: { paid_at: 1800000100 }, parent: { subscription_details: { subscription: 's' } } };
+  assert.equal(await send('invoice.paid', inv), 200);
+  assert.deepEqual(last(), ['sr_creator_paid', { p_inv: 'in_1', p_sub: 's', p_cus: 'c', p_amount: 2400, p_cur: 'usd', p_at: new Date(18000001e5).toISOString() }]);
+  const n = f.DB.creator.length; assert.equal(await send('invoice.paid', { ...inv, amount_paid: 0 }), 200); assert.equal(f.DB.creator.length, n);   // the $0 bill that starts a trial
+  assert.equal(await send('charge.refunded', { customer: 'c', amount: 2400, amount_refunded: 2400, created: 1800000100 }), 200); assert.equal(last()[0], 'sr_creator_refund');
+  f.DB.down = true; assert.equal(await send('invoice.paid', inv), 500);
 });

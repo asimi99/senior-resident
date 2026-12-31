@@ -27,6 +27,7 @@ function fakeDb() {
   const R = {
     sr_admin_users: [{ id: uid, email: X, name: X, provider: X, created_at: now, last_sign_in_at: now }],
     sr_admin_exams: [{ user_id: uid, id: X, updated_at: now, title: X, n: 1, expect: 2, missing: 1, answered: 0, red: 1, yellow: 1, attempts: 1 }],
+    sr_admin_creators: [{ code: X, cur: 'cad', uses: 1, earned: 5000, owed: 5000, later: 100, pay_how: X, pay_to: X, email: X }],
     sr_admin_emails: [{ ts: now, kind: 'Welcome', to_email: X, name: X, status: 200, subject: X, html: 'hi' }],
     sr_admin_summary: { users: [], days: [], feats: [], today: { cost: 0, people: 0 }, week_active: 0, spend: 0, fails24: [{ ts: now, user_id: uid, email: X, feature: X, status: 500 }], fails24n: 1 },
     sr_admin_traffic: { totals: {}, funnel: {}, days: [], surfaces: [{ surface: 'site', visitors: 1, views: 1 }], pages: [{ surface: 'site', page: X, views: 1, visitors: 1, secs: 1, scroll: 1 }], first: [{ surface: 'site', page: X, target: X, n: 1, secs: 1 }], clicks: [{ surface: 'site', target: X, n: 1, people: 1 }], refs: [{ source: X, visitors: 1 }], devices: [{ dev: X, os: X, br: X, visitors: 1 }], errors: [{ surface: 'site', target: X, src: X, n: 1 }] },

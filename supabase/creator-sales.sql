@@ -56,7 +56,7 @@ begin
     update sr_creator_sales set cut = round((amount - refunded) * c.pct / 100.0), counted = true where inv = r.inv;
     if not r.counted and r.amount > r.refunded then
       perform sr_creator_mail(c.code, 'You earned ' || sr_cash(round((r.amount - r.refunded) * c.pct / 100.0)::bigint, r.cur) || ' with ' || c.code, 'You earned ' || sr_cash(round((r.amount - r.refunded) * c.pct / 100.0)::bigint, r.cur),
-        'A student who used your code just paid ' || sr_cash(r.amount - r.refunded, r.cur) || ', and ' || c.pct || '% of it is yours. Payouts go out on the 15th for the month before.', 'Creator sale');
+        'A student who used your code just paid ' || sr_cash(r.amount - r.refunded, r.cur) || ', and ' || c.pct || '% of it is yours. We pay on the 1st of every month.', 'Creator sale');
     end if;
   end loop;
 end $$;
@@ -119,12 +119,15 @@ begin
   return case when found then 'ok' else 'none' end;
 end $$;
 
--- the owner's list: who is owed what, up to the end of last month
+-- payday is the 1st. A student can ask for a refund for 48 hours, so a sale from the last two days of a month waits for the next payday
+create or replace function public.sr_creator_cutoff() returns timestamptz language sql stable set search_path = public as $$
+  select date_trunc('month', now() at time zone 'America/Winnipeg') at time zone 'America/Winnipeg' - interval '2 days' $$;
+-- the owner's list: who is owed what for payday
 create or replace function public.sr_creator_owed() returns table (code text, cur text, uses int, earned int, owed int, later int, pay_how text, pay_to text, email text)
 language sql stable security definer set search_path = public, auth as $$
   select c.code, s.cur, (select count(*)::int from sr_creator_uses x where x.code = c.code), coalesce(sum(s.cut), 0)::int,
-    coalesce(sum(s.cut - s.paid) filter (where s.at < date_trunc('month', now() at time zone 'America/Winnipeg') at time zone 'America/Winnipeg'), 0)::int,
-    coalesce(sum(s.cut - s.paid) filter (where s.at >= date_trunc('month', now() at time zone 'America/Winnipeg') at time zone 'America/Winnipeg'), 0)::int,
+    coalesce(sum(s.cut - s.paid) filter (where s.at < sr_creator_cutoff()), 0)::int,
+    coalesce(sum(s.cut - s.paid) filter (where s.at >= sr_creator_cutoff()), 0)::int,
     c.pay_how, c.pay_to, a.email::text
   from sr_creators c join sr_creator_uses u on u.code = c.code left join sr_creator_sales s on s.sub = u.sub and s.counted
     left join sr_codes f on f.code = c.free_code left join auth.users a on a.id = f.used_by
@@ -145,20 +148,20 @@ begin
   select o.owed into n from sr_creator_owed() o where o.code = p_code and o.cur = p_cur;
   if n is null or n <> p_owed or n <= 0 then return 'changed'; end if;
   update sr_creator_sales s set paid = s.cut, paid_at = coalesce(s.paid_at, now()) from sr_creator_uses u
-    where u.sub = s.sub and u.code = p_code and s.cur = p_cur and s.counted and s.paid <> s.cut and s.at < date_trunc('month', now() at time zone 'America/Winnipeg') at time zone 'America/Winnipeg';
-  perform sr_creator_mail(p_code, 'Your ' || sr_cash(n, p_cur) || ' is on its way', 'You have been paid ' || sr_cash(n, p_cur), 'This covers every sale with ' || p_code || ' up to the end of last month. The full list is on your account page.', 'Creator payout');
+    where u.sub = s.sub and u.code = p_code and s.cur = p_cur and s.counted and s.paid <> s.cut and s.at < sr_creator_cutoff();
+  perform sr_creator_mail(p_code, 'Your ' || sr_cash(n, p_cur) || ' is on its way', 'You have been paid ' || sr_cash(n, p_cur), 'This covers every sale with ' || p_code || ' up to two days before the end of last month. The full list is on your account page.', 'Creator payout');
   return 'ok';
 end $$;
--- the 15th: a message to the owner's phone when somebody is owed 30 or more
+-- the 1st: a message to the owner's phone when somebody is owed 30 or more
 create or replace function public.sr_creator_payday() returns void language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
   select count(distinct code) into n from sr_creator_owed() where owed >= 3000;
   if n > 0 then perform sr_ntfy('Pay your creators today', n || case when n = 1 then ' creator is' else ' creators are' end || ' owed money. Open the dashboard, Creators.', 'moneybag', 'https://myseniorresident.com/app/hq.html#creators'); end if;
 end $$;
-select cron.schedule('sr-creator-payday', '0 15 15 * *', 'select public.sr_creator_payday()');
+select cron.schedule('sr-creator-payday', '0 15 1 * *', 'select public.sr_creator_payday()');
 
 revoke all on function public.sr_cash(bigint, text), public.sr_creator_mail(text, text, text, text, text), public.sr_creator_count(text), public.sr_creator_use(text, text, text, text, uuid), public.sr_creator_paid(text, text, text, int, text, timestamptz),
-  public.sr_creator_refund(text, int, int, timestamptz), public.sr_creator_owed(), public.sr_creator_payday(), public.sr_my_code(), public.sr_my_payout(text, text), public.sr_admin_creators(), public.sr_admin_creator_paid(text, text, int) from public, anon, authenticated;
+  public.sr_creator_refund(text, int, int, timestamptz), public.sr_creator_owed(), public.sr_creator_cutoff(), public.sr_creator_payday(), public.sr_my_code(), public.sr_my_payout(text, text), public.sr_admin_creators(), public.sr_admin_creator_paid(text, text, int) from public, anon, authenticated;
 grant execute on function public.sr_creator_use(text, text, text, text, uuid), public.sr_creator_paid(text, text, text, int, text, timestamptz), public.sr_creator_refund(text, int, int, timestamptz) to service_role;
 grant execute on function public.sr_my_code(), public.sr_my_payout(text, text), public.sr_admin_creators(), public.sr_admin_creator_paid(text, text, int) to authenticated;
