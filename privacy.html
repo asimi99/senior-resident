@@ -30,7 +30,7 @@
 <nav class="lnav" aria-label="Account"><a class="lk" href="app/#signup">Sign up</a><a class="btn sm go" href="app/#try">Try it free</a><button type="button" class="mnav" aria-label="Menu" aria-expanded="false" onclick="var h=this.closest('header');h.classList.toggle('mopen');this.setAttribute('aria-expanded',h.classList.contains('mopen'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path class="m1" d="M4 7h16"/><path class="m2" d="M4 12h16"/><path class="m3" d="M4 17h16"/></svg></button></nav></header>
 <main class="doc">
 <h1>Privacy policy</h1>
-<p class="d">Updated December 30, 2026. This covers the My Senior Resident website, web app and Chrome extension.</p>
+<p class="d">Updated December 31, 2026. This covers the My Senior Resident website, web app and Chrome extension.</p>
 <div class="box"><b>The short version.</b> We use your information only to run My Senior Resident and make it better. We do not store the questions you ask us to coach. We never sell your data, never show ads and never use your data to train anything. You can delete your account any time.</div>
 <div class="toc"><b>Contents</b><ol>
 <li><a href="#who">Who we are</a></li><li><a href="#collect">What we collect</a></li><li><a href="#cookies">Cookies and browser storage</a></li><li><a href="#questions">Questions you coach</a></li><li><a href="#ext">The Chrome extension</a></li><li><a href="#use">How we use it</a></li><li><a href="#email">Emails we send</a></li><li><a href="#forms">Forms</a></li><li><a href="#share">Who helps us run it</a></li><li><a href="#keep">How long we keep it</a></li><li><a href="#choices">Your choices</a></li><li><a href="#patients">Patient information</a></li><li><a href="#age">Age</a></li><li><a href="#changes">Changes</a></li><li><a href="#contact">Contact</a></li></ol></div>
@@ -41,19 +41,22 @@
 <h2 id="collect">2. What we collect</h2>
 <ul><li><b>Account details.</b> Your name and email, from the sign-up form or from Google or Apple if you sign in with them. Passwords are handled by our sign-in provider and we never see them.</li>
 <li><b>Your study data.</b> Exams you save, your QBank planner, short titles of questions you finished, your statistics, the takeaways the coach writes for you, which kinds of steps you missed, and your video slides, so they follow you between devices. The question itself is not part of this.</li>
-<li><b>Usage records.</b> For each feature you use: which feature, when, whether it worked and how much it cost to run. These never include the question or the reply. If you are not signed in, they are tied to a scrambled device code, not to you.</li>
+<li><b>Payments.</b> If you choose a paid plan: which plan, when it renews or ends, and your customer number at Stripe, which handles the payment. We also keep a scrambled code that stands for your card, so each card gets one free trial. We never see or keep your full card number. If you use a code that opens a plan, we keep which one.</li>
+<li><b>Usage records.</b> For each feature you use: which feature, when, whether it worked and how much it cost to run. These never include the question or the reply. If you are not signed in, they are tied to a scrambled code for your device or network, not to you. We also count requests from each network, under a scrambled code, to stop floods.</li>
 <li><b>Site analytics.</b> Which pages and buttons are used, how far down a page you scroll, time on page, device type, browser and the site you came from. These are tied to a random code in your browser, and to your account while you are signed in. They never include your name, your email or the text of a question.</li>
-<li><b>Messages.</b> Feedback and help messages you send us, with your email if you include it.</li>
+<li><b>Messages.</b> Feedback and help messages you send us, with your email if you include it. This includes refund requests, and the help chat when you send it to us. If something breaks on our side, the app sends us a short report of what failed, with your email if we have it.</li>
 <li><b>Quote requests.</b> If you ask for a quote for a school or organization: your name, work email, organization, number of seats, message, and phone number if you add it. We use these only to reply about the quote.</li>
 <li><b>Send to my computer.</b> If you ask us to email you the link, we use your email once to send it, and keep only a scrambled version to stop repeat sends.</li></ul>
 <p>We collect only what we need to run these features, and nothing else. We do not use advertising, third-party trackers or tracking pixels.</p>
 
 <h2 id="cookies">3. Cookies and browser storage</h2>
-<p>We do not use cookies. We use your browser's own storage for three things:</p>
+<p>We do not set cookies ourselves. We use your browser's own storage for four things:</p>
 <ul><li><b>Keeping you signed in.</b> Your sign-in session, so you do not have to log in on every visit.</li>
 <li><b>Remembering your settings.</b> Things like your coaching level, display choices, notices you have closed, and the country you are visiting from, so prices show in the right currency.</li>
+<li><b>Keeping your work open.</b> Questions you have open, your PDFs, and Anki cards waiting to be exported stay in the browser you used.</li>
 <li><b>Anonymous analytics.</b> A random visitor code, so we can count visits and see which pages and buttons are used.</li></ul>
-<p>The first two are needed for the site to work. Analytics is optional: choose <b>Turn off analytics</b> on the notice at the bottom of the site, or <a href="#" data-noan>turn it off here</a>. We also skip analytics when your browser sends a Do Not Track or Global Privacy Control signal. Fonts and code load from our own site, not from outside services.</p>
+<p>The first three are needed for the site to work. Analytics is optional: choose <b>Turn off analytics</b> on the notice at the bottom of the site, or <a href="#" data-noan>turn it off here</a>. We also skip analytics when your browser sends a Do Not Track or Global Privacy Control signal. Our own fonts and code load from our site.</p>
+<p>Google and Apple sign-in, the YouTube player and Stripe's payment pages are run by those companies. They load only when you use them, and they may set their own cookies.</p>
 
 <h2 id="questions">4. Questions you coach</h2>
 <ul><li>When you ask for coaching, the question (text, choices and any images) is sent to Anthropic, an outside company, to write your coaching. We do not store the question. Anthropic normally deletes it within 30 days, or keeps it longer if its safety rules or the law require.</li>
@@ -71,26 +74,27 @@
 <p>To run My Senior Resident, keep your account and data in sync, send emails you would expect (like a welcome email or a link you asked for), set fair daily limits, prevent misuse, fix bugs and decide what to improve.</p>
 
 <h2 id="email">7. Emails we send</h2>
-<p>We email you only about your account (a welcome email, a sign-in link you asked for, or an important change), or to ask how My Senior Resident is working for you. Every email says who it is from and lets you reply. You can ask us to stop non-essential emails any time by replying or using the unsubscribe link.</p>
+<p>We email you only about your account (a welcome email, a sign-up code or link you asked for, your plan, or an important change), or to ask how My Senior Resident is working for you. Every email says who it is from and lets you reply. You can ask us to stop non-essential emails any time by replying or using the unsubscribe link. Stripe may also email you about a payment, a trial or a refund.</p>
 
 <h2 id="forms">8. Forms</h2>
 <p>When you send us a message, we use your name and email only to reply and to fix what you reported. Feedback forms are optional and you can leave any question blank. Creating an account means agreeing to our <a href="terms.html">Terms</a> and this policy, and we ask you to confirm that when you sign up.</p>
 
 <h2 id="share">9. Who helps us run it</h2>
 <p>We never sell your information. A few trusted services process it for us, only to run My Senior Resident:</p>
-<ul><li>Anthropic, whose AI reads the questions, images and exam PDFs you add and writes your coaching, cards and explanations, under terms that do not allow training on our data;</li>
-<li>Supabase, for our database, sign-in and servers;</li>
-<li>Resend, to send our emails;</li>
-<li>Google and Apple, if you sign in with them;</li>
-<li>Google, if you use Video to Slides. We send it the link of the public YouTube video you paste so it can read the video, and never your name or email;</li>
-<li>YouTube, which plays that video in the page, and Wikimedia Commons, which hosts the example pictures on some slides. Your browser loads these from them directly, so they see your IP address and browser, as with any website;</li>
-<li>GitHub, which hosts the website;</li>
-<li>ntfy, which sends us a short alert on our phone when someone signs up, saves an exam or writes to us;</li>
-<li>Stripe, only if you choose a paid plan. Your card number goes to Stripe, never to us.</li></ul>
+<ul><li>Anthropic, whose AI reads the questions, images and exam PDFs you add and writes your coaching, cards and explanations. It also answers the help chat and helps us sort the messages you send us. This is under terms that do not allow training on our data.</li>
+<li>Supabase, for our database, sign-in, servers and backups.</li>
+<li>Resend, to send our emails.</li>
+<li>Google and Apple, if you sign in with them.</li>
+<li>Google, if you use Video to Slides. We send it the link of the public YouTube video you paste so it can read the video, and never your name or email.</li>
+<li>YouTube, which plays that video in the page, and Wikimedia Commons, which hosts the example pictures on some slides. Your browser loads these from them directly, so they see your IP address and browser, as with any website.</li>
+<li>GitHub, which hosts the website.</li>
+<li>ntfy, which sends us a short alert on our phone when someone signs up, saves an exam or writes to us. The alert can include your name, the name of an exam, or the start of your message.</li>
+<li>Stripe, only if you choose a paid plan. It takes the payment, sends any refund, and gets your name, email and card details. Your card number goes to Stripe, never to us.</li></ul>
 <p>Some of these services are outside Canada, so your information may be processed in other countries. We would share information with authorities only if the law requires it.</p>
 
 <h2 id="keep">10. How long we keep it</h2>
-<p>Account and study data are kept while you have an account. Usage records are kept for up to 24 months. When you delete your account, your account and study data are deleted.</p>
+<p>Account and study data are kept while you have an account. Usage records are kept for up to 24 months. When you delete your account, any paid plan is cancelled and your account and study data are deleted. Backup copies are replaced within about 7 days.</p>
+<p>A few records stay without your name or email: usage counts, messages you sent us, and the scrambled card code that keeps it to one free trial per card. Stripe keeps its own records of payments, as the law requires.</p>
 
 <h2 id="choices">11. Your choices</h2>
 <ul><li>See, correct or download your information, or ask us questions about it, by emailing us.</li>
@@ -109,7 +113,7 @@
 <h2 id="contact">15. Contact</h2>
 <p>Privacy questions or requests: <a href="mailto:hello@myseniorresident.com">hello@myseniorresident.com</a>. If you are not happy with our answer, you can contact the Office of the Privacy Commissioner of Canada.</p>
 </main>
-<div class="n"><footer class="foot"><div class="foot-grid"><div class="foot-brand"><a class="brand" href="./"><svg class="lg" viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><g fill="none" stroke="#14263d" stroke-width="2.8" stroke-linecap="round"><path d="M10.5 24.5q-3.6 8.5 0.4 17"/><path d="M5.5 21.5q-5.8 12 0.6 23.5"/><path d="M53.5 21q3.6 8.5-0.4 17"/><path d="M58.5 18q5.8 12-0.6 23.5"/></g><g transform="rotate(-14 32 32)"><rect x="16" y="23.5" width="35" height="24" rx="7" fill="#1f3a5f"/><rect x="36" y="16.5" width="7.5" height="7" rx="2" fill="#3d7fc0"/><rect x="13.5" y="20.5" width="35" height="24" rx="7" fill="#4a8bd0"/><rect x="17.5" y="24.5" width="17" height="10" rx="2.2" fill="#14263d"/><rect x="20" y="27" width="9" height="2.2" rx="1.1" fill="#d4e6f8"/><rect x="20" y="30.6" width="5.5" height="1.9" rx=".95" fill="#d4e6f8" opacity=".7"/><circle cx="41.5" cy="28.5" r="2.5" fill="#14263d"/><rect x="18" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/><rect x="30" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/></g></svg><span>My Senior Resident</span></a><p>A reasoning coach for board-style questions<br>Developed in Canada <svg class="flag" viewBox="0 0 40 20" width="24" height="12" role="img" aria-label="Canada flag"><rect width="40" height="20" fill="#fff"/><rect width="10" height="20" fill="#d52b1e"/><rect x="30" width="10" height="20" fill="#d52b1e"/><path d="M20 2l1.5 3 2-1-.7 4 3.2-2-.5 1.8 2.5.5-1.5 1.7 1 1-4.5.5.3 1.5-2.9-.5V16h-.8v-3.5l-2.9.5.3-1.5-4.5-.5 1-1L12 8.3l2.5-.5L14 6l3.2 2-.7-4 2 1z" fill="#d52b1e"/></svg></p></div><div class="foot-col"><b>Legal</b><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="disclaimers.html">Disclaimers</a></div><div class="foot-col"><b>Guides</b><a href="review-missed-questions.html">Review missed questions</a><a href="missed-questions-to-anki.html">Make Anki cards</a><a href="stuck-between-two-answers.html">Stuck between two answers</a><a href="questions-per-day.html">Questions per day</a><a href="pdf-to-timed-exam.html">PDF to timed exam</a></div><div class="foot-col"><b>Contact</b><a href="app/#help">Send us a message</a><a href="mailto:hello@myseniorresident.com">hello@myseniorresident.com</a></div></div><div class="foot-fine">© 2026 My Senior Resident</div></footer></div>
+<div class="n"><footer class="foot"><div class="foot-grid"><div class="foot-brand"><a class="brand" href="./"><svg class="lg" viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><g fill="none" stroke="#14263d" stroke-width="2.8" stroke-linecap="round"><path d="M10.5 24.5q-3.6 8.5 0.4 17"/><path d="M5.5 21.5q-5.8 12 0.6 23.5"/><path d="M53.5 21q3.6 8.5-0.4 17"/><path d="M58.5 18q5.8 12-0.6 23.5"/></g><g transform="rotate(-14 32 32)"><rect x="16" y="23.5" width="35" height="24" rx="7" fill="#1f3a5f"/><rect x="36" y="16.5" width="7.5" height="7" rx="2" fill="#3d7fc0"/><rect x="13.5" y="20.5" width="35" height="24" rx="7" fill="#4a8bd0"/><rect x="17.5" y="24.5" width="17" height="10" rx="2.2" fill="#14263d"/><rect x="20" y="27" width="9" height="2.2" rx="1.1" fill="#d4e6f8"/><rect x="20" y="30.6" width="5.5" height="1.9" rx=".95" fill="#d4e6f8" opacity=".7"/><circle cx="41.5" cy="28.5" r="2.5" fill="#14263d"/><rect x="18" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/><rect x="30" y="38" width="9" height="2.8" rx="1.4" fill="#14263d"/></g></svg><span>My Senior Resident</span></a><p>A reasoning coach for board-style questions<br>Developed in Canada <svg class="flag" viewBox="0 0 40 20" width="24" height="12" role="img" aria-label="Canada flag"><rect width="40" height="20" fill="#fff"/><rect width="10" height="20" fill="#d52b1e"/><rect x="30" width="10" height="20" fill="#d52b1e"/><path d="M20 2l1.5 3 2-1-.7 4 3.2-2-.5 1.8 2.5.5-1.5 1.7 1 1-4.5.5.3 1.5-2.9-.5V16h-.8v-3.5l-2.9.5.3-1.5-4.5-.5 1-1L12 8.3l2.5-.5L14 6l3.2 2-.7-4 2 1z" fill="#d52b1e"/></svg></p></div><div class="foot-col"><b>Legal</b><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="refunds.html">Refunds</a><a href="disclaimers.html">Disclaimers</a></div><div class="foot-col"><b>Guides</b><a href="review-missed-questions.html">Review missed questions</a><a href="missed-questions-to-anki.html">Make Anki cards</a><a href="stuck-between-two-answers.html">Stuck between two answers</a><a href="questions-per-day.html">Questions per day</a><a href="pdf-to-timed-exam.html">PDF to timed exam</a></div><div class="foot-col"><b>Contact</b><a href="app/#help">Send us a message</a><a href="mailto:hello@myseniorresident.com">hello@myseniorresident.com</a></div></div><div class="foot-fine">© 2026 My Senior Resident</div></footer></div>
 <div class="cm-back" id="cm" hidden><form class="cm" id="cmf" novalidate aria-labelledby="cmh">
 <button type="button" class="cm-x" data-cm-close aria-label="Close">&times;</button>
 <h2 id="cmh">Send us a message</h2><p class="cm-sub">We reply within 24 hours.</p>

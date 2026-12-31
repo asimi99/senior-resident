@@ -478,7 +478,7 @@ function planCardHTML(){
     if (plan.beta){ h += '<p>'+tierBadge()+' <b>Every feature is open for now.</b></p>'; return h + '</section>'; }
     h += (BILLING_TEST?'<p class="muted sm">Stripe test mode</p>':'')+'<p>'+tierBadge()+' '+(plan.until?(plan.gift?'Free until ':plan.trial?'Trial ends ':'Paid until ')+esc(new Date(plan.until).toLocaleDateString())+'.':'')+'</p>';
     if (plan.gift) return h + '<p class="muted sm">It ends by itself. There is no card on file and nothing to cancel.</p></section>';   // opened with a code
-    h += '<p class="muted sm">Cancel, switch plans, change your card or download receipts.</p>'
+    h += '<p class="muted sm">Cancel, switch plans, change your card or download receipts. <a href="../refunds.html" target="_blank" rel="noopener">How refunds work</a></p>'
       + '<div class="row"><button type="button" class="btn ghost" data-act="portal">Manage subscription</button></div><p class="er" id="portalerr"></p>';
   } else {
     h += !SR.user ? '<p>'+(guestLeft() ? guestLeft()+' free question'+(guestLeft()===1?'':'s')+' left without an account.' : 'Your free questions are used up. Make a free account to keep going.')+'</p><div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>' : '<p><b>Free.</b> '+Math.max(0,plan.limit-plan.used)+' left '+(vacMonth()?'this month':'today')+'.</p><div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>';

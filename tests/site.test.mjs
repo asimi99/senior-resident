@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
 
-const PAGES = ['index.html', 'pricing.html', 'support.html', 'privacy.html', 'terms.html', 'disclaimers.html', 'review-missed-questions.html', 'missed-questions-to-anki.html', 'stuck-between-two-answers.html', 'questions-per-day.html', 'pdf-to-timed-exam.html', 'exam-feedback.html', 'survey.html', 'questions.html', '404.html'];
+const PAGES = ['index.html', 'pricing.html', 'support.html', 'privacy.html', 'terms.html', 'refunds.html', 'disclaimers.html', 'review-missed-questions.html', 'missed-questions-to-anki.html', 'stuck-between-two-answers.html', 'questions-per-day.html', 'pdf-to-timed-exam.html', 'exam-feedback.html', 'survey.html', 'questions.html', '404.html'];
 const AXE = fs.readFileSync(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
 let srv, browser;
 
