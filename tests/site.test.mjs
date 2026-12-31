@@ -441,7 +441,7 @@ test('pricing: no beta wording, and an organization can ask for a quote', async 
   assert.equal(/\bbeta\b/i.test(await page.locator('main').innerText()), false);
   assert.match(await page.locator('.n-plans').innerText(), /\$20[\s\S]*\$30/);
   assert.equal((await page.locator('.n-plans, .n-fine.one').allInnerTexts()).join(' ').match(/7 day free trial/g).length, 1);             // one trial, said once, right under the plans
-  const cfg = await page.evaluate(() => [SR_CONFIG.FREE_DAILY, SR_CONFIG.PRO_DAILY, SR_CONFIG.CHIEF_DAILY].map(String));          // the page and the app name the same daily limits
+  const cfg = await page.evaluate(() => [SR_CONFIG.PRO_DAILY, SR_CONFIG.CHIEF_DAILY].map(String));          // the page and the app name the same daily limits. Free names no number
   assert.deepEqual((await page.locator('.n-plan li', { hasText: 'questions a day' }).allInnerTexts()).map(x => x.match(/^\d+/)[0]), cfg);
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const s of ['h2', '.price', 'ul', 'li:nth-child(2)', 'li:nth-child(7)', '.btn']) assert.equal(new Set(await page.locator('.n-plan ' + s).evaluateAll(a => a.map(e => Math.round(e.getBoundingClientRect().top)))).size, 1, s);   // the three plans line up

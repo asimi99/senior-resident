@@ -42,7 +42,7 @@ function pillHTML(){
   if (plan.name==='pro' || plan.name==='chief') return '';
   if (!SR.user) return '<button type="button" class="pill'+(guestLeft()?'':' out')+'" data-go="plan">'+numHTML('left',guestLeft())+' free left</button>';   // signed out, the count is per browser and in total
   var left = Math.max(0, plan.limit - plan.used);
-  return '<button type="button" class="pill'+(left?'':' out')+'" data-go="plan">'+numHTML('left',left)+' of '+plan.limit+' left '+(vacMonth()?'this month':'today')+'</button>';
+  return '<button type="button" class="pill'+(left?'':' out')+'" data-go="plan">'+numHTML('left',left)+' left '+(vacMonth()?'this month':'today')+'</button>';
 }
 /* a number that rolls: only the digits that changed since it was last on screen move. The text itself is always the new number */
 var NUMS = {};
@@ -480,7 +480,7 @@ function planCardHTML(){
     h += '<p class="muted sm">Cancel, switch plans, change your card or download receipts.</p>'
       + '<div class="row"><button type="button" class="btn ghost" data-act="portal">Manage subscription</button></div><p class="er" id="portalerr"></p>';
   } else {
-    h += !SR.user ? '<p>'+(guestLeft() ? guestLeft()+' free question'+(guestLeft()===1?'':'s')+' left without an account.' : 'Your free questions are used up. Make a free account to keep going.')+'</p><div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>' : '<p><b>Free.</b> '+plan.limit+' questions a '+(vacMonth()?'month':'day')+'. '+Math.max(0,plan.limit-plan.used)+' left '+(vacMonth()?'this month':'today')+'.</p><div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>';
+    h += !SR.user ? '<p>'+(guestLeft() ? guestLeft()+' free question'+(guestLeft()===1?'':'s')+' left without an account.' : 'Your free questions are used up. Make a free account to keep going.')+'</p><div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>' : '<p><b>Free.</b> '+Math.max(0,plan.limit-plan.used)+' left '+(vacMonth()?'this month':'today')+'.</p><div class="row"><button type="button" class="btn" data-act="upgrade">See plans</button></div>';
     if (SR.user) h += '<form id="giftform" class="gift"><label for="gfc">Have a code?</label><div class="row"><input class="inp" id="gfc" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" required><button type="submit" class="btn ghost">Apply</button></div><p class="er" id="gfcerr" role="status"></p></form>';
   }
   return h + '</section>';
