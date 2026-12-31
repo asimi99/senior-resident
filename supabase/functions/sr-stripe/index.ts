@@ -71,7 +71,7 @@ async function handle(req: Request): Promise<Response> {
   if (!secret || !(await verify(payload, req.headers.get("stripe-signature") ?? "", secret))) return new Response("bad signature", { status: 400 });
 
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  const ev = JSON.parse(payload), o = ev.data?.object ?? {};
+  const ev = JSON.parse(payload); let o = ev.data?.object ?? {};
   const now = new Date().toISOString();
 
   if (ev.type === "checkout.session.completed" && o.client_reference_id) {
@@ -113,6 +113,12 @@ async function handle(req: Request): Promise<Response> {
     });
     if (error) return new Response("db", { status: 500 });
   } else if (ev.type === "customer.subscription.created" || ev.type === "customer.subscription.updated" || ev.type === "customer.subscription.deleted") {
+    // messages can arrive late or out of order, so what counts is the subscription as Stripe has it now, not the copy inside the message
+    if (ev.type !== "customer.subscription.deleted") {
+      const fresh = await stripe("subscriptions/" + o.id);
+      if (!fresh) return new Response("stripe", { status: 500 });
+      o = fresh;
+    }
     // one trial per card: a card that already had a trial on any account gets charged now instead
     if (ev.type === "customer.subscription.created" && o.status === "trialing" && SK) {
       const pmId = typeof o.default_payment_method === "string" ? o.default_payment_method : o.default_payment_method?.id;

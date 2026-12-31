@@ -16,8 +16,8 @@ async function hook(sub, client, calls = []) {
   globalThis.Deno = { env: { get: k => env[k] }, serve: f => { handler = f; } };
   globalThis.fakeClient = client ?? (() => ({ from: () => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: null }), insert: async () => ({}), upsert: async r => { wrote.push(r); return {}; }, update: r => { wrote.push(r); return { eq: async () => ({}) }; } }; return q; } }));
   await import('data:text/javascript;base64,' + Buffer.from(js + '\n//' + (++turn)).toString('base64'));
-  const send = async (type, object, secret = 'whsec') => {
-    const saved = globalThis.fetch; globalThis.fetch = async (url, o) => (calls.push({ url: String(url), body: String(o?.body ?? '') }), sub) ? Response.json(sub) : new Response('', { status: 500 });
+  const send = async (type, object, secret = 'whsec', now) => {   // now: what Stripe says when asked, if the message is old
+    const saved = globalThis.fetch; globalThis.fetch = async (url, o) => (calls.push({ url: String(url), body: String(o?.body ?? '') }), /^customer/.test(type) && String(url).endsWith('subscriptions/' + object.id) && !o?.body) ? Response.json(now ?? object) : sub ? Response.json(sub) : new Response('', { status: 500 });
     const body = JSON.stringify({ type, data: { object } }), t = Math.floor(Date.now() / 1000);
     const sig = 't=' + t + ',v1=' + createHmac('sha256', secret).update(t + '.' + body).digest('hex');
     try { return (await handler(new Request('http://x', { method: 'POST', headers: { 'stripe-signature': sig }, body }))).status; } finally { globalThis.fetch = saved; }
@@ -42,6 +42,11 @@ test('webhook: renewals, failed cards and cancellations', async () => {
   await f.send('customer.subscription.updated', subOf('unpaid', 'price_res'));
   await f.send('customer.subscription.deleted', subOf('active', 'price_chief'));
   assert.deepEqual(f.wrote.map(w => w.plan), ['chief', 'pro', 'free', 'free']);
+});
+test('webhook: an old message that arrives after a cancellation does not give the plan back', async () => {
+  const f = await hook();
+  assert.equal(await f.send('customer.subscription.updated', subOf('active', 'price_chief'), 'whsec', subOf('canceled', 'price_chief')), 200);
+  assert.deepEqual([f.wrote[0].plan, f.wrote[0].current_period_end], ['free', null]);
 });
 test('webhook: a payment that failed gets three days, not a free month, and a one-off payment gives no plan', async () => {
   const f = await hook();
