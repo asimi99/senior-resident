@@ -1930,6 +1930,10 @@ html:not(.embed) .toolmenu .on{background:var(--brand);color:#fff}
 @media (max-width:720px){.nb:has(#exdpane) .nb-pager,.nbx:has(#exdpane) .nb-pager,.nb-rp:has(#exdpane) ~ .nb-pager{display:none}}
 /* a code on the account page */
 .gift{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}.gift label{display:block;font-weight:600;margin-bottom:8px}.gift .row{flex-wrap:nowrap;margin:0}.gift .inp{flex:1;min-width:0;max-width:280px;text-transform:uppercase}.gift .er{margin:8px 0 0}.gift .er:empty{display:none}
+.mcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 6px}.mcs dt{font-size:13px;color:var(--muted)}.mcs dd{margin:2px 0 0;font-size:20px;font-weight:600;overflow-wrap:anywhere}
+.mcl{list-style:none;margin:12px 0 0;padding:0;max-height:340px;overflow:auto}.mcl li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:11px 0;border-top:1px solid var(--line)}.mcl li b{font-weight:600}.mcl small{display:block;color:var(--muted);font-size:13px;margin-top:2px}.mcl .amt{white-space:nowrap}
+#payform select{flex:none;max-width:190px;text-transform:none}#payform input{text-transform:none}#payform .sm{margin-top:10px}
+@media (max-width:560px){.mcs dd{font-size:17px}#payform .row{flex-wrap:wrap}#payform select,#payform .inp{max-width:none;flex:1 1 100%}}
 /* ---------- phones ---------- */
 .nb-fb .wd{white-space:pre}
 /* Add a question: the camera first, a saved screenshot second */

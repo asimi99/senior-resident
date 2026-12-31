@@ -139,7 +139,7 @@ create or replace function public.sr_backup() returns void
 language plpgsql security definer set search_path = public as $$
 declare t text; d text := to_char((now() at time zone 'America/Winnipeg')::date, 'YYYYMMDD'); r record;
 begin
-  foreach t in array array['sr_profiles', 'sr_trial_cards', 'sr_codes', 'sr_admins', 'sr_exams', 'sr_work', 'stemcoach_history', 'sr_feedback', 'sr_notices', 'sr_waitlist', 'sr_bill', 'sr_admin_todo', 'sr_email_log', 'usage'] loop
+  foreach t in array array['sr_profiles', 'sr_trial_cards', 'sr_codes', 'sr_creators', 'sr_creator_uses', 'sr_creator_sales', 'sr_admins', 'sr_exams', 'sr_work', 'stemcoach_history', 'sr_feedback', 'sr_notices', 'sr_waitlist', 'sr_bill', 'sr_admin_todo', 'sr_email_log', 'usage'] loop
     continue when to_regclass('public.' || t) is null;
     execute format('drop table if exists backup.%I', t || '_' || d);
     execute format('create table backup.%I as select * from public.%I', t || '_' || d, t);

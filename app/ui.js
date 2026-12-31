@@ -144,7 +144,7 @@ document.addEventListener('click', function(e){
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && acctOpen){ acctOpen = false; renderTop(); } });
 var lastPlanKey = '';
 window.onPlan = function(){
-  renderTop(); if ((view==='account' && !stage.querySelector('form:not(#giftform)') && !(plan.name==='free' && (document.getElementById('gfc') || {}).value)) || (view==='video' && !EMBED)) renderStage();
+  renderTop(); if ((view==='account' && !stage.querySelector('form:not(#giftform):not(#payform)') && !(document.getElementById('payto') || {}).value && !(plan.name==='free' && (document.getElementById('gfc') || {}).value)) || (view==='video' && !EMBED)) renderStage();
   var w = SR.user && planLoaded ? lsGet('sr_want', null) : null;
   if (w){ try { localStorage.removeItem('sr_want'); } catch(e){} if (!EMBED && Date.now() - w.at < 36e5 && !(billingLive() && isPro())) openModal(pricingHTML(w.p)); }
   /* questions that hit a limit before the plan was known get another go once a paid plan loads */
@@ -489,6 +489,27 @@ function planCardHTML(){
   }
   return h + '</section>';
 }
+/* a creator's own page: every use of their code and what they earned, straight from Stripe. Nobody else sees it */
+var MYCODE = null, MYCODE_FOR = '', PAY_HOW = { paypal:'PayPal', wise:'Wise', interac:'Interac e-Transfer' };
+function cash(c, cur){ cur = String(cur || '').toLowerCase(); return (c < 0 ? '-' : '') + ({ cad:'CA$', usd:'US$' }[cur] || cur.toUpperCase() + ' ') + (Math.abs(c) / 100).toFixed(2); }
+function loadMyCode(again){
+  var id = SR.user && SR.user.id; if (!id || !SR.sb || (MYCODE_FOR === id && !again)) return;
+  if (MYCODE_FOR !== id) MYCODE = null;
+  MYCODE_FOR = id;
+  SR.sb.rpc('sr_my_code').then(function(r){ if (MYCODE_FOR !== id) return; if (r.error){ MYCODE_FOR = ''; return; } MYCODE = r.data; var el = document.getElementById('mycode'); if (el && !(document.getElementById('payto') || {}).value) el.innerHTML = myCodeHTML(); }, function(){ MYCODE_FOR = ''; });
+}
+function myCodeHTML(){
+  var m = MYCODE; if (!m || !SR.user || MYCODE_FOR !== SR.user.id) return '';
+  var tot = function(k){ return m.totals.length ? m.totals.map(function(t){ return cash(k === 'due' ? t.earned - t.paid : t[k], t.cur); }).join(' + ') : '$0.00'; };
+  return '<section class="panel mycode"><h2>Your code: '+esc(m.code)+'</h2><p class="muted">You earn '+m.pct+'% of what each student pays for their first '+m.months+' months. Every use shows up here by itself, from our payment system.</p>'
+    + '<dl class="mcs"><div><dt>Times used</dt><dd>'+m.uses+'</dd></div><div><dt>Earned</dt><dd>'+tot('earned')+'</dd></div><div><dt>Still to be paid</dt><dd>'+tot('due')+'</dd></div></dl>'
+    + (m.log.length ? '<ul class="mcl">'+m.log.map(function(l){
+        var pl = l.plan === 'chief' ? 'Chief' : 'Resident', d = esc(new Date(l.at).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' }));
+        return l.kind === 'use' ? '<li><span><b>Someone used your code</b><small>'+d+', started '+pl+'</small></span></li>'
+          : '<li><span><b>A student paid '+cash(l.amount, l.cur)+'</b><small>'+d+', '+pl+(l.refunded ? ', '+(l.refunded >= l.amount ? 'refunded' : cash(l.refunded, l.cur)+' refunded') : '')+(l.paid ? ', paid to you' : '')+'</small></span><b class="amt">'+(l.cut > 0 ? '+' : '')+cash(l.cut, l.cur)+'</b></li>';
+      }).join('')+'</ul>' : '<p class="muted sm">Nobody has used it yet. We email you the moment someone does.</p>')
+    + '<form id="payform" class="gift"><label for="payto">Where should we send your money?</label><div class="row"><select class="inp" id="payhow" aria-label="How to pay you">'+Object.keys(PAY_HOW).map(function(k){ return '<option value="'+k+'"'+(m.how===k?' selected':'')+'>'+PAY_HOW[k]+'</option>'; }).join('')+'</select><input class="inp" id="payto" type="email" autocomplete="email" maxlength="200" placeholder="Email for that account" aria-describedby="paynote" required><button type="submit" class="btn ghost">Save</button></div><p class="er" id="payerr" role="status"></p><p class="muted sm" id="paynote">'+(m.to ? 'Now set to '+esc(PAY_HOW[m.how])+', '+esc(m.to)+'. ' : '')+'We pay on the 15th for the month before. Totals under $30 roll over to the next month.</p></form></section>';
+}
 function accountHTML(){
   var u = SR.user, h = '';
   if (!SR.ready) h += '<section class="panel"><h2>Accounts are not switched on</h2><p class="muted">Everything still works without one.</p></section>';
@@ -512,6 +533,7 @@ function accountHTML(){
       + '<button type="button" class="lnk" data-act="authsw">'+(authMode==='in'?'New here? Create an account':'Already have an account? Sign in')+'</button></section>';
   }
   h += planCardHTML();
+  if (u && !EMBED){ h += '<div id="mycode">'+myCodeHTML()+'</div>'; loadMyCode(); }
   var R = [['US','American'],['CA','Canadian'],['UK','British']];
   if (u) h += '<section class="panel"><h2>Preferences</h2>'
     + (EMBED ? '<div class="pref"><span>Colour</span>'+themesHTML()+'</div>' : '')
@@ -835,9 +857,18 @@ stage.addEventListener('submit', async function(e){
     gb.disabled = true; gb.textContent = 'Applying'; ger.textContent = '';
     try { gr = await SR.sb.rpc('sr_redeem', { c:gc }); } catch(x){}
     var gd = gr && !gr.error && gr.data;
-    if (gd && gd.ok){ await loadPlan(); renderAll(); return; }
+    if (gd && gd.ok){ MYCODE_FOR = ''; await loadPlan(); renderAll(); return; }
     gb.disabled = false; gb.textContent = 'Apply';
     ger.textContent = { unknown:'We do not know that code. A discount code goes on the payment page, after you pick a plan.', used:'That code has already been used.', had:'This account has already used a code.', plan:'This account already has a plan.', tries:'Too many tries today. Try again tomorrow.', signin:'Sign in first, then try the code again.' }[gd && gd.error] || 'Could not check the code. Try again in a minute.'; return;
+  }
+  if (e.target.id==='payform'){
+    e.preventDefault();
+    var ph = document.getElementById('payhow').value, pt = document.getElementById('payto').value.trim(), per = document.getElementById('payerr'), pb = e.target.querySelector('button'), pr = null;
+    pb.disabled = true; pb.textContent = 'Saving'; per.textContent = '';
+    try { pr = await SR.sb.rpc('sr_my_payout', { p_how:ph, p_to:pt }); } catch(x){}
+    if (pr && !pr.error && pr.data === 'ok'){ MYCODE.how = ph; MYCODE.to = pt.toLowerCase(); document.getElementById('mycode').innerHTML = myCodeHTML(); return; }
+    pb.disabled = false; pb.textContent = 'Save';
+    per.textContent = pr && pr.data === 'bad' ? 'That email does not look right.' : 'Could not save. Try again in a minute.'; return;
   }
   if (e.target.id==='newpwform'){
     e.preventDefault();

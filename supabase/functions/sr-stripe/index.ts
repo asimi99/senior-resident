@@ -3,7 +3,7 @@
 // Secrets: STRIPE_WEBHOOK_SECRET (from the webhook you add in Stripe), STRIPE_SECRET_KEY (restricted key: read
 // subscriptions and payment methods, write subscriptions), CHIEF_PRICE_ID (the Chief plan's monthly price, CAD).
 // In Stripe, send these events to .../functions/v1/sr-stripe:
-//   checkout.session.completed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted
+//   checkout.session.completed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid, charge.refunded
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
 async function verify(payload: string, header: string, secret: string) {
@@ -45,6 +45,21 @@ function endOf(sub: any) {
   // a card that failed gets the three days from the day it was due, not the month nobody paid for
   const end = sub?.status === "past_due" ? (sub.current_period_start ?? it?.current_period_start) : (sub?.current_period_end ?? it?.current_period_end);
   return planOf(sub) !== "free" && end ? new Date((Number(end) + 3 * 86400) * 1000).toISOString() : null;
+}
+
+const idOf = (x: any) => (typeof x === "string" ? x : x?.id) ?? null;
+// the promotion code typed at checkout, by its Stripe id. The subscription is only asked when the checkout message does not say
+async function promoOf(o: any) {
+  const at = (l: any) => (Array.isArray(l) ? l : []).map((d: any) => idOf(d?.promotion_code)).find(Boolean) ?? null;
+  if (Array.isArray(o.discounts)) return at(o.discounts);
+  const s = SK ? await stripe("subscriptions/" + o.subscription + "?expand[]=discounts") : null;
+  return at(s?.discounts) ?? idOf(s?.discount?.promotion_code);
+}
+// creators' sales live in the database (supabase/creator-sales.sql). Every call can safely be sent twice
+async function creator(admin: any, fn: string, args: Record<string, unknown>) {
+  const { error } = await admin.rpc(fn, args);
+  if (error) console.error("sr-stripe", fn, String(error.message ?? error).slice(0, 200));
+  return !error;
 }
 
 // A message that failed opens a ticket, which rings the owner's phone. One ticket an hour for each kind, because Stripe sends it again and again
@@ -112,6 +127,14 @@ async function handle(req: Request): Promise<Response> {
       stripe_customer: o.customer ?? null, stripe_sub: o.subscription ?? null, current_period_end: endOf(sub), updated_at: now,
     });
     if (error) return new Response("db", { status: 500 });
+    // a creator's code: remember whose, before the discount runs out and Stripe drops it from the subscription
+    const promo = await promoOf(o);
+    if (promo && !(await creator(admin, "sr_creator_use", { p_promo: promo, p_sub: o.subscription, p_cus: idOf(o.customer), p_plan: tierOf(sub) === "chief" ? "chief" : "resident", p_uid: o.client_reference_id }))) return new Response("creator use", { status: 500 });
+  } else if (ev.type === "invoice.paid") {
+    const sub = idOf(o.subscription ?? o.parent?.subscription_details?.subscription);
+    if (sub && o.amount_paid > 0 && !(await creator(admin, "sr_creator_paid", { p_inv: o.id, p_sub: sub, p_cus: idOf(o.customer), p_amount: o.amount_paid, p_cur: o.currency, p_at: new Date(Number(o.status_transitions?.paid_at ?? o.created) * 1000).toISOString() }))) return new Response("creator sale", { status: 500 });
+  } else if (ev.type === "charge.refunded") {
+    if (o.customer && !(await creator(admin, "sr_creator_refund", { p_cus: idOf(o.customer), p_amount: o.amount, p_refunded: o.amount_refunded, p_at: new Date(Number(o.created) * 1000).toISOString() }))) return new Response("creator refund", { status: 500 });
   } else if (ev.type === "customer.subscription.created" || ev.type === "customer.subscription.updated" || ev.type === "customer.subscription.deleted") {
     // messages can arrive late or out of order, so what counts is the subscription as Stripe has it now, not the copy inside the message
     if (ev.type !== "customer.subscription.deleted") {
