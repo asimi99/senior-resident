@@ -6,6 +6,7 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 
 | Date | What went wrong | Cause | Fix |
 |---|---|---|---|
+| 2026-12-31 | A survey rating or a report could carry page code into the owner's dashboard | Two values were shown without being cleaned | Both are cleaned. A test now fills every field an outsider can write with page code and opens every tab. |
 | 2026-12-30 | The Free plan spelled out its daily and monthly question numbers in many places | Each page repeated them | The Free plan now says it has a limited number of questions. The counter in the app still shows how many are left. The limits did not change. |
 | 2026-12-30 | Free and signed-out visitors could not try Video to slides at all | It was closed to everyone without a paid plan | They can paste a link and see the first slide. It then goes grey under a prompt to sign up or see the plans. The server only reads the first 3 minutes and allows 3 previews a day. |
 | 2026-12-29 | Many slides on topics the big shelf review videos cover still had no picture | The set was grown from 18 of those videos, not from all of them | 475 more (1,368 in all) after reading every captioned shelf video from the three teachers. Saved videos are looked through again. |

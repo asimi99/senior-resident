@@ -38,10 +38,10 @@ function summarise(ev){
 var SURVEY = [], SV_NAMES = {};
 function surveyHTML(){
   if (!SURVEY.length) return '<section id="survey"><h2>Survey answers</h2><p class="muted">No answers yet.</p></section>';
-  var sum = 0, n = 0; SURVEY.forEach(function(h){ var m = h.meta || {}; if (m.r){ sum += m.r; n++; } });
+  var sum = 0, n = 0; SURVEY.forEach(function(h){ var m = h.meta || {}; if (+m.r){ sum += +m.r; n++; } });
   return '<section id="survey"><h2>Survey answers <small>' + SURVEY.length + ' in' + (n ? ', average ' + (sum / n).toFixed(1) + ' out of 5' : '') + '</small></h2>' + SURVEY.map(function(h){ var m = h.meta || {}, who = SV_NAMES[m.u] || 'Someone without a link';
     var used = (m.used || []).join(', ') + (m.usedOther ? ' (' + m.usedOther + ')' : '');
-    return '<div class="fi"><span class="tag' + (m.r && m.r <= 2 ? ' r' : '') + '">' + (m.r ? m.r + ' / 5' : 'No rating') + '</span><span class="ft"><b>' + esc(who) + '</b>' + (used ? '<br><span class="muted sm">Used: ' + esc(used) + '</span>' : '') + (m.fix ? '<br>Fix or add first: ' + esc(m.fix) : '') + (m.rec ? '<br><span class="muted sm">Would recommend: ' + esc(m.rec) + (m.recOther ? ' (' + esc(m.recOther) + ')' : '') + '</span>' : '') + '</span><span class="muted sm">' + ago(h.ts) + '</span></div>'; }).join('') + '</section>';
+    return '<div class="fi"><span class="tag' + (m.r && m.r <= 2 ? ' r' : '') + '">' + (+m.r ? +m.r + ' / 5' : 'No rating') + '</span><span class="ft"><b>' + esc(who) + '</b>' + (used ? '<br><span class="muted sm">Used: ' + esc(used) + '</span>' : '') + (m.fix ? '<br>Fix or add first: ' + esc(m.fix) : '') + (m.rec ? '<br><span class="muted sm">Would recommend: ' + esc(m.rec) + (m.recOther ? ' (' + esc(m.recOther) + ')' : '') + '</span>' : '') + '</span><span class="muted sm">' + ago(h.ts) + '</span></div>'; }).join('') + '</section>';
 }
 /* the database hands back at most 1000 rows per request: read big tables a page at a time, or the dashboard silently stops at the 1000th row */
 async function pg(make, max){   // make() builds a fresh request, so pages can be asked for side by side: 1, then 6, then 12 at a time

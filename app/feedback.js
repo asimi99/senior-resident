@@ -186,7 +186,7 @@ function row(r){
   var h = '<article class="rep' + (o ? ' open' : '') + '"><button class="head" data-open="' + r.id + '"><span class="when">' + esc(fmt.format(new Date(r.ts))) + '</span>'
     + '<span class="sum"><b>' + esc(who(r)) + ':</b> ' + esc(t ? t.summary : String(r.body || '(no text)').slice(0, 140)) + '</span>'
     + (t ? '<span class="tag v-' + esc(t.verdict) + '">' + esc(VERD[t.verdict]) + '</span><span class="tag">' + esc(CATS[t.category] || t.category) + '</span>' + (sev === 'high' ? '<span class="tag v-real">High</span>' : '') : '<span class="tag">' + (isQuote(r) ? 'Quote request' : r.triageErr ? 'First read failed' : 'Not read yet') + '</span>')
-    + '<span class="tag s-' + st + '">' + esc(STAT[st] || st) + '</span></button>';
+    + '<span class="tag s-' + (STAT[st] ? st : 'open') + '">' + esc(STAT[st] || st) + '</span></button>';
   if (!o) return h + '</article>';
   h += '<div class="body"><div class="col"><h3>What came in</h3><p class="pre">' + esc(r.body || '(no text)') + (r.meta && r.meta.contact ? esc('\nName: ' + (r.meta.contact.name || '') + '\nPhone: ' + (r.meta.contact.phone || 'not given') + '\nMessage: ' + (r.meta.contact.message || '')) : '') + '</p><p class="muted sm">' + esc(r.kind) + ' · ' + esc(source(r)) + (r.email ? ' · ' + esc(r.email) : '') + (r.meta && r.meta.code ? ' · ' + esc(r.meta.code) : '') + '</p>'
     + '<details><summary>Details sent with it</summary><pre>' + esc(JSON.stringify(r.meta || {}, null, 1)) + '</pre></details></div>';
