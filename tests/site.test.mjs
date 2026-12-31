@@ -1223,3 +1223,19 @@ test('on a phone the top bar button goes quiet while the page shows its own main
     assert.deepEqual(errors, []); await ctx.close();
   }
 });
+
+test('pricing on a phone: the three plans sit side by side, say what the cards say, and nothing is cut off', async () => {
+  for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }, { width: 412, height: 915 }, { width: 844, height: 390 }]) {
+    const { page, ctx, errors } = await open('pricing.html', viewport), at = JSON.stringify(viewport);
+    await page.waitForFunction(() => SR_CONFIG.CURRENCY_KNOWN); assert.equal(await page.locator('.n-plans').isVisible(), false);
+    assert.deepEqual(await page.locator('.n-cmp thead th b').allInnerTexts(), await page.locator('.n-plan .price').allTextContents());
+    assert.deepEqual(await page.locator('.n-cmp thead small').allTextContents(), await page.locator('.n-plan .after').allTextContents());
+    const cfg = await page.evaluate(() => [SR_CONFIG.PRO_DAILY, SR_CONFIG.CHIEF_DAILY].map(String)); assert.deepEqual(await page.locator('.n-cmp tbody tr:first-child td').allInnerTexts(), ['Limited', ...cfg]);
+    const act = s => page.locator(s).evaluateAll(a => a.map(e => [e.getAttribute('href'), e.dataset.track, e.textContent].join()).sort()); assert.deepEqual(await act('.n-cmp .btn'), await act('.n-plan .btn'));   // same buttons, counted under the same names
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('.n-cmp th, .n-cmp td, .n-cmp .btn')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.innerText)]), [0], at);
+    await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, document.querySelector('.n-cmp tbody tr:nth-child(5)').getBoundingClientRect().top + scrollY - 200); }); await page.waitForTimeout(100);
+    assert.equal(await page.locator('.n-cmp thead').evaluate(e => Math.round(e.getBoundingClientRect().top)), 56, at);   // names and prices stay in view
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+  const { page, ctx } = await open('pricing.html', { width: 768, height: 1024 }); assert.deepEqual([await page.locator('.n-plans').isVisible(), await page.locator('.n-cmp').isVisible()], [true, false]); await ctx.close();
+});

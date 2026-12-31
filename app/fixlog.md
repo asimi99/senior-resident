@@ -382,3 +382,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-31 | The sample question took about 20 seconds to start | It was sent to the coach live every time, though it never changes | Its steps are kept in the app, so it opens at once, and it no longer uses up one of the student's questions. |
 | 2026-12-31 | On a phone, two yellow buttons sat on screen together, one in the top bar and one on the page | Both were styled as the main button | The top bar button turns light blue while the page shows its own main button, and yellow again after it. |
 | 2026-12-31 | The practice exam row on the phone homepage had a plain page icon | It did not read as a PDF | It is a page with a red PDF label. |
+| 2026-12-31 | On a phone, the three plans on Pricing were stacked, so they could not be compared | The laptop cards only wrapped | Phones get one table with Free, Resident and Chief side by side, and the names and prices stay on screen. |
