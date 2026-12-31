@@ -95,7 +95,7 @@ struct CoachView: View {
                 }
                 TextField("Or paste the question and its answer choices", text: $text, axis: .vertical).lineLimit(4...10)
             } header: { Text("The question") } footer: {
-                Text("Photograph a question from any question bank, textbook or practice exam. Leave out patient names and other identifying details.")
+                Text("Photograph a question from any question bank, textbook or practice exam.")
             }
             if let e = coach.error { Section { Text(e).foregroundStyle(.red) } }
             Section {

@@ -207,10 +207,8 @@ function uploadHTML(){
   if (up.text && up.more) h += '<p class="muted sm">These did not fit in the last batch.</p>';
   if (EMBED) h += '<textarea id="qtext" placeholder="Or paste one or more questions with their answer choices">'+esc(up.text)+'</textarea>';
   else if (up.text.trim()) h += '<p class="pasted"><span>'+esc(up.text.trim().slice(0, 160))+'</span><button type="button" class="lnk" data-act="rmtext">Remove</button></p>';
-  if (EMBED || has) h += '<div class="row"><button type="button" class="btn" data-act="start"'+(has?'':' disabled')+'>Start coaching</button>'
-    + (EMBED ? '<span class="muted sm">Leave out patient names and other identifying details.</span>' : '') + '</div>';
-  if (!EMBED) h += '<p class="muted sm addfoot"><span>Leave out patient names.</span>'
-    + (!cases.length && !has ? '<span class="tryone">No question handy? <button type="button" class="lnk" data-snap="sample" data-track="Coach: try a sample question">Try a sample</button></span>' : '') + '</p>';
+  if (EMBED || has) h += '<div class="row"><button type="button" class="btn" data-act="start"'+(has?'':' disabled')+'>Start coaching</button></div>';
+  if (!EMBED && !cases.length && !has) h += '<p class="muted sm addfoot"><span class="tryone">No question handy? <button type="button" class="lnk" data-snap="sample" data-track="Coach: try a sample question">Try a sample</button></span></p>';
   if (PHONE && !has) h += '<details class="sendmini apponly"><summary>On a computer too? Email yourself the link</summary><form class="sendpc" novalidate><div class="sendrow"><input type="email" inputmode="email" autocomplete="email" placeholder="Your email" aria-label="Your email" required><button type="submit" class="btn ghost sm" data-track="Send to my computer">Send</button></div><p class="sendmsg" role="status"></p></form></details>';
   h += '</section>';
   return h;
