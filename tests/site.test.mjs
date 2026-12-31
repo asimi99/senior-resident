@@ -1189,3 +1189,26 @@ test('homepage on a phone: "What we do for you" is five short rows, and the clos
     assert.deepEqual(errors, []); await ctx.close();
   }
 });
+for (const [name, vp] of [['phone', { width: 390, height: 844 }], ['computer', { width: 1280, height: 800 }]]) {
+  test(`sample question on a ${name}: step 1 is up within a second with no call to the coach, it survives a refresh, and it runs to the end`, async () => {
+    const { page, ctx, errors } = await open('app/#try', vp);
+    let calls = 0; page.on('request', r => { if (/functions\/v1/.test(r.url())) calls++; });
+    const ms = await page.evaluate(() => { const t = performance.now(); document.querySelector('[data-snap=sample]').click(); return document.querySelectorAll('#stage .opt').length === 3 ? performance.now() - t : 1e9; });
+    assert.ok(ms < 1000, `step 1 took ${ms} ms`);
+    assert.equal(await page.evaluate(() => guestLeft()), 10, 'the sample used up a free question');
+    const early = await page.evaluate(() => JSON.stringify(cases[cur].steps.slice(0, 3)) + cases[cur].reveal.pearl);
+    assert.ok(!/appendic/i.test(early), 'a reasoning step names the diagnosis');
+    await page.waitForTimeout(400); await page.reload(); await page.waitForTimeout(500);
+    if (!await page.locator('#stage .opt').count()) await page.evaluate(() => { cur = 0; view = 'coach'; renderAll(); });
+    for (let i = 0; i < 5; i++) {
+      assert.match(await page.locator('#stage .step').innerText(), new RegExp(`Step ${i + 1} of 5`, 'i'));
+      const goods = await page.evaluate(i => cases[0].steps[i].opts.map((o, k) => o.v === 'good' ? k : -1).filter(k => k >= 0), i);
+      for (const k of goods) await page.locator(`#stage .opt[data-k="${k}"]`).click();
+      if (i < 4) await page.locator('#stage [data-act=next]').first().click();
+    }
+    assert.match(await page.locator('#stage').innerText(), /Visceral pain that migrates/);
+    assert.equal(calls, 0, 'the sample called the coach');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}

@@ -343,6 +343,12 @@ async function gen(c){
   if (!canStart()){ c.error = { code:'rate_limited' }; c.generating = false; if (cases[cur]===c) renderStage(); done(c); return; }
   c.generating = true; c.error = null; c.stopped = false;
   if (!isPro() && c.struck && c.struck.length){ c.live = c.live || c.struck; c.struck = []; }   // narrowing is on the paid plans. The cross-outs still count on the last step
+  if (window.SNAP_STEPS && c.text === SNAP_SAMPLE && !c.files.length && !(c.struck && c.struck.length)){   // the sample question is ready-made: no wait, and it uses none of the student's questions
+    c.steps = []; c.meta = null; c.reveal = null; c.generating = true;
+    SNAP_STEPS.forEach(function(l){ proc(c, l); });
+    c.generating = false; if (cases[cur]===c) renderStage();
+    done(c); return;
+  }
   var again = !!c.counted;   // already counted once: rebuilding it after a refresh or a dropped connection costs nothing
   c.ctl = new AbortController();
   if (cases[cur]===c) renderStage();
