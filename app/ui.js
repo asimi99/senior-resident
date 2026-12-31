@@ -552,7 +552,7 @@ async function mountGoogle(){
 var wantP = '';
 function pricingHTML(want){
   wantP = want || '';
-  var perks = [(CFG.PRO_MONTHLY||400)+' questions a month, up to '+(CFG.PRO_DAILY||20)+' a day','Narrowing from your cross-outs','Page the attending','Reasoning profile: where you lose points','One tap cloze Anki cards, with question IDs','One Exam Builder exam to try'];
+  var perks = [(CFG.PRO_MONTHLY||400)+' questions a month, up to '+(CFG.PRO_DAILY||20)+' a day','Page the attending','Stats on your weak topics','One tap cloze Anki cards, with question IDs','One Exam Builder exam to try'];
   var ch = want === 'chief', price = ch ? (CFG.PRICE_FELLOW||30) : CFG.PRICE_MONTH;
   if (ch) perks = ['Everything in Resident',(CFG.CHIEF_MONTHLY||550)+' questions a month, up to '+(CFG.CHIEF_DAILY||40)+' a day','Exam Builder for your PDFs','Image occlusion Anki cards','Video to slides, any length'];
   if (billingLive() && isPro() && !plan.beta) return '<div class="sheet upg" role="dialog" aria-label="Plans"><button type="button" class="close" data-act="closemodal" aria-label="Close">×</button>'   // already a member: a switch, never a new trial

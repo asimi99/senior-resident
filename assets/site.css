@@ -1413,24 +1413,31 @@ main>.n-hero[hidden]{display:none}
 @media (max-width:359px){.o-get a{grid-template-columns:42px minmax(0,1fr) 16px;gap:1px 11px}.o-get .gi{width:42px;height:42px}.o-get b.gn{font-size:15.5px}.o-get .gl2{font-size:13.5px}}
 /* one main button at a time on a phone (signedin.js sets .quiet) */
 @media (max-width:760px){.top .btn.go{transition:background-color .2s,border-color .2s}.top .btn.go.quiet{background:var(--tint);border-color:var(--tint);color:var(--navy);font-weight:650}}
-/* Pricing on a phone, upright or sideways: the three plans in one table, side by side, with the names and prices staying under the top bar. Tablets and computers keep the cards */
+/* Pricing on a phone, upright or sideways: three plans side by side. The names and prices stay under the top bar, a tap picks a plan, and one button at the bottom follows it. Tablets and computers keep the cards */
 .n-cmp{display:none}
 @media (max-width:600px),(max-width:960px) and (max-height:500px){
-  .n-plans{display:none}.n-cmp{display:block;position:relative;border:1px solid var(--edge);border-radius:var(--r2);background:#fff;box-shadow:var(--lift)}
-  .n-cmp table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:14px;line-height:1.25}
-  .n-cmp thead td,.n-cmp tbody th{width:31%}
-  .n-cmp .yours{position:absolute;top:-13px;right:6px;z-index:3;padding:6px 8px;border-radius:6px;background:#fff;color:var(--ink);font-size:12px;line-height:1;font-weight:800;box-shadow:0 0 0 1px var(--edge)}
+  .n-plans,body:has(.n-cmp) .helpfab{display:none}.n-pagehead#plans{padding-top:26px;padding-bottom:88px}
+  .n-cmp{--on:var(--blue-d);display:block;position:relative;padding-top:3px;border-radius:16px;background:#fff;box-shadow:var(--lift)}
+  .n-cmp::before{content:"";position:absolute;top:24px;bottom:40px;left:calc(8px + (100% - 16px)*var(--n,2)/3);width:calc((100% - 16px)/3);background:#dfebf9;transition:left .22s var(--ease)}
+  .n-cmp:has([value=try]:checked){--n:0}.n-cmp:has([value=pro]:checked){--n:1}
+  .n-cmp table{position:relative;z-index:1;width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;padding:0 8px}
   .n-cmp thead{position:sticky;top:56px;z-index:2}
-  .n-cmp thead td,.n-cmp thead th{padding:14px 2px 10px;background:#fff;border-bottom:1.5px solid var(--navy);text-align:center;font-size:15px;font-weight:700;vertical-align:bottom}
-  .n-cmp thead tr>:first-child{border-top-left-radius:var(--r2)}.n-cmp thead tr>:last-child{border-top-right-radius:var(--r2)}
-  .n-cmp thead b{display:block;margin-top:3px;font-size:25px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
-  .n-cmp thead small{display:block;margin-top:2px;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;letter-spacing:-.01em}
-  .n-cmp tbody th{padding:8px 4px 8px 12px;text-align:left;font-weight:600}
-  .n-cmp tbody td{height:46px;padding:6px 3px;text-align:center;font-weight:600;box-sizing:border-box}
-  .n-cmp tbody tr+tr>*{border-top:1px solid var(--line)}
-  .n-cmp thead .pro,.n-cmp tbody td:last-child{background:#e3edfa}.n-cmp tbody tr+tr>td:last-child{border-top-color:#c6d8ee}
-  .n-cmp .yes{display:block;margin:0 auto}.n-cmp .no i{display:block;width:12px;height:2px;margin:0 auto;border-radius:1px;background:#8fa0b7}
-  .n-cmp .c-act{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 12px;border-top:1px solid var(--line)}
-  .n-cmp .c-act .btn{min-height:48px;padding:10px 6px;font-size:15.5px;box-sizing:border-box}.n-cmp .c-act .btn:last-child{grid-column:1/-1}
+  .n-cmp thead th{padding:10px 0 0;background:#fff;border-bottom:1px solid var(--line);vertical-align:bottom;font-weight:600}.n-cmp thead+tbody .l th{border-top:0}
+  .n-cmp label{display:block;position:relative;margin:0 3px 8px;padding:10px 0 8px;border-radius:12px;background:#f1f5fa;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .n-cmp input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+  .n-cmp .nm{display:block;font-size:15px;line-height:1.2;font-weight:700}
+  .n-cmp thead b{display:block;margin-top:2px;font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.03em}
+  .n-cmp small{display:block;font-size:12px;line-height:1.3;font-weight:500;color:var(--muted);white-space:nowrap}
+  .n-cmp em{display:block;margin:-10px 0 7px;padding:5px 0;border-radius:12px 12px 0 0;background:#c9ddf4;color:var(--ink);font-size:11.5px;line-height:1.2;font-weight:700;font-style:normal;white-space:nowrap}
+  .n-cmp .l th{padding:13px 0 0 10px;border-top:1px solid var(--line);text-align:left;font-size:13.5px;line-height:1.3;font-weight:500;color:var(--muted)}
+  .n-cmp td{height:44px;padding:4px 2px 12px;text-align:center;vertical-align:middle;font-size:15px;line-height:1.2;font-weight:700}
+  .n-cmp strong{display:block;font-size:24px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+  .n-cmp .yes{display:block;width:24px;height:24px;margin:0 auto}.n-cmp td i{display:block;width:14px;height:2px;margin:0 auto;border-radius:1px;background:#a3b1c4}
+  .n-cmp th:has(:checked) label{margin:0;padding-bottom:16px;border-radius:12px 12px 0 0;background:#dfebf9;box-shadow:inset 0 4px var(--on)}.n-cmp th:has(:checked) em{background:var(--on);color:#fff}.n-cmp th:has(:focus-visible) label{outline:3px solid var(--ink);outline-offset:-5px}
+  .n-cmp .c-act{position:sticky;bottom:0;z-index:2;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);border-radius:0 0 16px 16px;background:#fff}
+  .n-cmp .c-act .btn{width:100%;min-height:52px;box-sizing:border-box;font-size:17px}
+  .n-cmp:has([value=try]:checked) .btn:not([href*="#try"],[href*="#coach"]),.n-cmp:has([value=pro]:checked) .btn:not([href*="#pro"]),.n-cmp:has([value=chief]:checked) .btn:not([href*="#chief"]){display:none}
 }
-@media (max-width:359px){.n-cmp table{font-size:13px}.n-cmp .yours{right:3px;padding:5px 6px;font-size:10.5px;top:-11px}.n-cmp thead td,.n-cmp tbody th{width:27%}.n-cmp tbody th{padding-left:9px}.n-cmp thead th{font-size:14px}.n-cmp thead b{font-size:22px}.n-cmp thead small{font-size:11px}.n-cmp .c-act .btn{font-size:14px}}
+@media (max-width:960px) and (max-height:500px){.n-cmp .c-act{position:relative}}
+@media (prefers-reduced-motion:reduce){.n-cmp::before{transition:none}}
+@media (max-width:359px){.n-cmp thead b{font-size:26px}.n-cmp small{font-size:11.5px}.n-cmp em{font-size:11px}.n-cmp td{font-size:14px}}
