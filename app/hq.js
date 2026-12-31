@@ -832,7 +832,7 @@ function surfHTML(){
 }
 
 /* how far down the homepage people get. The parts in page order. One marked 1 shows only once somebody has reached it (it is not on every version of the page). */
-var HOME_PARTS = [['get', 'What we do for you', 1], ['stuck', 'Laptop: stuck on a question'], ['chrome-extension', 'Laptop: Chrome extension'], ['stem-coach', 'Laptop: Stem Coach'], ['anki-cards', 'Laptop: Anki cards'], ['study-plan', 'Laptop: QBank planner'], ['exam-builder', 'Laptop: Exam Builder'], ['video-slides', 'Laptop: Video to slides'], ['end', 'Laptop: end, See plans'], ['close', 'Closing section', 1]];
+var HOME_PARTS = [['get', 'What we do for you', 1], ['stuck', 'Story: stuck on a question'], ['chrome-extension', 'Story: Chrome extension'], ['phone-camera', 'Story: phone camera (phones only)'], ['stem-coach', 'Story: Stem Coach'], ['anki-cards', 'Story: Anki cards'], ['study-plan', 'Story: QBank planner'], ['exam-builder', 'Story: Exam Builder'], ['video-slides', 'Story: Video to slides'], ['end', 'Story: end, See plans'], ['close', 'Closing section', 1]];
 function partName(k){ var p = HOME_PARTS.filter(function(x){ return x[0] === k; })[0]; return p ? p[1] : k; }
 /* which of the main buttons a click was, or '' for anything else */
 function homeBtn(r){

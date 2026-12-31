@@ -513,3 +513,13 @@ document.addEventListener('keydown', function(e){
   if (e.key === 'ArrowRight') vdGo(VD.i + 1); else if (e.key === 'ArrowLeft') vdGo(VD.i - 1); else return;
   e.preventDefault();
 });
+/* a finger across the slide turns it, like the arrows */
+(function(){
+  var x = 0, y = 0, on = null;
+  stage.addEventListener('touchstart', function(e){ on = e.touches.length === 1 && e.target.closest && e.target.closest('#vdSlide'); if (on){ x = e.touches[0].clientX; y = e.touches[0].clientY; } }, { passive:true });
+  stage.addEventListener('touchend', function(e){
+    if (!on || on.scrollWidth > on.clientWidth + 2) return; var t = e.changedTouches[0], dx = t.clientX - x, dy = t.clientY - y; on = null;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+    var b = document.querySelector('#vdNav [data-vd="' + (dx < 0 ? 'next' : 'prev') + '"]'); if (b && !b.disabled) b.click();
+  }, { passive:true });
+})();

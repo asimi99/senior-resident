@@ -41,6 +41,7 @@ var TYPES = [['cloze','Fact table','A table with one blank per row, highest yiel
 
 /* AnkiConnect only answers on this computer (127.0.0.1:8765). Only the Chrome extension can reach it, so the web app asks the side panel to call it. */
 function ankiCall(action, params){
+  if (PHONE) return Promise.resolve({ error:'offline' });   // no desktop Anki on a phone, and asking would raise a local network prompt
   return new Promise(function(res){
     if (!EMBED || window.parent === window){   // the website talks to the AnkiConnect add-on on this computer directly
       var ctl = new AbortController(), wait0 = action === 'requestPermission' ? 60000 : action === 'storeMediaFile' ? 20000 : 6000;
@@ -94,6 +95,7 @@ var IC_GEAR = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" strok
 
 function ankiStatusHTML(){
   var s = ANKI.status;
+  if (PHONE) return '<p class="ak-st"><i></i>Cards wait here until you send them to the Anki app on this phone.</p>';
   if (s === 'on') return '<p class="ak-st on"><i></i>Connected to Anki. Cards go straight into the ' + esc(ANKI_DECK) + ' deck.</p>';
   if (s === 'checking' || s === 'unknown') return '<p class="ak-st"><i></i>Looking for Anki</p>';
   if (s === 'asking') return '<p class="ak-st"><i></i>Click Yes in the Anki window that just opened.</p>';
@@ -104,9 +106,10 @@ function ankiStatusHTML(){
 }
 function ankiCfgHTML(c){
   var h = '<div class="ak-cfg"><b class="ak-lab">Card style</b>';
-  TYPES.forEach(function(t){ h += '<label class="ak-opt"><input type="radio" name="aktype" data-anki="type" value="' + t[0] + '"' + ((t[0] === 'io' ? ANKI.mode === 'img' : ANKI.mode !== 'img' && ANKI.type === t[0]) ? ' checked' : '') + '><span><b>' + t[1] + (t[3] ? ' <i class="ak-rec">Recommended</i>' : '') + '</b><small>' + t[2] + '</small></span></label>'; });
+  TYPES.filter(function(t){ return !PHONE || t[0] !== 'io'; }).forEach(function(t){ h += '<label class="ak-opt"><input type="radio" name="aktype" data-anki="type" value="' + t[0] + '"' + ((t[0] === 'io' ? ANKI.mode === 'img' : ANKI.mode !== 'img' && ANKI.type === t[0]) ? ' checked' : '') + '><span><b>' + t[1] + (t[3] ? ' <i class="ak-rec">Recommended</i>' : '') + '</b><small>' + t[2] + '</small></span></label>'; });
   var can = isPro();
   h += '<label class="ak-chk' + (can ? '' : ' dis') + '"><input type="checkbox" data-anki="qid"' + (ANKI.qid && can ? ' checked' : '') + (can ? '' : ' disabled') + '> Add the question ID to each card' + (can ? '' : ' <span class="muted sm">Paid plans</span>') + '</label>';
+  if (PHONE) return h + '</div>';
   return h + '<p class="muted sm">Cards sent to Anki use the My Senior Resident note types. Restyle them any time in Anki under Tools, Manage Note Types. Exported files use the types Anki comes with.</p></div>';
 }
 function ankiIOHTML(){
@@ -129,7 +132,8 @@ function ankiHTML(c){
   if (c.ankiBusy && !c.ankiOpen) h += '<span class="ak-going"><i></i>Adding to Anki</span>';
   ankiPrefetch(c);
   h += '<button type="button" class="ibs' + (ANKI.cfg ? ' on' : '') + '" data-anki="cfg" data-tip="Card settings" aria-label="Card settings">' + IC_GEAR + '<em class="ibl">Card settings</em></button>';
-  if (n) h += '<span class="spacer"></span><span class="muted sm">' + n + ' waiting</span><button type="button" class="lnk" data-anki="export">Export for Anki</button>';
+  if (n && PHONE) h += '<button type="button" class="btn sm ak-send" data-anki="share">Send ' + n + ' card' + (n > 1 ? 's' : '') + ' to Anki</button>';
+  else if (n) h += '<span class="spacer"></span><span class="muted sm">' + n + ' waiting</span><button type="button" class="lnk" data-anki="export">Export for Anki</button>';
   h += '</div>';
   if (ANKI.cfg) h += ankiCfgHTML(c);
   if (c.ankiOpen){
@@ -145,7 +149,8 @@ function ankiHTML(c){
     }
     h += ankiStatusHTML() + '</div>';
   }
-  if (ANKI.last) h += '<p class="muted sm">Exported. In Anki, use File, Import and pick the file. <button type="button" class="lnk" data-anki="again">Download again</button></p>';
+  if (ANKI.last && PHONE) h += '<p class="muted sm">Open the file in Anki to add your cards. <button type="button" class="lnk" data-anki="again">Send it again</button></p>';
+  else if (ANKI.last) h += '<p class="muted sm">Exported. In Anki, use File, Import and pick the file. <button type="button" class="lnk" data-anki="again">Download again</button></p>';
   return h + '</div>';
 }
 
@@ -358,6 +363,19 @@ function ankiDownload(f){
     a.download = 'senior-resident-anki-' + p[0] + '-' + day + '.txt'; document.body.appendChild(a); a.click(); a.remove();
   });
 }
+/* phones: one file with every card, handed to the Anki app through the share sheet. AnkiMobile and AnkiDroid read a .csv, each row naming its own note type.
+   The cards leave the waiting list only once the file has been handed over, so closing the sheet loses nothing. */
+function ankiPhoneFile(cards){
+  var f = ankiFile(cards), rows = [];
+  [['Cloze', f.cloze], ['Basic', f.basic]].forEach(function(p){ p[1].split('\n').forEach(function(l){ if (l && l.charAt(0) !== '#') rows.push(p[0] + '\t' + l); }); });
+  return new File(['#separator:tab\n#html:true\n#notetype column:1\n#deck:' + ANKI_DECK + '\n#tags column:4\n' + rows.join('\n') + '\n'], 'my-senior-resident-' + new Date().toISOString().slice(0, 10) + '.csv', { type:'text/csv' });
+}
+function ankiShare(cards, done){
+  var f = ankiPhoneFile(cards);
+  if (navigator.canShare && navigator.canShare({ files:[f] })){ navigator.share({ files:[f] }).then(done, function(e){ if (e && e.name !== 'AbortError') save(); }); return; }
+  save();
+  function save(){ var a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 60000); done(); }
+}
 stage.addEventListener('click', function(e){
   var el = e.target.closest('[data-anki]'); if (!el) return;
   var c = (typeof view !== 'undefined' && view === 'exam' && window.EX_ANKI_C) ? EX_ANKI_C : cases[cur], k = el.dataset.anki;
@@ -365,6 +383,8 @@ stage.addEventListener('click', function(e){
   if (k === 'type'){ var tx3 = document.getElementById('ankiTxt'); if (tx3 && c) c.ankiTxt = tx3.value; if (el.value === 'io'){ ANKI.mode = 'img'; c.ankiOpen = true; ANKI.cfg = false; } else { ioKeep(); ANKI.mode = 'q'; ANKI.type = el.value; lsSet('sr_anki_type', ANKI.type); } renderStage(); return; }
   if (k === 'cfg'){ ANKI.cfg = !ANKI.cfg; renderStage(); return; }
   if (k === 'export'){ if (!ANKI.queue.length) return; ANKI.last = ankiFile(ANKI.queue); ankiDownload(ANKI.last); ANKI.queue = []; ankiSave(); renderStage(); return; }
+  if (k === 'share'){ if (!ANKI.queue.length) return; var going = ANKI.queue.slice(); ankiShare(going, function(){ ANKI.lastCards = going; ANKI.last = 1; ANKI.queue = ANKI.queue.filter(function(n){ return going.indexOf(n) < 0; }); ANKI.sent += going.length; ankiSave(); renderStage(); }); return; }
+  if (k === 'again' && PHONE){ if (ANKI.lastCards) ankiShare(ANKI.lastCards, function(){}); return; }
   if (k === 'again'){ if (ANKI.last) ankiDownload(ANKI.last); return; }
   if (k === 'allow'){ ankiAllow(); return; }
   if (k === 'recheck'){ ankiCheck().then(renderStage); renderStage(); return; }
@@ -375,7 +395,7 @@ stage.addEventListener('click', function(e){
   if (k === 'make'){
     if (c.ankiBusy) return;
     /* exam builder: if Anki is not reachable, offer to connect it before the card is made */
-    if (c.exam && ANKI.status !== 'on' && !ANKI.skipConnect && !/iPhone|iPad|Android/i.test(navigator.userAgent)){
+    if (c.exam && ANKI.status !== 'on' && !ANKI.skipConnect && !PHONE){
       var tx4 = document.getElementById('ankiTxt'); c.ankiTxt = tx4 ? tx4.value : c.ankiTxt;
       ankiCheck().then(function(){ if (ANKI.status === 'on') ankiMake(c); else ankiConnectAsk(c); });
       return;

@@ -1,11 +1,11 @@
 /* The homepage story: one laptop, one week. Scrolling plays it: stuck on a question, the side panel opens, a card lands in Anki, the plan, the exam,
    the night before. Everything is transform and opacity tied to the scroll position, so it moves with the trackpad, forwards and backwards, and
-   nothing scrolls the page by itself. On a phone it is the same story on the same laptop, with a camera: it moves in on the part that matters and pulls
-   back to show the whole laptop. Reduced motion and very short screens keep the plain feature cards already in the page (.fx-run). */
+   nothing scrolls the page by itself. On a tablet it is the same story on the same laptop, with a camera: it moves in on the part that matters and pulls
+   back to show the whole laptop. Phones get it on a phone instead, in story-phone.js. Reduced motion and very short screens keep the plain feature cards already in the page (.fx-run). */
 (function(){
   var host = document.querySelector('.fx-page'), cards = host && host.querySelector('.fx-run'); if (!cards || !Element.prototype.animate) return;
-  var calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches:false }, wide = window.matchMedia ? matchMedia('(min-width:1101px) and (min-height:560px)') : { matches:false }, small = window.matchMedia ? matchMedia('(max-width:1100px) and (min-height:440px)') : { matches:false };
-  var mock = cards.querySelector('.v-mock'), home = mock.parentNode, native = 'ViewTimeline' in window;
+  var calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches:false }, wide = window.matchMedia ? matchMedia('(min-width:1101px) and (min-height:560px)') : { matches:false }, small = window.matchMedia ? matchMedia('(min-width:601px) and (max-width:1100px) and (min-height:440px)') : { matches:false };
+  var mock = document.querySelector('.v-mock'), home = cards.querySelector('#video-slides .fx-card'), native = 'ViewTimeline' in window;
   var root, run, stage, lap, names, caps, moves = [], top0 = 0, len = 1, now = -1, due = 0, on = false, spread = null, ended = null, slide = null;
   var W = 1280, H = 800, TOP = 56, END = 1080, ALL = 1204;                              // the laptop's own pixels, the bar on top, and the length of the story in hundredths of a window height, END being where the last scene starts
 
@@ -239,7 +239,9 @@
   function drop(){ moves.forEach(function(m){ m.cancel(); }); moves = []; slide = null; SEEN.forEach(function(v){ if (v.el) v.el.style.visibility = ''; v.on = null; }); lap.style.width = ''; }
   /* Turning the phone: the page gets a new length, or changes between the story and the cards, so go back to the feature that was on screen */
   var wasW = 0, spot = null;
+  function mob(){ return document.documentElement.classList.contains('st-mob'); }                    // story-phone.js is telling it
   function where(){
+    if (mob()) return null;
     if (on){ var y = window.scrollY - top0; if (y < -80 || y > len + 200) return null;
       var t = early(y / len * (ALL + STAY + IN) - IN), n = 0; SC.forEach(function(c, i){ if (t >= c[0]) n = i; }); return { p:y / len, k:t >= END ? SC.length : n }; }
     var list = [].slice.call(document.querySelectorAll('.fx-run .fx, .fx-end')), k = -1, mid = window.innerHeight * .5;
@@ -247,9 +249,9 @@
     var id = list[k].id, i = SC.length; SC.forEach(function(c, n){ if (c[6] === id) i = n; }); return { k:i };
   }
   /* for the visit counter in track.js: the scene on screen, '' above or below the story */
-  window.srScene = function(){ var w = where(); return !w ? '' : w.k >= SC.length ? 'end' : SC[w.k][6] || 'stuck'; };
+  window.srScene = function(){ if (mob()) return window.srPhone(); var w = where(); return !w ? '' : w.k >= SC.length ? 'end' : SC[w.k][6] || 'stuck'; };
   function back(w, was){
-    if (!w) return;
+    if (!w || mob()) return;
     if (on) window.scrollTo({ top:was ? top0 + w.p * len : top0 + (late(w.k < SC.length ? SC[w.k][0] + (w.k === 3 ? 152 : w.k === 6 ? 62 : 34) : END + 56) + IN) / (ALL + STAY + IN) * len, behavior:'instant' });
     else { var e = w.k < SC.length ? document.getElementById(SC[Math.max(1, w.k)][6]) : document.querySelector('.fx-end'); if (e) window.scrollTo({ top:e.getBoundingClientRect().top + window.scrollY - TOP - 8, behavior:'instant' }); }
   }
@@ -261,8 +263,8 @@
     var want = (wide.matches || small.matches && !IN) && !calm.matches, tiny = want && !wide.matches;
     if (on && want && tiny !== ph){ drop(); on = null; }                          // from phone to computer size, or back
     if (want !== on){
-      ph = tiny; STAY = ph ? 40 : 0; document.documentElement.classList.toggle('st-ph', ph); on = want; if (on && !root) build(); document.documentElement.classList.toggle('st-on', on);
-      if (on) mock.querySelector('.v-face').loading = 'eager', root.querySelector('.s-vid').appendChild(mock), mock.classList.add('off'); else { home.appendChild(mock); mock.classList.remove('off'); if (mock.live) mock.live(false); drop(); }
+      ph = tiny; STAY = ph ? 40 : 0; document.documentElement.classList.toggle('st-ph', ph); on = want; if (on && !root) build(); document.documentElement.classList.toggle('st-on', on || mob());
+      if (on) mock.querySelector('.v-face').loading = 'eager', root.querySelector('.s-vid').appendChild(mock), mock.classList.add('off'); else { if (root && root.contains(mock)){ home.appendChild(mock); mock.classList.remove('off'); if (mock.live) mock.live(false); } drop(); }
       if (IN){ (on ? root.querySelector('.s-hero') : hero).appendChild((on ? hero : root.querySelector('.s-hero')).querySelector('div')); hero.hidden = on; }
       now = -1; if (on) direct();
     }

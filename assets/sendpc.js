@@ -2,6 +2,7 @@
 (function(){
   var ua = navigator.userAgent, phone = /iPhone|iPod|Android.*Mobile|Mobi/i.test(ua) || (/iPad|Android/i.test(ua));
   document.documentElement.classList.add(phone ? 'is-phone' : 'is-desk');
+  if (phone) [].forEach.call(document.querySelectorAll('.n-setup .sendmini'), function(d){ d.open = true; });      // the extension needs a computer, so a phone gets the email form, already open
   if (!phone && !(/Chrome|Chromium|Edg\//.test(ua) && !/OPR|SamsungBrowser/.test(ua))) document.documentElement.classList.add('no-chrome');
   document.addEventListener('submit', function(e){
     var f = e.target; if (!f || !f.classList || !f.classList.contains('sendpc')) return;

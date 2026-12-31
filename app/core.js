@@ -61,6 +61,8 @@ function buildPrompt(c){
 /* ---------- state ---------- */
 var CFG = window.SR_CONFIG || {};
 var EMBED = /[?&]embed=1/.test(location.search), BG = /[?&]bg=1/.test(location.search);
+/* a phone or tablet: no desktop Anki, no drag and drop, no keyboard. An iPad says it is a Mac */
+var PHONE = !EMBED && (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 /* embedded in the student's own NBME practice portal (a local file page): it may only send questions, never sign-in messages */
 var PORTAL = EMBED && /[?&]host=portal/.test(location.search);
 var cases = [], cur = -1, view = 'coach';

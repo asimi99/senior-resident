@@ -178,6 +178,7 @@ function levelHTML(){
     + '<p class="muted sm">'+esc(LEVELS.filter(function(l){return l[0]===LEVEL})[0][2])+'</p>';
 }
 var upMsg = '';
+var IC_CAM = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg>';
 function uploadHTML(){
   var h = '';
   if (EMBED){
@@ -186,11 +187,12 @@ function uploadHTML(){
       + (statusMsg?'<p class="muted sm" id="status">'+esc(statusMsg)+'</p>':'') + '</section>';
   }
   h += '<section class="panel"><h2>'+(EMBED?'Or add one yourself':'Add a question')+'</h2>';
-  if (!EMBED) h += '<details class="sendmini apponly"><summary>On your phone? Send it to your computer</summary><form class="sendpc" novalidate><div class="sendrow"><input type="email" inputmode="email" autocomplete="email" placeholder="Your email" aria-label="Your email" required><button type="submit" class="btn ghost sm" data-track="Send to my computer">Send</button></div><p class="sendmsg" role="status"></p></form></details>';
+  if (!EMBED && !PHONE) h += '<details class="sendmini apponly"><summary>On your phone? Send it to your computer</summary><form class="sendpc" novalidate><div class="sendrow"><input type="email" inputmode="email" autocomplete="email" placeholder="Your email" aria-label="Your email" required><button type="submit" class="btn ghost sm" data-track="Send to my computer">Send</button></div><p class="sendmsg" role="status"></p></form></details>';
   /* on the web app the page asks for one thing, a screenshot. Start coaching shows up once there is something to start */
   var has = !!(up.files.length || up.text.trim()), pick = '<input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple></label>';
   if (EMBED) h += '<label class="drop" id="drop"><strong>Drop screenshots here, or choose files</strong><span class="muted sm">Paste works too. Any question bank, PDF page or textbook.</span>' + pick;
-  else h += '<label class="drop one'+(has?' more':'')+'" id="drop"><span class="btn'+(has?' ghost sm':'')+'">'+(has?'Add another screenshot':'Choose a screenshot')+'</span>'+(has?'':'<span class="muted sm byhand">or drop it here, or paste it</span>') + pick;
+  else h += (PHONE && !has ? '<button type="button" class="btn snapbtn" data-snap="open" data-track="Coach: take a photo">'+IC_CAM+'Take a photo of a question</button>' : '')
+    + '<label class="drop one'+(has?' more':'')+(PHONE?' ph':'')+'" id="drop"><span class="btn'+(has?' ghost sm':PHONE?' ghost':'')+'">'+(has?'Add another screenshot':'Choose a screenshot')+'</span>'+(has?'':'<span class="muted sm byhand">or drop it here, or paste it</span>') + pick;
   if (up.files.length){
     h += '<div class="thumbs">'+up.files.map(function(f,k){
       return '<div class="thumb"><img src="'+f.url+'" alt="Screenshot '+(k+1)+'" data-zoomurl="'+f.url+'"><button type="button" data-act="rm" data-k="'+k+'" aria-label="Remove screenshot '+(k+1)+'">×</button><span>'+(k+1)+'</span></div>';
@@ -209,6 +211,7 @@ function uploadHTML(){
     + (EMBED ? '<span class="muted sm">Leave out patient names and other identifying details.</span>' : '') + '</div>';
   if (!EMBED) h += '<p class="muted sm addfoot"><span>Leave out patient names.</span>'
     + (!cases.length && !has ? '<span class="tryone">No question handy? <button type="button" class="lnk" data-snap="sample" data-track="Coach: try a sample question">Try a sample</button></span>' : '') + '</p>';
+  if (PHONE && !has) h += '<details class="sendmini apponly"><summary>On a computer too? Email yourself the link</summary><form class="sendpc" novalidate><div class="sendrow"><input type="email" inputmode="email" autocomplete="email" placeholder="Your email" aria-label="Your email" required><button type="submit" class="btn ghost sm" data-track="Send to my computer">Send</button></div><p class="sendmsg" role="status"></p></form></details>';
   h += '</section>';
   return h;
 }
@@ -676,7 +679,7 @@ function drawStage(){
   if (view==='review'){ stage.innerHTML = reviewHTML(); return; }
   if (view==='exam'){
     var orp = document.querySelector('.nb-rp'), ry = orp ? orp.scrollTop : 0, nk = window.EX && EX.drawer && typeof nbKeep === 'function' ? nbKeep() : null;
-    stage.innerHTML = typeof examHTML === 'function' ? examHTML() : '';
+    stage.innerHTML = typeof examHTML === 'function' ? examHTML() : ''; if (typeof nbStrip === 'function') nbStrip();
     if (nk && typeof nbRestore === 'function') nbRestore(nk);
     var nrp = document.querySelector('.nb-rp'); if (nrp && ry) nrp.scrollTop = ry;
     if (window.EX && EX.dscroll){ var dc = cases[cur]; if (!dc || dc.steps.length || dc.error) EX.dscroll = 0;   /* still being written: too short to reach the top, so look again on the next draw */
