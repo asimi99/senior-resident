@@ -1400,7 +1400,7 @@ main>.n-hero[hidden]{display:none}
   .o-get li+li{border-top:0}
   .o-get a{position:relative;grid-template-columns:48px minmax(0,1fr) 20px;gap:1px 14px;align-items:center;margin:0;padding:12px 0;border-radius:0}
   .o-get .gi{display:grid;place-items:center;grid-area:1/1/3/2;width:48px;height:48px;border-radius:13px;background:#fff;box-shadow:0 0 0 1px rgba(20,38,63,.06),0 4px 12px -5px rgba(20,38,63,.28);color:var(--navy)}
-  .o-get .gi svg{width:25px;height:25px}.o-get .gi svg.lg{width:33px;height:33px}.o-get .gi img{width:28px;height:28px;border-radius:0}
+  .o-get .gi svg{width:25px;height:25px}.o-get .gi svg.lg{width:33px;height:33px}.o-get .gi svg.pdf{width:32px;height:32px}.o-get .gi img{width:28px;height:28px;border-radius:0}
   .o-get b.gn{display:block;grid-area:1/2;align-self:end;font-size:17.5px;line-height:1.25;letter-spacing:-.015em}
   .o-get .gl2{display:block;grid-area:2/2;align-self:start;margin:0;font-size:15px;line-height:1.35;color:var(--muted)}.o-get .gl2 b{font-size:inherit;font-weight:600;letter-spacing:0;color:var(--blue-d)}.o-get .gl2 .arr{margin:0 .05em}
   .o-get .gc{display:block;grid-area:1/3/3/4;width:18px;height:18px;fill:none;stroke:#8fa0b7;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
@@ -1411,3 +1411,5 @@ main>.n-hero[hidden]{display:none}
   .fold dt button:focus-visible{outline:2px solid #fff;outline-offset:2px}.fold dd{display:none;margin:0;padding:0 24px 16px 0}.fold .open dd{display:block}
 }
 @media (max-width:359px){.o-get a{grid-template-columns:42px minmax(0,1fr) 16px;gap:1px 11px}.o-get .gi{width:42px;height:42px}.o-get b.gn{font-size:15.5px}.o-get .gl2{font-size:13.5px}}
+/* one main button at a time on a phone (signedin.js sets .quiet) */
+@media (max-width:760px){.top .btn.go{transition:background-color .2s,border-color .2s}.top .btn.go.quiet{background:var(--tint);border-color:var(--tint);color:var(--navy);font-weight:650}}
