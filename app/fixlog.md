@@ -378,3 +378,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2026-12-31 | On a phone, slides could only be turned with buttons below the fold | The arrows sat under the slide | The arrows stay at the bottom of the screen, and a swipe turns the slide. |
 | 2026-12-31 | On a phone, the homepage story showed a laptop, a mouse pointer and Add to Chrome | It was the laptop story, zoomed | Phones get their own story, told on a phone. Tablets and computers keep the laptop. |
 | 2026-12-31 | The add a question box carried a line about leaving out patient names | It was a standing notice on the web app and the extension panel | The line is gone everywhere on screen. |
+| 2026-12-31 | On a phone, "What we do for you" on the homepage was a wall of text, and so were the closing answers | The laptop list was only stacked | Phones get a picture, the problem and the fix in one short row each, and the closing answers open one at a time. |
