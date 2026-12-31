@@ -267,3 +267,15 @@ test('one trial per account: a second card ends the new trial when the first did
     subs.s3 = { id: 's3', status: 'trialing', created: 3, trial_end: soon }; assert.equal(await buy('s3', 'u2'), 200); assert.equal(subs.s3.status, 'trialing');   // someone else keeps theirs
   }
 });
+
+test('webhook: a payment message that fails opens one ticket an hour, and Stripe still hears the failure', async () => {
+  const f = await load('sr-stripe', { out: () => new Response('', { status: 500 }) });
+  const send = secret => { const body = JSON.stringify({ type: 'checkout.session.completed', data: { object: { client_reference_id: 'u1', customer: 'c', subscription: 's' } } }), t = Math.floor(Date.now() / 1000);
+    return f.post(body, { 'stripe-signature': 't=' + t + ',v1=' + createHmac('sha256', secret).update(t + '.' + body).digest('hex') }); };
+  assert.equal((await send('wh')).status, 500);
+  assert.equal(f.DB.sr_feedback.length, 1); const row = f.DB.sr_feedback[0];
+  assert.equal(row.meta.source, 'error'); assert.equal(row.meta.feature, 'payment'); assert.match(row.body, /could not be used \(stripe\)/);
+  row['meta->>tag'] = row.meta.tag; assert.equal((await send('wh')).status, 500); assert.equal(f.DB.sr_feedback.length, 1);
+  assert.equal((await send('wrong')).status, 400); assert.equal(f.DB.sr_feedback.length, 2);
+  assert.equal((await f.post('{}')).status, 400); assert.equal(f.DB.sr_feedback.length, 2);   // a stranger with no signature is not worth a ticket
+});

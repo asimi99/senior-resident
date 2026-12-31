@@ -22,12 +22,13 @@ before(() => {
   run(bin + '/pg_ctl', ['-D', dir + '/d', '-o', `-k ${dir} -p ${PORT} -c listen_addresses=`, '-w', '-l', dir + '/log', 'start']);
   must(`create role anon; create role authenticated; create role service_role bypassrls;
     create schema auth; create schema vault; create schema net; create schema cron; create schema extensions;
-    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb, raw_app_meta_data jsonb, created_at timestamptz default now());
+    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb, raw_app_meta_data jsonb, email_confirmed_at timestamptz, created_at timestamptz default now());
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
     create function auth.jwt() returns jsonb language sql stable as $$ select '{}'::jsonb $$;
     grant usage on schema public, auth to anon, authenticated;
     create table vault.decrypted_secrets (name text, decrypted_secret text); insert into vault.decrypted_secrets values ('ntfy_topic', 't');
-    create table net.sent (at timestamptz default now(), body jsonb);
+    create table net.sent (at timestamptz default now(), body jsonb); create table net._http_response (id bigint, status_code int, timed_out boolean, error_msg text); create sequence net.ids;
+    create function net.http_get(url text, headers jsonb, timeout_milliseconds int) returns bigint language sql as $$ select nextval('net.ids') $$;
     create function net.http_post(url text, body jsonb, headers jsonb) returns bigint language sql as $$ insert into net.sent (body) values (body); select 1::bigint $$;
     create table cron.job (jobname text, schedule text, command text);
     create function cron.unschedule(j text) returns boolean language sql as $$ delete from cron.job where jobname = j; select true $$;
@@ -37,13 +38,16 @@ before(() => {
   const clean = s => s.replace(/create extension[^;]*;/g, '').replace(/do \$\$ begin\s+if not exists \(select 1 from pg_publication_tables[\s\S]*?end \$\$;/g, '');
   must(clean(sqlFile('senior-resident.sql')));
   must(`create table public.sr_admins (email text primary key); create function public.sr_is_admin() returns boolean language sql stable security definer as $$ select coalesce(auth.uid() = '${V}', false) $$;
-    create table public.sr_events (id bigserial primary key, ts timestamptz default now(), user_id uuid, ok boolean default true, status int);
+    create table public.sr_events (id bigserial primary key, ts timestamptz default now(), user_id uuid, ok boolean default true, status int, feature text, surface text, email text, model text);
+    create table public.sr_email_log (id bigint generated always as identity, ts timestamptz default now(), req bigint);
     create table public.sr_link_requests (h text not null, at timestamptz not null default now());
     create table public.stemcoach_history (id bigint generated always as identity primary key, user_id uuid not null default auth.uid() references auth.users(id) on delete cascade, title text, tries int, ts timestamptz default now());
     create table public.profiles (user_id uuid, username text);
     alter table public.stemcoach_history enable row level security; create policy i on public.stemcoach_history for insert to authenticated with check (user_id = auth.uid());`);
   must(clean(sqlFile('traffic.sql'))); must(clean(sqlFile('exams.sql'))); must(clean(sqlFile('student-work.sql'))); must(clean(sqlFile('feedback-portal.sql')));
   must(clean(sqlFile('flood-guard.sql'))); must(clean(sqlFile('flood-guard.sql')));   // twice: safe to run again
+  must(clean(sqlFile('error-tickets.sql'))); must(clean(sqlFile('launch-watch.sql'))); must(clean(sqlFile('launch-watch.sql')));
+  must('create trigger sr_notify_feedback after insert on public.sr_feedback for each row execute function public.sr_notify_feedback()');
 });
 after(() => { if (dir) { try { run(bin + '/pg_ctl', ['-D', dir + '/d', '-m', 'immediate', 'stop']); } catch { /* gone */ } fs.rmSync(dir, { recursive: true, force: true }); } });
 const it = (n, f) => test(n, { skip: !bin && 'Postgres is not installed here' }, f);
@@ -102,4 +106,32 @@ it('the nightly copy brings back wiped exams and plans, the site cannot read it,
   must(`delete from auth.users where id = '${U}'`);
   assert.equal(must(`select (select count(*) from backup.sr_exams_${d} where user_id = '${U}') + (select count(*) from backup.sr_profiles_${d} where user_id = '${U}') + (select count(*) from backup.sr_work_${d} where user_id = '${U}')`), '0');
   assert.equal(must(`select count(*) from backup.sr_exams_${d}`), '1');
+});
+
+const rang = () => must(`select coalesce(string_agg(body->>'title', ',' order by at), '') from net.sent`);
+it('something down rings once after two misses, and once when it is back', () => {
+  const round = (status, slow = false) => must(`truncate net.sent; insert into net._http_response select req, case when name = 'The web app' then ${status} else want end, ${slow}, null from sr_watch where req is not null; select public.sr_watch_run()`) || rang();
+  must('delete from net._http_response; update sr_watch set req = null; select public.sr_watch_run()');
+  assert.equal(round(200), ''); assert.equal(round(500), ''); assert.equal(round(500), 'Something is down');
+  assert.match(must(`select body->>'message' from net.sent`), /^The web app is not answering \(status 500\)/);
+  assert.equal(round(500), ''); assert.equal(round('null', true), ''); assert.equal(round(200), 'Working again'); assert.equal(round(200), '');
+  must('truncate net.sent; select public.sr_watch_run(); select public.sr_watch_run()'); assert.equal(rang().split(',').length, 6);   // no answer at all counts as down
+  must('update sr_watch set told = false, misses = 0, req = null');
+});
+it('sign-up codes that nobody can enter, and emails Resend refuses, ring once a day', () => {
+  must(`delete from auth.users where raw_app_meta_data is not null; truncate net.sent; insert into auth.users (id, email, raw_app_meta_data, created_at, email_confirmed_at) select gen_random_uuid(), g || '@t.dev', '{"provider":"email"}', now() - g * interval '1 hour', case when g = 3 then now() end from generate_series(1, 3) g; update sr_watch set req = null; select public.sr_watch_run()`);
+  assert.equal(rang(), '');   // one of the three got in
+  must(`update auth.users set email_confirmed_at = null; insert into sr_email_log (req) values (-5); insert into net._http_response values (-5, 401, false, null); update sr_watch set req = null; select public.sr_watch_run(); update sr_watch set req = null; select public.sr_watch_run()`);
+  assert.equal(rang(), 'Sign-up codes may not arrive,Emails are being refused');
+});
+it('a failed call makes a ticket and rings, for visitors too. Limits do not, and an hour of failures rings once', () => {
+  must(`delete from sr_feedback; truncate net.sent; delete from usage where key like 'cap:ring:%'; delete from usage where key = 'cap:refused';
+    insert into sr_events (ok, status, feature) values (false, 429, 'coach'), (false, 402, 'anki'), (false, 403, 'exam_read'), (false, 404, 'video')`);
+  assert.equal(must('select count(*) from sr_feedback'), '0');
+  must(`insert into sr_events (ok, status, feature) values (false, 529, 'coach'), (false, 529, 'coach'), (false, 500, 'video')`);
+  assert.equal(must('select count(*) from sr_feedback'), '2'); assert.equal(rang(), 'Error ticket,Error ticket');
+  for (let i = 0; i < 3; i++) assert.ok(as('anon', '1.2.3.4', '', `insert into sr_feedback (kind, body, email, meta) values ('error', 'Automatic ticket: code ${i}', '', '{"source":"error","feature":"code"}')`).ok);
+  assert.equal(must('select count(*) from sr_feedback'), '5'); assert.equal(rang().split(',').length, 3);
+  assert.ok(as('anon', '1.2.3.4', '', `insert into sr_feedback (kind, body) values ('idea', 'hi')`).ok); assert.match(rang(), /New report/);
+  assert.match(as('authenticated', '1.1.1.1', U, 'select public.sr_watch_run()').err, /permission denied/); assert.match(as('anon', '1.1.1.1', '', 'select * from public.sr_watch').err, /permission denied/);
 });

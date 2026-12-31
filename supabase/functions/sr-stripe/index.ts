@@ -47,7 +47,24 @@ function endOf(sub: any) {
   return planOf(sub) !== "free" && end ? new Date((Number(end) + 3 * 86400) * 1000).toISOString() : null;
 }
 
+// A message that failed opens a ticket, which rings the owner's phone. One ticket an hour for each kind, because Stripe sends it again and again
+async function ticket(kind: string, body: string) {
+  try {
+    const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!), tag = "pay:" + kind + ":" + new Date().toISOString().slice(0, 13);
+    const { data } = await db.from("sr_feedback").select("id").eq("meta->>tag", tag).limit(1);
+    if (!data?.length) await db.from("sr_feedback").insert({ user_id: null, kind: "problem", body: "Automatic ticket: " + body, meta: { auto: true, source: "error", feature: "payment", tag } });
+  } catch { /* a ticket problem must never change the answer Stripe gets */ }
+}
+
 Deno.serve(async (req) => {
+  let r: Response;
+  try { r = await handle(req); } catch (e) { console.error("sr-stripe", String(e).slice(0, 300)); r = new Response("error", { status: 500 }); }   // Stripe sends it again
+  if (r.status >= 500) await ticket("failed", "a payment message from Stripe could not be used (" + (await r.clone().text()) + "). Someone may have paid without getting their plan. Stripe tries again by itself for up to 3 days.");
+  else if (r.status === 400 && req.headers.has("stripe-signature")) await ticket("signature", "a payment message did not carry the right Stripe signature. If Stripe shows failed deliveries, the webhook secret in Supabase is wrong. If it shows none, someone is trying to fake one.");
+  return r;
+});
+
+async function handle(req: Request): Promise<Response> {
   if (req.method !== "POST") return new Response("method", { status: 405 });
   const secret = Deno.env.get("STRIPE_WEBHOOK_SECRET") ?? "";
   const payload = await req.text();
@@ -127,4 +144,4 @@ Deno.serve(async (req) => {
     if (error) return new Response("db", { status: 500 });
   }
   return new Response("ok");
-});
+}
