@@ -11,11 +11,12 @@
 
   /* The phone's camera: [when, the part of the laptop's screen to show: left, top, width, height, then how much of its width is in view]. It stays far
      enough back that the laptop's whole height shows. The question gets a pause of its own there, so its times count STAY more after the first 23. */
-  var ph = false, STAY = 0, ALLOF = [-62, -30, 1404, 880], QST = [150, 60, 690, 700, 690], CCH = [625, 60, 680, 700, 680], KRT = [260, 40, 760, 760, 760], VDO = [300, 40, 680, 760, 680], QNEAR = QST.concat([[290, 90, 555, 600]]), CNEAR = CCH.concat([[850, 132, 440, 592]]),   // the last four: closer still on a narrow phone, so the words can be read
-    CAM = [[0, ALLOF], [6, ALLOF], [44, QNEAR], [62, QNEAR], [84, CCH], [98, CCH], [128, CNEAR], [350, CNEAR], [392, ALLOF], [444, ALLOF], [486, KRT], [960, KRT], [1002, KRT], [1046, VDO], [1120, VDO], [1166, ALLOF]];
+  var ph = false, STAY = 0, ALLOF = [-62, -30, 1404, 880], WEB = [349, -30, 582, 684, 0],   // notch on top, the whole question bank window under it
+    KRT = [260, 40, 760, 760, 760], VDO = [300, 40, 680, 760, 680],
+    CAM = [[0, ALLOF], [6, ALLOF], [44, WEB], [350, WEB], [392, ALLOF], [444, ALLOF], [486, KRT], [960, KRT], [1002, KRT], [1046, VDO], [1120, VDO], [1166, ALLOF]];
   /* windows that are laid out narrow on a phone are drawn this much larger there */
   var ZO = { '.w-plan':1.15, '.w-anki':1.1, '.w-exam':1.13 };
-  var CURPH = [[0, { x:560, y:620, s:1 }], [10, { x:500, y:470 }], [20, { x:470, y:540 }], [24, {}], [40, { x:1199, y:108 }], [45, { s:.84 }], [50, { s:1 }], [84, {}], [114, { x:1010, y:438 }], [119, { s:.84 }], [124, { s:1 }], [138, {}], [152, { x:1130, y:424 }], [155, { s:.84 }], [159, { s:1 }], [174, {}], [183, { x:1130, y:475 }], [186, { s:.84 }], [190, { s:1 }], [198, {}], [205, { x:1155, y:676 }], [207, { s:.84 }], [210, { s:1 }], [218, {}], [229, { x:1130, y:527 }], [232, { s:.84 }], [234, { s:1 }], [266, {}], [294, { x:1040, y:546 }], [297, { s:.84 }], [300, { s:1, o:1 }], [308, { o:1 }], [313, { o:0 }],
+  var CURPH = [[0, { x:720, y:600, s:1 }], [10, { x:660, y:470 }], [20, { x:600, y:520 }], [24, {}], [40, { x:876, y:103 }], [45, { s:.84 }], [50, { s:1 }], [84, {}], [114, { x:720, y:352 }], [119, { s:.84 }], [124, { s:1 }], [138, {}], [152, { x:850, y:335 }], [155, { s:.84 }], [159, { s:1 }], [174, {}], [183, { x:850, y:387 }], [186, { s:.84 }], [190, { s:1 }], [198, {}], [205, { x:858, y:590 }], [207, { s:.84 }], [210, { s:1 }], [218, {}], [229, { x:850, y:439 }], [232, { s:.84 }], [234, { s:1 }], [266, {}], [294, { x:750, y:456 }], [297, { s:.84 }], [300, { s:1, o:1 }], [308, { o:1 }], [313, { o:0 }],
     [362, { x:760, y:470 }], [440, {}], [446, { o:1 }], [460, { x:470, y:298 }], [463, { s:.84 }], [466, { s:1 }], [470, {}], [484, { x:640, y:452 }], [487, { s:.84 }], [490, { s:1 }], [497, {}], [516, { x:640, y:671 }], [521, { s:.84 }], [526, { s:1 }], [530, {}], [542, { x:686, y:671 }], [545, { s:.84 }], [549, { s:1 }], [556, {}], [568, { x:640, y:671 }], [571, { s:.84 }], [575, { s:1 }], [590, {}],
     [628, { x:760, y:600 }], [650, { x:835, y:487 }], [653, { s:.84 }], [657, { s:1 }], [666, {}], [686, { x:700, y:562 }], [696, {}], [700, { s:.84 }], [704, { s:1, o:1 }], [710, { o:1 }], [714, { o:0 }],
     [796, { x:760, y:780 }], [800, { o:1 }], [808, { x:652, y:626 }], [811, { s:.84 }], [812, {}], [834, { x:652, y:248 }], [838, { s:1 }], [844, { o:1 }], [850, { o:0 }],
@@ -150,7 +151,7 @@
       k.push([e - 13, { o:1, y:0 }], [e, { o:0, y:-24 }]); T(c, k); });
 
     /* 1 and 2. The question, the side panel, the coach */
-    T('.s-page', [[52, { x:196 }], [86, { x:0 }]]); T('.s-panel', [[52, { x:426 }], [86, { x:0 }]]);
+    T('.s-page', [[52, { x:ph ? 0 : 196 }], [86, { x:0 }]]); T('.s-panel', [[52, { x:426 }], [86, { x:0 }]]);
     T('.s-ext', [[40, { s:1 }], [45, { s:.8 }], [50, { s:1 }]]);
     fade('.p1', null, null, 126, 134); T('.b1', [[114, { s:1 }], [119, { s:.95 }], [124, { s:1 }]]);
     fade('.p2:not(.p4)', 134, 142, 207, 213); fade('.p-no', 155, 160, 182, 186); fade('.p2:not(.p4) .p-an', 186, 191); fade('.p-sh', 134, 142);
@@ -159,7 +160,7 @@
     T('.q-op u', [[276, { s:.2, o:0 }], [280, { s:1, o:1 }]]); T('.s-right', [[280, { o:0, y:8 }], [287, { o:1, y:0 }]]); fade('.q-sub', null, null, 278, 282); fade('.q-op em', 280, 286);
 
     /* 3. The windows spread out from behind the question bank, which stays in front (.mc) until they are apart. Then Anki comes forward */
-    T('.w-web', [[318, { x:0, y:0, s:1, o:1 }], [360, at(640, 404, 372, 262, .42)], [402, {}], [432, { s:.36, o:0 }]]);
+    T('.w-web', [[318, { x:0, y:0, s:1, o:1 }], [360, ph ? at(640, 336, 372, 262, .5) : at(640, 404, 372, 262, .42)], [402, {}], [432, { s:ph ? .44 : .36, o:0 }]]);
     T('.w-anki', [[318, mix(at(640, 410, 640, 420, .8), { o:0 })], [318.5, { o:1 }], [360, at(640, 410, 912, 262, .47)], [402, {}], [442, { x:0, y:0, s:1 }], [590, { y:0, s:1 }], [634, { y:-860, s:.92 }]]);
     var back = [['.w-plan', 640, 403, 262, 604], ['.w-exam', 640, 404, 640, 604], ['.w-vid', 640, 408, 1018, 604]], far = ph ? .36 : .27;
     back.forEach(function(b, i){
@@ -236,7 +237,7 @@
   function to(t, how){ window.scrollTo({ top:top0 + (late(t) + IN) / (ALL + STAY + IN) * len, behavior:how || 'smooth' }); }
   function camera(box){
     var w = box.clientWidth, h = box.clientHeight; if (slide && slide.w === w && slide.h === h) return; if (slide){ slide.cancel(); moves.splice(moves.indexOf(slide), 1); }
-    T(lap, CAM.map(function(c){ var r = c[1], n = w <= 600 && r[5], z = n ? Math.min(w / (r = n)[2], h / r[3]) : Math.min(w / r[2], Math.max(h / 896, Math.min(w / (r[4] || r[2]), h / 764))), half = h / z / 2, cy = half > 434 ? 408 : Math.max(half - 30, Math.min(850 - half, r[1] + r[3] / 2)); return [c[0], { x:w / 2 - z * (r[0] + r[2] / 2), y:h / 2 - z * cy, s:z }]; })); slide = moves[moves.length - 1]; slide.w = w; slide.h = h;
+    T(lap, CAM.map(function(c){ var r = c[1], z = r[4] === 0 ? Math.min(w / r[2], h / r[3]) : Math.min(w / r[2], Math.max(h / 896, Math.min(w / (r[4] || r[2]), h / 764))), half = h / z / 2, cy = half > 434 ? 408 : Math.max(half - 30, Math.min(850 - half, r[1] + r[3] / 2)); return [c[0], { x:w / 2 - z * (r[0] + r[2] / 2), y:h / 2 - z * cy, s:z }]; })); slide = moves[moves.length - 1]; slide.w = w; slide.h = h;
   }
   function drop(){ moves.forEach(function(m){ m.cancel(); }); moves = []; slide = null; SEEN.forEach(function(v){ if (v.el) v.el.style.visibility = ''; v.on = null; }); lap.style.width = ''; }
   /* Turning the phone: the page gets a new length, or changes between the story and the cards, so go back to the feature that was on screen */

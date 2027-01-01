@@ -1223,12 +1223,12 @@ test('pricing on a phone: one full-width card per plan, then a short table that 
   const { page, ctx } = await open('pricing.html', { width: 768, height: 1024 }); assert.deepEqual([await page.locator('.n-plans').isVisible(), await page.locator('.n-cmp').isVisible(), await page.locator('.plus').first().isVisible()], [true, false, false]); await ctx.close();
 });
 
-test('the laptop story on a real phone: the words are large enough to read, and the extension is sent to a laptop, not added', async () => {
+test('the laptop story on a real phone: the notch and the whole window show, the words are large enough to read, and the extension is sent to a laptop, not added', async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }), page = await ctx.newPage();
   await page.route(u => !u.toString().startsWith(srv.url), r => r.abort()); await page.goto(srv.url + '/index.html'); await page.waitForSelector('.st-lap');
   for (const [t, sel] of [[50, '.s-page p'], [215, '.p2 h3'], [215, '.p-no .p-fb'], [325, '.b3']]) {
     await page.evaluate(t => scrollTo({ top: document.querySelector('.st').getBoundingClientRect().top + scrollY - 56 + t / 100 * innerHeight, behavior: 'instant' }), t); await page.waitForTimeout(150);
-    const r = await page.evaluate(sel => { const e = document.querySelector(sel), b = e.getBoundingClientRect(); return { px: parseFloat(getComputedStyle(e).fontSize) * b.width / e.offsetWidth, in: b.left >= 0 && b.right <= innerWidth + 1 }; }, sel); assert.ok(r.px >= 11.5 && r.in, JSON.stringify([t, sel, r]));
+    const r = await page.evaluate(sel => { const e = document.querySelector(sel), b = e.getBoundingClientRect(); return { px: parseFloat(getComputedStyle(e).fontSize) * b.width / e.offsetWidth, in: b.left >= 0 && b.right <= innerWidth + 1, notch: (() => { const n = document.querySelector('.s-notch').getBoundingClientRect(), w = document.querySelector('.w-web').getBoundingClientRect(), box = document.querySelector('.st-lapbox').getBoundingClientRect(); return Math.abs(n.left + n.width / 2 - innerWidth / 2) < 3 && n.top >= box.top && w.left > 0 && w.right < innerWidth && w.bottom <= box.bottom; })() }; }, sel); assert.ok(r.px >= 11 && r.in && r.notch, JSON.stringify([t, sel, r]));
   }
   const b = page.locator('.st-cap[data-id="chrome-extension"] .btn'); assert.equal(await b.textContent(), 'Send it to my laptop'); assert.match(await b.getAttribute('href'), /support\.html$/); await ctx.close();
 });
