@@ -35,7 +35,7 @@ create or replace function public.sr_cash(cents bigint, cur text) returns text l
 -- an email to the creator who owns this code, once they have opened their account with their free code
 create or replace function public.sr_creator_mail(k text, subject text, head text, line text, kind text) returns void
 language plpgsql security definer set search_path = public as $$
-declare em text; m text[]; h text;
+declare em text; m text[]; h text; rows text[]; b text := '';
 begin
   select u.email into em from sr_creators c join sr_codes f on f.code = c.free_code join auth.users u on u.id = f.used_by where c.code = k;
   if em is null then return; end if;
@@ -43,7 +43,22 @@ begin
   m := regexp_match(head, '^(.+) ((?:CA[$]|US[$]|[A-Z]{3} )[0-9.]+)$');
   h := case when m is null then '<span style="font-size:32px;line-height:1.15;font-weight:800;letter-spacing:-.02em;color:#ffffff">' || head || '</span>'
     else '<span style="display:block;font-size:18px;line-height:1.3;font-weight:600;color:#d9e7f8">' || m[1] || ' </span><span class="amt" style="display:block;padding-top:6px;font-size:64px;line-height:1;font-weight:800;letter-spacing:-.03em;color:#ffd84d">' || m[2] || '</span>' end;
-  perform public.sr_mail(em, subject, replace(replace(replace($html$<!DOCTYPE html>
+  -- the facts in the sentence become short rows. A sentence these patterns don't know is shown as it is
+  m := regexp_match(line, 'just paid (.+), and ([0-9]+%) of it is yours');
+  if m is not null then rows := array['Student paid', m[1], 'Your share', m[2], 'Your code', k, 'Payday', '1st of the month']; end if;
+  m := regexp_match(line, '^A student started (.+) with .+ You earn ([0-9]+%) of what they pay for their first ([0-9]+ months)');
+  if m is not null then rows := array['Their plan', m[1], 'You earn', m[2] || ' for ' || m[3], 'Starts', 'First payment', 'Your code', k]; end if;
+  if rows is null then
+    b := '<tr><td class="txt px" style="padding:28px 36px 0;font-size:16px;line-height:1.5;color:#33445a;">' || replace(replace(line, ' with ' || k, ''), ' The full list is on your account page.', '') || '</td></tr>';
+  else
+    b := '<tr><td class="px" style="padding:16px 36px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">';
+    for i in 1 .. array_length(rows, 1) / 2 loop
+      b := b || '<tr><td class="low' || case when i > 1 then ' rule' else '' end || '" style="padding:13px 0;font-size:16px;line-height:1.3;color:#5a6b80;' || case when i > 1 then 'border-top:1px solid #dde6f1;' else '' end || '">' || rows[2 * i - 1]
+        || '</td><td class="ink' || case when i > 1 then ' rule' else '' end || '" align="right" style="padding:13px 0;font-size:16px;line-height:1.3;font-weight:700;color:#14263d;' || case when i > 1 then 'border-top:1px solid #dde6f1;' else '' end || '">' || rows[2 * i] || '</td></tr>';
+    end loop;
+    b := b || '</table></td></tr>';
+  end if;
+  perform public.sr_mail(em, subject, replace(replace($html$<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -53,7 +68,7 @@ begin
 <style>
 @font-face{font-family:'Archivo';font-weight:100 900;src:url(https://myseniorresident.com/assets/fonts/archivo-latin.woff2) format('woff2');}
 :root{color-scheme:light dark;supported-color-schemes:light dark;}
-@media (max-width:480px){.px{padding-left:24px !important;padding-right:24px !important;} .amt{font-size:46px !important;} .full{width:100% !important;}}
+@media (max-width:480px){.px{padding-left:24px !important;padding-right:24px !important;} .amt{font-size:46px !important;}}
 @media (prefers-color-scheme:dark){
 .bg{background:#0d1826 !important;} .card{background:#17263b !important;border-color:#33496a !important;} .top{background:#1f3a5f !important;}
 .ink{color:#ffffff !important;} .txt{color:#d3deec !important;} .low{color:#9fb0c6 !important;} .rule{border-color:#33496a !important;}
@@ -61,7 +76,6 @@ begin
 </style>
 </head>
 <body class="bg" style="margin:0;padding:0;background:#e3edf8;font-family:'Archivo',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#14263d;">
-<div style="display:none;max-height:0;overflow:hidden;">{{line}}</div>
 <table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" bgcolor="#e3edf8" style="background:#e3edf8;">
 <tr><td align="center" style="padding:36px 14px 40px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
@@ -74,21 +88,18 @@ begin
 <tr><td>
 <table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="background:#ffffff;border:2px solid #14263d;border-radius:14px;border-collapse:separate;overflow:hidden;">
 <tr><td class="top px" bgcolor="#14263d" style="background:#14263d;border-radius:11px 11px 0 0;padding:34px 36px 36px;"><h1 style="margin:0;font-size:32px;">{{head}}</h1></td></tr>
-<tr><td class="txt px" style="padding:30px 36px 0;font-size:17px;line-height:1.55;color:#33445a;">{{line}}</td></tr>
-<tr><td class="px" style="padding:26px 36px 32px;">
-<table role="presentation" class="full" cellpadding="0" cellspacing="0"><tr><td class="cta" align="center" bgcolor="#ffd84d" style="background:#ffd84d;border-radius:6px;"><a href="https://myseniorresident.com/app/#account" style="display:block;padding:16px 30px;font-size:17px;font-weight:700;color:#14263d;text-decoration:none;">See all your sales</a></td></tr></table>
-</td></tr>
-<tr><td class="px rule" style="padding:18px 36px 20px;border-top:1px solid #d3deec;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="low" style="font-size:15px;color:#5a6b80;">Your code</td><td class="ink" align="right" style="font-size:17px;font-weight:700;letter-spacing:.03em;color:#14263d;">{{code}}</td></tr></table>
+{{body}}
+<tr><td class="px" style="padding:20px 36px 32px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="cta" align="center" bgcolor="#ffd84d" style="background:#ffd84d;border-radius:6px;"><a href="https://myseniorresident.com/app/#account" style="display:block;padding:16px 30px;font-size:17px;font-weight:700;color:#14263d;text-decoration:none;">See all your sales</a></td></tr></table>
 </td></tr>
 </table>
 </td></tr>
-<tr><td class="low" style="padding:18px 4px 0;font-size:13px;line-height:1.6;color:#4d5f76;">You get this because you share the code {{code}}. Reply to this email if you want these emails to stop.</td></tr>
+<tr><td class="low" align="center" style="padding:18px 4px 0;font-size:13px;line-height:1.6;color:#4d5f76;">Sent because you share our code. Reply to stop.</td></tr>
 </table>
 </td></tr>
 </table>
 </body>
-</html>$html$, '{{head}}', h), '{{line}}', line), '{{code}}', k), kind);
+</html>$html$, '{{head}}', h), '{{body}}', b), kind);
 exception when others then null;   -- an email problem must never lose a sale
 end $$;
 
