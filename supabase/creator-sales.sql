@@ -35,11 +35,60 @@ create or replace function public.sr_cash(cents bigint, cur text) returns text l
 -- an email to the creator who owns this code, once they have opened their account with their free code
 create or replace function public.sr_creator_mail(k text, subject text, head text, line text, kind text) returns void
 language plpgsql security definer set search_path = public as $$
-declare em text;
+declare em text; m text[]; h text;
 begin
   select u.email into em from sr_creators c join sr_codes f on f.code = c.free_code join auth.users u on u.id = f.used_by where c.code = k;
   if em is null then return; end if;
-  perform public.sr_mail(em, subject, '<!DOCTYPE html><html lang="en"><body style="margin:0;padding:32px 16px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,''Segoe UI'',Helvetica,Arial,sans-serif;color:#14263d"><div style="max-width:520px;margin:0 auto"><p style="margin:0 0 20px;font-size:15px;font-weight:700">My Senior Resident</p><h1 style="margin:0 0 12px;font-size:22px;line-height:1.3">' || head || '</h1><p style="margin:0 0 22px;font-size:16px;line-height:1.6;color:#3b4b60">' || line || '</p><a href="https://myseniorresident.com/app/#account" style="display:inline-block;background:#14263d;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:12px 24px;border-radius:8px">See all your sales</a><p style="margin:26px 0 0;font-size:12px;line-height:1.6;color:#8494a8">You get this because you share the code ' || k || '. Reply to this email if you want them to stop.</p></div></body></html>', kind);
+  -- "You earned CA$3.20" becomes a small line with the amount large under it. Any other heading stays one piece
+  m := regexp_match(head, '^(.+) ((?:CA[$]|US[$]|[A-Z]{3} )[0-9.]+)$');
+  h := case when m is null then '<span style="font-size:32px;line-height:1.15;font-weight:800;letter-spacing:-.02em;color:#ffffff">' || head || '</span>'
+    else '<span style="display:block;font-size:18px;line-height:1.3;font-weight:600;color:#d9e7f8">' || m[1] || ' </span><span class="amt" style="display:block;padding-top:6px;font-size:64px;line-height:1;font-weight:800;letter-spacing:-.03em;color:#ffd84d">' || m[2] || '</span>' end;
+  perform public.sr_mail(em, subject, replace(replace(replace($html$<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<style>
+@font-face{font-family:'Archivo';font-weight:100 900;src:url(https://myseniorresident.com/assets/fonts/archivo-latin.woff2) format('woff2');}
+:root{color-scheme:light dark;supported-color-schemes:light dark;}
+@media (max-width:480px){.px{padding-left:24px !important;padding-right:24px !important;} .amt{font-size:46px !important;} .full{width:100% !important;}}
+@media (prefers-color-scheme:dark){
+.bg{background:#0d1826 !important;} .card{background:#17263b !important;border-color:#33496a !important;} .top{background:#1f3a5f !important;}
+.ink{color:#ffffff !important;} .txt{color:#d3deec !important;} .low{color:#9fb0c6 !important;} .rule{border-color:#33496a !important;}
+.cta{background:#ffd84d !important;} .cta a{color:#14263d !important;}}
+</style>
+</head>
+<body class="bg" style="margin:0;padding:0;background:#e3edf8;font-family:'Archivo',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#14263d;">
+<div style="display:none;max-height:0;overflow:hidden;">{{line}}</div>
+<table role="presentation" class="bg" width="100%" cellpadding="0" cellspacing="0" bgcolor="#e3edf8" style="background:#e3edf8;">
+<tr><td align="center" style="padding:36px 14px 40px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
+<tr><td style="padding:0 0 18px;">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td style="vertical-align:middle;"><img src="https://myseniorresident.com/assets/icon128.png" width="36" height="36" alt="" style="display:block;"></td>
+<td class="ink" style="vertical-align:middle;padding-left:10px;font-size:17px;font-weight:700;letter-spacing:-.01em;color:#14263d;">My Senior Resident</td>
+</tr></table>
+</td></tr>
+<tr><td>
+<table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="background:#ffffff;border:2px solid #14263d;border-radius:14px;border-collapse:separate;overflow:hidden;">
+<tr><td class="top px" bgcolor="#14263d" style="background:#14263d;border-radius:11px 11px 0 0;padding:34px 36px 36px;"><h1 style="margin:0;font-size:32px;">{{head}}</h1></td></tr>
+<tr><td class="txt px" style="padding:30px 36px 0;font-size:17px;line-height:1.55;color:#33445a;">{{line}}</td></tr>
+<tr><td class="px" style="padding:26px 36px 32px;">
+<table role="presentation" class="full" cellpadding="0" cellspacing="0"><tr><td class="cta" align="center" bgcolor="#ffd84d" style="background:#ffd84d;border-radius:6px;"><a href="https://myseniorresident.com/app/#account" style="display:block;padding:16px 30px;font-size:17px;font-weight:700;color:#14263d;text-decoration:none;">See all your sales</a></td></tr></table>
+</td></tr>
+<tr><td class="px rule" style="padding:18px 36px 20px;border-top:1px solid #d3deec;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="low" style="font-size:15px;color:#5a6b80;">Your code</td><td class="ink" align="right" style="font-size:17px;font-weight:700;letter-spacing:.03em;color:#14263d;">{{code}}</td></tr></table>
+</td></tr>
+</table>
+</td></tr>
+<tr><td class="low" style="padding:18px 4px 0;font-size:13px;line-height:1.6;color:#4d5f76;">You get this because you share the code {{code}}. Reply to this email if you want these emails to stop.</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>$html$, '{{head}}', h), '{{line}}', line), '{{code}}', k), kind);
 exception when others then null;   -- an email problem must never lose a sale
 end $$;
 
