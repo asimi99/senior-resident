@@ -6,6 +6,8 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 
 | Date | What went wrong | Cause | Fix |
 |---|---|---|---|
+| 2027-01-01 | On a phone, the lab list in tutor mode ran off the screen and its close button could not be reached | A later rule for computers set a fixed width | It fits the screen, close button included. |
+| 2027-01-01 | On a small phone, the exam buttons took two rows and the open calculator covered Lab Values | Six buttons did not fit one row | They fit on one row. |
 | 2027-01-01 | The Free plan said "a limited number of questions" | The number had been taken out on Dec 30 | It says 3 questions a day again on Pricing, and wherever the limited wording stood. The limits did not change. |
 | 2026-12-31 | A failed sign-in, sign-up code, checkout or half-finished answer told nobody | Only a refused AI call and a failed sign-up rang the owner's phone, and the sign-up one left no record | Each opens an automatic ticket once an hour per browser, and the phone rings. Wrong passwords and dropped connections do not. |
 | 2026-12-31 | A survey rating or a report could carry page code into the owner's dashboard | Two values were shown without being cleaned | Both are cleaned. A test now fills every field an outsider can write with page code and opens every tab. |

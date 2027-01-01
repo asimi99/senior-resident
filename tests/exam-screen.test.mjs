@@ -141,3 +141,14 @@ test('six sittings: the first one is kept', async () => {
   const { page, ctx } = await sit('tutor');
   assert.deepEqual(await page.evaluate(() => exKeep([7, 6, 5, 4, 3, 2, 1])), [7, 6, 5, 4, 1]); await ctx.close();
 });
+
+test('on a small phone the lab list and its close button stay on the screen, and the timed buttons keep to one row', async () => {
+  for (const width of [320, 390]) {
+    const t = await sit('tutor', { width, height: 568 }); await t.page.evaluate(() => { EX.labs = true; renderStage(); });
+    const x = await t.page.locator('.nb-labx').boundingBox(); assert.ok(x.x + x.width <= width, `close button ends at ${x.x + x.width} of ${width}`);
+    await t.page.click('.nb-labx'); assert.equal(await t.page.locator('.nb-labs').count(), 0); assert.deepEqual(t.errors, []); await t.ctx.close();
+    const s = await sit('timed', { width, height: 568 });
+    const tops = await s.page.locator('.tx-foot .tx-b').evaluateAll(a => a.filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().top))); assert.equal(new Set(tops).size, 1, String(tops));
+    await s.page.click('.tx-foot [data-ex=calc]'); await s.page.click('.tx-foot [data-ex=labs]'); assert.equal(await s.page.locator('.nb-labs').count(), 1); await s.ctx.close();
+  }
+});

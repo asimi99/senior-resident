@@ -1961,9 +1961,15 @@ html:not(.embed) .drop.one.ph:not(.more){border:0;padding:0;background:none;marg
   .vdnav .btn{min-width:52px;min-height:44px}
   body:has(.vd) .helpfab{display:none}
 }
+/* the lab list stays inside a phone screen, with its close button. The 460px further up is for computers */
+@media (max-width:760px){.nb-labs{width:auto}.nb-labx{min-width:40px;min-height:32px}}
+/* iPhones zoom in on a box with smaller text, also when held sideways */
+@media (pointer:coarse){#txGo,.spn{font-size:16px!important}}
+/* a small phone: the exam buttons stay on one row, so the calculator never covers them */
+@media (max-width:359px){.nb-foot.tx-foot:not(:has(.lg,.gt)){flex-wrap:nowrap;gap:0;justify-content:space-between}.tx-foot .tx-b{padding:4px 3px}.tx-head .r{font-size:12px;white-space:nowrap}}
 @media (max-width:359px){.tx-foot .tx-b[data-ex="txhelp"]{display:none}.nb-foot:not(.tx-foot) .nb-fb{font-size:12px;padding:5px 3px}}
 /* the close button of a question sits beside the question tabs, not on a line of its own */
-@media (max-width:720px){html:not(.embed) #tabs:not([hidden]){margin-right:46px}html:not(.embed) #tabs:not([hidden])+#stage>.qhead:has([data-act="closecase"]){margin-top:-46px;height:38px}}
+@media (max-width:720px),(max-width:960px) and (max-height:500px){html:not(.embed) #tabs:not([hidden]){margin-right:46px}html:not(.embed) #tabs:not([hidden])+#stage>.qhead:has([data-act="closecase"]){margin-top:-46px;height:38px}}
 /* touch: small words that are buttons take a full finger, without moving anything */
 @media (pointer:coarse){
   .lnk{position:relative}.lnk::after{content:"";position:absolute;inset:-10px -6px}

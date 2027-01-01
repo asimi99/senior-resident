@@ -117,7 +117,7 @@ function homeHTML(){
     + '<div class="hf4-brand"><a class="hf-brand" href="../">' + IC.logo + '<span>My Senior Resident</span></a><p>A reasoning coach for board-style questions. Developed in Canada <span class="flags"><svg class="flag" viewBox="0 0 40 20" width="24" height="12" role="img" aria-label="Canada flag"><rect width="40" height="20" fill="#fff"/><rect width="10" height="20" fill="#d52b1e"/><rect x="30" width="10" height="20" fill="#d52b1e"/><path d="M20 2l1.5 3 2-1-.7 4 3.2-2-.5 1.8 2.5.5-1.5 1.7 1 1-4.5.5.3 1.5-2.9-.5V16h-.8v-3.5l-2.9.5.3-1.5-4.5-.5 1-1L12 8.3l2.5-.5L14 6l3.2 2-.7-4 2 1z" fill="#d52b1e"/></svg></span></p></div>'
     + '<div class="hf4-col"><b>Legal</b><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="../refunds.html">Refunds</a><a href="../disclaimers.html">Disclaimers</a></div>'
     + '<div class="hf4-col"><b>Contact</b><a href="../app/#help">Send us a message</a><a href="mailto:hello@myseniorresident.com">hello@myseniorresident.com</a></div></div>'
-    + '<div class="hf4-fine"><span>© 2026 My Senior Resident</span></div></footer>';
+    + '<div class="hf4-fine"><span>© 2027 My Senior Resident</span></div></footer>';
   return h + '</div>';
 }
 function homeGo(where){
