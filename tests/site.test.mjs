@@ -991,8 +991,8 @@ test('the laptop story: fits whole, starts unanswered, holds where the scroll st
   }
 });
 
-test('the laptop story on a tablet: whole laptop at the start, middle and end, readable in between, holds and runs backwards', async () => {
-  for (const viewport of [{ width: 700, height: 900 }, { width: 820, height: 1100 }]) {
+test('the laptop story on a phone: whole laptop at the start, middle and end, readable in between, holds and runs backwards', async () => {
+  for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 560 }, { width: 430, height: 780 }, { width: 820, height: 1100 }]) {
     const { page, ctx, errors } = await open('index.html', viewport);
     const to = async t => { await page.evaluate(t => scrollTo({ top: document.querySelector('.st').getBoundingClientRect().top + scrollY - 56 + (t > 23 ? t + 40 : t) / 100 * innerHeight, behavior: 'instant' }), t); await page.waitForTimeout(150); };
     const look = () => page.evaluate(() => [...document.querySelectorAll('.st-cap,.s-win,.s-panel,.s-cur,.r-t .y,.gl,.st-lap,.s-go,.k-decks,.s-pdf,.u-bar i')].map(e => { const c = getComputedStyle(e); return c.opacity + c.transform; }).join());
@@ -1012,45 +1012,23 @@ test('the laptop story on a tablet: whole laptop at the start, middle and end, r
   }
 });
 
-const phoneTo = (page, t) => page.evaluate(t => { const r = document.querySelector('.stm'), n = document.querySelector('.st-stage').offsetHeight; scrollTo({ top: r.getBoundingClientRect().top + scrollY - 56 + t / 890 * (r.offsetHeight - n), behavior: 'instant' }); }, t).then(() => page.waitForTimeout(150));
-test('the story on a phone: a phone, not a laptop, whole at both ends, readable in between, holds and runs backwards', async () => {
-  for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 500 }, { width: 430, height: 780 }]) {
-    const { page, ctx, errors } = await open('index.html', viewport), to = t => phoneTo(page, t);
-    assert.equal(await page.locator('.st-lap').count(), 0); assert.equal(await page.locator('.st a[href*="chromewebstore"]').count(), 0);
-    const look = () => page.evaluate(() => [...document.querySelectorAll('.st-cap,.m-app,.m-ph,.m-tap,.m-mon,.m-pdf,.p-no,.p-an,.k-x,.m-go,.x-q u')].map(e => { const c = getComputedStyle(e); return c.opacity + c.transform; }).join());
-    for (const t of [2, 870]) { await to(t); const b = await page.locator('.m-ph').boundingBox(); assert.ok(b.x >= 0 && b.x + b.width <= viewport.width && b.y >= 56 && b.y + b.height <= viewport.height, 'whole phone at ' + t + JSON.stringify([viewport, b])); }
-    for (const [t, id, sel] of [[62, 'phone-camera', '.m-mon'], [180, 'stem-coach', '.a-coach .p-ok.bad'], [280, 'stem-coach', '.b3'], [412, 'anki-cards', '.a-anki .k-x'], [500, 'study-plan', '.m-day.t'], [610, 'exam-builder', '.m-pdf'], [655, 'exam-builder', '.m-ex .x-q ul'], [750, 'video-slides', '.a-vid .v-pl']]) {
-      await to(t); const r = await page.evaluate(sel => { const y = e => e.getBoundingClientRect(), c = document.querySelector('.st-cap.at'), g = document.createRange(); g.selectNodeContents(c.querySelector('h2')); const h = y(g), p = y(c.querySelector('p')), b = c.querySelector('.btn'), s = y(document.querySelector(sel)); return { id: c.dataset.id, off: Math.abs(h.left + h.width / 2 - innerWidth / 2), wide: h.left >= 0 && h.right <= innerWidth, over: p.bottom <= y(document.querySelector('.m-ph')).top + 1, seen: s.left >= 0 && s.right <= innerWidth && s.top > 56 && s.top < y(b).top, btn: b.offsetHeight >= 44 && y(b).bottom < innerHeight }; }, sel);
-      assert.ok(r.id === id && r.off < 3 && r.wide && r.over && r.seen && r.btn, JSON.stringify([viewport, t, r]));
-    }
-    const times = [10, 60, 120, 200, 285, 325, 412, 460, 505, 600, 660, 705, 810], mid = {};
-    for (const t of times) { await to(t); mid[t] = await look(); await page.waitForTimeout(200); assert.equal(await look(), mid[t], 'still moving at ' + t); }
-    for (const t of times.reverse()) { await to(t); assert.equal(await look(), mid[t], 'different on the way back at ' + t); }
-    await to(870); await page.click('.m-go'); await page.waitForURL(/pricing\.html$/); await page.goBack(); await page.waitForSelector('.m-ph');
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= viewport.width); assert.deepEqual(errors, []); await ctx.close();
-  }
-});
-
-test('the story on a phone: links land on their feature, and turning the phone sideways and back keeps the feature on screen', async () => {
+test('the laptop story on a phone: turning it sideways and back keeps the feature on screen and leaves nothing stretched', async () => {
   const { page, ctx, errors } = await open('index.html', { width: 390, height: 664 });
-  for (const [t, name] of [[180, 'Stem Coach'], [500, 'QBank planner'], [750, 'Video  Slides']]) {
-    await phoneTo(page, t);
+  for (const [t, name] of [[215, 'Stem Coach'], [690, 'QBank planner'], [1040, 'Video  Slides']]) {
+    await page.evaluate(t => scrollTo({ top: document.querySelector('.st').getBoundingClientRect().top + scrollY - 56 + (t + 40) / 100 * innerHeight, behavior: 'instant' }), t); await page.waitForTimeout(150);
     await page.setViewportSize({ width: 844, height: 340 }); await page.waitForTimeout(500);
     const card = await page.evaluate(() => [...document.querySelectorAll('.fx-box h2')].map(h => [h.querySelector('.k').textContent.trim(), h.getBoundingClientRect().top]).find(x => x[1] > 56 && x[1] < innerHeight)); assert.equal(card && card[0], name);
-    assert.equal(await page.evaluate(() => !!document.querySelector('.fx-run .v-mock:not(.off)')), true);
     await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(500);
-    assert.equal(await page.evaluate(() => document.querySelector('.st-cap.at h2 .k').textContent.trim()), name); assert.equal(await page.evaluate(() => srScene()), { 'Stem Coach': 'stem-coach', 'QBank planner': 'study-plan', 'Video  Slides': 'video-slides' }[name]);
+    assert.equal(await page.evaluate(() => document.querySelector('.st-cap.at h2 .k').textContent.trim()), name);
+    assert.ok(await page.evaluate(() => { const m = new DOMMatrix(getComputedStyle(document.querySelector('.st-lap')).transform); return Math.abs(m.a - m.d) < .001 && document.documentElement.scrollWidth <= innerWidth; }));
   }
-  await page.setViewportSize({ width: 820, height: 1100 }); await page.waitForTimeout(500); assert.equal(await page.locator('.st-lap').isVisible(), true); assert.equal(await page.locator('.stm').isVisible(), false);
-  await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(500); assert.equal(await page.locator('.m-ph').isVisible(), true); assert.equal(await page.locator('.st-lap').isVisible(), false); assert.equal(await page.locator('.stm .v-mock').count(), 1);
-  for (const [h, id] of [['chrome-extension', 'phone-camera'], ['exam-builder', 'exam-builder']]) { await page.evaluate(h => { location.hash = h; }, h); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => document.querySelector('.st-cap.at').dataset.id), id); }
   assert.deepEqual(errors, []); await ctx.close();
 });
 
 test('the laptop story: each feature shows one description, the short one on a phone, and Stem Coach is for being stuck', async () => {
-  for (const [viewport, plan] of [[{ width: 1440, height: 750 }, /^It plans around your practice exams and days off\.$/], [{ width: 700, height: 900 }, /^Planned around your exams and days off\.$/], [{ width: 390, height: 664 }, /^Built around your exams and days off\.$/]]) {
+  for (const [viewport, plan] of [[{ width: 1440, height: 750 }, /^It plans around your practice exams and days off\.$/], [{ width: 390, height: 664 }, /^Planned around your exams and days off\.$/]]) {
     const { page, ctx, errors } = await open('index.html', viewport); await page.waitForSelector('.st-cap', { state: 'attached' });
-    const line = id => page.locator('.st-cap[data-id="' + id + '"] p').evaluate(p => { const s = [...p.querySelectorAll('span')].filter(e => getComputedStyle(e).display !== 'none'); return s.length ? s.map(e => e.textContent).join('|') : p.textContent; });
+    const line = id => page.locator('.st-cap[data-id="' + id + '"] p').evaluate(p => { const s = [...p.querySelectorAll('span')].filter(e => getComputedStyle(e).display !== 'none'); return s.map(e => e.textContent).join('|'); });
     assert.match(await line('study-plan'), plan); assert.match(await line('stem-coach'), /^Pick wrong and it tells you why\.$/); assert.deepEqual(errors, []); await ctx.close();
   }
 });
@@ -1243,4 +1221,14 @@ test('pricing on a phone: one full-width card per plan, then a short table that 
     assert.deepEqual(errors, []); await ctx.close();
   }
   const { page, ctx } = await open('pricing.html', { width: 768, height: 1024 }); assert.deepEqual([await page.locator('.n-plans').isVisible(), await page.locator('.n-cmp').isVisible(), await page.locator('.plus').first().isVisible()], [true, false, false]); await ctx.close();
+});
+
+test('the laptop story on a real phone: the words are large enough to read, and the extension is sent to a laptop, not added', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }), page = await ctx.newPage();
+  await page.route(u => !u.toString().startsWith(srv.url), r => r.abort()); await page.goto(srv.url + '/index.html'); await page.waitForSelector('.st-lap');
+  for (const [t, sel] of [[50, '.s-page p'], [215, '.p2 h3'], [215, '.p-no .p-fb'], [325, '.b3']]) {
+    await page.evaluate(t => scrollTo({ top: document.querySelector('.st').getBoundingClientRect().top + scrollY - 56 + t / 100 * innerHeight, behavior: 'instant' }), t); await page.waitForTimeout(150);
+    const r = await page.evaluate(sel => { const e = document.querySelector(sel), b = e.getBoundingClientRect(); return { px: parseFloat(getComputedStyle(e).fontSize) * b.width / e.offsetWidth, in: b.left >= 0 && b.right <= innerWidth + 1 }; }, sel); assert.ok(r.px >= 11.5 && r.in, JSON.stringify([t, sel, r]));
+  }
+  const b = page.locator('.st-cap[data-id="chrome-extension"] .btn'); assert.equal(await b.textContent(), 'Send it to my laptop'); assert.match(await b.getAttribute('href'), /support\.html$/); await ctx.close();
 });

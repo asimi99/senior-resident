@@ -1,18 +1,18 @@
 /* The homepage story: one laptop, one week. Scrolling plays it: stuck on a question, the side panel opens, a card lands in Anki, the plan, the exam,
    the night before. Everything is transform and opacity tied to the scroll position, so it moves with the trackpad, forwards and backwards, and
-   nothing scrolls the page by itself. On a tablet it is the same story on the same laptop, with a camera: it moves in on the part that matters and pulls
-   back to show the whole laptop. Phones get it on a phone instead, in story-phone.js. Reduced motion and very short screens keep the plain feature cards already in the page (.fx-run). */
+   nothing scrolls the page by itself. On a phone or a tablet it is the same story on the same laptop, with a camera: it moves in on the part that matters and pulls
+   back to show the whole laptop. Reduced motion and very short screens keep the plain feature cards already in the page (.fx-run). */
 (function(){
   var host = document.querySelector('.fx-page'), cards = host && host.querySelector('.fx-run'); if (!cards || !Element.prototype.animate) return;
-  var calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches:false }, wide = window.matchMedia ? matchMedia('(min-width:1101px) and (min-height:560px)') : { matches:false }, small = window.matchMedia ? matchMedia('(min-width:601px) and (max-width:1100px) and (min-height:440px)') : { matches:false };
+  var calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches:false }, wide = window.matchMedia ? matchMedia('(min-width:1101px) and (min-height:560px)') : { matches:false }, small = window.matchMedia ? matchMedia('(max-width:1100px) and (min-height:440px)') : { matches:false };
   var mock = document.querySelector('.v-mock'), home = cards.querySelector('#video-slides .fx-card'), native = 'ViewTimeline' in window;
   var root, run, stage, lap, names, caps, moves = [], top0 = 0, len = 1, now = -1, due = 0, on = false, spread = null, ended = null, slide = null;
   var W = 1280, H = 800, TOP = 56, END = 1080, ALL = 1204;                              // the laptop's own pixels, the bar on top, and the length of the story in hundredths of a window height, END being where the last scene starts
 
   /* The phone's camera: [when, the part of the laptop's screen to show: left, top, width, height, then how much of its width is in view]. It stays far
      enough back that the laptop's whole height shows. The question gets a pause of its own there, so its times count STAY more after the first 23. */
-  var ph = false, STAY = 0, ALLOF = [-62, -30, 1404, 880], QST = [150, 60, 690, 700, 690], CCH = [625, 60, 680, 700, 680], KRT = [260, 40, 760, 760, 760], VDO = [300, 40, 680, 760, 680],
-    CAM = [[0, ALLOF], [6, ALLOF], [44, QST], [62, QST], [84, CCH], [344, CCH], [392, ALLOF], [444, ALLOF], [486, KRT], [960, KRT], [1002, KRT], [1046, VDO], [1120, VDO], [1166, ALLOF]];
+  var ph = false, STAY = 0, ALLOF = [-62, -30, 1404, 880], QST = [150, 60, 690, 700, 690], CCH = [625, 60, 680, 700, 680], KRT = [260, 40, 760, 760, 760], VDO = [300, 40, 680, 760, 680], QNEAR = QST.concat([[290, 90, 555, 600]]), CNEAR = CCH.concat([[850, 132, 440, 592]]),   // the last four: closer still on a narrow phone, so the words can be read
+    CAM = [[0, ALLOF], [6, ALLOF], [44, QNEAR], [62, QNEAR], [84, CCH], [98, CCH], [128, CNEAR], [350, CNEAR], [392, ALLOF], [444, ALLOF], [486, KRT], [960, KRT], [1002, KRT], [1046, VDO], [1120, VDO], [1166, ALLOF]];
   /* windows that are laid out narrow on a phone are drawn this much larger there */
   var ZO = { '.w-plan':1.15, '.w-anki':1.1, '.w-exam':1.13 };
   var CURPH = [[0, { x:560, y:620, s:1 }], [10, { x:500, y:470 }], [20, { x:470, y:540 }], [24, {}], [40, { x:1199, y:108 }], [45, { s:.84 }], [50, { s:1 }], [84, {}], [114, { x:1010, y:438 }], [119, { s:.84 }], [124, { s:1 }], [138, {}], [152, { x:1130, y:424 }], [155, { s:.84 }], [159, { s:1 }], [174, {}], [183, { x:1130, y:475 }], [186, { s:.84 }], [190, { s:1 }], [198, {}], [205, { x:1155, y:676 }], [207, { s:.84 }], [210, { s:1 }], [218, {}], [229, { x:1130, y:527 }], [232, { s:.84 }], [234, { s:1 }], [266, {}], [294, { x:1040, y:546 }], [297, { s:.84 }], [300, { s:1, o:1 }], [308, { o:1 }], [313, { o:0 }],
@@ -29,11 +29,13 @@
 
   /* where each feature starts, for the strip and the captions: [from, strip name, heading, line, button, link, id, shorter line for a phone, where one line fits] */
   var ARR = (cards.querySelector('#video-slides h2 .arr') || {}).outerHTML || '&rarr;', LOGO = document.querySelector('.brand svg').outerHTML, ANKI = '<img src="assets/anki-logo.png" alt="" width="30" height="30">';
-  var STORE = cards.querySelector('#chrome-extension .btn').href;
+  var add = cards.querySelector('#chrome-extension .btn');
+  if (/iPhone|iPod|Android.*Mobile|Mobi/i.test(navigator.userAgent)){ add.textContent = 'Send it to my laptop'; add.href = 'support.html'; add.removeAttribute('target'); }      // a phone cannot install it. That page emails the link
+  var STORE = add.href, STORE_SAYS = add.textContent.trim();
   function cap(name, says){ return '<span class="k">' + name + '</span>' + says; }
   var SC = [
     [0,   -1, 'Stuck on a question?', 'Don\'t guess. Page your senior resident.'],
-    [46,   0, cap('Chrome extension', 'Help, right beside it.'), 'Opens next to your question bank.', 'Add to Chrome', STORE, 'chrome-extension'],
+    [46,   0, cap('Chrome extension', 'Help, right beside it.'), 'Opens next to your question bank.', STORE_SAYS, STORE, 'chrome-extension'],
     [118,  1, cap('Stem Coach', 'One step at a time.'), 'Pick wrong and it tells you why.', 'Try a question', 'app/#try', 'stem-coach', 'Pick wrong and it tells you why.'],
     [304,  2, cap(ANKI + 'Anki cards', 'Now it is an Anki card.'), 'One click, into your own deck.', 'Make a card', 'app/#try', 'anki-cards'],
     [602,  3, cap('QBank planner', 'Know how many to do today.'), 'It plans around your practice exams and days off.', 'Build a plan', 'app/#plan', 'study-plan', 'Planned around your exams and days off.'],
@@ -76,7 +78,7 @@
   function build(){
     root = document.createElement('div'); root.className = 'st'; root.innerHTML =
       '<div class="st-stage"><div class="st-in">'
-      + '<div class="st-caps">' + SC.map(function(s, i){ return '<div class="st-cap"' + (s[6] ? ' data-id="' + s[6] + '"' : '') + '><h2>' + s[2] + '</h2><p>' + (s[7] ? '<span class="cw">' + s[3] + '</span><span class="cn">' + s[7] + '</span>' : s[3]) + '</p>' + (s[4] ? '<a class="btn" href="' + s[5] + '"' + (s[5] === STORE ? ' target="_blank" rel="noopener"' : '') + ' data-track="story: ' + (s[6] || '') + '">' + s[4] + '</a>' : '') + '</div>'; }).join('') + '</div>'
+      + '<div class="st-caps">' + SC.map(function(s, i){ return '<div class="st-cap"' + (s[6] ? ' data-id="' + s[6] + '"' : '') + '><h2>' + s[2] + '</h2><p>' + (s[7] ? '<span class="cw">' + s[3] + '</span><span class="cn">' + s[7] + '</span>' : s[3]) + '</p>' + (s[4] ? '<a class="btn" href="' + s[5] + '"' + (s[5] === STORE && add.target ? ' target="_blank" rel="noopener"' : '') + ' data-track="story: ' + (s[6] || '') + '">' + s[4] + '</a>' : '') + '</div>'; }).join('') + '</div>'
       + '<div class="st-lapbox"><div class="st-lap"><div class="st-lid"><div class="st-scr"><div class="s-notch"></div>' + (IN ? '<div class="s-hero n-hero wide"></div>' : '')
       + '<div class="s-menu"><span class="s-clk"></span></div>'
       /* the later windows wait at the back, so they are already there when the windows spread out */
@@ -234,14 +236,12 @@
   function to(t, how){ window.scrollTo({ top:top0 + (late(t) + IN) / (ALL + STAY + IN) * len, behavior:how || 'smooth' }); }
   function camera(box){
     var w = box.clientWidth, h = box.clientHeight; if (slide && slide.w === w && slide.h === h) return; if (slide){ slide.cancel(); moves.splice(moves.indexOf(slide), 1); }
-    T(lap, CAM.map(function(c){ var r = c[1], z = Math.min(w / r[2], Math.max(h / 896, Math.min(w / (r[4] || r[2]), h / 764))), half = h / z / 2, cy = half > 434 ? 408 : Math.max(half - 30, Math.min(850 - half, r[1] + r[3] / 2)); return [c[0], { x:w / 2 - z * (r[0] + r[2] / 2), y:h / 2 - z * cy, s:z }]; })); slide = moves[moves.length - 1]; slide.w = w; slide.h = h;
+    T(lap, CAM.map(function(c){ var r = c[1], n = w <= 600 && r[5], z = n ? Math.min(w / (r = n)[2], h / r[3]) : Math.min(w / r[2], Math.max(h / 896, Math.min(w / (r[4] || r[2]), h / 764))), half = h / z / 2, cy = half > 434 ? 408 : Math.max(half - 30, Math.min(850 - half, r[1] + r[3] / 2)); return [c[0], { x:w / 2 - z * (r[0] + r[2] / 2), y:h / 2 - z * cy, s:z }]; })); slide = moves[moves.length - 1]; slide.w = w; slide.h = h;
   }
   function drop(){ moves.forEach(function(m){ m.cancel(); }); moves = []; slide = null; SEEN.forEach(function(v){ if (v.el) v.el.style.visibility = ''; v.on = null; }); lap.style.width = ''; }
   /* Turning the phone: the page gets a new length, or changes between the story and the cards, so go back to the feature that was on screen */
   var wasW = 0, spot = null;
-  function mob(){ return document.documentElement.classList.contains('st-mob'); }                    // story-phone.js is telling it
   function where(){
-    if (mob()) return null;
     if (on){ var y = window.scrollY - top0; if (y < -80 || y > len + 200) return null;
       var t = early(y / len * (ALL + STAY + IN) - IN), n = 0; SC.forEach(function(c, i){ if (t >= c[0]) n = i; }); return { p:y / len, k:t >= END ? SC.length : n }; }
     var list = [].slice.call(document.querySelectorAll('.fx-run .fx, .fx-end')), k = -1, mid = window.innerHeight * .5;
@@ -249,9 +249,9 @@
     var id = list[k].id, i = SC.length; SC.forEach(function(c, n){ if (c[6] === id) i = n; }); return { k:i };
   }
   /* for the visit counter in track.js: the scene on screen, '' above or below the story */
-  window.srScene = function(){ if (mob()) return window.srPhone(); var w = where(); return !w ? '' : w.k >= SC.length ? 'end' : SC[w.k][6] || 'stuck'; };
+  window.srScene = function(){ var w = where(); return !w ? '' : w.k >= SC.length ? 'end' : SC[w.k][6] || 'stuck'; };
   function back(w, was){
-    if (!w || mob()) return;
+    if (!w) return;
     if (on) window.scrollTo({ top:was ? top0 + w.p * len : top0 + (late(w.k < SC.length ? SC[w.k][0] + (w.k === 3 ? 152 : w.k === 6 ? 62 : 34) : END + 56) + IN) / (ALL + STAY + IN) * len, behavior:'instant' });
     else { var e = w.k < SC.length ? document.getElementById(SC[Math.max(1, w.k)][6]) : document.querySelector('.fx-end'); if (e) window.scrollTo({ top:e.getBoundingClientRect().top + window.scrollY - TOP - 8, behavior:'instant' }); }
   }
@@ -263,7 +263,7 @@
     var want = (wide.matches || small.matches && !IN) && !calm.matches, tiny = want && !wide.matches;
     if (on && want && tiny !== ph){ drop(); on = null; }                          // from phone to computer size, or back
     if (want !== on){
-      ph = tiny; STAY = ph ? 40 : 0; document.documentElement.classList.toggle('st-ph', ph); on = want; if (on && !root) build(); document.documentElement.classList.toggle('st-on', on || mob());
+      ph = tiny; STAY = ph ? 40 : 0; document.documentElement.classList.toggle('st-ph', ph); on = want; if (on && !root) build(); document.documentElement.classList.toggle('st-on', on);
       if (on) mock.querySelector('.v-face').loading = 'eager', root.querySelector('.s-vid').appendChild(mock), mock.classList.add('off'); else { if (root && root.contains(mock)){ home.appendChild(mock); mock.classList.remove('off'); if (mock.live) mock.live(false); } drop(); }
       if (IN){ (on ? root.querySelector('.s-hero') : hero).appendChild((on ? hero : root.querySelector('.s-hero')).querySelector('div')); hero.hidden = on; }
       now = -1; if (on) direct();
