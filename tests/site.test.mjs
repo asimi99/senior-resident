@@ -1224,23 +1224,23 @@ test('on a phone the top bar button goes quiet while the page shows its own main
   }
 });
 
-test('pricing on a phone: the three plans sit side by side, say what the cards say, and nothing is cut off', async () => {
+test('pricing on a phone: one full-width card per plan, then a short table that says the same, and nothing is cut off', async () => {
   for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }, { width: 412, height: 915 }, { width: 844, height: 390 }]) {
     const { page, ctx, errors } = await open('pricing.html', viewport), at = JSON.stringify(viewport);
-    await page.waitForFunction(() => SR_CONFIG.CURRENCY_KNOWN); assert.equal(await page.locator('.n-plans').isVisible(), false);
-    assert.deepEqual(await page.locator('.n-cmp thead th b').allInnerTexts(), await page.locator('.n-plan .price').allTextContents());
-    assert.deepEqual(await page.locator('.n-cmp thead label>small').allTextContents(), await page.locator('.n-plan .after').allTextContents());
-    const cfg = await page.evaluate(() => [SR_CONFIG.FREE_DAILY, SR_CONFIG.PRO_DAILY, SR_CONFIG.CHIEF_DAILY].map(String)); assert.deepEqual((await page.locator('.n-cmp tbody').first().locator('td').allInnerTexts()).map(x => x.split(/\s/)[0]), cfg);
-    const act = s => page.locator(s).evaluateAll(a => a.map(e => [e.getAttribute('href'), e.dataset.track, e.textContent].join()).sort()); assert.deepEqual(await act('.n-cmp .btn'), await act('.n-plan .btn'));   // same buttons, counted under the same names
-    assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('.n-cmp th, .n-cmp td, .n-cmp .btn')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.innerText)]), [0], at);
-    await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, document.querySelector('.n-cmp tbody:nth-of-type(4)').getBoundingClientRect().top + scrollY - 200); }); await page.waitForTimeout(100);
-    assert.equal(await page.locator('.n-cmp thead').evaluate(e => Math.round(e.getBoundingClientRect().top)), 56, at);   // names and prices stay in view
-    assert.equal(await page.evaluate(() => { const e = document.querySelector('.n-cmp em'); return e.scrollWidth <= e.parentNode.clientWidth && e.getClientRects().length === 1; }), true, at);
-    for (const [plan, href] of [['try', 'app/#try'], ['pro', 'app/#pro'], ['chief', 'app/#chief']]) {   // a tap on a plan picks it, and the one button follows
-      await page.locator('.n-cmp label:has([value=' + plan + '])').click(); assert.deepEqual(await page.locator('.n-cmp .btn').evaluateAll(a => a.filter(e => e.getClientRects().length).map(e => e.getAttribute('href'))), [href], at);
-    }
+    await page.waitForFunction(() => SR_CONFIG.CURRENCY_KNOWN);
+    const box = s => page.locator('.n-plan ' + s).evaluateAll(a => a.map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), Math.round(r.top), Math.round(r.bottom)]; }));
+    const h = await box('h2'), price = await box('.price'), btn = await box('.btn'), ul = await box('ul');
+    assert.equal(new Set(h.map(x => x[0])).size, 1, at); assert.ok(h[0][2] < h[1][2] && h[1][2] < h[2][2], at);   // stacked, not in columns
+    for (const i of [0, 1, 2]) assert.ok(price[i][3] <= btn[i][2] && btn[i][3] <= ul[i][2], at);   // name, price, button, then what you get
+    assert.deepEqual(await page.locator('.n-plan .plus').allInnerTexts(), ['Everything in Free, plus', 'Everything in Resident, plus']);
+    const shown = n => page.locator('.n-plan').nth(n).locator('li').evaluateAll(a => a.filter(e => e.getClientRects().length).length); assert.deepEqual([await shown(0), await shown(1), await shown(2)], [2, 6, 4], at);
+    assert.deepEqual(await page.locator('.n-cmp thead b').allInnerTexts(), await page.locator('.n-plan .price').allInnerTexts());
+    const cfg = await page.evaluate(() => [SR_CONFIG.PRO_DAILY, SR_CONFIG.CHIEF_DAILY].map(String)); assert.deepEqual((await page.locator('.n-cmp tbody tr').first().locator('td').allInnerTexts()), ['3', ...cfg]);
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('.n-cmp th, .n-cmp td, .n-plan, .n-plan .btn')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.innerText)]), [0], at);
+    await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, document.querySelector('.n-cmp tbody tr:nth-child(4)').getBoundingClientRect().top + scrollY - 150); }); await page.waitForTimeout(100);
+    assert.equal(await page.locator('.n-cmp thead th').first().evaluate(e => Math.round(e.getBoundingClientRect().top)), 56, at);   // the plan names stay in view
     assert.doesNotMatch(await page.locator('main').innerText(), /last two|lose points/i);
     assert.deepEqual(errors, []); await ctx.close();
   }
-  const { page, ctx } = await open('pricing.html', { width: 768, height: 1024 }); assert.deepEqual([await page.locator('.n-plans').isVisible(), await page.locator('.n-cmp').isVisible()], [true, false]); await ctx.close();
+  const { page, ctx } = await open('pricing.html', { width: 768, height: 1024 }); assert.deepEqual([await page.locator('.n-plans').isVisible(), await page.locator('.n-cmp').isVisible(), await page.locator('.plus').first().isVisible()], [true, false, false]); await ctx.close();
 });
