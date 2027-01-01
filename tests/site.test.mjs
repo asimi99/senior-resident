@@ -441,7 +441,7 @@ test('pricing: no beta wording, and an organization can ask for a quote', async 
   assert.equal(/\bbeta\b/i.test(await page.locator('main').innerText()), false);
   assert.match(await page.locator('.n-plans').innerText(), /\$20[\s\S]*\$30/);
   assert.equal((await page.locator('.n-plans, .n-fine.one').allInnerTexts()).join(' ').match(/7 day free trial/g).length, 1);             // one trial, said once, right under the plans
-  const cfg = await page.evaluate(() => [SR_CONFIG.PRO_DAILY, SR_CONFIG.CHIEF_DAILY].map(String));          // the page and the app name the same daily limits. Free names no number
+  const cfg = await page.evaluate(() => [SR_CONFIG.FREE_DAILY, SR_CONFIG.PRO_DAILY, SR_CONFIG.CHIEF_DAILY].map(String));          // the page and the app name the same daily limits
   assert.deepEqual((await page.locator('.n-plan li', { hasText: 'questions a day' }).allInnerTexts()).map(x => x.match(/^\d+/)[0]), cfg);
   await page.setViewportSize({ width: 1280, height: 800 });
   for (const s of ['h2', '.price', 'ul', 'li:nth-child(2)', 'li:nth-child(6)', '.btn']) assert.equal(new Set(await page.locator('.n-plan ' + s).evaluateAll(a => a.map(e => Math.round(e.getBoundingClientRect().top)))).size, 1, s);   // the three plans line up
@@ -1230,7 +1230,7 @@ test('pricing on a phone: the three plans sit side by side, say what the cards s
     await page.waitForFunction(() => SR_CONFIG.CURRENCY_KNOWN); assert.equal(await page.locator('.n-plans').isVisible(), false);
     assert.deepEqual(await page.locator('.n-cmp thead th b').allInnerTexts(), await page.locator('.n-plan .price').allTextContents());
     assert.deepEqual(await page.locator('.n-cmp thead label>small').allTextContents(), await page.locator('.n-plan .after').allTextContents());
-    const cfg = await page.evaluate(() => [SR_CONFIG.PRO_DAILY, SR_CONFIG.CHIEF_DAILY].map(String)); assert.deepEqual((await page.locator('.n-cmp tbody').first().locator('td').allInnerTexts()).map(x => x.split(/\s/)[0]), ['Limited', ...cfg]);
+    const cfg = await page.evaluate(() => [SR_CONFIG.FREE_DAILY, SR_CONFIG.PRO_DAILY, SR_CONFIG.CHIEF_DAILY].map(String)); assert.deepEqual((await page.locator('.n-cmp tbody').first().locator('td').allInnerTexts()).map(x => x.split(/\s/)[0]), cfg);
     const act = s => page.locator(s).evaluateAll(a => a.map(e => [e.getAttribute('href'), e.dataset.track, e.textContent].join()).sort()); assert.deepEqual(await act('.n-cmp .btn'), await act('.n-plan .btn'));   // same buttons, counted under the same names
     assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('.n-cmp th, .n-cmp td, .n-cmp .btn')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.innerText)]), [0], at);
     await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, document.querySelector('.n-cmp tbody:nth-of-type(4)').getBoundingClientRect().top + scrollY - 200); }); await page.waitForTimeout(100);

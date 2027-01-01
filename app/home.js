@@ -28,7 +28,7 @@ function setupCardsHTML(){
 function cmpTableHTML(C){
   return ''
     + '<div class="hm-tblw"><table class="hm-cmpt"><thead><tr><th></th><th>Free</th><th>Resident</th><th>Chief</th></tr></thead><tbody>'
-    + '<tr><td>Stem Coach questions a day</td>' + '<td>Limited</td>' + '<td>' + C.PRO_DAILY + '</td>' + '<td>' + C.CHIEF_DAILY + '</td>' + '</tr>'
+    + '<tr><td>Stem Coach questions a day</td>' + '<td>' + C.FREE_DAILY + '</td>' + '<td>' + C.PRO_DAILY + '</td>' + '<td>' + C.CHIEF_DAILY + '</td>' + '</tr>'
     + '<tr><td>Chrome side panel and web app</td>' + '<td class="y"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td>QBank planner with daily check-ins</td>' + '<td class="y"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
     + '<tr><td>Page the attending</td>' + '<td class="n"></td>' + '<td class="y"></td>' + '<td class="y"></td>' + '</tr>'
@@ -100,7 +100,7 @@ function homeHTML(){
   } else if (pg === 'pricing'){
   h += '<section class="hm-sec hm-first" id="plans"><h2>Pricing</h2><p class="hm-sub">Start free. Move up when it is part of your routine. Prices in ' + esc(C.CURRENCY) + '.</p>'
     + '<div class="hm-plans">'
-    + '<div class="hm-plan"><h3>Free</h3><p class="pk">Try Stem Coach</p><div class="pr">$0</div>' + li(['A limited number of questions', '5 Anki cards in total', 'QBank planner with daily check-ins', 'Works with any question bank']) + '<button type="button" class="btn ghost wide" data-hm="try">Try a question</button></div>'
+    + '<div class="hm-plan"><h3>Free</h3><p class="pk">Try Stem Coach</p><div class="pr">$0</div>' + li([C.FREE_DAILY + ' questions a day', '5 Anki cards in total', 'QBank planner with daily check-ins', 'Works with any question bank']) + '<button type="button" class="btn ghost wide" data-hm="try">Try a question</button></div>'
     + '<div class="hm-plan pro"><span class="tag">Most popular</span><h3>Resident</h3><p class="pk">Your coach for every block</p><div class="pr">$' + C.PRICE_MONTH + ' <small>a month</small></div>'
     + li([C.PRO_MONTHLY + ' questions a month, up to ' + C.PRO_DAILY + ' a day', 'Page the attending', 'Stats on your weak topics', 'One tap Anki cards, cloze or basic, with question IDs'])
     + '<button type="button" class="btn wide" data-act="buy" data-p="month">Start the 7 day free trial</button></div>'
