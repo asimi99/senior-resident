@@ -457,7 +457,7 @@ test('pricing: no beta wording, and an organization can ask for a quote', async 
   await page.setViewportSize({ width: 390, height: 844 });
   assert.match(await page.locator('main').innerText(), /Unless you cancel, your card is charged on day 8, then monthly/);   // the billing line stays
   assert.equal(await page.locator('.orgf').isVisible(), false);                 // the fields wait in a popup
-  await page.click('.org-open'); await page.click('.org-pop .d-close'); assert.equal(await page.locator('.orgf').isVisible(), false);
+  await page.click('.org-open'); await page.click('.org-pop .d-close'); await page.locator('.orgf').waitFor({ state: 'hidden', timeout: 1000 });
   await page.click('.org-open'); await page.keyboard.press('Escape'); assert.equal(await page.locator('.orgf').isVisible(), false);
   await page.click('.org-open');
   await page.click('.orgf button');
@@ -1231,4 +1231,16 @@ test('the laptop story on a real phone: the notch and the whole window show, the
     const r = await page.evaluate(sel => { const e = document.querySelector(sel), b = e.getBoundingClientRect(); return { px: parseFloat(getComputedStyle(e).fontSize) * b.width / e.offsetWidth, in: b.left >= 0 && b.right <= innerWidth + 1, notch: (() => { const n = document.querySelector('.s-notch').getBoundingClientRect(), w = document.querySelector('.w-web').getBoundingClientRect(), box = document.querySelector('.st-lapbox').getBoundingClientRect(); return Math.abs(n.left + n.width / 2 - innerWidth / 2) < 3 && n.top >= box.top && w.left > 0 && w.right < innerWidth && w.bottom <= box.bottom; })() }; }, sel); assert.ok(r.px >= 11 && r.in && r.notch, JSON.stringify([t, sel, r]));
   }
   const b = page.locator('.st-cap[data-id="chrome-extension"] .btn'); assert.equal(await b.textContent(), 'Send it to my laptop'); assert.match(await b.getAttribute('href'), /support\.html$/); await ctx.close();
+});
+
+test('the quote form on a phone: slides up with no field picked, so no keyboard jumps in, and slides back down', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true }), page = await ctx.newPage(), errors = []; page.on('pageerror', e => errors.push(String(e)));
+  await page.route(u => !u.toString().startsWith(srv.url), r => r.abort()); await page.goto(srv.url + '/pricing.html');
+  for (let n = 0; n < 2; n++) {
+    await page.locator('.org-open').scrollIntoViewIfNeeded(); await page.locator('.org-open').evaluate(b => b.click());
+    const tops = await page.evaluate(async () => { const d = document.querySelector('.org-pop'), a = []; for (const t = performance.now(); performance.now() - t < 500;) { await new Promise(r => requestAnimationFrame(r)); const r = d.getBoundingClientRect(); a.push([r.top, r.height]); } return a; });
+    assert.ok(tops.every((t, i) => !i || t[0] <= tops[i - 1][0] + .5 && t[1] === tops[0][1]), 'one smooth move, no change of size'); assert.equal(await page.evaluate(() => document.activeElement.matches('input,textarea')), false);
+    await page.locator('.org-pop .d-close').evaluate(b => b.click()); assert.equal(await page.evaluate(() => document.querySelector('.org-pop').open), true); await page.waitForFunction(() => !document.querySelector('.org-pop').open && !document.documentElement.classList.contains('d-lock'));
+  }
+  assert.deepEqual(errors, []); await ctx.close();
 });

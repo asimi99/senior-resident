@@ -864,11 +864,13 @@ h1,h2,h3{letter-spacing:-.02em}
 .mnav::after,.d-close::after,.d-x::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,46px);height:46px;transform:translate(-50%,-50%)}
 }
 @media (max-width:560px){
-.org-pop,.org-pop.d-pop{width:100vw;max-width:none;margin:auto 0 0;max-height:92svh;border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
+.org-pop,.org-pop.d-pop{outline:0;overscroll-behavior:contain;width:100%;max-width:none;margin:auto 0 0;max-height:92svh;border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
 }
 @media (max-width:560px) and (prefers-reduced-motion:no-preference){
-.org-pop[open]{animation:sheetup .28s var(--ease)}
-@keyframes sheetup{from{transform:translateY(100%)}}
+.org-pop[open]{animation:sheetup .36s cubic-bezier(.32,.72,0,1);will-change:transform}
+.org-pop[open]::backdrop{animation:dimin .3s ease-out}
+.org-pop.shut[open]{animation:sheetdown .22s cubic-bezier(.4,0,1,1) forwards}.org-pop.shut[open]::backdrop{animation:dimout .22s ease-in forwards}
+@keyframes sheetup{from{transform:translateY(100%)}}@keyframes sheetdown{to{transform:translateY(100%)}}@keyframes dimin{from{opacity:0}}@keyframes dimout{to{opacity:0}}
 }
 /* How it works: the three steps in a row, and under step 3 both Anki windows side by side, straight on the band with no box around them */
 .n-stage .n-st.c{display:grid;padding:0;gap:0;grid-template:minmax(0,1fr)/minmax(0,1fr);align-items:stretch}
