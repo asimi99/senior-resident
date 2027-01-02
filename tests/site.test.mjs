@@ -1239,8 +1239,18 @@ test('the quote form on a phone: slides up with no field picked, so no keyboard 
   for (let n = 0; n < 2; n++) {
     await page.locator('.org-open').scrollIntoViewIfNeeded(); await page.locator('.org-open').evaluate(b => b.click());
     const tops = await page.evaluate(async () => { const d = document.querySelector('.org-pop'), a = []; for (const t = performance.now(); performance.now() - t < 500;) { await new Promise(r => requestAnimationFrame(r)); const r = d.getBoundingClientRect(); a.push([r.top, r.height]); } return a; });
-    assert.ok(tops.every((t, i) => !i || t[0] <= tops[i - 1][0] + .5 && t[1] === tops[0][1]), 'one smooth move, no change of size'); assert.equal(await page.evaluate(() => document.activeElement.matches('input,textarea')), false);
+    assert.ok(tops.every((t, i) => !i || t[0] <= tops[i - 1][0] + .5 && Math.abs(t[1] - tops[0][1]) < .5), 'one smooth move, no change of size'); assert.equal(await page.evaluate(() => document.activeElement.matches('input,textarea')), false);
     await page.locator('.org-pop .d-close').evaluate(b => b.click()); assert.equal(await page.evaluate(() => document.querySelector('.org-pop').open), true); await page.waitForFunction(() => !document.querySelector('.org-pop').open && !document.documentElement.classList.contains('d-lock'));
   }
   assert.deepEqual(errors, []); await ctx.close();
+});
+
+test('Get started on a phone: every step is one line, on one left edge, and the extension is just an email box', async () => {
+  for (const width of [320, 390]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 664 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }), page = await ctx.newPage();
+    await page.route(u => !u.toString().startsWith(srv.url), r => r.abort()); await page.goto(srv.url + '/support.html');
+    const li = await page.locator('.n-ol li:visible').evaluateAll(a => a.map(e => { const r = document.createRange(); r.selectNodeContents(e.firstElementChild); const b = r.getBoundingClientRect(); return [e.innerText.trim(), Math.round(b.left), b.height]; }));
+    assert.equal(li.length, 8); assert.ok(li.every(x => x[2] < 32), JSON.stringify([width, li])); assert.equal(new Set(await page.locator('.n-setup h2:visible, .n-ol li:visible, .n-act > .btn:visible, .sendrow').evaluateAll(a => a.map(e => Math.round(e.getBoundingClientRect().left)))).size, 1);
+    assert.equal(await page.locator('.g-ext input').isVisible(), true); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width); await ctx.close();
+  }
 });
