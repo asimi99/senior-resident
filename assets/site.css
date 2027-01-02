@@ -1360,7 +1360,7 @@ main>.n-hero[hidden]{display:none}
 
 /* ---------- phones ---------- */
 @media (pointer:coarse){html:has(dialog[open]){overflow:hidden}}
-.ph-only{display:none}html.is-phone .ph-only{display:grid}html.is-phone .n-setup:not(.ph-only) .n-act>.btn{display:none}
+html.is-phone .n-setup .n-act>.btn{display:none}
 @media (max-width:760px) and (pointer:coarse){.foot-col a{padding:9px 0}.foot-fine a{padding:8px 0}}
 @media (max-width:350px){.top>.brand{font-size:14px!important;letter-spacing:-.04em;gap:4px}.top>.brand svg{width:27px;height:auto}}
 /* "What we do for you" on a phone: a picture, the problem, and what fixes it, one line each */

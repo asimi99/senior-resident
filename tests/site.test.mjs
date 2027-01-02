@@ -1250,7 +1250,7 @@ test('Get started on a phone: every step is one line, on one left edge, and the 
     const ctx = await browser.newContext({ viewport: { width, height: 664 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }), page = await ctx.newPage();
     await page.route(u => !u.toString().startsWith(srv.url), r => r.abort()); await page.goto(srv.url + '/support.html');
     const li = await page.locator('.n-ol li:visible').evaluateAll(a => a.map(e => { const r = document.createRange(); r.selectNodeContents(e.firstElementChild); const b = r.getBoundingClientRect(); return [e.innerText.trim(), Math.round(b.left), b.height]; }));
-    assert.equal(li.length, 8); assert.ok(li.every(x => x[2] < 32), JSON.stringify([width, li])); assert.equal(new Set(await page.locator('.n-setup h2:visible, .n-ol li:visible, .n-act > .btn:visible, .sendrow').evaluateAll(a => a.map(e => Math.round(e.getBoundingClientRect().left)))).size, 1);
+    assert.equal(li.length, 4); assert.deepEqual(await page.locator('.n-setup h2:visible').evaluateAll(a => a.map(e => e.innerText)), ['Chrome extension', 'Connect Anki']); assert.ok(li.every(x => x[2] < 32), JSON.stringify([width, li])); assert.equal(new Set(await page.locator('.n-setup h2:visible, .n-ol li:visible, .n-act > .btn:visible, .sendrow').evaluateAll(a => a.map(e => Math.round(e.getBoundingClientRect().left)))).size, 1);
     assert.equal(await page.locator('.g-ext input').isVisible(), true); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width); await ctx.close();
   }
 });
