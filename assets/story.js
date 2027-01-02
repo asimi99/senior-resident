@@ -31,7 +31,7 @@
   /* where each feature starts, for the strip and the captions: [from, strip name, heading, line, button, link, id, shorter line for a phone, where one line fits] */
   var ARR = (cards.querySelector('#video-slides h2 .arr') || {}).outerHTML || '&rarr;', LOGO = document.querySelector('.brand svg').outerHTML, ANKI = '<img src="assets/anki-logo.png" alt="" width="30" height="30">';
   var add = cards.querySelector('#chrome-extension .btn');
-  if (/iPhone|iPod|Android.*Mobile|Mobi/i.test(navigator.userAgent)){ add.textContent = 'Send it to my laptop'; add.href = 'support.html'; add.removeAttribute('target'); }      // a phone cannot install it. That page emails the link
+  if (/iPhone|iPod|Android.*Mobile|Mobi/i.test(navigator.userAgent)){ add.textContent = 'Send it to my laptop'; add.href = 'support.html#send'; add.removeAttribute('target'); }      // a phone cannot install it. That page emails the link
   var STORE = add.href, STORE_SAYS = add.textContent.trim();
   function cap(name, says){ return '<span class="k">' + name + '</span>' + says; }
   var SC = [

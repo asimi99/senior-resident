@@ -1230,7 +1230,7 @@ test('the laptop story on a real phone: the notch and the whole window show, the
     await page.evaluate(t => scrollTo({ top: document.querySelector('.st').getBoundingClientRect().top + scrollY - 56 + t / 100 * innerHeight, behavior: 'instant' }), t); await page.waitForTimeout(150);
     const r = await page.evaluate(sel => { const e = document.querySelector(sel), b = e.getBoundingClientRect(); return { px: parseFloat(getComputedStyle(e).fontSize) * b.width / e.offsetWidth, in: b.left >= 0 && b.right <= innerWidth + 1, notch: (() => { const n = document.querySelector('.s-notch').getBoundingClientRect(), w = document.querySelector('.w-web').getBoundingClientRect(), box = document.querySelector('.st-lapbox').getBoundingClientRect(); return Math.abs(n.left + n.width / 2 - innerWidth / 2) < 3 && n.top >= box.top && w.left > 0 && w.right < innerWidth && w.bottom <= box.bottom; })() }; }, sel); assert.ok(r.px >= 11 && r.in && r.notch, JSON.stringify([t, sel, r]));
   }
-  const b = page.locator('.st-cap[data-id="chrome-extension"] .btn'); assert.equal(await b.textContent(), 'Send it to my laptop'); assert.match(await b.getAttribute('href'), /support\.html$/); await ctx.close();
+  const b = page.locator('.st-cap[data-id="chrome-extension"] .btn'); assert.equal(await b.textContent(), 'Send it to my laptop'); assert.match(await b.getAttribute('href'), /support\.html#send$/); await ctx.close();
 });
 
 test('the quote form on a phone: slides up with no field picked, so no keyboard jumps in, and slides back down', async () => {
@@ -1251,8 +1251,9 @@ test('Get started on a phone: every step is one line, on one left edge, and one 
     await page.route(u => !u.toString().startsWith(srv.url), r => r.abort()); await page.goto(srv.url + '/support.html');
     const li = await page.locator('.n-ol li:visible').evaluateAll(a => a.map(e => { const r = document.createRange(); r.selectNodeContents(e.firstElementChild); const b = r.getBoundingClientRect(); return [e.innerText.trim(), Math.round(b.left), b.height]; }));
     assert.equal(li.length, 7); assert.deepEqual(await page.locator('.n-setup h2:visible').evaluateAll(a => a.map(e => e.innerText)), ['Chrome extension', 'Connect Anki']); assert.ok(li.every(x => x[2] < 32), JSON.stringify([width, li])); assert.equal(new Set(await page.locator('.n-setup h2:visible, .n-ol li:visible').evaluateAll(a => a.map(e => Math.round(e.getBoundingClientRect().left)))).size, 1);
-    assert.equal(await page.locator('.sendpc:visible').count(), 1); assert.equal(await page.locator('.g-send button').innerText(), 'Email me the links');
+    assert.equal(await page.locator('.sendpc:visible').count(), 1); assert.equal(await page.locator('.g-send button').innerText(), 'Email me the links'); assert.ok(await page.evaluate(() => document.querySelector('.g-send').getBoundingClientRect().top >= document.querySelector('.n-setups').getBoundingClientRect().bottom));
     let sent; await page.route('**/rpc/sr_send_link', r => { sent = r.request().postDataJSON(); r.fulfill({ json: 'sent', headers: { 'access-control-allow-origin': '*' } }); });
+    await page.goto(srv.url + '/support.html#send'); await page.waitForFunction(() => { const r = document.querySelector('.g-send').getBoundingClientRect(); return r.top > 50 && r.top < 200; }); await page.waitForFunction(() => document.querySelector('header .btn.go').classList.contains('quiet'));   // the homepage button lands here, and the panel's button is the only yellow one
     await page.fill('.g-send input', 'a@example.com'); await page.click('.g-send button'); await page.waitForSelector('.g-send .sendmsg.ok'); assert.deepEqual(sent, { to_email: 'a@example.com' }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width); await ctx.close();
   }
 });
