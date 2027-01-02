@@ -1382,8 +1382,6 @@ main>.n-hero[hidden]{display:none}
   .fold dt button:focus-visible{outline:2px solid #fff;outline-offset:2px}.fold dd{display:none;margin:0;padding:0 24px 16px 0}.fold .open dd{display:block}
 }
 @media (max-width:359px){.o-get a{grid-template-columns:42px minmax(0,1fr) 16px;gap:1px 11px}.o-get .gi{width:42px;height:42px}.o-get b.gn{font-size:15.5px}.o-get .gl2{font-size:13.5px}}
-/* one main button at a time on a phone (signedin.js sets .quiet) */
-@media (max-width:760px){.top .btn.go{transition:background-color .2s,border-color .2s}.top .btn.go.quiet{background:var(--tint);border-color:var(--tint);color:var(--navy);font-weight:650}}
 /* Pricing on a phone, upright or sideways, the way other study apps do it: one full-width card per plan, button under the price, each card adds to the one before. A short table compares all three below. Tablets and computers keep the three columns */
 .n-cmp,.n-plan .plus{display:none}
 @media (max-width:600px),(max-width:960px) and (max-height:500px){
@@ -1431,5 +1429,7 @@ html.is-phone .g-send{display:block;max-width:560px;box-sizing:border-box;margin
   .n-setups .n-act{margin-top:14px}.n-setups .n-act>.btn{width:100%;margin:0;min-height:50px;box-sizing:border-box;font-size:17px}
 }
 @media (max-width:359px){.n-setups .n-setup{padding:20px 16px}.n-setups .n-ol li{gap:10px;font-size:15px;letter-spacing:-.01em}.n-setups .n-ol code{font-size:14px}}
-/* the homepage on a phone: yellow belongs to the highlighted words in the question, so the main button and the top bar's are navy. Smaller, no glow and no pulse */
-@media (max-width:760px){.n-hero.o-hero .n-cta .btn.go.d-open{padding:12px 22px;font-size:16.5px;font-weight:700;background:var(--navy);border-color:var(--navy);color:#fff;box-shadow:none;animation:none}body:has(.o-hero) .top .btn.go:not(.quiet){background:var(--navy);border-color:var(--navy);color:#fff}}
+/* phones: one fixed orange for every main button, because yellow is the highlight in the question. The top bar's button never changes colour: it is away while the page's own button is on screen, then it comes in (signedin.js sets .in) */
+@media (max-width:760px){:root{--go:#ff8a4c;--go-d:#f97b3a}.n-hero.o-hero .n-cta .btn.go.d-open{padding:14px 26px;font-size:18px;box-shadow:none;animation:none}}
+@media (max-width:760px) and (scripting:enabled){.top .btn.go:not(.in){opacity:0;visibility:hidden;transform:translateY(-8px)}.top .btn.go{transition:opacity .25s var(--ease),transform .25s var(--ease),visibility .25s}}
+@media (max-width:760px) and (prefers-reduced-motion:reduce){.top .btn.go{transition:none}}

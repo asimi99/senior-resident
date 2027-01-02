@@ -1191,14 +1191,18 @@ for (const [name, vp] of [['phone', { width: 390, height: 844 }], ['computer', {
   });
 }
 
-test('on a phone the top bar button goes quiet while the page shows its own main button, and neither shares the yellow of the highlighted words. A computer keeps it yellow', async () => {
-  const bg = p => p.evaluate(() => getComputedStyle(document.querySelector('.top .btn.go')).backgroundColor);
-  for (const [path, width] of [['index.html', 390], ['index.html', 320], ['missed-questions-to-anki.html', 390], ['index.html', 1440]]) {
-    const { page, ctx, errors } = await open(path, { width, height: 750 }), yellow = await page.evaluate(() => getComputedStyle(document.querySelector('.o-close .btn.go') || document.querySelector('main .btn.go')).backgroundColor);
-    const at = async sel => { await page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); scrollTo({ top: s === 'main' ? 0 : r.top + scrollY - 100, behavior: 'instant' }); }, sel); await page.waitForTimeout(450); return bg(page); };
-    if (path === 'index.html') { const hero = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.o-hero .btn.d-open')); return [c.backgroundColor, c.boxShadow, c.animationName]; }); if (width < 760) { assert.equal(hero[0], 'rgb(31, 58, 95)'); assert.deepEqual(hero.slice(1), ['none', 'none']); } else assert.equal(hero[0], yellow);
-      assert.equal(await at('main') === yellow, width > 760); assert.equal(await at('.o-get'), width > 760 ? yellow : hero[0]); assert.equal(await at('.o-close') === yellow, width > 760); }
-    else assert.notEqual(await at('main .btn.go'), yellow);
+test('on a phone the top bar button is away while the page shows its own main button, then comes in, and both keep one fixed colour that is not the highlight yellow. A computer is unchanged', async () => {
+  const top = p => p.evaluate(() => { const c = getComputedStyle(document.querySelector('.top .btn.go')); return [c.visibility, c.backgroundColor]; }), orange = 'rgb(255, 138, 76)', yellow = 'rgb(255, 216, 77)';
+  for (const [path, width] of [['index.html', 390], ['index.html', 320], ['missed-questions-to-anki.html', 390], ['refunds.html', 390], ['index.html', 1440]]) {
+    const { page, ctx, errors } = await open(path, { width, height: 750 }), phone = width < 760, colour = phone ? orange : yellow;
+    const at = async sel => { await page.evaluate(s => scrollTo({ top: s === 'top' ? 0 : s === 'past' ? document.querySelector('.o-hero .btn.go').getBoundingClientRect().bottom + scrollY : document.querySelector(s).getBoundingClientRect().top + scrollY - 100, behavior: 'instant' }), sel); await page.waitForTimeout(450); return top(page); };
+    if (path === 'index.html') {
+      assert.deepEqual(await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.o-hero .btn.d-open')); return [c.backgroundColor, c.animationName === 'none']; }), [colour, phone]);
+      assert.deepEqual(await at('top'), [phone ? 'hidden' : 'visible', colour]);
+      for (const s of ['past', '.o-get']) assert.deepEqual(await at(s), ['visible', colour], s);
+      assert.deepEqual(await at('.o-close'), [phone ? 'hidden' : 'visible', colour]); assert.deepEqual(await at('top'), [phone ? 'hidden' : 'visible', colour]);
+    } else if (path === 'refunds.html') { const own = await page.evaluate(() => [...document.querySelectorAll('main .btn:not(.ghost)')].some(b => { const r = b.getBoundingClientRect(); return r.height && r.bottom > 60 && r.top < innerHeight; })); await page.waitForTimeout(400); assert.deepEqual(await top(page), [own ? 'hidden' : 'visible', colour]); }
+    else assert.deepEqual(await at('main .btn.go'), ['hidden', colour]);
     assert.deepEqual(errors, []); await ctx.close();
   }
 });
@@ -1254,7 +1258,7 @@ test('Get started on a phone: every step is one line, on one left edge, and one 
     assert.equal(li.length, 8); assert.deepEqual(await page.locator('.n-setup h2:visible').evaluateAll(a => a.map(e => e.innerText)), ['Chrome extension', 'Connect Anki']); assert.ok(li.every(x => x[2] < 32), JSON.stringify([width, li])); assert.equal(new Set(await page.locator('.n-setup h2:visible, .n-ol li:visible').evaluateAll(a => a.map(e => Math.round(e.getBoundingClientRect().left)))).size, 1);
     assert.equal(await page.locator('.sendpc:visible').count(), 1); assert.equal(await page.locator('.g-send button').innerText(), 'Email me the links'); assert.ok(await page.evaluate(() => document.querySelector('.g-send').getBoundingClientRect().bottom <= document.querySelector('.n-setups').getBoundingClientRect().top + 1));
     let sent; await page.route('**/rpc/sr_send_link', r => { sent = r.request().postDataJSON(); r.fulfill({ json: 'sent', headers: { 'access-control-allow-origin': '*' } }); });
-    await page.goto(srv.url + '/support.html#send'); await page.waitForFunction(() => { const r = document.querySelector('.g-send').getBoundingClientRect(); return r.top > 50 && r.top < 200; }); await page.waitForFunction(() => document.querySelector('header .btn.go').classList.contains('quiet'));   // the homepage button lands here, and the panel's button is the only yellow one
+    await page.goto(srv.url + '/support.html#send'); await page.waitForFunction(() => { const r = document.querySelector('.g-send').getBoundingClientRect(); return r.top > 50 && r.top < 200; }); await page.waitForFunction(() => getComputedStyle(document.querySelector('header .btn.go')).visibility === 'hidden');   // the homepage button lands here, and the panel's button is the only main one
     await page.fill('.g-send input', 'a@example.com'); await page.click('.g-send button'); await page.waitForSelector('.g-send .sendmsg.ok'); assert.deepEqual(sent, { to_email: 'a@example.com' }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width); await ctx.close();
   }
 });

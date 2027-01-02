@@ -30,12 +30,11 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
 })();
-/* on a phone only one button looks like the main one: the top bar's button goes quiet while the page's own is on screen */
+/* on a phone the top bar's button is away while the page's own main button is on screen, and comes in once that one is gone (.in, site.css). On the homepage only "Try a question now" counts, not the buttons inside the laptop story */
 (function(){
-  var top = document.querySelector('.top .btn.go'), main = document.querySelector('main'); if (!top || !main || !window.IntersectionObserver) return;
-  var seen = [], io = new IntersectionObserver(function(es){ es.forEach(function(e){ var i = seen.indexOf(e.target); if (e.isIntersecting && i < 0) seen.push(e.target); if (!e.isIntersecting && i >= 0) seen.splice(i, 1); }); top.classList.toggle('quiet', !!seen.length); }, { rootMargin:'-60px 0px 0px' });
-  function all(){ return [].slice.call(main.querySelectorAll('.btn:not(.ghost)')); }
-  function watch(){ all().forEach(function(b){ io.observe(b); }); }
-  top.classList.toggle('quiet', all().some(function(b){ var r = b.getBoundingClientRect(); return r.height && r.bottom > 60 && r.top < innerHeight; }));
-  watch(); addEventListener('load', watch);   // the homepage story adds its buttons later
+  var top = document.querySelector('.top .btn.go'), main = document.querySelector('main'); if (!top) return;
+  var own = main ? [].slice.call(main.querySelectorAll(document.querySelector('.o-hero') ? '.o-hero .btn.go,.o-close .btn.go' : '.btn:not(.ghost)')) : [];
+  if (!own.length || !window.IntersectionObserver){ top.classList.add('in'); return; }
+  var seen = [], io = new IntersectionObserver(function(es){ es.forEach(function(e){ var i = seen.indexOf(e.target); if (e.isIntersecting && i < 0) seen.push(e.target); if (!e.isIntersecting && i >= 0) seen.splice(i, 1); }); top.classList.toggle('in', !seen.length); }, { rootMargin:'-60px 0px 0px' });
+  own.forEach(function(b){ io.observe(b); });
 })();

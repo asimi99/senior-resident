@@ -426,3 +426,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2027-01-02 | Pasting a picture into image occlusion also opened it as a new question, and did nothing in Exam Builder | Two paste handlers, one of them only for Stem Coach | The open image box takes the paste, in both places. |
 | 2027-01-02 | Cards made while Anki was closed had to be exported by hand | Nothing sent them later | They go in by themselves the next time Anki is open. |
 | 2027-01-02 | Exam review cards did not say which question they came from | The exam name and number were not passed on | They carry the exam name and question number. |
+| 2027-01-02 | The top bar button changed colour while scrolling on a phone, and navy was not catchy | It went quiet beside other buttons | One fixed orange for main buttons on phones. The top bar button stays away until the page button is off the screen. Computers unchanged. |
