@@ -415,3 +415,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2027-01-01 | The five lines under "What we do for you" named problems, not what we do | They were written as the student's worry | Each one is now a plain "We ..." statement, on phones and computers. |
 | 2027-01-01 | "We" started all five homepage lines | Too repetitive | "We" is said once, in the heading "What we do for you", and the lines finish it. |
 | 2027-01-01 | The homepage button "Try a question now" was too loud on a phone | Strong yellow, large, with a glow that pulsed | Softer yellow, smaller, no glow and no pulse on phones. Computers unchanged. |
+| 2027-01-01 | The homepage button and the highlighted words were both yellow on a phone | Two yellows side by side | On phones the main button and the top bar button on the homepage are navy. Yellow is only the highlight. Computers unchanged. |

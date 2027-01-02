@@ -1431,5 +1431,5 @@ html.is-phone .g-send{display:block;max-width:560px;box-sizing:border-box;margin
   .n-setups .n-act{margin-top:14px}.n-setups .n-act>.btn{width:100%;margin:0;min-height:50px;box-sizing:border-box;font-size:17px}
 }
 @media (max-width:359px){.n-setups .n-setup{padding:20px 16px}.n-setups .n-ol li{gap:10px;font-size:15px;letter-spacing:-.01em}.n-setups .n-ol code{font-size:14px}}
-/* the homepage's main button on a phone: softer yellow, smaller, no glow and no pulse */
-@media (max-width:760px){.n-hero.o-hero .n-cta .btn.go.d-open{padding:12px 22px;font-size:16.5px;font-weight:700;background:#ffe48a;border-color:#ffe48a;box-shadow:none;animation:none}}
+/* the homepage on a phone: yellow belongs to the highlighted words in the question, so the main button and the top bar's are navy. Smaller, no glow and no pulse */
+@media (max-width:760px){.n-hero.o-hero .n-cta .btn.go.d-open{padding:12px 22px;font-size:16.5px;font-weight:700;background:var(--navy);border-color:var(--navy);color:#fff;box-shadow:none;animation:none}body:has(.o-hero) .top .btn.go:not(.quiet){background:var(--navy);border-color:var(--navy);color:#fff}}
