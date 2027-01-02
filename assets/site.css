@@ -1370,8 +1370,8 @@ main>.n-hero[hidden]{display:none}
   .o-get a>:is(.gw,span,em){display:none}
   .o-get li+li{border-top:0}
   .o-get a{position:relative;grid-template-columns:48px minmax(0,1fr) 20px;gap:1px 14px;align-items:center;margin:0;padding:12px 0;border-radius:0}
-  .o-get .gi{display:grid;place-items:center;grid-area:1/1/3/2;width:48px;height:48px;border-radius:13px;background:#fff;box-shadow:0 0 0 1px rgba(20,38,63,.06),0 4px 12px -5px rgba(20,38,63,.28);color:var(--navy)}
-  .o-get .gi svg{width:25px;height:25px}.o-get .gi svg.lg{width:33px;height:33px}.o-get .gi svg.pdf{width:32px;height:32px}.o-get .gi img{width:28px;height:28px;border-radius:0}
+  .o-get .gi{display:grid;place-items:center;grid-area:1/1/3/2;width:48px;height:48px;border-radius:13px;background:linear-gradient(#fff,var(--t,#fff));box-shadow:0 0 0 1px rgba(20,38,63,.06),0 4px 12px -5px rgba(20,38,63,.28);color:var(--navy)}
+  .o-get .gi svg{width:25px;height:25px}.o-get .gi svg.lg{width:33px;height:33px}.o-get .gi svg.pdf{width:32px;height:32px}.o-get .gi svg.vid{width:30px;height:30px}.o-get .gi svg.cal{width:28px;height:28px}.o-get .gi img{width:28px;height:28px;border-radius:0}
   .o-get b.gn{display:block;grid-area:1/2;align-self:end;font-size:17.5px;line-height:1.25;letter-spacing:-.015em}
   .o-get .gl2{display:block;grid-area:2/2;align-self:start;margin:0;font-size:15px;line-height:1.35;color:var(--muted)}.o-get .gl2 b{font-size:inherit;font-weight:600;letter-spacing:0;color:var(--blue-d)}.o-get .gl2 .arr{margin:0 .05em}
   .o-get .gc{display:block;grid-area:1/3/3/4;width:18px;height:18px;fill:none;stroke:#8fa0b7;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
@@ -1426,7 +1426,7 @@ html.is-phone .g-send{display:block;max-width:560px;box-sizing:border-box;margin
   .n-setups .n-setup h2{font-size:22px;line-height:1.2}.n-setups .n-setup .sub{margin-top:3px;font-size:15px;line-height:1.35}
   .n-setups .n-ol{margin:14px 0 0;gap:0}.n-setups .n-ol li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:center;min-height:48px;box-sizing:border-box;padding:9px 0;border:0;font-size:16.5px;line-height:1.35}
   .n-setups .n-ol li::before{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--tint);color:var(--navy);font-size:14.5px;line-height:1;font-weight:700}
-  .n-setups .n-ol li:not(.wl)+li{border-top:1px solid var(--line)}
+  .n-setups .n-ol li+li{border-top:1px solid var(--line)}
   .n-setups .n-ol code{padding:3px 7px;border-radius:6px;background:var(--tint);font-size:15px}
   .n-setups .n-act{margin-top:14px}.n-setups .n-act>.btn{width:100%;margin:0;min-height:50px;box-sizing:border-box;font-size:17px}
 }
