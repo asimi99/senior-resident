@@ -1194,9 +1194,10 @@ for (const [name, vp] of [['phone', { width: 390, height: 844 }], ['computer', {
 test('on a phone the top bar button goes quiet while the page shows its own main button. A computer keeps it yellow', async () => {
   const bg = p => p.evaluate(() => getComputedStyle(document.querySelector('.top .btn.go')).backgroundColor);
   for (const [path, width] of [['index.html', 390], ['index.html', 320], ['missed-questions-to-anki.html', 390], ['index.html', 1440]]) {
-    const { page, ctx, errors } = await open(path, { width, height: 750 }), yellow = await page.evaluate(() => getComputedStyle(document.querySelector('.o-close .btn.go,main .btn.go')).backgroundColor);
+    const { page, ctx, errors } = await open(path, { width, height: 750 }), yellow = await page.evaluate(() => getComputedStyle(document.querySelector('.o-close .btn.go') || document.querySelector('main .btn.go')).backgroundColor);
     const at = async sel => { await page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); scrollTo({ top: s === 'main' ? 0 : r.top + scrollY - 100, behavior: 'instant' }); }, sel); await page.waitForTimeout(450); return bg(page); };
-    if (path === 'index.html') { assert.equal(await at('main') === yellow, width > 760); assert.equal(await at('.o-get'), yellow); assert.equal(await at('.o-close') === yellow, width > 760); }
+    if (path === 'index.html') { const hero = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.o-hero .btn.d-open')); return [c.backgroundColor, c.boxShadow, c.animationName]; }); if (width < 760) { assert.notEqual(hero[0], yellow); assert.deepEqual(hero.slice(1), ['none', 'none']); } else assert.equal(hero[0], yellow);
+      assert.equal(await at('main') === yellow, width > 760); assert.equal(await at('.o-get'), yellow); assert.equal(await at('.o-close') === yellow, width > 760); }
     else assert.notEqual(await at('main .btn.go'), yellow);
     assert.deepEqual(errors, []); await ctx.close();
   }
