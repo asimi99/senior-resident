@@ -1646,9 +1646,7 @@ async function exAnki(e, q){
   if (!SR.user && guestCardsOut()){ EXAK[key] = { st:'err', msg:'That is your 5 free Anki cards. Make a free account to keep making them.' }; try { srPopup('Exam Anki: free cards used'); } catch (z) {} renderStage(); return; }
   if (freeCardsOut()){ proGate(); return; }
   EXAK[key] = { st:'busy' }; renderStage();
-  var opt = function(k){ var o = q.opts.filter(function(x){ return x.k === k; })[0]; return o ? k + '. ' + o.t : k; };
-  var expl = (q.why ? 'Why ' + q.ans + ' is right: ' + q.why : '') + (q.whyo ? '\n' + Object.keys(q.whyo).map(function(k){ return 'Why not ' + k + ': ' + q.whyo[k]; }).join('\n') : '');
-  var c = { id:'ex' + key, qid:'', src:e.title || 'Practice exam', text:q.stem + '\n\n' + q.opts.map(function(o){ return o.k + '. ' + o.t; }).join('\n'), meta:{}, key:opt(q.ans), mine:picked ? opt(picked) : '', reveal:{ headline:opt(q.ans) }, explTxt:expl, explNo:expl ? 0 : 1 };
+  var c = exCase(e, q, picked);
   try {
     var card = await ankiDraft(c, '', ANKI.type);
     var res = await ankiDeliver(c, card, ANKI.type);

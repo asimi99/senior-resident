@@ -1,43 +1,45 @@
 /* ---------- Anki: one card per question, straight into Anki through AnkiConnect, or saved for export ---------- */
-var ANKI = { status:'unknown', queue: lsGet('sr_anki_q', []), sent: lsGet('sr_anki_sent', 0), qid: lsGet('sr_anki_qid', true), type: lsGet('sr_anki_type', 'cloze'), last: '', cfg: false, mode:'q', io:null, synced:{} };
+var ANKI = { status:'unknown', queue: lsGet('sr_anki_q', []), sent: lsGet('sr_anki_sent', 0), qid: lsGet('sr_anki_qid', true), type: lsGet('sr_anki_type', 'scloze'), last: '', cfg: false, mode:'q', io:null };
 var ANKI_DECK = 'My Senior Resident', ankiSeq = 0, ankiWait = {};
 ANKI.queue = ANKI.queue.map(function(n){ return n.fields ? n : { type:'basic', fields:{ Front:n.front || '', Back:n.back || '', Source:'' }, tags:n.tags || ['SeniorResident'] }; });
 function ankiSave(){ lsSet('sr_anki_q', ANKI.queue); lsSet('sr_anki_sent', ANKI.sent); }
 window.addEventListener('storage', function(e){ if (SR.wiping) return; if (e.key === 'sr_anki_q') ANKI.queue = lsGet('sr_anki_q', []) || []; else if (e.key === 'sr_anki_sent') ANKI.sent = lsGet('sr_anki_sent', 0) || 0; });   // cards made in another tab
 
-/* shelf deck look: cream card, bold title, a table of facts with one blank per row, red for the highest yield. Restyle any time in Anki under Tools, Manage Note Types. */
-var SR_CSS = '/*sr-v2*/.card{font-family:-apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-size:23px;line-height:1.55;text-align:left;background:#faf7f0!important;color:#1f2a24!important;padding:6px 8px}'
-  + '.card.nightMode,.nightMode .card{background:#faf7f0!important;color:#1f2a24!important}.wrap{max-width:100%;margin:0 auto}'
-  + '.topic{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a89264!important;margin-bottom:6px}.topic:empty{display:none}'
-  + '.cloze,.nightMode .cloze{background:#ffe9a8!important;color:#0b5c42!important;font-weight:700;padding:0 7px;border-radius:7px;box-shadow:0 1px 3px rgba(184,134,11,.35)}'
-  + '.red,.nightMode .red{color:#c0392b!important;font-weight:700}.red .cloze,.nightMode .red .cloze{color:#c0392b!important;font-weight:800}'
-  + 'hr.ans{border:none;border-top:3px solid #b8860b;margin:8px 0 6px}'
-  + '.extra{background:#f7edd6;border:1px solid #e5cf9a;border-radius:10px;padding:6px 8px;font-size:.84em;color:#1f2a24!important}'
-  + '.vd{font-weight:800;color:#0f6b4f!important;margin:4px 0 6px}.mist{background:#fff3d6;border-left:4px solid #f59e0b;border-radius:8px;padding:3px 8px;margin:8px 0 2px;font-size:.9em}'
-  + 'table.t{border-collapse:collapse;width:100%;margin:6px 0;font-size:.95em;table-layout:fixed}table.t th{background:#0f6b4f!important;color:#fff!important;padding:4px 8px;text-align:left}'
-  + 'table.t td{border:1px solid #e5cf9a;padding:4px 8px;vertical-align:top;color:#1f2a24!important;overflow-wrap:break-word}table.t tr:nth-child(even) td{background:#fffdf5}'
-  + 'table.t.lab tr:first-child>th:first-child{width:24%}table.t.lab td:first-child{font-weight:600}td::first-letter{text-transform:uppercase}'
-  + '.src{margin-top:11px;padding:6px 7px 1px;background:#fffdf5;border:2px solid #b8860b;border-radius:14px;font-size:13px;color:#6f6140!important}'
-  + '.src::before{content:"From this question";display:block;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#7a5c12;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #e5cf9a}'
-  + '.src .qm{margin:0 0 9px;padding:5px 8px;background:#eef4fb;border:1px solid #bcd3ea;border-left:5px solid #2c5d8f;border-radius:10px}'
-  + '.src .qh{font-size:11px;font-weight:500;color:#a9bbcf!important;margin-bottom:2px}.src .qpa{font-size:13px;color:#6f6140!important;margin-bottom:6px}.src .qpa b{color:#1f2a24!important}.src .qmine b{color:#b3261e!important}'
-  + '.src .qwhy,.src .qok{font-size:14px;color:#1f2a24!important;margin-bottom:6px}.qt{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;margin:4px 0 1px}.qwhy .qt{color:#8b1a1a!important}.qok .qt,.mist .qt{color:#0f6b4f!important}.mist .qt{color:#9a5b00!important}'
-  + '.iohd{font-weight:700;margin-bottom:6px}.ioc{text-align:center}.io{position:relative;display:inline-block;max-width:100%}.io img{display:block;max-width:100%;height:auto;border-radius:8px}'
-  + '.iob{position:absolute;box-sizing:border-box;background:#ffe9a8;border:2px solid #b8860b;border-radius:5px}.iob.on{background:#c0392b;border-color:#8b1a1a}.iob.rv{background:transparent;border:3px solid #c0392b}';
+/* The look of a card: white, centred, one sentence. Bold is the subject, the amber underline is the clue, blue is the blank, red is the trap.
+   SR_VER goes up when the look changes. Anki is only restyled then, so a student's own restyling stays. The classes after "older cards" are for notes made before version 3. */
+var SR_VER = 3;
+var SR_CSS = '/*sr-v3*/.card{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;font-size:22px;line-height:1.5;text-align:center;background:#fff;color:#14202e;padding:20px 14px}'
+  + '.wrap{max-width:620px;margin:0 auto}.f{text-wrap:balance}b{font-weight:700}.f b{color:#10316b}u{text-decoration:underline;text-decoration-color:#f0b400;text-decoration-thickness:3px;text-underline-offset:4px;text-decoration-skip-ink:none}'
+  + '.cloze,.a{color:#00f;font-weight:700}.a{margin-bottom:10px}hr.ans{border:0;border-top:1px solid #c9cdd3;margin:18px 0 14px}'
+  + '.extra{font-size:.82em;line-height:1.45;color:#333}.why,.trap{margin:0 0 8px;text-wrap:balance}.trap>b:first-child{color:#b3261e}'
+  + '.pic{margin:14px 0 0}.pic img{max-width:100%;max-height:300px;width:auto;height:auto;border-radius:4px}.cap{font-size:14px;color:#4a5666;margin-top:5px}.cr{font-size:10px;font-style:italic;color:#8b96a3}.cr a{color:inherit;text-decoration:none}'
+  + '.src{margin-top:14px;font-size:13px;line-height:1.5;color:#6a7685}.src b{font-weight:600}'
+  + 'table.t{border-collapse:collapse;color:inherit;width:100%;margin:10px 0 0;font-size:.86em;text-align:left;table-layout:fixed}table.t td,table.t th{border:1px solid #d5dae1;padding:6px 10px;vertical-align:top;overflow-wrap:break-word}table.t th{background:#10316b;color:#fff;font-weight:600}table.t.lab td:first-child{width:32%;font-weight:600;background:#f4f6f9}table.t.lab tr:first-child>th:first-child{width:32%}'
+  /* older cards */
+  + '.red{color:#b3261e;font-weight:700}.red .cloze{color:#00f}.topic{font-size:13px;color:#6a7685}.topic:empty{display:none}.vd{font-weight:700;margin:4px 0 8px}.mist{font-size:.86em}.qt{font-size:13px;font-weight:700;color:#b3261e}.qok .qt{color:#10316b}.qpa,.qwhy,.qok{margin-bottom:5px}'
+  /* dark mode */
+  + ['.card', '.extra', '.cap', '.src', '.f b', '.cloze', '.a', 'u', 'hr.ans', 'table.t td', 'table.t.lab td:first-child', '.trap>b:first-child', '.red', '.qt'].map(function(x, i){
+      var css = ['background:#1e2329;color:#e9edf2', 'color:#d3d9e0', 'color:#aeb8c4', 'color:#97a3b1', 'color:#cfe0ff', 'color:#7db4ff', 'color:#7db4ff', 'text-decoration-color:#d9a400', 'border-color:#454e59', 'border-color:#454e59', 'background:#2a313a', 'color:#ff8a80', 'color:#ff8a80', 'color:#ff8a80'][i];
+      return i ? '.nightMode ' + x + ',.night_mode ' + x + '{' + css + '}' : '.card.nightMode,.card.night_mode,.nightMode .card,.night_mode .card{' + css + '}';
+    }).join('')
+  + '.iohd{font-weight:700;margin-bottom:10px}.io{position:relative;display:inline-block;max-width:100%;line-height:0}.io img{display:block;max-width:100%;max-height:72vh;width:auto;height:auto}'
+  + '.iob{position:absolute;box-sizing:border-box;background:#ffeba2;border:1px solid #212121;border-radius:2px}.iob.on{background:#ff8e8e}.iob.rv{background:none;border:0;box-shadow:0 0 0 2.5px #e5484d}';
 var IO_JS = '<span id="iod" hidden>{{Occlusion}}</span><script>(function(){try{var d=document.getElementById("iod").textContent,io=document.getElementById("io"),back=!!document.getElementById("ioback");'
   + 'var cls=((document.querySelector(".card")||{}).className||"")+" "+document.body.className+" "+document.documentElement.className,m=cls.match(/\\bcard(\\d+)\\b/),cur=m?+m[1]:1;'
+  /* Anki changes the class of the page after this runs, so the class can still be the last card's. The blank itself knows its number */
+  + 'var z=document.getElementById("iocz"),k=z&&z.querySelector(".cloze"),raw=d.match(/\\{\\{c\\d+::[^}]*\\}\\}/g)||[];if(k){var o=k.getAttribute("data-ordinal"),i=-1,t=k.textContent.trim();if(!o){if(back)raw.forEach(function(v,j){if(i<0&&v.indexOf("::"+t+"}")>0)i=j;});else i=z.textContent.trim().split(/\\s+/).indexOf("[...]");if(i>=0)o=raw[i].match(/\\d+/)[0];}if(o)cur=+o;}'
   + 'var re=/\\{\\{c(\\d+)::([\\d.]+),([\\d.]+),([\\d.]+),([\\d.]+)\\}\\}/g,x;while((x=re.exec(d))){var n=+x[1],b=document.createElement("div");b.className="iob"+(n===cur?(back?" rv":" on"):"");'
   + 'b.style.left=x[2]*100+"%";b.style.top=x[3]*100+"%";b.style.width=x[4]*100+"%";b.style.height=x[5]*100+"%";io.appendChild(b);}}catch(e){}})();</script>';
-var IO_FACE = '<div class="wrap">{{#Header}}<div class="iohd">{{Header}}</div>{{/Header}}<div class="ioc"><div class="io" id="io">{{Image}}</div></div><div hidden>{{cloze:Occlusion}}</div>';
+var IO_FACE = '<div class="wrap" style="max-width:900px">{{#Header}}<div class="iohd">{{Header}}</div>{{/Header}}<div class="ioc"><div class="io" id="io">{{Image}}</div></div><div hidden id="iocz">{{cloze:Occlusion}}</div>';
 var SR_MODELS = {
   cloze: { modelName:'My Senior Resident Cloze', inOrderFields:['Text','Extra','Source'], isCloze:true, css:SR_CSS,
-    cardTemplates:[{ Name:'Cloze', Front:'<div class="wrap">{{cloze:Text}}</div>', Back:'<div class="wrap">{{cloze:Text}}<hr class="ans">{{#Extra}}<div class="extra">{{Extra}}</div>{{/Extra}}{{#Source}}<div class="src">{{Source}}</div>{{/Source}}</div>' }] },
+    cardTemplates:[{ Name:'Cloze', Front:'<div class="wrap"><div class="f">{{cloze:Text}}</div></div>', Back:'<div class="wrap"><div class="f">{{cloze:Text}}</div><hr class="ans">{{#Extra}}<div class="extra">{{Extra}}</div>{{/Extra}}{{#Source}}<div class="src">{{Source}}</div>{{/Source}}</div>' }] },
   basic: { modelName:'My Senior Resident Basic', inOrderFields:['Front','Back','Source'], css:SR_CSS,
-    cardTemplates:[{ Name:'Card 1', Front:'<div class="wrap">{{Front}}</div>', Back:'<div class="wrap">{{Front}}<hr class="ans">{{Back}}{{#Source}}<div class="src">{{Source}}</div>{{/Source}}</div>' }] },
+    cardTemplates:[{ Name:'Card 1', Front:'<div class="wrap"><div class="f">{{Front}}</div></div>', Back:'<div class="wrap"><div class="f">{{Front}}</div><hr class="ans">{{Back}}{{#Source}}<div class="src">{{Source}}</div>{{/Source}}</div>' }] },
   io: { modelName:'My Senior Resident Occlusion', inOrderFields:['Occlusion','Image','Header','Back Extra','Source'], isCloze:true, css:SR_CSS,
     cardTemplates:[{ Name:'Cloze', Front: IO_FACE + '</div>' + IO_JS, Back: IO_FACE + '<i id="ioback"></i>{{#Back Extra}}<hr class="ans"><div class="extra">{{Back Extra}}</div>{{/Back Extra}}{{#Source}}<div class="src">{{Source}}</div>{{/Source}}</div>' + IO_JS }] }
 };
-var TYPES = [['cloze','Fact table','A table with one blank per row, highest yield in red.', 1], ['scloze','Simple cloze','One or two sentences with the key words blanked out.'], ['basic','Basic','Question on the front, answer and watch-out on the back.'], ['io','Image occlusion','Upload an image and hide its labels.']];
+var TYPES = [['scloze','One fact','One short sentence with one blank.', 1], ['basic','Question and answer','A question on the front, the answer on the back.'], ['cloze','Fact table','A small table of linked facts, one blank a row.'], ['io','Image occlusion','Upload an image and hide its labels.']];
 
 /* AnkiConnect only answers on this computer (127.0.0.1:8765). Only the Chrome extension can reach it, so the web app asks the side panel to call it. */
 function ankiCall(action, params){
@@ -68,25 +70,28 @@ async function ankiCheck(){
   /* the website is refused until Anki has allowed it once */
   if (!EMBED && r.error === 'offline'){ var p0 = await ankiCall('requestPermission'); if (!p0.error && p0.result && p0.result.permission === 'granted') r = await ankiCall('version'); }
   ANKI.status = !r.error ? 'on' : (r.error === 'offline' ? 'off' : 'needs');
+  if (ANKI.status === 'on') ankiFlush();
 }
 async function ankiAllow(){
   ANKI.status = 'asking'; renderStage();
   var r = await ankiCall('requestPermission');
   ANKI.status = (!r.error && r.result && r.result.permission === 'granted') ? 'on' : (r.error === 'offline' ? 'off' : 'needs');
+  if (ANKI.status === 'on') ankiFlush();
   renderStage();
 }
-/* make the note type if it is missing, and bring an older copy up to the current look once per visit */
+/* make the note type if it is missing, and bring an older copy up to the current look once, never again, so a student can restyle it */
 async function ankiModel(type){
-  var m = SR_MODELS[type], names = await ankiCall('modelNames');
+  var m = SR_MODELS[type], names = await ankiCall('modelNames'), look = lsGet('sr_anki_look', null) || {};
   if (names.error) return names.error;
-  if ((names.result || []).indexOf(m.modelName) < 0){ var r = await ankiCall('createModel', m); if (!r.error) ANKI.synced[type] = 1; return r.error || null; }
-  if (!ANKI.synced[type]){
+  var has = (names.result || []).indexOf(m.modelName) >= 0, err = null;
+  if (!has) err = (await ankiCall('createModel', m)).error;
+  else if (look[type] !== SR_VER){
     var tpl = {}; m.cardTemplates.forEach(function(t){ tpl[t.Name] = { Front:t.Front, Back:t.Back }; });
-    await ankiCall('updateModelStyling', { model:{ name:m.modelName, css:m.css } });
-    await ankiCall('updateModelTemplates', { model:{ name:m.modelName, templates:tpl } });
-    ANKI.synced[type] = 1;
+    var a = await ankiCall('updateModelStyling', { model:{ name:m.modelName, css:m.css } }), b = await ankiCall('updateModelTemplates', { model:{ name:m.modelName, templates:tpl } });
+    if (a.error || b.error) return a.error === 'offline' || b.error === 'offline' ? 'offline' : null;   // the card still goes in, and the look is tried again next time
   }
-  return null;
+  if (!err && look[type] !== SR_VER){ look = lsGet('sr_anki_look', null) || {}; look[type] = SR_VER; lsSet('sr_anki_look', look); }
+  return err || null;
 }
 
 /* the Anki icon and name, shown only where a card is sent to Anki */
@@ -112,17 +117,24 @@ function ankiCfgHTML(c){
   if (PHONE) return h + '</div>';
   return h + '<p class="muted sm">Cards sent to Anki use the My Senior Resident note types. Restyle them any time in Anki under Tools, Manage Note Types. Exported files use the types Anki comes with.</p></div>';
 }
+/* boxes with the same g are one card: a name printed twice is hidden twice, or the second one gives it away */
+function ioGroups(io){ var g = []; (io.boxes || []).forEach(function(b){ if (g.indexOf(b.g) < 0) g.push(b.g); }); return g; }
+function ioNum(io, b){ return ioGroups(io).indexOf(b.g) + 1; }
+function ioCount(io){ return ioGroups(io).length; }
+function ioNew(io){ return io.boxes.reduce(function(m, b){ return Math.max(m, b.g || 0); }, 0) + 1; }
 function ankiIOHTML(){
   var io = ANKI.io;
   if (!io || !io.src) return (io && io.msg ? '<p class="ak-msg ok">' + esc(io.msg) + '</p>' : '') + '<label class="ak-drop" tabindex="0"><input type="file" accept="image/*" data-anki="file" hidden><b>Upload or paste an image</b><small>A screenshot, a diagram, an ECG or an X-ray. Then drag a box over each part to hide. It goes from this computer straight to Anki.</small></label>';
   var h = '<div class="ak-io" id="akIO"><img src="' + io.src + '" alt="" draggable="false">';
-  io.boxes.forEach(function(b, i){ h += '<div class="ak-b" style="left:' + b.x * 100 + '%;top:' + b.y * 100 + '%;width:' + b.w * 100 + '%;height:' + b.h * 100 + '%"><span>' + (i + 1) + '</span><button type="button" data-anki="rmbox" data-i="' + i + '" aria-label="Remove box ' + (i + 1) + '">×</button></div>'; });
-  h += '</div><p class="muted sm">' + (io.boxes.length ? io.boxes.length + ' box' + (io.boxes.length > 1 ? 'es' : '') + '. Each one becomes its own card. Drag to add more.' : 'Drag across the image to hide a part.') + '</p>';
-  h += '<div class="ak-row ak-hide"><input class="ak-in" id="akHide" placeholder="What should be hidden? eg, every label, the drug names" value="' + esc(io.hide || '') + '"><button type="button" class="btn ghost sm" data-anki="ioauto"' + (io.auto || !isChief() ? ' disabled' : '') + (isChief() ? '' : ' title="Chief plan"') + '>' + (io.auto ? 'Boxing' : 'Box it for me') + (isChief() ? '' : ' <span class="muted sm">Chief</span>') + '</button></div>';
-  h += '<input class="ak-in" id="akHead" placeholder="Title on the card (optional)" value="' + esc(io.header || '') + '">';
-  h += '<input class="ak-in" id="akExtra" placeholder="Note on the back (optional)" value="' + esc(io.extra || '') + '">';
+  io.boxes.forEach(function(b, i){ h += '<div class="ak-b" style="left:' + b.x * 100 + '%;top:' + b.y * 100 + '%;width:' + b.w * 100 + '%;height:' + b.h * 100 + '%"><span>' + ioNum(io, b) + '</span><button type="button" data-anki="rmbox" data-i="' + i + '" aria-label="Remove box ' + (i + 1) + '">×</button></div>'; });
+  var cards = ioCount(io);
+  h += '</div><p class="muted sm">' + (cards ? cards + ' card' + (cards > 1 ? 's' : '') + ', one for each number. Drag to add a box, press × to remove one.' : 'Drag across the image to hide a part.') + '</p>';
+  h += '<div class="ak-row ak-hide"><input class="ak-in" id="akHide" placeholder="What to hide (empty picks the best labels)" value="' + esc(io.hide || '') + '"><button type="button" class="btn ghost sm" data-anki="ioauto"' + (io.auto || !isChief() ? ' disabled' : '') + (isChief() ? '' : ' title="Chief plan"') + '>' + (io.auto ? 'Boxing' : 'Box it for me') + (isChief() ? '' : ' <span class="muted sm">Chief</span>') + '</button></div>';
   if (io.msg) h += '<p class="ak-msg">' + esc(io.msg) + '</p>';
-  var n = io.boxes.length;
+  if (!cards) h += '<div class="ak-lab">No labels on it? Ask about the whole picture</div><input class="ak-in" id="akQ" placeholder="Question, eg, What does this X-ray show?" value="' + esc(io.q || '') + '"><input class="ak-in" id="akA" placeholder="Answer" value="' + esc(io.a || '') + '">';
+  else h += '<input class="ak-in" id="akHead" placeholder="Title on the card (optional)" value="' + esc(io.header || '') + '">';
+  h += '<input class="ak-in" id="akExtra" placeholder="Note on the back (optional)" value="' + esc(io.extra || '') + '">';
+  var n = cards || (io.q && io.a ? 1 : 0);
   h += '<div class="ak-row"><button type="button" class="btn ghost" data-anki="ioadd"' + (io.busy || !n ? ' disabled' : '') + '>' + (io.busy ? 'Adding to Anki' : n ? 'Add ' + n + ' card' + (n > 1 ? 's' : '') + ' to Anki' : 'Add to Anki') + '</button><button type="button" class="lnk" data-anki="ioclear">New image</button></div>';
   return h;
 }
@@ -154,20 +166,54 @@ function ankiHTML(c){
   return h + '</div>';
 }
 
-/* **word** marks the highest-yield words, shown in red like a shelf deck */
-function mdRed(s){ return esc(s).replace(/\*\*(.+?)\*\*/g, '<span class="red">$1</span>'); }
+/* **word** is the subject in bold, __word__ is the clue underlined */
+function ankiMd(s){ return esc(String(s || '').trim().replace(/\s*[—;]\s*/g, ', ')).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/__(.+?)__/g, '<u>$1</u>').replace(/\*\*|__/g, ''); }
+function ankiNoDot(s){ return String(s || '').trim().replace(/([^.])\.$/, '$1'); }
+/* "give {{c1::Atropine}}": a capital in the middle of a sentence goes, when the question itself writes the word small */
+function ankiLow(t, from){
+  return String(t || '').replace(/(\S\s+)(\{\{c\d+::)([A-Z][a-z]+)/g, function(all, a, b, w){ return !/[.?!]\s+$/.test(a) && new RegExp('[a-z,] ' + w.toLowerCase() + '\\b').test(from) ? a + b + w.toLowerCase() : all; });
+}
+function ankiBare(s){ return String(s || '').replace(/^\s*[A-J][.)]\s*/, '').trim(); }
 /* the student's own pick, only when it was wrong */
-function ankiWrong(c){ var m = String(c.mine || '').trim(), k = String(c.key || (c.reveal || {}).headline || '').trim(); if (!m) return ''; var L = function(x){ var z = x.match(/^([A-J])[.)]/); return z ? z[1] : x.toLowerCase(); }; return k && L(m) === L(k) ? '' : m; }
-function srcHTML(c, useQid){
-  var r = c.reveal || {}, h = '<div class="qm">';
-  if (useQid) h += '<div class="qh">' + esc(c.exam ? c.qid : (c.src && !/^qid$/i.test(c.src) ? c.src + ' ' : '') + 'QID# ' + c.qid) + '</div>';
-  var wrong = ankiWrong(c);
-  if (r.headline) h += '<div class="qpa">The answer is <b>' + esc(r.headline) + '</b>.</div>';
-  if (wrong) h += '<div class="qpa qmine">You picked <b>' + esc(wrong) + '</b>.</div>';
-  if (wrong && c.ankiWhyNot) h += '<div class="qwhy"><div class="qt">Why not ' + esc(String(wrong).charAt(0)) + '</div>' + esc(c.ankiWhyNot) + '</div>';
-  if (r.trap) h += '<div class="qwhy"><div class="qt">The trap</div>' + esc(r.trap) + '</div>';
-  if (r.pearl) h += '<div class="qok"><div class="qt">Why the answer is right</div>' + esc(r.pearl) + '</div>';
-  return h === '<div class="qm">' ? '' : h + '</div>';
+function ankiWrong(c){
+  var m = String(c.mine || '').trim(), k = String(c.key || (c.reveal || {}).headline || '').trim(); if (!m || !k) return '';
+  var a = m.match(/^([A-J])[.)]/), b = k.match(/^([A-J])(?:[.)]|$)/);
+  if (a && b) return a[1] === b[1] ? '' : m;
+  a = ankiBare(m).toLowerCase(); b = ankiBare(k).toLowerCase();   // one of them has no letter: compare the words
+  return b.indexOf(a) === 0 || a.indexOf(b) === 0 ? '' : m;
+}
+/* which question the card came from: the question bank's own ID, or the exam and its question number */
+function ankiRef(c){
+  if (!c || !ANKI.qid || !isPro()) return '';
+  if (c.qid && !/^h/.test(c.qid)) return c.exam ? String(c.qid) : (c.src && !/^qid$/i.test(c.src) ? c.src + ' ' : '') + 'QID ' + c.qid;
+  return (c.exam || c.exq) && c.num ? (c.src || 'Practice exam') + ' Q' + c.num : '';
+}
+function ankiRefTag(c){ var r = ankiRef(c); return !r ? '' : c.qid && !c.exam && !/^h/.test(c.qid) ? 'QID::' + String(c.qid).replace(/\W+/g, '') : 'Exam::' + r.replace(/\W+/g, '_'); }
+function srcHTML(c){
+  var w = ankiWrong(c), r = ankiRef(c);
+  return (r ? '<div class="qid"><b>' + esc(r) + '</b></div>' : '') + (w ? '<div class="pick">You picked ' + esc(ankiNoDot(ankiBare(w)).slice(0, 120)) + '</div>' : '');
+}
+/* A picture for the back of the card, from the same checked list as the video slides: only ours to use, each with its credit */
+function ankiPics(c, expl){
+  if (!window.VDP) return [];
+  var r = c.reveal || {}, top = [c.key, r.headline, r.pearl].join(' '), low = [(c.meta || {}).stemSummary, String(c.text || '').split(/Answer choices:|\n\s*A[.)]\s/i)[0], String(expl || '').slice(0, 2500)].join(' ');
+  return Object.keys(VDP).map(function(k, i){ return [k, (VDP[k][6].test(top) ? 2 : 0) + (VDP[k][6].test(low) ? 1 : 0), i]; }).filter(function(x){ return x[1]; })
+    .sort(function(a, b){ return b[1] - a[1] || a[2] - b[2]; }).slice(0, 16).map(function(x){ return x[0]; });
+}
+/* the side panel only lets names like sr_io_123.jpg through to Anki. The number comes from the picture, so ten cards on one topic share one file */
+function ankiPicName(k){ var h = 7; for (var i = 0; i < k.length; i++) h = (h * 131 + k.charCodeAt(i)) % 4503599627; return 'sr_io_' + h + '.jpg'; }
+function ankiPicHTML(k){ return '<div class="pic"><img src="' + ankiPicName(k) + '"><div class="cap">' + esc(VDP[k][0]) + '</div><div class="cr">' + vdpCredit(k).replace(/ target="_blank" rel="noopener"/g, '') + '</div></div>'; }
+function ankiPicData(k){
+  return new Promise(function(res){
+    var im = new Image(), t = setTimeout(function(){ im.src = ''; res(''); }, 9000);
+    im.crossOrigin = 'anonymous';
+    im.onerror = function(){ clearTimeout(t); res(''); };
+    im.onload = function(){ clearTimeout(t); try {
+      var q = Math.min(1, 960 / im.width, 960 / im.height), cv = document.createElement('canvas'); cv.width = Math.round(im.width * q); cv.height = Math.round(im.height * q);
+      var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height); res(cv.toDataURL('image/jpeg', 0.86).split(',')[1]);
+    } catch(e){ res(''); } };
+    im.src = vdpUrl(k, 960);
+  });
 }
 /* the explanation on the question bank page, read through the side panel. Cards are built only from it and the question itself. */
 var explWait = {}, explSeq = 0;
@@ -181,25 +227,92 @@ function ankiExpl(c){
   });
 }
 window.addEventListener('message', function(e){ if (!EMBED || !fromExt(e.origin)) return; var d = e.data || {}; if (d.type === 'sr-expl-res' && explWait[d.id]){ var f = explWait[d.id]; delete explWait[d.id]; f(d.text, d.mine); } });
+var ANKI_RULES = 'RULES\n'
+  + '1. ONE fact. Pick the single thing that would have got this question right, and leave everything else out.\n'
+  + '2. Write it as a general rule that is true for the next patient too. Never this patient: no age, no name, no story, and none of their own numbers. A cutoff or a dose is fine when it is the rule itself.\n'
+  + '3. Short: 8 to 22 words. Plain words. No period at the end. No lists, no "all of the following", no yes or no questions. It must sound natural read aloud, like a teacher saying it once.\n'
+  + '4. Only one answer can be right. Put in the clue that rules out the look-alikes, and do not use the answer, part of it or its abbreviation anywhere else on the front.\n'
+  + '5. The answer is 1 to 5 words, and it is the thing an exam asks for: the diagnosis, the drug, the test, the next step, the mechanism or the cutoff. Never a filler word, and always the real answer itself. Capital letters only for names and abbreviations.\n'
+  + '6. Wrap the subject of the card (the condition or the situation) once in **double asterisks**, and the one clue that decides it once in __double underscores__. The clue is a finding, a test result or a timing, not a comment about treatment. Never mark the answer, and never mark more than that.\n'
+  + '7. "why" is the reason the answer is right, 16 words or fewer. "trap" is what fools people and how to tell, 18 words or fewer. Each must add something the front does not say. Leave one empty rather than repeat. Write them as plain sentences, and never paste the words of an answer choice in as if it were a name.\n'
+  + '8. Every fact must be in the source material. Do not add facts, numbers, drugs or associations that are not there, even if they are true. Use your own words, never a whole sentence from the source.\n'
+  + '9. No em dashes or semicolons.\n';
+var ANKI_SHAPE = {
+  scloze:'The front is one sentence with exactly ONE blank, written {{c1::answer::hint}}. The hint is one or two words for the kind of answer, such as drug, diagnosis, next test, mechanism. It must not give the answer away.\n'
+    + 'Good: {"text":"In **suspected giant cell arteritis** with __vision loss__, give {{c1::high-dose glucocorticoids::treatment}} before the biopsy","why":"Waiting for tissue risks permanent blindness","trap":"Biopsy confirms it but stays useful for days after steroids start"}\n'
+    + 'Bad: "A 73-year-old with {{c1::3 weeks}} of headache and {{c2::jaw pain}} needs {{c3::steroids}}" (a story, three blanks, small details)\n'
+    + 'Output only JSON: {"text":"...","why":"...","trap":"...","topic":"one to three words","pic":""}',
+  basic:'The front is one short question. The answer is 1 to 6 words.\n'
+    + 'Good: {"front":"**Suspected giant cell arteritis** with __vision loss__: what do you give before the biopsy?","answer":"High-dose glucocorticoids","why":"Waiting for tissue risks permanent blindness","trap":"Biopsy confirms it but stays useful for days after steroids start"}\n'
+    + 'Output only JSON: {"front":"...","answer":"...","why":"...","trap":"...","topic":"one to three words","pic":""}',
+  cloze:'For this card, rules 1, 3 and 5 are for each row. Write a short title and 2 to 4 rows on one topic. A row is a label (Diagnosis, Key clue, First test, Treatment, Mechanism, Look-alike, Cutoff) and a detail of 14 words or fewer with exactly one blank: row 1 uses {{c1::answer::hint}}, row 2 {{c2::answer::hint}} and so on. The hint names only the kind of answer, never another word for it. No row may give away the answer of another row, and the title must not hold an answer. Leave a row out rather than fill it.\n'
+    + 'Output only JSON: {"title":"...","rows":[["Label","detail with {{c1::answer::hint}}"]],"why":"...","trap":"...","topic":"one to three words","pic":""}'
+};
+var ANKI_CZ = /\{\{c(\d+)::([\s\S]+?)(?:::([^{}]*?))?\}\}/g;
+/* what is wrong with a drafted card, in words the model can act on. Empty when it is good. "!" in front: not a card at all */
+function ankiFault(card, type){
+  if (!card) return '!It was not valid JSON.';
+  var wc = function(x){ return String(x || '').trim().split(/\s+/).filter(Boolean).length; }, key = function(x){ return String(x || '').toLowerCase().replace(/[^a-z0-9 -]/g, ' ').split(/[ -]+/).filter(function(w){ return w.length > 4 && !/^(about|after|before|first|acute|chronic|severe|level|levels|blood|treat|treatment|therapy|disease|syndrome|increase|increased|decrease|decreased|within|under|above|below|early|urgent|immediate|immediately|emergency|serum|plasma|type)$/.test(w); }).map(function(w){ return w.slice(0, 6); }); };
+  var one = function(txt, max){
+    var cz = [], rest = String(txt).replace(ANKI_CZ, function(_, n, a, h){ cz.push([n, a, h || '']); return ' '; });
+    if (!cz.length) return '!It has no blank.';
+    if (cz.length > 1) return 'It has more than one blank. Keep only the most important one.';
+    if (cz[0][1].trim().toLowerCase() === cz[0][2].trim().toLowerCase() || /^(the )?(answer|diagnosis|drug|treatment|test|next step|next test|mechanism|cause|finding)$/i.test(cz[0][1].trim())) return '!The blank holds a label and not the answer itself.';
+    if (wc(cz[0][1]) > 7) return 'The blank is too long. Hide 1 to 5 words.';
+    if (wc(rest) + wc(cz[0][1]) > max) return 'It is too long. Say it in 22 words or fewer.';
+    var r = key(rest), bad = key(cz[0][1]).filter(function(w){ return r.indexOf(w) >= 0; });
+    return bad.length ? 'The front gives the answer away: it uses a word from the blank ("' + cz[0][1] + '") elsewhere.' : '';
+  }, story = /\b\d+[- ](year|month|week|day)s?[- ]old\b|\bthis (patient|man|woman|boy|girl|child|infant)\b/i;
+  if (type === 'cloze'){
+    if (!(Array.isArray(card.rows) && card.rows.length && /\{\{c\d+::/.test(JSON.stringify(card.rows)))) return '!It has no rows with blanks.';
+    if (story.test(JSON.stringify(card.rows))) return 'It tells the story of this patient. Write general rules.';
+    for (var i = 0; i < card.rows.length; i++){ var f = one((card.rows[i] || [])[1], 22); if (f) return 'Row ' + (i + 1) + ': ' + f.replace(/^!/, ''); }
+    return '';
+  }
+  if (type === 'basic'){
+    if (!card.front || !card.answer) return '!The front or the answer is missing.';
+    if (story.test(card.front)) return 'It tells the story of this patient. Write a general rule.';
+    if (/^\W*(is|are|does|do|can|should|will|would|has|have)\b/i.test(card.front)) return 'It is a yes or no question. Ask what, which or why.';
+    if (wc(card.answer) > 9) return 'The answer is too long. Use 1 to 6 words.';
+    if (wc(card.front) > 30) return 'The question is too long. Use 22 words or fewer.';
+    var fr = key(card.front); return key(card.answer).some(function(w){ return fr.indexOf(w) >= 0; }) ? 'The front gives the answer away: it uses a word from the answer.' : '';
+  }
+  if (!card.text) return '!The text is missing.';
+  return one(card.text, 30) || (story.test(card.text) ? 'It tells the story of this patient. Write a general rule.' : '');
+}
+/* one blank only: any extra blank goes back to plain words. A hint that holds the answer is dropped */
+function ankiOne(t, num){
+  var n = 0;
+  return String(t || '').replace(ANKI_CZ, function(_, k, a, h){
+    a = a.replace(/\*\*|__/g, ''); if (n++) return a;
+    var low = a.toLowerCase(), hint = String(h || '').trim(), ws = hint.toLowerCase().split(/\W+/); if (ws.length > 3 || ws.some(function(w){ return w.length > 3 && low.indexOf(w) >= 0; })) hint = '';   // more than three words is a description, not a kind of answer
+    return '{{c' + (num || 1) + '::' + a + (hint ? '::' + hint : '') + '}}';
+  });
+}
 async function ankiDraft(c, ask, type){
-  var r = c.reveal || {}, expl = await ankiExpl(c), lo = (String(expl || '').match(/(?:educational|learning)\s+objective[:\s]*([\s\S]{20,700}?)(?:\n\s*\n|references?:|copyright|$)/i) || [])[1] || '';
-  var shape = type === 'scloze'
-    ? 'Write ONE simple cloze note: one or two short sentences stating the single most important point, with the key words hidden as {{c1::...}} (use {{c2::...}} only for a second separate fact). Wrap the most important unhidden words in **double asterisks**.\nOutput only JSON: {"text":"...","extra":"one short line of context, or empty","topic":"one or two words"}'
-    : type === 'cloze'
-    ? 'Write ONE fact-table cloze note like a shelf exam deck. A short topic title, then 2 to 6 table rows. Each row is a short label (Cause, Presentation, Key finding, Next step, Treatment, Look-alike, Cutoff) and a detail. Only include a row when the material below states that fact: leave a row out rather than fill it from general knowledge. In every detail hide the high-yield words with a cloze. Each row gets its own cloze number in order (row 1 uses {{c1::...}}, row 2 uses {{c2::...}}). Two values that belong together share one number. For a list, number the items (1), (2) and give every item the same cloze number. Never put "or" inside a cloze. Wrap the one or two highest-yield clozes in **double asterisks** like **{{c2::...}}**. Keep each detail under 20 words. Extra is one short line: the pearl or the trap from the material.\nOutput only JSON: {"title":"...","rows":[["Label","detail with {{c1::cloze}}"]],"extra":"...","topic":"one or two words"}'
-    : 'Write ONE question-and-answer card. The front is ONE short line naming the decision, ending in a question. The verdict is one short line with the rule or cutoff. Watch is one short line: the trap, the look-alike, or the clue that flips it. Wrap the most important words in **double asterisks**.\nOutput only JSON: {"front":"...","verdict":"...","watch":"...","topic":"one or two words"}';
-  var prompt = 'Write an Anki card for a medical student who just did this exam question.\n\nSOURCE MATERIAL (the only facts you may use):\n'
+  var r = c.reveal || {}, expl = await ankiExpl(c), lo = (String(expl || '').match(/(?:educational|learning)\s+objective[:\s]*([\s\S]{20,700}?)(?:\n\s*\n|references?:|copyright|$)/i) || [])[1] || '', wrong = ankiBare(ankiWrong(c)), pics = ankiPics(c, expl);
+  var prompt = 'Write one Anki card for a medical student who just did this exam question.\n\nSOURCE MATERIAL (the only facts you may use):\n'
     + 'Question as shown:\n' + String(c.text || '').slice(0, 5000) + '\n' + ctxText(c)
-    + (expl ? '\n\nThe question bank explanation for this question:\n' + expl.slice(0, 8000) : '')
+    + (expl ? '\n\nThe explanation for this question:\n' + expl.slice(0, 8000) : '')
     + '\nCorrect answer: ' + (r.headline || c.key || '') + (r.pearl ? '\nPearl: ' + r.pearl : '') + (r.trap ? '\nTrap: ' + r.trap : '')
-    + (ankiWrong(c) ? '\nThe student picked this wrong answer: ' + ankiWrong(c) : '')
-    + (ankiWrong(c) ? '\nAlso add a field "whynot" to the JSON: one short line, from the source material, on why ' + ankiWrong(c).replace(/"/g, '') + ' is not the answer and what made it tempting.' : '')
-    + '\n\nThe student wants the card to cover: ' + (ask || ('a short summary of the learning objective of this question' + (lo ? ' (the question bank states it as: ' + lo.trim().slice(0, 600) + ')' : '') + (ankiWrong(c) ? ', plus how to tell the correct answer apart from the wrong answer they picked' : '')))
-    + (ankiWrong(c) && !ask && type !== 'scloze' ? (type === 'cloze' ? '\nInclude a row labelled Confused with that names their wrong pick and the one clue that separates it.' : '\nThe front asks how to tell the correct answer from their wrong pick. The verdict names the correct answer and the clue that points to it. Watch names their wrong pick and why it does not fit.') : '')
-    + '\n\nRules: every fact on the card must come from the source material above' + (expl ? ', mostly from the explanation' : '') + '. Do not add facts, numbers, drugs, diagnoses or associations that are not stated there, even if they are true. If the material does not support what the student asked for, cover the closest point it does support. Reword in your own short phrases, never copy whole sentences. Never a full patient vignette. Plain text apart from the bold marks and cloze marks. No em dashes or semicolons. ' + SPELL[REGION] + '\n' + shape;
-  var out = await sample(prompt, { modelTier:'quick', feat:'anki' }), m = out.text.match(/\{[\s\S]*\}/);
-  var card = JSON.parse(m ? m[0] : out.text);
-  if (type === 'scloze' ? !(card.text && /\{\{c\d+::/.test(card.text)) : type === 'cloze' ? !(card.rows && card.rows.length && /\{\{c\d+::/.test(JSON.stringify(card.rows))) : !(card.front && card.verdict)) throw 0;
+    + (wrong ? '\nThe student picked this wrong answer: ' + wrong : '')
+    + '\n\nWHAT THE CARD IS ABOUT: ' + (ask ? 'the student asked for this: ' + ask + '\nIf the material does not support that, cover the closest point it does support.'
+      : 'the learning objective of this question' + (lo ? ' (stated as: ' + lo.trim().slice(0, 600) + ')' : '') + (wrong ? '. They fell for "' + wrong + '", so build the front around the clue that separates the correct answer from it' : ''))
+    + (wrong ? '\n"trap" names ' + wrong + ' and says in a few words why it does not fit.' : '')
+    + '\n\n' + ANKI_RULES + '10. ' + SPELL[REGION] + '\n'
+    + (pics.length ? '11. "pic" is the picture for the back. Choose the one that helps most to remember this card: the condition itself, its finding, its test, how it works, or the body part. A diagram of the same topic is fine. Leave it empty only when every picture shows a different disease or has nothing to do with the card.\nPictures:\n' + pics.map(function(k){ return k + ': ' + VDP[k][0]; }).join('\n') + '\n' : '')
+    + '\n' + ANKI_SHAPE[type];
+  async function go(extra){ var out = await sample(prompt + (extra || ''), { modelTier:'quick', feat:'anki' }), m = out.text.match(/\{[\s\S]*\}/), o = null; try { o = JSON.parse(m ? m[0] : out.text); } catch(e){} return o; }
+  var card = await go(), f = ankiFault(card, type);
+  if (f && (isPro() || f.charAt(0) === '!')){   // Free and signed-out students have a few calls, so theirs is only redone when it is not a card
+    var two = null; try { two = await go('\n\nYour last try was:\n' + JSON.stringify(card) + '\nWhat is wrong with it: ' + f.replace(/^!/, '') + ' Write it again with that fixed.'); } catch(e){ if (f.charAt(0) === '!') throw e; }
+    var g = ankiFault(two, type); if (!g || (f.charAt(0) === '!' && g.charAt(0) !== '!')){ card = two; f = g; }
+  }
+  if (f.charAt(0) === '!') throw 0;
+  var from = [c.text, expl, r.headline, r.pearl, card.why, card.trap].join(' ');
+  if (type === 'scloze') card.text = ankiLow(ankiOne(card.text), from);
+  if (type === 'cloze') card.rows = card.rows.slice(0, 4).map(function(x, i){ return [x[0], ankiLow(ankiOne(x[1], i + 1), from)]; });
+  if (pics.indexOf(card.pic) < 0) card.pic = '';
   return card;
 }
 /* the default card is drafted in the background once the question is solved, so "Make card" is near instant */
@@ -229,33 +342,52 @@ async function ankiMake(c){
   c.ankiMsg = res.msg || ''; c.ankiOpen = !!c.ankiMsg; c.ankiDone = true;
   renderStage();
 }
+/* puts one note into Anki, with its picture. Returns what went wrong, or nothing */
+async function ankiSend(note){
+  var me = await ankiModel(note.type); if (me) return me;
+  var f = Object.assign({}, note.fields), part = note.type === 'basic' ? 'Back' : 'Extra';
+  if (note.pic && window.VDP && VDP[note.pic]){
+    var d = await ankiPicData(note.pic), s = d ? await ankiCall('storeMediaFile', { filename: ankiPicName(note.pic), data: d }) : { error:'picture' };
+    if (s.error) f[part] = String(f[part] || '').split(ankiPicHTML(note.pic)).join('');   // no picture beats a broken one
+  }
+  await ankiCall('createDeck', { deck: ANKI_DECK });
+  return (await ankiCall('addNote', { note: { deckName: ANKI_DECK, modelName: SR_MODELS[note.type].modelName, fields: f, tags: note.tags, options: { allowDuplicate: false } } })).error || null;
+}
+/* cards made while Anki was closed go in by themselves once it is open */
+var ankiFlushing = false;
+async function ankiFlush(){
+  if (ankiFlushing || PHONE || !ANKI.queue.length) return;
+  ankiFlushing = true;
+  try { for (var list = ANKI.queue.slice(), i = 0; i < list.length; i++){
+    var err = await ankiSend(list[i]);
+    if (err === 'offline') break;
+    if (err && !/duplicate/i.test(err)) continue;
+    var j = JSON.stringify(list[i]); ANKI.queue = ANKI.queue.filter(function(n){ return JSON.stringify(n) !== j; }); if (!err) ANKI.sent++; ankiSave();
+  } } catch(e){}
+  ankiFlushing = false; renderStage();
+}
 /* builds the note from a drafted card and sends it to Anki, or keeps it for export. Used by Stem Coach and by exam review. */
 async function ankiDeliver(c, card, type){
   if (!SR.user){ guestBump('cards'); if (guestState().cards === GUEST_CARDS - 1){ try { srPopup('Anki guest nudge: 1 free card left'); } catch (z) {} } }
   else if (!isPro()) lsSet('sr_cards', lsGet('sr_cards', 0) + 1);
-  var msg = '';
-  c.ankiWhyNot = card && card.whynot ? String(card.whynot).slice(0, 400) : '';
-  var useQid = c.qid && !/^h/.test(c.qid) && ANKI.qid && isPro();
-  var tags = ['SeniorResident'];
-  if (card.topic) tags.push('SR::' + String(card.topic).replace(/[^\w-]+/g, '_'));
-  if (useQid) tags.push(c.exam ? 'Exam::' + String(c.qid).replace(/\W+/g, '_') : 'QID::' + String(c.qid).replace(/\W+/g, ''));
-  var fields = type === 'scloze'
-    ? { Text: mdRed(card.text), Extra: mdRed(card.extra || ''), Source: srcHTML(c, useQid) }
+  var tags = ['SeniorResident'], rt = ankiRefTag(c), tag = function(x){ return String(x || '').trim().replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, ''); };
+  if (tag(card.topic)) tags.push('SR::' + (tag((c.reveal || {}).topic) ? tag(c.reveal.topic) + '::' : '') + tag(card.topic));
+  if (rt) tags.push(rt);
+  var back = (card.why ? '<div class="why">' + ankiMd(ankiNoDot(card.why)) + '</div>' : '') + (card.trap ? '<div class="trap"><b>Trap</b> ' + ankiMd(ankiNoDot(String(card.trap).replace(/^trap:?\s*/i, ''))) + '</div>' : '') + (card.pic ? ankiPicHTML(card.pic) : '');
+  var src = srcHTML(c), fields = type === 'scloze'
+    ? { Text: ankiMd(ankiNoDot(card.text)), Extra: back, Source: src }
     : type === 'cloze'
-    ? { Text: '<b>' + esc(card.title || card.topic || '') + '</b><table class="t lab"><tr><th>Feature</th><th>Detail</th></tr>' + card.rows.map(function(row){ return '<tr><td>' + esc(row[0] || '') + '</td><td>' + mdRed(row[1] || '') + '</td></tr>'; }).join('') + '</table>',
-        Extra: mdRed(card.extra || ''), Source: srcHTML(c, useQid) }
-    : { Front: '<b>' + mdRed(card.front) + '</b>', Back: '<div class="vd">' + mdRed(card.verdict) + '</div>' + (card.watch ? '<div class="mist"><div class="qt">Watch out</div>' + mdRed(card.watch) + '</div>' : ''), Source: srcHTML(c, useQid) };
-  var mtype = type === 'scloze' ? 'cloze' : type, note = { type: mtype, fields: fields, tags: tags };
+    ? { Text: '<b>' + esc(String(card.title || card.topic || '').replace(/\*\*|__/g, '')) + '</b><table class="t lab">' + card.rows.map(function(row){ return '<tr><td>' + esc(String(row[0] || '').replace(/\*\*|__/g, '')) + '</td><td>' + ankiMd(ankiNoDot(row[1])) + '</td></tr>'; }).join('') + '</table>', Extra: back, Source: src }
+    : { Front: ankiMd(card.front), Back: '<div class="a">' + ankiMd(ankiNoDot(card.answer)) + '</div>' + (back ? '<div class="extra">' + back + '</div>' : ''), Source: src };
+  var note = { type: type === 'scloze' ? 'cloze' : type, fields: fields, tags: tags }, msg = '';
+  if (card.pic) note.pic = card.pic;
   if (ANKI.status !== 'on') await ankiCheck();
   if (ANKI.status === 'on'){
-    var me = await ankiModel(mtype);
-    if (!me){
-      await ankiCall('createDeck', { deck: ANKI_DECK });
-      var a = await ankiCall('addNote', { note: { deckName: ANKI_DECK, modelName: SR_MODELS[mtype].modelName, fields: fields, tags: tags, options: { allowDuplicate: false } } });
-      if (!a.error){ ANKI.sent++; ankiSave(); buzz(); return { sent:true, msg:'' }; }
-      if (/duplicate/i.test(a.error)) return { dup:true, msg:'That card is already in Anki.' };
-      if (a.error !== 'offline') msg = 'Anki said: ' + a.error + '. The card is saved for export instead.';
-    } else if (me !== 'offline') msg = 'Anki said: ' + me + '. The card is saved for export instead.';
+    var err = await ankiSend(note);
+    if (!err){ ANKI.sent++; ankiSave(); buzz(); return { sent:true, msg:'' }; }
+    if (/duplicate/i.test(err)) return { dup:true, msg:'That card is already in Anki.' };
+    if (err !== 'offline') msg = 'Anki said: ' + err + '. The card is saved for export instead.';
+    else ANKI.status = 'off';
   }
   ANKI.queue.push(note); ankiSave(); buzz();
   return { queued:true, msg:msg };
@@ -263,63 +395,132 @@ async function ankiDeliver(c, card, type){
 
 /* image occlusion: the picture stays on this computer and goes straight into Anki. Each box is one cloze, stored as fractions of the picture size. */
 function ioLoad(file){
-  if (!file || !/^image\//.test(file.type)) return;
+  var bad = function(){ ANKI.io = { msg:'That file could not be opened as a picture. Try a PNG or JPG, or paste a screenshot.' }; renderStage(); };
+  if (!file) return; if (!/^image\//.test(file.type)) return bad();
   var fr = new FileReader();
   fr.onload = function(){
     var im = new Image();
     im.onload = function(){
+      if (!im.width || !im.height) return bad();
       var k = Math.min(1, 1600 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
       cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
       var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height);
-      ANKI.io = { src: cv.toDataURL('image/jpeg', 0.9), boxes: [], header: '', extra: '' };
+      ANKI.io = { src: cv.toDataURL('image/jpeg', 0.9), boxes: [], header: '', extra: '', w: cv.width, h: cv.height };
       renderStage();
     };
-    im.src = fr.result;
+    im.onerror = bad; im.src = fr.result;
   };
   fr.readAsDataURL(file);
 }
-function ioKeep(){ var io = ANKI.io; if (!io) return; var a = document.getElementById('akHead'), b = document.getElementById('akExtra'), d = document.getElementById('akHide'); if (a) io.header = a.value; if (b) io.extra = b.value; if (d) io.hide = d.value; }
-/* Describe what to hide and the model places the boxes. They land as normal boxes, so any can be removed or redrawn. */
+function ioKeep(){ var io = ANKI.io; if (!io) return; [['akHead', 'header'], ['akExtra', 'extra'], ['akHide', 'hide'], ['akQ', 'q'], ['akA', 'a']].forEach(function(x){ var e = document.getElementById(x[0]); if (e) io[x[1]] = e.value; }); }
+/* The model reads places best in real pixels of a picture that is not shrunk on the way: at most 1568 a side and 1568 squares of 28 */
+function ioFit(w, h){
+  var ok = function(k){ var a = Math.ceil(w * k / 28), b = Math.ceil(h * k / 28); return a <= 56 && b <= 56 && a * b <= 1568; }, k = 2;   // a small picture is drawn up to twice as large, so small print can be read
+  while (k > 0.05 && !ok(k)) k -= 0.01;
+  return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))];
+}
+var IO_ASK = 'You prepare an image occlusion card for a medical student. Boxes hide parts of the image, and the student recalls what is under each box.\n'
+  + 'First decide what the image is.\n'
+  + '- "labels": a drawing, scan, graph or chart with names printed on it. Hide the printed names. Never hide the structure itself, its arrow or its line, because those are the question.\n'
+  + '- "table": a table or list. Hide the cells that hold the facts. Leave the headings and the first column, because they are the question. Every cell is its own item, even when two cells say the same thing. Hide whole columns, never only part of one.\n'
+  + '- "picture": no printed names of parts, such as a plain X-ray, ECG, rash or slide. There is nothing to hide, so give no items. Write "q", one short question about what it shows, and "a", the answer in 6 words or fewer. Leave "a" empty unless you are certain.\n'
+  + 'What to hide: names and values a student is tested on, each one its own item.\n'
+  + '- Never hide: the title, headings, figure numbers, source and copyright lines, watermarks, axis numbers and units, scale bars, side markers (R, L), page numbers, text printed sideways, or sentences of explanation.\n'
+  + '- If a name to hide is printed in more than one place (a legend, a caption, a second label), list every place under the same item, or the other one gives it away. Leave out a name that is printed in more than four places.\n'
+  + '- A label on two lines is one box. One box never covers two labels.\n'
+  + '- A box covers the whole printed text, from the first letter to the last, with 3 pixels to spare, and not the line or arrow next to it.\n'
+  + '- Work in reading order.\n'
+  + '"t" is the text under the box exactly as printed. "title" says what the image is in 6 words or fewer and must not use any hidden name.\n'
+  + 'Output only JSON: {"kind":"labels","title":"...","items":[{"t":"printed text","boxes":[[x1,y1,x2,y2]]}],"q":"","a":""}. x1,y1 is the top left corner and x2,y2 the bottom right, in pixels.\n';
+/* The model finds the label. The picture itself says where the letters end: each side moves out while it cuts through ink, then in to the ink */
+function ioSnap(px, W, H, b){
+  var x0 = Math.max(0, Math.floor(b[0])), y0 = Math.max(0, Math.floor(b[1])), x1 = Math.min(W - 1, Math.ceil(b[2])), y1 = Math.min(H - 1, Math.ceil(b[3])), h = y1 - y0, w = x1 - x0;
+  if (w < 4 || h < 4) return null;
+  var at = function(x, y){ var i = (y * W + x) * 4; return [px[i], px[i + 1], px[i + 2]]; }, tally = {}, best = '', x, y;
+  for (y = y0; y <= y1; y += 2) for (x = x0; x <= x1; x += 2){ var c = at(x, y), k = (c[0] >> 4) + ',' + (c[1] >> 4) + ',' + (c[2] >> 4); tally[k] = (tally[k] || 0) + 1; if (!best || tally[k] > tally[best]) best = k; }
+  var all = Object.keys(tally).reduce(function(a, k){ return a + tally[k]; }, 0);
+  if (tally[best] < all * 0.3) return [x0, y0, x1, y1];   // a photo behind the words: nothing to measure against
+  var bg = best.split(',').map(function(v){ return v * 16 + 8; }), far = function(x, y){ var c = at(x, y); return Math.abs(c[0] - bg[0]) + Math.abs(c[1] - bg[1]) + Math.abs(c[2] - bg[2]); }, top = 0;
+  for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) top = Math.max(top, far(x, y));
+  var cut = Math.max(45, Math.min(120, top * 0.35)), ink = function(x, y){ return far(x, y) > cut; };   // pale print on white still counts as ink
+  var col = function(x){ for (var y = y0; y <= y1; y++) if (ink(x, y)) return true; return false; }, row = function(y){ for (var x = x0; x <= x1; x++) if (ink(x, y)) return true; return false; };
+  var mx = Math.min(h, 40), my = Math.round(Math.min(h, 40) * 0.35), gap = Math.max(2, Math.round(Math.min(h, 40) * 0.12)), n;
+  var out = function(edge, step, max, line){ var clear = 0, e = edge, last = edge; for (n = 0; n <= max && clear < gap; n++){ if (line(e)){ last = e; clear = 0; } else clear++; e += step; if (e < 0 || (line === col ? e >= W : e >= H)) break; } return clear >= gap ? last : edge; };   // still cutting ink at the end means a line or a border, so stay
+  if (col(x0)) x0 = out(x0, -1, mx, col); if (col(x1)) x1 = out(x1, 1, mx, col);
+  if (row(y0)) y0 = out(y0, -1, my, row); if (row(y1)) y1 = out(y1, 1, my, row);
+  var a = x0, z = x1, t = y0, d = y1; while (a < z && !col(a)) a++; while (z > a && !col(z)) z--; while (t < d && !row(t)) t++; while (d > t && !row(d)) d--;
+  if (z - a < w * 0.5 || d - t < h * 0.4) return [x0, y0, x1, y1];   // trimmed too far: the model saw more than we did
+  return [Math.max(0, a - 4), Math.max(0, t - 4), Math.min(W - 1, z + 4), Math.min(H - 1, d + 4)];
+}
+/* what the model sent back, as boxes in parts of the picture */
+function ioRead(text, W, H, px){
+  var m = String(text).match(/\{[\s\S]*\}/), o = JSON.parse(m ? m[0] : text), items = Array.isArray(o.items) ? o.items : [], out = [], seen = {};
+  items.forEach(function(it){
+    var name = String((it || {}).t || '').toLowerCase().replace(/\W+/g, ' ').trim(), g = name && seen[name] && o.kind !== 'table' ? seen[name] : ++ioRead.g; if (name) seen[name] = g;   // the same words twice are one card
+    (Array.isArray(it.boxes) ? it.boxes : []).forEach(function(b){
+      if (!Array.isArray(b) || b.length !== 4 || b.some(function(v){ return !isFinite(+v); })) return;
+      b = b.map(Number); b = [Math.min(b[0], b[2]), Math.min(b[1], b[3]), Math.max(b[0], b[2]), Math.max(b[1], b[3])].map(function(v, i){ return Math.max(0, Math.min(i % 2 ? H : W, v)); });
+      if ((b[2] - b[0]) * (b[3] - b[1]) > W * H * 0.3) return;   // that would hide the picture itself
+      if (px) b = ioSnap(px, W, H, b); if (!b || b[2] - b[0] < 5 || b[3] - b[1] < 5) return;
+      out.push({ x:b[0] / W, y:b[1] / H, w:(b[2] - b[0]) / W, h:(b[3] - b[1]) / H, g:g, ai:1 });
+    });
+  });
+  out = out.filter(function(b, i){ return !out.slice(0, i).some(function(p){ return ioOver(p, b) > 0.6; }); });
+  if (o.kind === 'table') ioCols(out);
+  return { boxes:out, kind:o.kind, title:String(o.title || '').slice(0, 80), q:String(o.q || '').slice(0, 200), a:String(o.a || '').slice(0, 120) };
+}
+ioRead.g = 0;
+/* in a table a short box says "Low" and a long one says "High", so every box in a column gets the same size */
+function ioCols(bs){
+  var cols = [];
+  bs.forEach(function(b){ var c = cols.find(function(k){ return Math.min(k.z, b.x + b.w) - Math.max(k.a, b.x) > Math.min(k.z - k.a, b.w) * 0.5; }); if (c){ c.a = Math.min(c.a, b.x); c.z = Math.max(c.z, b.x + b.w); c.l.push(b); } else cols.push({ a:b.x, z:b.x + b.w, l:[b] }); });
+  cols.forEach(function(c){ if (!cols.some(function(k){ return k !== c && k.a < c.z && c.a < k.z; })) { var t = Math.max.apply(null, c.l.map(function(b){ return b.h; })); c.l.forEach(function(b){ b.x = c.a; b.w = c.z - c.a; if (b.h > t * 0.6) b.h = Math.min(t, 1 - b.y); }); } });
+}
+function ioOver(a, b){ var w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); return w > 0 && h > 0 ? w * h / Math.min(a.w * a.h, b.w * b.h) : 0; }
+/* The model places the boxes. They land as normal boxes, so any can be removed or redrawn. */
 async function ioAuto(){
   var io = ANKI.io; if (!io || !io.src || io.auto || !isChief()) return;
   ioKeep(); var want = String(io.hide || '').trim();
-  if (!want){ io.msg = 'Write what should be hidden first, for example every label.'; renderStage(); return; }
   io.auto = true; io.msg = ''; renderStage();
   try {
-    var blob = toBlob(io.src);   // the page's security policy does not let fetch read a data: address
-    var r = await sample('You place image occlusion boxes for an Anki card. Look at the image and find every region that matches this request: "' + want.replace(/"/g, "'") + '".\n'
-      + 'Return ONLY a JSON array, no other text. One object per region: {"x":left,"y":top,"w":width,"h":height}, each a fraction of the full image width or height between 0 and 1. '
-      + 'Each box covers one item (one label, one word group, one structure) tightly with a small margin, in reading order top to bottom, left to right. At most 40 boxes. If nothing matches, return [].',
-      { images:[blob], modelTier:'default', feat:'occlusion' });
-    var m = r.text.match(/\[[\s\S]*\]/), arr = m ? JSON.parse(m[0]) : [];
-    var cl = function(v){ v = +v; return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; };
-    var add = (Array.isArray(arr) ? arr : []).map(function(b){ var x = cl(b.x), y = cl(b.y); return { x:x, y:y, w:Math.min(cl(b.w), 1 - x), h:Math.min(cl(b.h), 1 - y) }; })
-      .filter(function(b){ return b.w > 0.008 && b.h > 0.008; }).slice(0, 40);
-    io.boxes = io.boxes.concat(add);
-    io.msg = add.length ? add.length + ' box' + (add.length > 1 ? 'es' : '') + ' placed. Check them, remove any that are off, drag to add missing ones.' : 'Nothing matched. Try describing it another way, or drag the boxes yourself.';
-  } catch(e){ io.msg = e && e.code === 'pro_only' ? 'Box it for me is part of the paid plans.' : 'Could not place boxes right now. Drag them yourself or try again.'; }
+    var im = new Image(); await new Promise(function(ok, no){ im.onload = ok; im.onerror = no; im.src = io.src; });
+    var d = ioFit(im.width, im.height), cv = document.createElement('canvas'); cv.width = d[0]; cv.height = d[1];
+    var g = cv.getContext('2d', { willReadFrequently:true }); g.fillStyle = '#fff'; g.fillRect(0, 0, d[0], d[1]); g.drawImage(im, 0, 0, d[0], d[1]);
+    var r = await sample(IO_ASK + 'The image is ' + d[0] + ' pixels wide and ' + d[1] + ' pixels high.\n'
+      + (want ? 'The student asked to hide: "' + want.replace(/"/g, "'") + '". Hide exactly that and nothing else, at most 40 items. Give no items when nothing in the image matches.' : 'Pick at most 12 items, or 24 cells in a table. When there are more, take the ones exams ask about most.'),
+      { images:[toBlob(cv.toDataURL('image/jpeg', 0.92))], modelTier:'default', feat:'occlusion' });
+    if (ANKI.io !== io) return;   // a new picture was opened while this one was being read
+    ioKeep(); ioRead.g = ioNew(io);
+    var o = ioRead(r.text, d[0], d[1], g.getImageData(0, 0, d[0], d[1]).data), mine = io.boxes.filter(function(b){ return !b.ai; });
+    var add = o.boxes.filter(function(b){ return !mine.some(function(p){ return ioOver(p, b) > 0.5; }); });
+    if (add.length){ io.boxes = mine.concat(add); if (!io.header && o.kind !== 'picture') io.header = o.title; io.msg = 'Check the boxes before you add them.'; }
+    else if (o.q && !mine.length){ if (!io.q) io.q = o.q; if (!io.a) io.a = o.a; io.msg = io.a ? 'There are no labels to hide, so this is a question about the picture. Check the answer.' : 'There are no labels to hide. Write the answer to the question below.'; }
+    else io.msg = 'Nothing matched. Try describing it another way, or drag the boxes yourself.';
+  } catch(e){ io.msg = e && e.code === 'pro_only' ? 'Box it for me is on the Chief plan.' : 'Could not place boxes right now. Drag them yourself or try again.'; }
   io.auto = false; renderStage();
 }
 async function ioAdd(c){
-  var io = ANKI.io; if (!io || !io.boxes.length || io.busy) return;
-  ioKeep(); io.busy = true; io.msg = ''; renderStage();
+  var io = ANKI.io; if (!io || !io.src || io.busy) return;
+  ioKeep(); var n = ioCount(io), whole = !n; if (whole && !(String(io.q || '').trim() && String(io.a || '').trim())) return;
+  io.busy = true; io.msg = ''; renderStage();
   function done(msg){ io.busy = false; io.msg = msg || ''; renderStage(); }
   if (ANKI.status !== 'on') await ankiCheck();
   if (ANKI.status !== 'on') return done('Open Anki on this computer, then try again.');
-  var me = await ankiModel('io'); if (me) return done(me === 'offline' ? 'Lost Anki. Check it is still open.' : 'Anki said: ' + me);
+  var me = await ankiModel(whole ? 'basic' : 'io'); if (me) return done(me === 'offline' ? 'Lost Anki. Check it is still open.' : 'Anki said: ' + me);
   var fn = 'sr_io_' + Date.now() + '.jpg';
   var s = await ankiCall('storeMediaFile', { filename: fn, data: io.src.split(',')[1] });
   if (s.error) return done('Anki could not save the image: ' + s.error);
   function f(v){ return Math.max(0, Math.min(1, v)).toFixed(4); }
-  var useQid = c && c.qid && !/^h/.test(c.qid) && ANKI.qid && isPro();
-  var tags = ['SeniorResident', 'SR::ImageOcclusion']; if (useQid) tags.push('QID::' + String(c.qid).replace(/\W+/g, ''));
+  var ref = ankiRef(c), rt = ankiRefTag(c || {}), tags = ['SeniorResident', whole ? 'SR::Picture' : 'SR::ImageOcclusion']; if (rt && ref) tags.push(rt);
+  var img = '<img src="' + fn + '">', src = ref ? '<div class="qid"><b>' + esc(ref) + '</b></div>' : '';
   await ankiCall('createDeck', { deck: ANKI_DECK });
-  var a = await ankiCall('addNote', { note: { deckName: ANKI_DECK, modelName: SR_MODELS.io.modelName, tags: tags, options: { allowDuplicate: true },
-    fields: { Occlusion: io.boxes.map(function(b, i){ return '{{c' + (i + 1) + '::' + f(b.x) + ',' + f(b.y) + ',' + f(b.w) + ',' + f(b.h) + '}}'; }).join(' '),
-      Image: '<img src="' + fn + '">', Header: esc(io.header || ''), 'Back Extra': esc(io.extra || ''), Source: useQid ? '<div class="qm"><div class="qh">' + esc((c.src || 'QID') + ' QID# ' + c.qid) + '</div></div>' : '' } } });
+  var a = await ankiCall('addNote', { note: whole
+    ? { deckName: ANKI_DECK, modelName: SR_MODELS.basic.modelName, tags: tags, options: { allowDuplicate: true }, fields: { Front: ankiMd(io.q) + '<div class="pic">' + img + '</div>', Back: '<div class="a">' + ankiMd(io.a) + '</div>' + (io.extra ? '<div class="extra"><div class="why">' + esc(io.extra) + '</div></div>' : ''), Source: src } }
+    : { deckName: ANKI_DECK, modelName: SR_MODELS.io.modelName, tags: tags, options: { allowDuplicate: true },
+      fields: { Occlusion: io.boxes.map(function(b){ return '{{c' + ioNum(io, b) + '::' + f(b.x) + ',' + f(b.y) + ',' + f(b.w) + ',' + f(b.h) + '}}'; }).join(' '), Image: img, Header: esc(io.header || ''), 'Back Extra': esc(io.extra || ''), Source: src } } });
   if (a.error) return done('Anki said: ' + a.error);
   ANKI.sent++; ankiSave(); buzz();
-  var n = io.boxes.length; ANKI.io = null; if (c) c.ankiDone = true;
+  n = n || 1; if (c) c.ankiDone = true;
   ANKI.io = { msg: n + ' card' + (n > 1 ? 's' : '') + ' added to Anki. Upload or paste another image any time.' };
   renderStage();
 }
@@ -337,11 +538,14 @@ stage.addEventListener('pointermove', function(e){
   d.b = { x: Math.min(d.x, x), y: Math.min(d.y, y), w: Math.abs(x - d.x), h: Math.abs(y - d.y) };
   d.el.style.cssText = 'left:' + d.b.x * 100 + '%;top:' + d.b.y * 100 + '%;width:' + d.b.w * 100 + '%;height:' + d.b.h * 100 + '%';
 });
-function ioEnd(){ if (!ioDrag) return; var d = ioDrag; ioDrag = null; if (d.b && d.b.w > 0.012 && d.b.h > 0.012 && ANKI.io){ ioKeep(); ANKI.io.boxes.push(d.b); ANKI.io.msg = ''; renderStage(); } else d.el.remove(); }
+function ioEnd(){ if (!ioDrag) return; var d = ioDrag; ioDrag = null; if (d.b && d.b.w > 0.012 && d.b.h > 0.012 && ANKI.io && ANKI.io.boxes){ ioKeep(); d.b.g = ioNew(ANKI.io); ANKI.io.boxes.push(d.b); ANKI.io.msg = ''; renderStage(); } else d.el.remove(); }
 stage.addEventListener('pointerup', ioEnd); stage.addEventListener('pointercancel', ioEnd);
 stage.addEventListener('change', function(e){ if (e.target && e.target.dataset && e.target.dataset.anki === 'file') ioLoad(e.target.files && e.target.files[0]); });
+function ankiCase(){ return typeof view !== 'undefined' && view === 'exam' && window.EX_ANKI_C ? EX_ANKI_C : cases[cur]; }
+/* the image box is open, so a pasted picture is for it and not a new question */
+function ioWants(){ var c = ankiCase(); return !!(c && c.ankiOpen && ANKI.mode === 'img' && isChief() && document.querySelector('.ak-drop, #akIO')); }
 document.addEventListener('paste', function(e){
-  var c = cases[cur]; if (!c || !c.ankiOpen || ANKI.mode !== 'img') return;
+  if (!ioWants()) return;
   var it = [].slice.call((e.clipboardData || {}).items || []).find(function(i){ return /^image\//.test(i.type); });
   if (it){ e.preventDefault(); ioLoad(it.getAsFile()); }
 });
@@ -349,11 +553,17 @@ stage.addEventListener('dragover', function(e){ if (e.target.closest && e.target
 stage.addEventListener('drop', function(e){ if (e.target.closest && e.target.closest('.ak-drop')){ e.preventDefault(); ioLoad(e.dataTransfer.files[0]); } });
 /* export: Anki's own Cloze and Basic note types, so the file imports anywhere. The question ID goes in the extra field, small. */
 function ankiFile(cards){
-  function cell(s){ return String(s || '').replace(/[\t\r\n]+/g, ' ').replace(/class="red"/g, 'class="red" style="color:#c0392b;font-weight:700"'); }
-  function src(n){ return n.fields.Source ? '<div style="margin-top:12px;font-size:12px;color:#8a97a8;text-align:right">' + n.fields.Source + '</div>' : ''; }
+  /* Anki's own note types do not know our look, so it is written into the card. Pictures load from their own address there */
+  var ST = { why:'margin-bottom:6px', trap:'margin-bottom:6px', a:'color:#00f;font-weight:700', extra:'font-size:.85em', cap:'font-size:14px;color:#4a5666', cr:'font-size:10px;font-style:italic;color:#8b96a3', pic:'margin-top:12px', red:'color:#c0392b;font-weight:700', qid:'font-size:13px;color:#6a7685', pick:'font-size:13px;color:#6a7685', 't lab':'border-collapse:collapse;margin:10px auto 0;text-align:left' };
+  function cell(s, n){
+    if (n && n.pic && window.VDP && VDP[n.pic]) s = String(s).split('"' + ankiPicName(n.pic) + '"').join('"' + vdpUrl(n.pic, 960) + '" style="max-width:100%;max-height:300px"');
+    return String(s || '').replace(/[\t\r\n]+/g, ' ').replace(/<u>/g, '<u style="text-decoration-color:#f0b400;text-decoration-thickness:3px">').replace(/<div class="trap"><b>/g, '<div class="trap"><b style="color:#b3261e">').replace(/<td>/g, '<td style="border:1px solid #d5dae1;padding:5px 9px">')
+      .replace(/class="([a-z ]+)"/g, function(m, k){ return ST[k] ? m + ' style="' + ST[k] + '"' : m; });
+  }
+  function src(n){ return n.fields.Source ? '<div style="margin-top:12px">' + n.fields.Source + '</div>' : ''; }
   var out = '', cl = cards.filter(function(n){ return n.type === 'cloze'; }), ba = cards.filter(function(n){ return n.type !== 'cloze'; });
-  if (cl.length) out += '#separator:tab\n#html:true\n#notetype:Cloze\n#deck:' + ANKI_DECK + '\n#tags column:3\n' + cl.map(function(n){ return [cell(n.fields.Text), cell(n.fields.Extra + src(n)), cell(n.tags.join(' '))].join('\t'); }).join('\n') + '\n';
-  return { cloze: out, basic: ba.length ? '#separator:tab\n#html:true\n#notetype:Basic\n#deck:' + ANKI_DECK + '\n#tags column:3\n' + ba.map(function(n){ return [cell(n.fields.Front), cell(n.fields.Back + src(n)), cell(n.tags.join(' '))].join('\t'); }).join('\n') + '\n' : '' };
+  if (cl.length) out += '#separator:tab\n#html:true\n#notetype:Cloze\n#deck:' + ANKI_DECK + '\n#tags column:3\n' + cl.map(function(n){ return [cell(n.fields.Text), cell(n.fields.Extra + src(n), n), cell(n.tags.join(' '))].join('\t'); }).join('\n') + '\n';
+  return { cloze: out, basic: ba.length ? '#separator:tab\n#html:true\n#notetype:Basic\n#deck:' + ANKI_DECK + '\n#tags column:3\n' + ba.map(function(n){ return [cell(n.fields.Front), cell(n.fields.Back + src(n), n), cell(n.tags.join(' '))].join('\t'); }).join('\n') + '\n' : '' };
 }
 function ankiDownload(f){
   var day = new Date().toISOString().slice(0, 10);
@@ -378,7 +588,7 @@ function ankiShare(cards, done){
 }
 stage.addEventListener('click', function(e){
   var el = e.target.closest('[data-anki]'); if (!el) return;
-  var c = (typeof view !== 'undefined' && view === 'exam' && window.EX_ANKI_C) ? EX_ANKI_C : cases[cur], k = el.dataset.anki;
+  var c = ankiCase(), k = el.dataset.anki;
   if (k === 'qid'){ ANKI.qid = el.checked; lsSet('sr_anki_qid', ANKI.qid); return; }
   if (k === 'type'){ var tx3 = document.getElementById('ankiTxt'); if (tx3 && c) c.ankiTxt = tx3.value; if (el.value === 'io'){ ANKI.mode = 'img'; c.ankiOpen = true; ANKI.cfg = false; } else { ioKeep(); ANKI.mode = 'q'; ANKI.type = el.value; lsSet('sr_anki_type', ANKI.type); } renderStage(); return; }
   if (k === 'cfg'){ ANKI.cfg = !ANKI.cfg; renderStage(); return; }
@@ -407,7 +617,8 @@ stage.addEventListener('click', function(e){
   if (k === 'ioadd'){ ioAdd(c); return; }
   if (k === 'ioauto'){ ioAuto(); return; }
 });
-stage.addEventListener('input', function(e){ var c = view === 'exam' && window.EX_ANKI_C ? EX_ANKI_C : cases[cur]; if (e.target && e.target.id === 'ankiTxt' && c) c.ankiTxt = e.target.value; });
+stage.addEventListener('input', function(e){ var c = ankiCase(); if (e.target && e.target.id === 'ankiTxt' && c) c.ankiTxt = e.target.value;
+  if (e.target && /^ak[QA]$/.test(e.target.id) && ANKI.io){ ioKeep(); var b = stage.querySelector('[data-anki="ioadd"]'); if (b){ var go = ANKI.io.q.trim() && ANKI.io.a.trim(); b.disabled = !go; b.textContent = go ? 'Add 1 card to Anki' : 'Add to Anki'; } } });
 /* a hover label should not hang around while the page scrolls under a still cursor */
 window.addEventListener('scroll', function(){ document.documentElement.classList.add('notip'); }, { passive:true });
 window.addEventListener('mousemove', function(){ document.documentElement.classList.remove('notip'); }, { passive:true });

@@ -766,7 +766,7 @@ function addFiles(list){
   arr.forEach(function(f){ if (up.files.length<MAXIMG) up.files.push({ blob:f, url:URL.createObjectURL(f) }); });
   view = 'coach'; cur = -1; renderAll();
 }
-document.addEventListener('paste', function(e){ var items = e.clipboardData && e.clipboardData.files; if (items && items.length){ addFiles(items); return; }
+document.addEventListener('paste', function(e){ if (typeof ioWants === 'function' && ioWants()) return; var items = e.clipboardData && e.clipboardData.files; if (items && items.length){ addFiles(items); return; }
   /* copied question text works from the keyboard too, with no box for it on the page */
   if (EMBED || view !== 'coach' || !document.getElementById('drop') || (e.target.closest && e.target.closest('input,textarea,[contenteditable]'))) return;
   var t = ((e.clipboardData && e.clipboardData.getData('text/plain')) || '').trim(); if (!t) return;
