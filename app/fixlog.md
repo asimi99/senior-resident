@@ -409,3 +409,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2027-01-01 | The phone could only email the Chrome extension link, not the Anki one | One email box sat inside the extension card | One box at the top of Get started sends both links in one email, with three steps for Chrome and four for Anki. |
 | 2027-01-01 | "Send both" on the phone page was confusing | It said "both" before naming the two things | The top says it is set up on a computer, the button says "Email me the links", and the two boxes sit under "What you'll set up". |
 | 2027-01-01 | On a phone it was easy to miss that Get started is for the computer | One grey line said so | "On your phone?" is its own dark panel at the end of the page, with the email box in it, and the homepage button jumps to it. |
+| 2027-01-01 | The "On your phone?" panel sat at the end of Get started | It was easy to miss down there | It is the first thing under the title on a phone. |
