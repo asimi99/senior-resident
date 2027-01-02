@@ -338,7 +338,7 @@ test('Free account: 5 Anki cards in total, none spent in the background, then th
   const { ctx, page } = await member('free'); await planIs(page, 'free');
   const r = await page.evaluate(async () => {
     let asked = 0; const out = [];
-    window.sample = async () => { asked++; return { text: JSON.stringify({ text: 'In **x** with __y__, give {{c1::zed::drug}}', topic: 'x' }) }; };
+    window.sample = async (p, o) => { if (o.feat !== 'anki') return { text: '{"wrong":[]}' }; asked++; return { text: JSON.stringify({ text: 'In **x** with __y__, give {{c1::zed::drug}}', topic: 'x' }) }; };
     window.ankiCheck = async () => { ANKI.status = 'off'; };
     const c = { id: 'c1', text: 'stem', meta: {}, steps: [], key: 'A', st: { solved: true }, reveal: { headline: 'A. x', pearl: 'p' }, explNo: 1 };
     SR.solvedNow = { c1: 1 }; ANKI.sent = 1; ankiPrefetch(c); out.push(asked);

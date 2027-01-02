@@ -29,8 +29,21 @@ test('what counts as a bad card', async () => {
   assert.match(await f({ front: 'Is colchicine used?', answer: 'Yes' }, 'basic'), /yes or no/);
 });
 test('a card that breaks a rule is written once more, and a hint that describes the answer is dropped', async () => {
-  const r = await page.evaluate(async () => { let n = 0, second = ''; window.sample = async p => { n++; if (n === 2) second = p; return { text: JSON.stringify(n === 1 ? { ...GOOD, text: 'With {{c1::x}} give {{c2::y}}' } : GOOD) }; }; const c = await ankiDraft(Q, '', 'scloze'); return [n, /more than one blank/.test(second), c.text, ankiOne('give {{c1::lumbar puncture::spinal tap for xanthochromia}}'), ankiOne('{{c1::beta blocker::blocker}}')]; });
+  const r = await page.evaluate(async () => { let n = 0, second = ''; window.sample = async (p, o) => { if (o.feat !== 'anki') return { text: '{"wrong":[]}' }; n++; if (n === 2) second = p; return { text: JSON.stringify(n === 1 ? { ...GOOD, text: 'With {{c1::x}} give {{c2::y}}' } : GOOD) }; }; const c = await ankiDraft(Q, '', 'scloze'); return [n, /more than one blank/.test(second), c.text, ankiOne('give {{c1::lumbar puncture::spinal tap for xanthochromia}}'), ankiOne('{{c1::beta blocker::blocker}}')]; });
   assert.equal(r[0], 2); assert.ok(r[1]); assert.match(r[2], /\{\{c1::NSAID plus colchicine::drug pair\}\}/); assert.deepEqual(r.slice(3), ['give {{c1::lumbar puncture}}', '{{c1::beta blocker}}']);
+});
+test('the second read: a wrong line comes off, a wrong front is written again, and a card still wrong is not made', async () => {
+  const r = await page.evaluate(async () => {
+    const T = { title: 'Acute pericarditis', rows: [['Cause', 'Often viral'], ['Key clues', 'Better leaning **forward**'], ['Treatment', 'Aspirin {{c1::alone}}'], ['cause', 'said twice']] }, go = async seq => { let n = 0, checks = 0; window.sample = async (p, o) => { if (o.feat === 'anki'){ n++; return { text: JSON.stringify({ ...GOOD, table: T }) }; } const w = seq[Math.min(checks++, seq.length - 1)]; if (w === 'down') throw { code: 'upstream_error' }; return { text: JSON.stringify({ wrong: w }) }; }; try { const c = await ankiDraft(Q, '', 'scloze'); return [n, checks, c.table && c.table.rows, c.trap]; } catch (e) { return [n, checks, 'none']; } };
+    const front = [{ part: 'front', reason: 'wrong drug' }];
+    return [await go([[]]), await go([[{ part: 'row 3', reason: 'x' }, { part: 'trap', reason: 'x' }]]), await go([front, []]), await go([front]), await go(['down'])];
+  });
+  const rows = [['Cause', 'Often viral'], ['Key clues', 'Better leaning forward'], ['Treatment', 'Aspirin alone']];
+  assert.deepEqual(r, [[1, 1, rows, 'Alteplase fits one coronary territory'], [1, 1, rows.slice(0, 2), ''], [2, 2, rows, 'Alteplase fits one coronary territory'], [2, 2, 'none'], [1, 1, null, 'Alteplase fits one coronary territory']]);
+});
+test('the breakdown is on the back only, above the picture and its source', async () => {
+  const r = await page.evaluate(async () => { let f; window.ankiCall = async (a, p) => { if (a === 'addNote') f = p.note.fields; return { result: a === 'modelNames' ? [] : 1, error: null }; }; window.ankiPicData = async () => 'AAAA'; ANKI.status = 'on'; await ankiDeliver(Q, { ...GOOD, table: { title: 'Acute pericarditis', rows: [['Cause', 'Often viral'], ['Treatment', 'NSAID plus colchicine']] } }, 'scloze'); return [f, TYPES.map(t => t[0])]; });
+  assert.ok(!/<table/.test(r[0].Text)); const e = r[0].Extra, at = x => e.indexOf(x); assert.ok(at('class="trap"') < at('<table') && at('<table') < at('class="pic"') && at('class="pic"') < at('Source: '), e); assert.deepEqual(r[1], ['scloze', 'basic', 'io']);
 });
 test('the note: bold, underline, trap, QID, the wrong pick, and a picture with its credit', async () => {
   const r = await page.evaluate(async () => { const sent = []; window.ankiCall = async (a, p) => { sent.push([a, p]); return { result: a === 'modelNames' ? [] : 1, error: null }; }; window.ankiPicData = async () => 'AAAA'; ANKI.status = 'on'; localStorage.removeItem('sr_anki_look'); await ankiDeliver(Q, GOOD, 'scloze'); return sent; });

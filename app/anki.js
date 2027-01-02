@@ -1,5 +1,5 @@
 /* ---------- Anki: one card per question, straight into Anki through AnkiConnect, or saved for export ---------- */
-var ANKI = { status:'unknown', queue: lsGet('sr_anki_q', []), sent: lsGet('sr_anki_sent', 0), qid: lsGet('sr_anki_qid', true), type: lsGet('sr_anki_type', 'scloze'), last: '', cfg: false, mode:'q', io:null };
+var ANKI = { status:'unknown', queue: lsGet('sr_anki_q', []), sent: lsGet('sr_anki_sent', 0), qid: lsGet('sr_anki_qid', true), type: lsGet('sr_anki_type', 'scloze') === 'basic' ? 'basic' : 'scloze', last: '', cfg: false, mode:'q', io:null };
 var ANKI_DECK = 'My Senior Resident', ankiSeq = 0, ankiWait = {};
 ANKI.queue = ANKI.queue.map(function(n){ return n.fields ? n : { type:'basic', fields:{ Front:n.front || '', Back:n.back || '', Source:'' }, tags:n.tags || ['SeniorResident'] }; });
 function ankiSave(){ lsSet('sr_anki_q', ANKI.queue); lsSet('sr_anki_sent', ANKI.sent); }
@@ -7,19 +7,20 @@ window.addEventListener('storage', function(e){ if (SR.wiping) return; if (e.key
 
 /* The look of a card: white, centred, one sentence. Bold is the subject, the amber underline is the clue, blue is the blank, red is the trap.
    SR_VER goes up when the look changes. Anki is only restyled then, so a student's own restyling stays. The classes after "older cards" are for notes made before version 3. */
-var SR_VER = 3;
-var SR_CSS = '/*sr-v3*/.card{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;font-size:22px;line-height:1.5;text-align:center;background:#fff;color:#14202e;padding:20px 14px}'
+var SR_VER = 4;
+var SR_CSS = '/*sr-v4*/.card{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;font-size:22px;line-height:1.5;text-align:center;background:#fff;color:#14202e;padding:20px 14px}'
   + '.wrap{max-width:620px;margin:0 auto}.f{text-wrap:balance}b{font-weight:700}.f b{color:#10316b}u{text-decoration:underline;text-decoration-color:#f0b400;text-decoration-thickness:3px;text-underline-offset:4px;text-decoration-skip-ink:none}'
   + '.cloze,.a{color:#00f;font-weight:700}.a{margin-bottom:10px}hr.ans{border:0;border-top:1px solid #c9cdd3;margin:18px 0 14px}'
   + '.extra{font-size:.82em;line-height:1.45;color:#333}.why,.trap{margin:0 0 8px;text-wrap:balance}.trap>b:first-child{color:#b3261e}'
   + '.pic{margin:14px 0 0}.pic img{max-width:100%;max-height:300px;width:auto;height:auto;border-radius:4px}.cap{font-size:14px;color:#4a5666;margin-top:5px}.cr{font-size:10px;font-style:italic;color:#8b96a3}.cr a{color:inherit;text-decoration:none}'
+  + '.tt{margin:16px 0 0;font-weight:700;color:#10316b}.extra table.t{margin-top:6px;font-size:.92em}'
   + '.src{margin-top:14px;font-size:13px;line-height:1.5;color:#6a7685}.src b{font-weight:600}'
   + 'table.t{border-collapse:collapse;color:inherit;width:100%;margin:10px 0 0;font-size:.86em;text-align:left;table-layout:fixed}table.t td,table.t th{border:1px solid #d5dae1;padding:6px 10px;vertical-align:top;overflow-wrap:break-word}table.t th{background:#10316b;color:#fff;font-weight:600}table.t.lab td:first-child{width:32%;font-weight:600;background:#f4f6f9}table.t.lab tr:first-child>th:first-child{width:32%}'
   /* older cards */
   + '.red{color:#b3261e;font-weight:700}.red .cloze{color:#00f}.topic{font-size:13px;color:#6a7685}.topic:empty{display:none}.vd{font-weight:700;margin:4px 0 8px}.mist{font-size:.86em}.qt{font-size:13px;font-weight:700;color:#b3261e}.qok .qt{color:#10316b}.qpa,.qwhy,.qok{margin-bottom:5px}'
   /* dark mode */
-  + ['.card', '.extra', '.cap', '.src', '.f b', '.cloze', '.a', 'u', 'hr.ans', 'table.t td', 'table.t.lab td:first-child', '.trap>b:first-child', '.red', '.qt'].map(function(x, i){
-      var css = ['background:#1e2329;color:#e9edf2', 'color:#d3d9e0', 'color:#aeb8c4', 'color:#97a3b1', 'color:#cfe0ff', 'color:#7db4ff', 'color:#7db4ff', 'text-decoration-color:#d9a400', 'border-color:#454e59', 'border-color:#454e59', 'background:#2a313a', 'color:#ff8a80', 'color:#ff8a80', 'color:#ff8a80'][i];
+  + ['.card', '.extra', '.cap', '.src', '.tt', '.f b', '.cloze', '.a', 'u', 'hr.ans', 'table.t td', 'table.t.lab td:first-child', '.trap>b:first-child', '.red', '.qt'].map(function(x, i){
+      var css = ['background:#1e2329;color:#e9edf2', 'color:#d3d9e0', 'color:#aeb8c4', 'color:#97a3b1', 'color:#cfe0ff', 'color:#cfe0ff', 'color:#7db4ff', 'color:#7db4ff', 'text-decoration-color:#d9a400', 'border-color:#454e59', 'border-color:#454e59', 'background:#2a313a', 'color:#ff8a80', 'color:#ff8a80', 'color:#ff8a80'][i];
       return i ? '.nightMode ' + x + ',.night_mode ' + x + '{' + css + '}' : '.card.nightMode,.card.night_mode,.nightMode .card,.night_mode .card{' + css + '}';
     }).join('')
   + '.iohd{font-weight:700;margin-bottom:10px}.io{position:relative;display:inline-block;max-width:100%;line-height:0}.io img{display:block;max-width:100%;max-height:72vh;width:auto;height:auto}'
@@ -39,7 +40,7 @@ var SR_MODELS = {
   io: { modelName:'My Senior Resident Occlusion', inOrderFields:['Occlusion','Image','Header','Back Extra','Source'], isCloze:true, css:SR_CSS,
     cardTemplates:[{ Name:'Cloze', Front: IO_FACE + '</div>' + IO_JS, Back: IO_FACE + '<i id="ioback"></i>{{#Back Extra}}<hr class="ans"><div class="extra">{{Back Extra}}</div>{{/Back Extra}}{{#Source}}<div class="src">{{Source}}</div>{{/Source}}</div>' + IO_JS }] }
 };
-var TYPES = [['scloze','One fact','One short sentence with one blank.', 1], ['basic','Question and answer','A question on the front, the answer on the back.'], ['cloze','Fact table','A small table of linked facts, one blank a row.'], ['io','Image occlusion','Upload an image and hide its labels.']];
+var TYPES = [['scloze','One fact','One short sentence with one blank.', 1], ['basic','Question and answer','A question on the front, the answer on the back.'], ['io','Image occlusion','Upload an image and hide its labels.']];
 
 /* AnkiConnect only answers on this computer (127.0.0.1:8765). Only the Chrome extension can reach it, so the web app asks the side panel to call it. */
 function ankiCall(action, params){
@@ -202,7 +203,7 @@ function ankiPics(c, expl){
 }
 /* the side panel only lets names like sr_io_123.jpg through to Anki. The number comes from the picture, so ten cards on one topic share one file */
 function ankiPicName(k){ var h = 7; for (var i = 0; i < k.length; i++) h = (h * 131 + k.charCodeAt(i)) % 4503599627; return 'sr_io_' + h + '.jpg'; }
-function ankiPicHTML(k){ return '<div class="pic"><img src="' + ankiPicName(k) + '"><div class="cap">' + esc(VDP[k][0]) + '</div><div class="cr">' + vdpCredit(k).replace(/ target="_blank" rel="noopener"/g, '') + '</div></div>'; }
+function ankiPicHTML(k){ return '<div class="pic"><img src="' + ankiPicName(k) + '"><div class="cap">' + esc(VDP[k][0]) + '</div><div class="cr">' + 'Source: ' + vdpCredit(k).replace(/ target="_blank" rel="noopener"/g, '') + '</div></div>'; }
 function ankiPicData(k){
   return new Promise(function(res){
     var im = new Image(), t = setTimeout(function(){ im.src = ''; res(''); }, 9000);
@@ -235,18 +236,19 @@ var ANKI_RULES = 'RULES\n'
   + '5. The answer is 1 to 5 words, and it is the thing an exam asks for: the diagnosis, the drug, the test, the next step, the mechanism or the cutoff. Never a filler word, and always the real answer itself. Capital letters only for names and abbreviations.\n'
   + '6. Wrap the subject of the card (the condition or the situation) once in **double asterisks**, and the one clue that decides it once in __double underscores__. The clue is a finding, a test result or a timing, not a comment about treatment. Never mark the answer, and never mark more than that.\n'
   + '7. "why" is the reason the answer is right, 16 words or fewer. "trap" is what fools people and how to tell, 18 words or fewer. Each must add something the front does not say. Leave one empty rather than repeat. Write them as plain sentences, and never paste the words of an answer choice in as if it were a name.\n'
-  + '8. Every fact must be in the source material. Do not add facts, numbers, drugs or associations that are not there, even if they are true. Use your own words, never a whole sentence from the source.\n'
+  + '8. On the front, in "why" and in "trap", every fact must be in the source material. Do not add facts, numbers, drugs or associations that are not there, even if they are true. Use your own words, never a whole sentence from the source.\n'
   + '9. No em dashes or semicolons.\n';
+/* the breakdown sits under the answer. It can go a little past the source, so it gets its own rule and the check below */
+var ANKI_TABLE = '"table" is a small breakdown for the back of the card: {"title":"the disease, drug or topic","rows":[["Label","detail"]]}. Give 3 to 5 rows in the order a doctor thinks: what it is or its cause, key clues, diagnosis or best test, treatment, and one more that is worth knowing, such as the look-alike, a complication or what to avoid. Choose labels that fit the topic (a drug, a statistic or an ethics rule needs other labels). A detail is 3 to 12 words, one idea, no blanks, no bold. '
+  + 'Take the facts from the source material first. A row the source does not cover may use a standard fact that every medical textbook agrees on. No numbers, doses or cutoffs unless the source gives them. When you are not fully certain of a row, leave it out. Do not repeat the "why" or the "trap".\n';
 var ANKI_SHAPE = {
   scloze:'The front is one sentence with exactly ONE blank, written {{c1::answer::hint}}. The hint is one or two words for the kind of answer, such as drug, diagnosis, next test, mechanism. It must not give the answer away.\n'
     + 'Good: {"text":"In **suspected giant cell arteritis** with __vision loss__, give {{c1::high-dose glucocorticoids::treatment}} before the biopsy","why":"Waiting for tissue risks permanent blindness","trap":"Biopsy confirms it but stays useful for days after steroids start"}\n'
     + 'Bad: "A 73-year-old with {{c1::3 weeks}} of headache and {{c2::jaw pain}} needs {{c3::steroids}}" (a story, three blanks, small details)\n'
-    + 'Output only JSON: {"text":"...","why":"...","trap":"...","topic":"one to three words","pic":""}',
+    + 'Output only JSON: {"text":"...","why":"...","trap":"...","topic":"one to three words","table":{"title":"...","rows":[["...","..."]]},"pic":""}',
   basic:'The front is one short question. The answer is 1 to 6 words.\n'
     + 'Good: {"front":"**Suspected giant cell arteritis** with __vision loss__: what do you give before the biopsy?","answer":"High-dose glucocorticoids","why":"Waiting for tissue risks permanent blindness","trap":"Biopsy confirms it but stays useful for days after steroids start"}\n'
-    + 'Output only JSON: {"front":"...","answer":"...","why":"...","trap":"...","topic":"one to three words","pic":""}',
-  cloze:'For this card, rules 1, 3 and 5 are for each row. Write a short title and 2 to 4 rows on one topic. A row is a label (Diagnosis, Key clue, First test, Treatment, Mechanism, Look-alike, Cutoff) and a detail of 14 words or fewer with exactly one blank: row 1 uses {{c1::answer::hint}}, row 2 {{c2::answer::hint}} and so on. The hint names only the kind of answer, never another word for it. No row may give away the answer of another row, and the title must not hold an answer. Leave a row out rather than fill it.\n'
-    + 'Output only JSON: {"title":"...","rows":[["Label","detail with {{c1::answer::hint}}"]],"why":"...","trap":"...","topic":"one to three words","pic":""}'
+    + 'Output only JSON: {"front":"...","answer":"...","why":"...","trap":"...","topic":"one to three words","table":{"title":"...","rows":[["...","..."]]},"pic":""}'
 };
 var ANKI_CZ = /\{\{c(\d+)::([\s\S]+?)(?:::([^{}]*?))?\}\}/g;
 /* what is wrong with a drafted card, in words the model can act on. Empty when it is good. "!" in front: not a card at all */
@@ -263,12 +265,6 @@ function ankiFault(card, type){
     var r = key(rest), bad = key(cz[0][1]).filter(function(w){ return r.indexOf(w) >= 0; });
     return bad.length ? 'The front gives the answer away: it uses a word from the blank ("' + cz[0][1] + '") elsewhere.' : '';
   }, story = /\b\d+[- ](year|month|week|day)s?[- ]old\b|\bthis (patient|man|woman|boy|girl|child|infant)\b/i;
-  if (type === 'cloze'){
-    if (!(Array.isArray(card.rows) && card.rows.length && /\{\{c\d+::/.test(JSON.stringify(card.rows)))) return '!It has no rows with blanks.';
-    if (story.test(JSON.stringify(card.rows))) return 'It tells the story of this patient. Write general rules.';
-    for (var i = 0; i < card.rows.length; i++){ var f = one((card.rows[i] || [])[1], 22); if (f) return 'Row ' + (i + 1) + ': ' + f.replace(/^!/, ''); }
-    return '';
-  }
   if (type === 'basic'){
     if (!card.front || !card.answer) return '!The front or the answer is missing.';
     if (story.test(card.front)) return 'It tells the story of this patient. Write a general rule.';
@@ -281,17 +277,33 @@ function ankiFault(card, type){
   return one(card.text, 30) || (story.test(card.text) ? 'It tells the story of this patient. Write a general rule.' : '');
 }
 /* one blank only: any extra blank goes back to plain words. A hint that holds the answer is dropped */
-function ankiOne(t, num){
+function ankiOne(t){
   var n = 0;
   return String(t || '').replace(ANKI_CZ, function(_, k, a, h){
     a = a.replace(/\*\*|__/g, ''); if (n++) return a;
     var low = a.toLowerCase(), hint = String(h || '').trim(), ws = hint.toLowerCase().split(/\W+/); if (ws.length > 3 || ws.some(function(w){ return w.length > 3 && low.indexOf(w) >= 0; })) hint = '';   // more than three words is a description, not a kind of answer
-    return '{{c' + (num || 1) + '::' + a + (hint ? '::' + hint : '') + '}}';
+    return '{{c1::' + a + (hint ? '::' + hint : '') + '}}';
   });
+}
+/* the breakdown, tidied: plain text, short rows, five at most. Fewer than two rows is no table */
+function ankiRows(t){
+  var plain = function(x){ return String(x == null ? '' : x).replace(ANKI_CZ, '$2').replace(/\*\*|__|[{}]/g, '').replace(/\s+/g, ' ').trim(); }, seen = {}, rows = (t && Array.isArray(t.rows) ? t.rows : []).filter(Array.isArray).map(function(x){ return [plain(x[0]), ankiNoDot(plain(x[1]))]; })
+    .filter(function(x){ var k = x[0].toLowerCase(); if (!x[0] || !x[1] || x[1].split(' ').length > 18 || seen[k]) return false; return seen[k] = 1; }).slice(0, 5);
+  return rows.length > 1 ? { title:plain(t.title).slice(0, 80), rows:rows } : null;
+}
+/* A second read of the finished card, as an examiner who did not write it. What is wrong in the back is taken off. A wrong front is written again. */
+async function ankiCheckFacts(card, type, src){
+  var t = card.table, out = await sample('You check flashcards for a medical school before students see them. A wrong card is worse than no card. Somebody else wrote this one.\n\nSOURCE:\n' + src + '\n\nCARD:\n'
+    + 'front: ' + (type === 'basic' ? card.front + '\nanswer: ' + card.answer : String(card.text).replace(ANKI_CZ, '[$2]') + '\n(the words in square brackets are the hidden answer)') + '\nwhy: ' + (card.why || '') + '\ntrap: ' + (card.trap || '')
+    + (t ? '\n' + t.rows.map(function(x, i){ return 'row ' + (i + 1) + ': ' + (t.title ? t.title + ', ' : '') + x[0] + ': ' + x[1]; }).join('\n') : '') + (card.pic ? '\npicture: ' + VDP[card.pic][0] : '')
+    + '\n\nFor each part ask: is it medically true as written, does it agree with the source and the correct answer, and could it mislead on an exam? For the front also ask: is the hidden answer the only good answer, and is the rule true in general and not only for the patient in the source? For the picture ask: does it show the topic of the card and not another disease?\n'
+    + 'Flag real errors only: a wrong fact, a wrong direction (high for low), a wrong drug or test, a claim far too broad, a clash with the source. Do not flag style, missing detail, or a true fact that the source does not mention.\n'
+    + 'Output only JSON: {"wrong":[{"part":"front","reason":"one short sentence"}]}. "part" is front, why, trap, picture, or row 1, row 2 and so on. Nothing wrong: {"wrong":[]}', { modelTier:'quick', feat:'other' }), m = out.text.match(/\{[\s\S]*\}/);
+  return (JSON.parse(m ? m[0] : out.text).wrong || []).filter(function(x){ return x && x.part; }).map(function(x){ return [String(x.part).toLowerCase().trim(), String(x.reason || '')]; });
 }
 async function ankiDraft(c, ask, type){
   var r = c.reveal || {}, expl = await ankiExpl(c), lo = (String(expl || '').match(/(?:educational|learning)\s+objective[:\s]*([\s\S]{20,700}?)(?:\n\s*\n|references?:|copyright|$)/i) || [])[1] || '', wrong = ankiBare(ankiWrong(c)), pics = ankiPics(c, expl);
-  var prompt = 'Write one Anki card for a medical student who just did this exam question.\n\nSOURCE MATERIAL (the only facts you may use):\n'
+  var prompt = 'Write one Anki card for a medical student who just did this exam question.\n\nSOURCE MATERIAL:\n'
     + 'Question as shown:\n' + String(c.text || '').slice(0, 5000) + '\n' + ctxText(c)
     + (expl ? '\n\nThe explanation for this question:\n' + expl.slice(0, 8000) : '')
     + '\nCorrect answer: ' + (r.headline || c.key || '') + (r.pearl ? '\nPearl: ' + r.pearl : '') + (r.trap ? '\nTrap: ' + r.trap : '')
@@ -301,7 +313,7 @@ async function ankiDraft(c, ask, type){
     + (wrong ? '\n"trap" names ' + wrong + ' and says in a few words why it does not fit.' : '')
     + '\n\n' + ANKI_RULES + '10. ' + SPELL[REGION] + '\n'
     + (pics.length ? '11. "pic" is the picture for the back. Choose the one that helps most to remember this card: the condition itself, its finding, its test, how it works, or the body part. A diagram of the same topic is fine. Leave it empty only when every picture shows a different disease or has nothing to do with the card.\nPictures:\n' + pics.map(function(k){ return k + ': ' + VDP[k][0]; }).join('\n') + '\n' : '')
-    + '\n' + ANKI_SHAPE[type];
+    + '12. ' + ANKI_TABLE + '\n' + ANKI_SHAPE[type];
   async function go(extra){ var out = await sample(prompt + (extra || ''), { modelTier:'quick', feat:'anki' }), m = out.text.match(/\{[\s\S]*\}/), o = null; try { o = JSON.parse(m ? m[0] : out.text); } catch(e){} return o; }
   var card = await go(), f = ankiFault(card, type);
   if (f && (isPro() || f.charAt(0) === '!')){   // Free and signed-out students have a few calls, so theirs is only redone when it is not a card
@@ -309,10 +321,23 @@ async function ankiDraft(c, ask, type){
     var g = ankiFault(two, type); if (!g || (f.charAt(0) === '!' && g.charAt(0) !== '!')){ card = two; f = g; }
   }
   if (f.charAt(0) === '!') throw 0;
+  card.table = ankiRows(card.table); if (pics.indexOf(card.pic) < 0) card.pic = '';
+  var src = String(c.text || '').slice(0, 5000) + '\nCorrect answer: ' + (r.headline || c.key || '') + (r.pearl ? '\nPearl: ' + r.pearl : '') + (expl ? '\nExplanation: ' + expl.slice(0, 8000) : '');
+  for (var pass = 0; pass < 2; pass++){
+    var bad; try { bad = await ankiCheckFacts(card, type, src); } catch(e){ card.table = null; break; }   // no check, no extra facts: the front is from the source alone
+    var fr = bad.filter(function(x){ return /^(front|answer|text)/.test(x[0]); })[0];
+    if (!fr || pass){
+      if (fr) throw 0;   // still wrong after a second try: no card is better
+      bad.forEach(function(x){ if (x[0] === 'why' || x[0] === 'trap') card[x[0]] = ''; else if (/^pic/.test(x[0])) card.pic = ''; });
+      if (card.table) card.table = ankiRows({ title:card.table.title, rows:card.table.rows.filter(function(_, i){ return !bad.some(function(x){ return x[0] === 'row ' + (i + 1); }); }) });
+      break;
+    }
+    var three = await go('\n\nYour last try was:\n' + JSON.stringify(card) + '\nA checker found this mistake on the front: ' + fr[1] + ' Write the whole card again without it.');
+    if (ankiFault(three, type).charAt(0) === '!') throw 0;
+    card = three; card.table = ankiRows(card.table); if (pics.indexOf(card.pic) < 0) card.pic = '';
+  }
   var from = [c.text, expl, r.headline, r.pearl, card.why, card.trap].join(' ');
   if (type === 'scloze') card.text = ankiLow(ankiOne(card.text), from);
-  if (type === 'cloze') card.rows = card.rows.slice(0, 4).map(function(x, i){ return [x[0], ankiLow(ankiOne(x[1], i + 1), from)]; });
-  if (pics.indexOf(card.pic) < 0) card.pic = '';
   return card;
 }
 /* the default card is drafted in the background once the question is solved, so "Make card" is near instant */
@@ -373,11 +398,10 @@ async function ankiDeliver(c, card, type){
   var tags = ['SeniorResident'], rt = ankiRefTag(c), tag = function(x){ return String(x || '').trim().replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, ''); };
   if (tag(card.topic)) tags.push('SR::' + (tag((c.reveal || {}).topic) ? tag(c.reveal.topic) + '::' : '') + tag(card.topic));
   if (rt) tags.push(rt);
-  var back = (card.why ? '<div class="why">' + ankiMd(ankiNoDot(card.why)) + '</div>' : '') + (card.trap ? '<div class="trap"><b>Trap</b> ' + ankiMd(ankiNoDot(String(card.trap).replace(/^trap:?\s*/i, ''))) + '</div>' : '') + (card.pic ? ankiPicHTML(card.pic) : '');
+  var back = (card.why ? '<div class="why">' + ankiMd(ankiNoDot(card.why)) + '</div>' : '') + (card.trap ? '<div class="trap"><b>Trap</b> ' + ankiMd(ankiNoDot(String(card.trap).replace(/^trap:?\s*/i, ''))) + '</div>' : '') 
+    + (card.table ? '<div class="tt">' + ankiMd(card.table.title || card.topic) + '</div><table class="t lab">' + card.table.rows.map(function(x){ return '<tr><td>' + ankiMd(x[0]) + '</td><td>' + ankiMd(x[1]) + '</td></tr>'; }).join('') + '</table>' : '') + (card.pic ? ankiPicHTML(card.pic) : '');
   var src = srcHTML(c), fields = type === 'scloze'
     ? { Text: ankiMd(ankiNoDot(card.text)), Extra: back, Source: src }
-    : type === 'cloze'
-    ? { Text: '<b>' + esc(String(card.title || card.topic || '').replace(/\*\*|__/g, '')) + '</b><table class="t lab">' + card.rows.map(function(row){ return '<tr><td>' + esc(String(row[0] || '').replace(/\*\*|__/g, '')) + '</td><td>' + ankiMd(ankiNoDot(row[1])) + '</td></tr>'; }).join('') + '</table>', Extra: back, Source: src }
     : { Front: ankiMd(card.front), Back: '<div class="a">' + ankiMd(ankiNoDot(card.answer)) + '</div>' + (back ? '<div class="extra">' + back + '</div>' : ''), Source: src };
   var note = { type: type === 'scloze' ? 'cloze' : type, fields: fields, tags: tags }, msg = '';
   if (card.pic) note.pic = card.pic;
@@ -554,7 +578,7 @@ stage.addEventListener('drop', function(e){ if (e.target.closest && e.target.clo
 /* export: Anki's own Cloze and Basic note types, so the file imports anywhere. The question ID goes in the extra field, small. */
 function ankiFile(cards){
   /* Anki's own note types do not know our look, so it is written into the card. Pictures load from their own address there */
-  var ST = { why:'margin-bottom:6px', trap:'margin-bottom:6px', a:'color:#00f;font-weight:700', extra:'font-size:.85em', cap:'font-size:14px;color:#4a5666', cr:'font-size:10px;font-style:italic;color:#8b96a3', pic:'margin-top:12px', red:'color:#c0392b;font-weight:700', qid:'font-size:13px;color:#6a7685', pick:'font-size:13px;color:#6a7685', 't lab':'border-collapse:collapse;margin:10px auto 0;text-align:left' };
+  var ST = { why:'margin-bottom:6px', tt:'margin-top:14px;font-weight:700', trap:'margin-bottom:6px', a:'color:#00f;font-weight:700', extra:'font-size:.85em', cap:'font-size:14px;color:#4a5666', cr:'font-size:10px;font-style:italic;color:#8b96a3', pic:'margin-top:12px', red:'color:#c0392b;font-weight:700', qid:'font-size:13px;color:#6a7685', pick:'font-size:13px;color:#6a7685', 't lab':'border-collapse:collapse;margin:10px auto 0;text-align:left' };
   function cell(s, n){
     if (n && n.pic && window.VDP && VDP[n.pic]) s = String(s).split('"' + ankiPicName(n.pic) + '"').join('"' + vdpUrl(n.pic, 960) + '" style="max-width:100%;max-height:300px"');
     return String(s || '').replace(/[\t\r\n]+/g, ' ').replace(/<u>/g, '<u style="text-decoration-color:#f0b400;text-decoration-thickness:3px">').replace(/<div class="trap"><b>/g, '<div class="trap"><b style="color:#b3261e">').replace(/<td>/g, '<td style="border:1px solid #d5dae1;padding:5px 9px">')
