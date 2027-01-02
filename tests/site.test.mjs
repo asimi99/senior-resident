@@ -1161,7 +1161,7 @@ test('homepage on a phone: "What we do for you" is five short rows, and the clos
   for (const width of [320, 390, 1440]) {
     const { page, ctx, errors } = await open('index.html', { width, height: 750 }), phone = width < 760;
     const rows = await page.locator('.o-get a').evaluateAll(a => a.map(e => [e.offsetHeight, e.innerText.trim()])); assert.equal(rows.length, 5);
-    if (phone) rows.forEach(r => assert.ok(r[0] < 80 && r[1].split('\n').filter(Boolean).length === 2, JSON.stringify([width, r]))); else assert.match(rows[0][1], /^We walk you through tough questions/);
+    if (phone) rows.forEach(r => assert.ok(r[0] < 80 && r[1].split('\n').filter(Boolean).length === 2, JSON.stringify([width, r]))); else assert.match(rows[0][1], /^Walk you through tough questions/);
     const shown = () => page.locator('.o-close dd').evaluateAll(a => a.filter(e => e.offsetHeight).length); assert.equal(await shown(), phone ? 0 : 4);
     if (phone) { await page.click('.o-close dt button >> nth=0'); await page.click('.o-close dt button >> nth=2'); assert.equal(await shown(), 1); await page.click('.o-close dt button >> nth=2'); assert.equal(await shown(), 0); await page.click('.o-get a[href="#exam-builder"]'); await page.waitForFunction(() => document.querySelector('.st-cap.at')?.dataset.id === 'exam-builder'); }
     assert.deepEqual(errors, []); await ctx.close();

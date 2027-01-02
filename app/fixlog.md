@@ -413,3 +413,4 @@ Bugs found in real use, what caused them, and the fix. Every fix is in the shipp
 | 2027-01-01 | "Pin it from the puzzle piece" made no sense, and the real first step was missing | The steps never said the first open needs the icon at the top of Chrome | Steps show the puzzle icon, say it is at the top right, then pick My Senior Resident. Same in the app, the help answers and the email. |
 | 2027-01-01 | Two of the homepage icons on a phone had no colour next to the others | They were plain outlines | Each icon has its own soft colour: blue, violet, amber, red for video, green for the planner. |
 | 2027-01-01 | The five lines under "What we do for you" named problems, not what we do | They were written as the student's worry | Each one is now a plain "We ..." statement, on phones and computers. |
+| 2027-01-01 | "We" started all five homepage lines | Too repetitive | "We" is said once, in the heading "What we do for you", and the lines finish it. |
