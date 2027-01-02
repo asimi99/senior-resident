@@ -1245,12 +1245,20 @@ test('the quote form on a phone: slides up with no field picked, so no keyboard 
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-test('Get started on a phone: every step is one line, on one left edge, and the extension is just an email box', async () => {
+test('Get started on a phone: every step is one line, on one left edge, and one email box sends both links', async () => {
   for (const width of [320, 390]) {
     const ctx = await browser.newContext({ viewport: { width, height: 664 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' }), page = await ctx.newPage();
     await page.route(u => !u.toString().startsWith(srv.url), r => r.abort()); await page.goto(srv.url + '/support.html');
     const li = await page.locator('.n-ol li:visible').evaluateAll(a => a.map(e => { const r = document.createRange(); r.selectNodeContents(e.firstElementChild); const b = r.getBoundingClientRect(); return [e.innerText.trim(), Math.round(b.left), b.height]; }));
-    assert.equal(li.length, 4); assert.deepEqual(await page.locator('.n-setup h2:visible').evaluateAll(a => a.map(e => e.innerText)), ['Chrome extension', 'Connect Anki']); assert.ok(li.every(x => x[2] < 32), JSON.stringify([width, li])); assert.equal(new Set(await page.locator('.n-setup h2:visible, .n-ol li:visible, .n-act > .btn:visible, .sendrow').evaluateAll(a => a.map(e => Math.round(e.getBoundingClientRect().left)))).size, 1);
-    assert.equal(await page.locator('.g-ext input').isVisible(), true); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width); await ctx.close();
+    assert.equal(li.length, 7); assert.deepEqual(await page.locator('.n-setup h2:visible').evaluateAll(a => a.map(e => e.innerText)), ['Chrome extension', 'Connect Anki']); assert.ok(li.every(x => x[2] < 32), JSON.stringify([width, li])); assert.equal(new Set(await page.locator('.n-setup h2:visible, .n-ol li:visible').evaluateAll(a => a.map(e => Math.round(e.getBoundingClientRect().left)))).size, 1);
+    assert.equal(await page.locator('.sendpc:visible').count(), 1); assert.equal(await page.locator('.g-send button').innerText(), 'Send both');
+    let sent; await page.route('**/rpc/sr_send_link', r => { sent = r.request().postDataJSON(); r.fulfill({ json: 'sent', headers: { 'access-control-allow-origin': '*' } }); });
+    await page.fill('.g-send input', 'a@example.com'); await page.click('.g-send button'); await page.waitForSelector('.g-send .sendmsg.ok'); assert.deepEqual(sent, { to_email: 'a@example.com' }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width); await ctx.close();
   }
+});
+
+test('the emailed links: the database sends exactly emails/send-link.html, with both links and the steps', () => {
+  const html = fs.readFileSync(new URL('../emails/send-link.html', import.meta.url), 'utf8').trim(), sql = fs.readFileSync(new URL('../supabase/mail.sql', import.meta.url), 'utf8');
+  assert.ok(sql.slice(sql.indexOf('function public.sr_send_link')).includes(html));
+  for (const x of ['chromewebstore.google.com/detail/ekfkdeefejkgipmbbgkgnlnmopiibbpp', 'ankiweb.net/shared/info/2055492159', 'apps.ankiweb.net', 'Coach this question', 'Get Add-ons', 'myseniorresident.com/app/']) assert.ok(html.includes(x), x);
 });

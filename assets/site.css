@@ -1360,7 +1360,7 @@ main>.n-hero[hidden]{display:none}
 
 /* ---------- phones ---------- */
 @media (pointer:coarse){html:has(dialog[open]){overflow:hidden}}
-html.is-phone .n-setup .n-act>.btn{display:none}
+
 @media (max-width:760px) and (pointer:coarse){.foot-col a{padding:9px 0}.foot-fine a{padding:8px 0}}
 @media (max-width:350px){.top>.brand{font-size:14px!important;letter-spacing:-.04em;gap:4px}.top>.brand svg{width:27px;height:auto}}
 /* "What we do for you" on a phone: a picture, the problem, and what fixes it, one line each */
@@ -1415,18 +1415,20 @@ html.is-phone .n-setup .n-act>.btn{display:none}
 @media (max-width:359px){.n-cmp thead>tr>*{font-size:12.5px}.n-cmp tbody th{padding-left:10px;font-size:13px}.n-cmp tbody td{font-size:13px}}
 @media (max-width:600px){.st-ph .p-fb{font-size:17.5px;line-height:1.22;padding-block:7px}.st-ph .st-cap p{font-size:clamp(14.5px,4.2vw,16px);white-space:nowrap}.st-ph .st-rail a::before{transition:width .2s}}
 /* Get started on a phone: one line a step, one left edge, and the blue band ends above the cards */
-.n-setup .ws{display:none}
+.n-first .ws,.g-send{display:none}
+/* on a phone one box at the top emails both links with the steps, so the cards carry no buttons */
+html.is-phone .g-send{display:block;margin-top:18px}html.is-phone #setup .wl{display:none}html.is-phone #setup .ws{display:inline}html.is-phone .g-ext .n-act{display:none}
 @media (max-width:600px){
-  body:has(#setup) .helpfab{display:none}html.is-phone .n-setup .wl{display:none}html.is-phone .n-setup .ws{display:inline}
+  body:has(#setup) .helpfab{display:none}html.is-phone .n-first .wl{display:none}html.is-phone .n-first .ws{display:inline}
   #setup{padding:28px 18px 24px;margin-bottom:0}#setup .n-h1{font-size:32px}#setup .n-lede{margin-top:8px;font-size:17px;line-height:1.4;text-wrap:balance}
   #setup+.n-setups{gap:14px;padding:18px 0 8px}
   .n-setups .n-setup{gap:0;padding:22px 20px;border-radius:16px}
   .n-setups .n-setup h2{font-size:22px;line-height:1.2}.n-setups .n-setup .sub{margin-top:3px;font-size:15px;line-height:1.35}
   .n-setups .n-ol{margin:14px 0 0;gap:0}.n-setups .n-ol li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:center;min-height:48px;box-sizing:border-box;padding:9px 0;border:0;font-size:16.5px;line-height:1.35}
   .n-setups .n-ol li::before{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--tint);color:var(--navy);font-size:14.5px;line-height:1;font-weight:700}
-  .n-setups .n-ol li+li{border-top:1px solid var(--line)}
+  .n-setups .n-ol li:not(.wl)+li{border-top:1px solid var(--line)}
   .n-setups .n-ol code{padding:3px 7px;border-radius:6px;background:var(--tint);font-size:15px}
   .n-setups .n-act{margin-top:14px}.n-setups .n-act>.btn{width:100%;margin:0;min-height:50px;box-sizing:border-box;font-size:17px}
-  html.is-phone .g-ext :is(.n-ol,summary){display:none}html.is-phone .g-ext .sendmini{width:100%;margin:0}html.is-phone .g-ext .sendrow{max-width:none}html.is-phone .g-ext .sendrow input{min-height:50px;box-sizing:border-box;border:1.5px solid var(--edge)}html.is-phone .g-ext .sendrow .btn{min-height:50px;padding:0 20px;font-size:16px}html.is-phone .g-ext .sendmsg:empty{display:none}
+  .g-send .sendrow{max-width:none}.g-send .sendrow input{min-height:50px;box-sizing:border-box;border-color:var(--edge)}.g-send .sendrow .btn{min-height:50px;padding:0 18px;font-size:16px;white-space:nowrap}.g-send .sendmsg:empty{display:none}
 }
 @media (max-width:359px){.n-setups .n-setup{padding:20px 16px}.n-setups .n-ol li{gap:10px;font-size:15px;letter-spacing:-.01em}.n-setups .n-ol code{font-size:14px}}

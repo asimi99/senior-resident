@@ -162,27 +162,27 @@ u + .body .gb-d{background:#000;mix-blend-mode:difference;}</style>
 <tr><td style="height:5px;background:#3d7fc0;background-image:linear-gradient(90deg,#14263d,#3d7fc0,#4a8bd0);font-size:0;line-height:0;">&nbsp;</td></tr>
 
 <tr><td style="padding:44px 40px 8px 40px;">
-<h1 style="margin:0 0 16px 0;font-size:26px;line-height:1.3;font-weight:700;color:#14263d;letter-spacing:-.02em;">Here's your link! &#128515;</h1>
-<p style="margin:0 0 14px 0;font-size:16px;line-height:1.65;color:#3b4b60;">Open this email on your computer and pick how you want to use your senior resident. Both are free.</p>
+<h1 style="margin:0 0 16px 0;font-size:26px;line-height:1.3;font-weight:700;color:#14263d;letter-spacing:-.02em;">Set up your computer</h1>
+<p style="margin:0 0 14px 0;font-size:16px;line-height:1.65;color:#3b4b60;">Open this email on your computer. Both are free.</p>
 </td></tr>
 
 <tr><td style="padding:16px 40px 4px 40px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-<tr><td style="padding:18px 20px;background:#ffffff;border:1px solid #e3edf8;border-radius:12px;">
-<b style="font-size:15px;color:#14263d;">Chrome extension</b><br>
-<span style="font-size:14px;line-height:1.55;color:#5a6b80;">Sits beside your question bank. Open a question and Stem Coach is right there.</span><br>
+<tr><td style="padding:20px;background:#ffffff;border:1px solid #dde8f5;border-radius:12px;">
+<b style="font-size:18px;color:#14263d;">Chrome extension</b>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px;"><tr><td width="26" valign="top" style="padding:5px 0;font-size:15px;line-height:1.45;font-weight:700;color:#3d7fc0;">1</td><td valign="top" style="padding:5px 0;font-size:15px;line-height:1.45;color:#3b4b60;">Click <b style="color:#14263d;">Add to Chrome</b></td></tr><tr><td width="26" valign="top" style="padding:5px 0;font-size:15px;line-height:1.45;font-weight:700;color:#3d7fc0;">2</td><td valign="top" style="padding:5px 0;font-size:15px;line-height:1.45;color:#3b4b60;">Pin it from the puzzle piece</td></tr><tr><td width="26" valign="top" style="padding:5px 0;font-size:15px;line-height:1.45;font-weight:700;color:#3d7fc0;">3</td><td valign="top" style="padding:5px 0;font-size:15px;line-height:1.45;color:#3b4b60;">Click <b style="color:#14263d;">Coach this question</b></td></tr></table>
 <a href="https://chromewebstore.google.com/detail/ekfkdeefejkgipmbbgkgnlnmopiibbpp" style="display:inline-block;margin-top:14px;background:#14263d;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:12px 24px;border-radius:8px;">Add to Chrome &rarr;</a>
 </td></tr>
 <tr><td style="height:12px;font-size:0;line-height:0;">&nbsp;</td></tr>
-<tr><td style="padding:18px 20px;background:#ffffff;border:1px solid #e3edf8;border-radius:12px;">
-<b style="font-size:15px;color:#14263d;">Web app</b><br>
-<span style="font-size:14px;line-height:1.55;color:#5a6b80;">Works in any browser. Upload a practice exam PDF with Exam Builder or paste a question.</span><br>
-<a href="https://myseniorresident.com/app/" style="display:inline-block;margin-top:14px;background:#3d7fc0;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:12px 24px;border-radius:8px;">Open the web app &rarr;</a>
+<tr><td style="padding:20px;background:#ffffff;border:1px solid #dde8f5;border-radius:12px;">
+<b style="font-size:18px;color:#14263d;">Connect Anki</b>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px;"><tr><td width="26" valign="top" style="padding:5px 0;font-size:15px;line-height:1.45;font-weight:700;color:#3d7fc0;">1</td><td valign="top" style="padding:5px 0;font-size:15px;line-height:1.45;color:#3b4b60;">Install <a href="https://apps.ankiweb.net" style="color:#3d7fc0;">Anki</a> and open it</td></tr><tr><td width="26" valign="top" style="padding:5px 0;font-size:15px;line-height:1.45;font-weight:700;color:#3d7fc0;">2</td><td valign="top" style="padding:5px 0;font-size:15px;line-height:1.45;color:#3b4b60;"><b style="color:#14263d;">Tools</b>, <b style="color:#14263d;">Add-ons</b>, <b style="color:#14263d;">Get Add-ons</b></td></tr><tr><td width="26" valign="top" style="padding:5px 0;font-size:15px;line-height:1.45;font-weight:700;color:#3d7fc0;">3</td><td valign="top" style="padding:5px 0;font-size:15px;line-height:1.45;color:#3b4b60;">Paste <span style="font-family:Menlo,Consolas,monospace;font-weight:700;color:#14263d;background:#e6f0fa;padding:2px 6px;border-radius:4px;">2055492159</span> and restart</td></tr><tr><td width="26" valign="top" style="padding:5px 0;font-size:15px;line-height:1.45;font-weight:700;color:#3d7fc0;">4</td><td valign="top" style="padding:5px 0;font-size:15px;line-height:1.45;color:#3b4b60;">Make a card, then click <b style="color:#14263d;">Yes</b></td></tr></table>
+<a href="https://ankiweb.net/shared/info/2055492159" style="display:inline-block;margin-top:14px;background:#3d7fc0;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:12px 24px;border-radius:8px;">Open the Anki add-on &rarr;</a>
 </td></tr>
 </table>
 </td></tr>
 
-<tr><td style="padding:28px 40px 26px 40px;"><p style="margin:0;font-size:15px;line-height:1.65;color:#3b4b60;">Any questions or ideas, just hit reply. We'd love to hear how it's going.</p></td></tr>
+<tr><td style="padding:28px 40px 26px 40px;"><p style="margin:0;font-size:15px;line-height:1.65;color:#3b4b60;">Rather not install? <a href="https://myseniorresident.com/app/" style="color:#3d7fc0;">Open the web app</a>.<br>Questions? Just hit reply.</p></td></tr>
 
 <tr><td style="padding:0 40px;"><div style="height:1px;background:#e8eef6;font-size:0;line-height:0;">&nbsp;</div></td></tr>
 
