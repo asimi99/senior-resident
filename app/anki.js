@@ -5,7 +5,7 @@ ANKI.queue = ANKI.queue.map(function(n){ return n.fields ? n : { type:'basic', f
 function ankiSave(){ lsSet('sr_anki_q', ANKI.queue); lsSet('sr_anki_sent', ANKI.sent); }
 window.addEventListener('storage', function(e){ if (SR.wiping) return; if (e.key === 'sr_anki_q') ANKI.queue = lsGet('sr_anki_q', []) || []; else if (e.key === 'sr_anki_sent') ANKI.sent = lsGet('sr_anki_sent', 0) || 0; });   // cards made in another tab
 
-/* The look of a card: white, centred, one sentence. Bold is the subject, the amber underline is the clue, blue is the blank, red is the trap.
+/* The look of a card: white, centred, one question or sentence. Bold is what to see first, the amber underline is what changes the answer, blue is the blank, red is the trap.
    SR_VER goes up when the look changes. Anki is only restyled then, so a student's own restyling stays. The classes after "older cards" are for notes made before version 3. */
 var SR_VER = 4;
 var SR_CSS = '/*sr-v4*/.card{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;font-size:22px;line-height:1.5;text-align:center;background:#fff;color:#14202e;padding:20px 14px}'
@@ -167,8 +167,8 @@ function ankiHTML(c){
   return h + '</div>';
 }
 
-/* **word** is the subject in bold, __word__ is the clue underlined */
-function ankiMd(s){ return esc(String(s || '').trim().replace(/\s*[—;]\s*/g, ', ')).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/__(.+?)__/g, '<u>$1</u>').replace(/\*\*|__/g, ''); }
+/* **bold**, __underline__, //italic//, and a new line stays a new line */
+function ankiMd(s){ return esc(String(s || '').trim().replace(/\s*[—;]\s*/g, ', ')).replace(/\/\/(.+?)\/\//g, '<i>$1</i>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/__(.+?)__/g, '<u>$1</u>').replace(/\*\*|__|\/\//g, '').replace(/\s*\n\s*/g, '<br>'); }
 function ankiNoDot(s){ return String(s || '').trim().replace(/([^.])\.$/, '$1'); }
 /* "give {{c1::Atropine}}": a capital in the middle of a sentence goes, when the question itself writes the word small */
 function ankiLow(t, from){
@@ -230,24 +230,29 @@ function ankiExpl(c){
 window.addEventListener('message', function(e){ if (!EMBED || !fromExt(e.origin)) return; var d = e.data || {}; if (d.type === 'sr-expl-res' && explWait[d.id]){ var f = explWait[d.id]; delete explWait[d.id]; f(d.text, d.mine); } });
 var ANKI_RULES = 'RULES\n'
   + '1. ONE fact. Pick the single thing that would have got this question right, and leave everything else out.\n'
-  + '2. Write it as a general rule that is true for the next patient too. Never this patient: no age, no name, no story, and none of their own numbers. A cutoff or a dose is fine when it is the rule itself.\n'
-  + '3. Short: 8 to 22 words. Plain words. No period at the end. No lists, no "all of the following", no yes or no questions. It must sound natural read aloud, like a teacher saying it once.\n'
-  + '4. Only one answer can be right. Put in the clue that rules out the look-alikes, and do not use the answer, part of it or its abbreviation anywhere else on the front.\n'
-  + '5. The answer is 1 to 5 words, and it is the thing an exam asks for: the diagnosis, the drug, the test, the next step, the mechanism or the cutoff. Never a filler word, and always the real answer itself. Capital letters only for names and abbreviations.\n'
-  + '6. Wrap the subject of the card (the condition or the situation) once in **double asterisks**, and the one clue that decides it once in __double underscores__. The clue is a finding, a test result or a timing, not a comment about treatment. Never mark the answer, and never mark more than that.\n'
-  + '7. "why" is the reason the answer is right, 16 words or fewer. "trap" is what fools people and how to tell, 18 words or fewer. Each must add something the front does not say. Leave one empty rather than repeat. Write them as plain sentences, and never paste the words of an answer choice in as if it were a name.\n'
-  + '8. On the front, in "why" and in "trap", every fact must be in the source material. Do not add facts, numbers, drugs or associations that are not there, even if they are true. Use your own words, never a whole sentence from the source.\n'
-  + '9. No em dashes or semicolons.\n';
+  + '2. A general rule that is true for the next patient too. "a patient with", "an older patient with" and "a smoker with" are fine. Never this patient: no exact age, no name, no story, and none of their own numbers. A cutoff or a dose is fine when it is the rule itself.\n'
+  + '3. Write it the way a good shared medical deck does: direct, plain and short. A question starts with the thing asked: "What is the likely //diagnosis// in a patient with", "What is the //next step// in", "What is the __first-line__ treatment for", "Which __drug class__", "What effect does". Never a yes or no question. A statement is one plain sentence that names the topic first. Never "think", "consider", "points to", "remember" or "classic for". No period at the end.\n'
+  + '4. Short. Most cards are 8 to 18 words. A diagnosis or next step question may reach 28, with at most four findings, each a few words, in the order a doctor hears them.\n'
+  + '5. Only one answer can be right. Put in the clue that rules out the look-alikes. When several drugs, tests or causes would fit, ask for the group they belong to (the drug class) or for the mechanism. The answer is exactly the kind of thing the question names: a question about an organism is answered with the organism, not with the infection. Do not use the answer, part of it or its abbreviation anywhere else on the front.\n'
+  + '6. The answer is 1 to 5 words, and it is the thing an exam asks for: the diagnosis, the drug, the test, the next step, the mechanism or the cutoff. Never a filler word. An abbreviation may follow in brackets. Capital letters only for the first word of an answer on its own line, names and abbreviations.\n'
+  + '7. Formatting carries meaning. **Bold** the words you would see first when you skim: the disease, the drug and each finding that matters, 1 to 4 short phrases and never a whole sentence. __Underline__ the one word or phrase that changes the answer: a direction (increased, low), a qualifier (stable, most common, first-line, without fever) or the kind of patient. //Italic// is for the thing asked (diagnosis, next step) and the names of organisms. One kind of mark per phrase. Never mark the answer.\n'
+  + '8. "why" is one short line, 16 words or fewer: the mechanism or the reason. An arrow fits a chain, such as "low cortisol → high ACTH". "trap" is what fools people and how to tell, 18 words or fewer, such as "vs. X, which has". Bold one or two key words in each. Each must add something the front does not say. Leave one empty rather than repeat.\n'
+  + '9. On the front, in "why" and in "trap", every fact must be in the source material. Do not add facts, numbers, drugs or associations that are not there, even if they are true. Use your own words, never a whole sentence from the source. No em dashes or semicolons.\n';
 /* the breakdown sits under the answer. It can go a little past the source, so it gets its own rule and the check below */
 var ANKI_TABLE = '"table" is a small breakdown for the back of the card: {"title":"the disease, drug or topic","rows":[["Label","detail"]]}. Give 3 to 5 rows in the order a doctor thinks: what it is or its cause, key clues, diagnosis or best test, treatment, and one more that is worth knowing, such as the look-alike, a complication or what to avoid. Choose labels that fit the topic (a drug, a statistic or an ethics rule needs other labels). A detail is 3 to 12 words, one idea, no blanks, no bold. '
   + 'Take the facts from the source material first. A row the source does not cover may use a standard fact that every medical textbook agrees on. No numbers, doses or cutoffs unless the source gives them. When you are not fully certain of a row, leave it out. Do not repeat the "why" or the "trap".\n';
 var ANKI_SHAPE = {
-  scloze:'The front is one sentence with exactly ONE blank, written {{c1::answer::hint}}. The hint is one or two words for the kind of answer, such as drug, diagnosis, next test, mechanism. It must not give the answer away.\n'
-    + 'Good: {"text":"In **suspected giant cell arteritis** with __vision loss__, give {{c1::high-dose glucocorticoids::treatment}} before the biopsy","why":"Waiting for tissue risks permanent blindness","trap":"Biopsy confirms it but stays useful for days after steroids start"}\n'
-    + 'Bad: "A 73-year-old with {{c1::3 weeks}} of headache and {{c2::jaw pain}} needs {{c3::steroids}}" (a story, three blanks, small details)\n'
+  scloze:'The front has exactly ONE blank, written {{c1::answer}}. Choose the form that fits:\n'
+    + 'A. Question, then \\n, then the blank alone on the next line. Use it for a diagnosis, a test, a treatment, a next step, a cause or an organism. This is the usual form.\n'
+    + 'B. One statement with the blank inside it. Use it for a mechanism, an association, a direction or a lab pattern.\n'
+    + 'Add a hint, {{c1::answer::hint}}, only in form B and only when the reader could not tell what kind of word is missing. For a direction the hint gives both choices, such as high or low.\n'
+    + 'Good A: {"text":"What is the //next step// for suspected **giant cell arteritis** with __vision loss__?\\n{{c1::High-dose glucocorticoids}}","why":"Waiting for tissue → risk of **permanent blindness**","trap":"**Biopsy** confirms it, but it stays useful for days after steroids start"}\n'
+    + 'Good A: {"text":"What is the likely //diagnosis// in a __young woman__ with **drooping eyelids** and **double vision** that get **worse by evening**?\\n{{c1::Myasthenia gravis}}","why":"...","trap":"..."}\n'
+    + 'Good B: {"text":"**Primary adrenal insufficiency** causes __low__ sodium and {{c1::high::high or low}} **potassium**","why":"...","trap":"..."}\n'
+    + 'Bad: "In **fever and rigidity**, think {{c1::NMS}}" (not how anyone writes). Bad: "A 73-year-old with {{c1::3 weeks}} of headache and {{c2::jaw pain}} needs {{c3::steroids}}" (a story, three blanks, small details)\n'
     + 'Output only JSON: {"text":"...","why":"...","trap":"...","topic":"one to three words","table":{"title":"...","rows":[["...","..."]]},"pic":""}',
   basic:'The front is one short question. The answer is 1 to 6 words.\n'
-    + 'Good: {"front":"**Suspected giant cell arteritis** with __vision loss__: what do you give before the biopsy?","answer":"High-dose glucocorticoids","why":"Waiting for tissue risks permanent blindness","trap":"Biopsy confirms it but stays useful for days after steroids start"}\n'
+    + 'Good: {"front":"What is the //next step// for suspected **giant cell arteritis** with __vision loss__?","answer":"High-dose glucocorticoids","why":"Waiting for tissue → risk of **permanent blindness**","trap":"**Biopsy** confirms it, but it stays useful for days after steroids start"}\n'
     + 'Output only JSON: {"front":"...","answer":"...","why":"...","trap":"...","topic":"one to three words","table":{"title":"...","rows":[["...","..."]]},"pic":""}'
 };
 var ANKI_CZ = /\{\{c(\d+)::([\s\S]+?)(?:::([^{}]*?))?\}\}/g;
@@ -261,7 +266,7 @@ function ankiFault(card, type){
     if (cz.length > 1) return 'It has more than one blank. Keep only the most important one.';
     if (cz[0][1].trim().toLowerCase() === cz[0][2].trim().toLowerCase() || /^(the )?(answer|diagnosis|drug|treatment|test|next step|next test|mechanism|cause|finding)$/i.test(cz[0][1].trim())) return '!The blank holds a label and not the answer itself.';
     if (wc(cz[0][1]) > 7) return 'The blank is too long. Hide 1 to 5 words.';
-    if (wc(rest) + wc(cz[0][1]) > max) return 'It is too long. Say it in 22 words or fewer.';
+    if (wc(rest) + wc(cz[0][1]) > max) return 'It is too long. Use fewer findings and say it in 28 words or fewer.';
     var r = key(rest), bad = key(cz[0][1]).filter(function(w){ return r.indexOf(w) >= 0; });
     return bad.length ? 'The front gives the answer away: it uses a word from the blank ("' + cz[0][1] + '") elsewhere.' : '';
   }, story = /\b\d+[- ](year|month|week|day)s?[- ]old\b|\bthis (patient|man|woman|boy|girl|child|infant)\b/i;
@@ -270,24 +275,27 @@ function ankiFault(card, type){
     if (story.test(card.front)) return 'It tells the story of this patient. Write a general rule.';
     if (/^\W*(is|are|does|do|can|should|will|would|has|have)\b/i.test(card.front)) return 'It is a yes or no question. Ask what, which or why.';
     if (wc(card.answer) > 9) return 'The answer is too long. Use 1 to 6 words.';
-    if (wc(card.front) > 30) return 'The question is too long. Use 22 words or fewer.';
+    if (wc(card.front) > 34) return 'The question is too long. Use 28 words or fewer.';
     var fr = key(card.front); return key(card.answer).some(function(w){ return fr.indexOf(w) >= 0; }) ? 'The front gives the answer away: it uses a word from the answer.' : '';
   }
   if (!card.text) return '!The text is missing.';
-  return one(card.text, 30) || (story.test(card.text) ? 'It tells the story of this patient. Write a general rule.' : '');
+  return one(card.text, 34) || (/^\W*(is|are|does|do|can|should|will|would|has|have)\b[^]*\?/i.test(card.text) ? 'It is a yes or no question. Ask what, which or how.' : '') || (story.test(card.text) ? 'It tells the story of this patient. Write a general rule.' : '');
 }
-/* one blank only: any extra blank goes back to plain words. A hint that holds the answer is dropped */
+/* one blank only: any extra blank goes back to plain words. A hint that holds the answer is dropped, unless it offers both choices.
+   After a question the blank stands on its own line, starts with a capital and needs no hint. */
 function ankiOne(t){
   var n = 0;
-  return String(t || '').replace(ANKI_CZ, function(_, k, a, h){
-    a = a.replace(/\*\*|__/g, ''); if (n++) return a;
-    var low = a.toLowerCase(), hint = String(h || '').trim(), ws = hint.toLowerCase().split(/\W+/); if (ws.length > 3 || ws.some(function(w){ return w.length > 3 && low.indexOf(w) >= 0; })) hint = '';   // more than three words is a description, not a kind of answer
+  t = String(t || '').replace(ANKI_CZ, function(_, k, a, h){
+    a = a.replace(/\*\*|__|\/\//g, ''); if (n++) return a;
+    var low = a.toLowerCase(), hint = String(h || '').trim(), ws = hint.toLowerCase().split(/\W+/), both = /^\S+( \S+)? (or|vs\.?) \S+( \S+)?$/i.test(hint);
+    if (!both && (ws.length > 3 || ws.some(function(w){ return w.length > 3 && low.indexOf(w) >= 0; }))) hint = '';   // more than three words is a description, not a kind of answer
     return '{{c1::' + a + (hint ? '::' + hint : '') + '}}';
   });
+  return t.replace(/\?[*_\/\s]*\{\{c1::([^{}]*?)(?:::([^{}]*))?\}\}[*_\/\s.?]*$/, function(_, a, h){ return '?\n{{c1::' + a.replace(/^[a-z](?=[a-z]{2})/, function(x){ return x.toUpperCase(); }) + (/ (or|vs\.?) /i.test(h || '') ? '::' + h : '') + '}}'; });
 }
 /* the breakdown, tidied: plain text, short rows, five at most. Fewer than two rows is no table */
 function ankiRows(t){
-  var plain = function(x){ return String(x == null ? '' : x).replace(ANKI_CZ, '$2').replace(/\*\*|__|[{}]/g, '').replace(/\s+/g, ' ').trim(); }, seen = {}, rows = (t && Array.isArray(t.rows) ? t.rows : []).filter(Array.isArray).map(function(x){ return [plain(x[0]), ankiNoDot(plain(x[1]))]; })
+  var plain = function(x){ return String(x == null ? '' : x).replace(ANKI_CZ, '$2').replace(/\*\*|__|\/\/|[{}]/g, '').replace(/\s+/g, ' ').trim(); }, seen = {}, rows = (t && Array.isArray(t.rows) ? t.rows : []).filter(Array.isArray).map(function(x){ return [plain(x[0]), ankiNoDot(plain(x[1]))]; })
     .filter(function(x){ var k = x[0].toLowerCase(); if (!x[0] || !x[1] || x[1].split(' ').length > 18 || seen[k]) return false; return seen[k] = 1; }).slice(0, 5);
   return rows.length > 1 ? { title:plain(t.title).slice(0, 80), rows:rows } : null;
 }

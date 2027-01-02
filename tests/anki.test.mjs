@@ -32,6 +32,13 @@ test('a card that breaks a rule is written once more, and a hint that describes 
   const r = await page.evaluate(async () => { let n = 0, second = ''; window.sample = async (p, o) => { if (o.feat !== 'anki') return { text: '{"wrong":[]}' }; n++; if (n === 2) second = p; return { text: JSON.stringify(n === 1 ? { ...GOOD, text: 'With {{c1::x}} give {{c2::y}}' } : GOOD) }; }; const c = await ankiDraft(Q, '', 'scloze'); return [n, /more than one blank/.test(second), c.text, ankiOne('give {{c1::lumbar puncture::spinal tap for xanthochromia}}'), ankiOne('{{c1::beta blocker::blocker}}')]; });
   assert.equal(r[0], 2); assert.ok(r[1]); assert.match(r[2], /\{\{c1::NSAID plus colchicine::drug pair\}\}/); assert.deepEqual(r.slice(3), ['give {{c1::lumbar puncture}}', '{{c1::beta blocker}}']);
 });
+test('the front reads like a shared deck: a question, then the blank on its own line, with bold, underline and italic', async () => {
+  const r = await page.evaluate(() => [
+    ankiOne('What is the //next step// in **stable** AFib? {{c1::rate control::treatment}}'), ankiOne('What is __high__?\n**{{c1::mRNA}}**'), ankiOne('**Addison** causes {{c1::high::high or low}} potassium'),
+    ankiMd('What is the //diagnosis// in **fever** and/or __low__ K?\n{{c1::NMS}}'), ankiFault({ text: 'Is **colchicine** used?\n{{c1::Yes}}' }, 'scloze'), ankiFault({ text: 'What is the //next step// for **splenic injury** in a __stable__ patient?\n{{c1::CT scan}}' }, 'scloze')]);
+  assert.equal(r[0], 'What is the //next step// in **stable** AFib?\n{{c1::Rate control}}'); assert.equal(r[1], 'What is __high__?\n{{c1::mRNA}}'); assert.equal(r[2], '**Addison** causes {{c1::high::high or low}} potassium');
+  assert.equal(r[3], 'What is the <i>diagnosis</i> in <b>fever</b> and/or <u>low</u> K?<br>{{c1::NMS}}'); assert.match(r[4], /yes or no/); assert.equal(r[5], '');
+});
 test('the second read: a wrong line comes off, a wrong front is written again, and a card still wrong is not made', async () => {
   const r = await page.evaluate(async () => {
     const T = { title: 'Acute pericarditis', rows: [['Cause', 'Often viral'], ['Key clues', 'Better leaning **forward**'], ['Treatment', 'Aspirin {{c1::alone}}'], ['cause', 'said twice']] }, go = async seq => { let n = 0, checks = 0; window.sample = async (p, o) => { if (o.feat === 'anki'){ n++; return { text: JSON.stringify({ ...GOOD, table: T }) }; } const w = seq[Math.min(checks++, seq.length - 1)]; if (w === 'down') throw { code: 'upstream_error' }; return { text: JSON.stringify({ wrong: w }) }; }; try { const c = await ankiDraft(Q, '', 'scloze'); return [n, checks, c.table && c.table.rows, c.trap]; } catch (e) { return [n, checks, 'none']; } };
